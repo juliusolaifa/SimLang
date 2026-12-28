@@ -1,0 +1,3 @@
+# W2H
+
+Parent a8c8834c6594dce522998e686e4ad41fa7a6b274; W2G4 scoped native PASS 130 assertions, run 52409599455, artifact 18096074606 SHA256 abe35689e89171bc7726d2a73a1b2be7c4b7581d4616f75b7db5d0d24f5b9687. W2G1–4 cumulative 1037 assertions. No R implementation changes. Qualify five original prospective plans and 15 source blocks, 60 actual reduced units across 30 scenarios, 90 evaluation references, explicit audit, and inherited W1G3 ledger regression. Wave 2 freeze only after native pass; no full campaign, public dispatch, portable interchange, concurrency, power-loss durability, or Phase 5 completion claim. Preserve all prior failure evidence. Original event controller remains paused.

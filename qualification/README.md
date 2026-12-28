@@ -1,3 +1,3 @@
-# W2G.4 — persistent scientific reduction and reporting
+# W2H — Wave 2 integrated qualification
 
-Five qualified profile reducers from structurally restored compact evidence, fixed declared cohort, custom delta MCSE and ordered jointly available failure-aware pairing. Separate structural report replay from scientific audit. Native parity and independent reduced references, no hidden sampling, no full campaign. Native pending.
+Fifteen exact source blocks, five original prospective plans, complete separately declared two-replication studies across all thirty scenarios, independent Normal/decision/loss/coverage/RMSE/delta/failure-aware references, persistence and report replay; inherited W1G3 regression. No general public dispatch or production campaign. Native pending.
