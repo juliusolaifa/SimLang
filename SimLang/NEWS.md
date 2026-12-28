@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9046
+
+- W2G.2 common selected task realization and compact scientific evidence; native pending.
+
 # SimLang 0.0.0.9045
 
 - W2G.1 common prospective plan and task contracts across five qualified Wave 2 profiles; native pending.

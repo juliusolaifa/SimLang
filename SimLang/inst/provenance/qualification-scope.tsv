@@ -54,4 +54,5 @@ W2F1	Linux scoped native PASS, 118 assertions; six evaluation population contrac
 W2F2	Linux scoped native PASS, 235 assertions; twelve reduced units, five valid and seven terminal refusals; no aggregation
 W2F3	Linux scoped native PASS, 1157 assertions; six scenario references and 216 exhaustive fixed cohort cases; no paired reduction
 W2F4	Linux scoped native PASS, 1563 assertions; integrated; six scenario references and 676 paired state configurations; no full campaign or durable ledger
-W2G1	Common prospective plan and task contract candidate; native pending; no sampling or persistence
+W2G1	Linux scoped native PASS, 453 assertions; five full prospective plans and 72000 streams; no sampling or persistence
+W2G2	Common selected task execution and compact evidence candidate; native pending; no durable ledger

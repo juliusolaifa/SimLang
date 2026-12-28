@@ -1,3 +1,3 @@
-# W2G.1 — common prospective plan and task contracts
+# W2G.2 — common selected task execution and compact evidence
 
-Five qualified capability-specific native elaborators behind one internal compilation and immutable task projection interface. Exact registered source and native-plan parity, full roster boundaries, two-stream prediction, renamed reduced source and mutation controls. Native pending. No sampling, public interface change or persistence.
+Reuse qualified native cores; verify exact common stream allocation and consumption; retain typed physical operands, dispositions and hashes. Independent Normal and procedure references, native parity and compact replay. No durable ledger or public interface change. Native pending.
