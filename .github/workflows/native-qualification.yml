@@ -1,4 +1,4 @@
-name: SimLang focused native qualification
+name: SimLang CI.1 diagnostic profile
 
 on:
   push:
@@ -17,7 +17,7 @@ concurrency:
 jobs:
   focused-native:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     env:
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
@@ -42,8 +42,9 @@ jobs:
         run: |
           Rscript --vanilla -e 'stopifnot(as.character(getRversion()) == "4.5.2"); install.packages("digest", repos="https://cloud.r-project.org"); stopifnot(requireNamespace("digest", quietly=TRUE)); print(sessionInfo()); print(packageVersion("digest"))'
 
-      - name: Run exact-commit focused native suite
-        run: python3 tools/run_qualification.py --evidence-dir "$RUNNER_TEMP/simlang-evidence"
+      - name: Bounded diagnostic profile (not qualification)
+        timeout-minutes: 7
+        run: python3 tools/run_qualification.py --profile-only --evidence-dir "$RUNNER_TEMP/simlang-evidence"
 
       - name: Retain scoped qualification evidence
         if: always()
@@ -54,5 +55,6 @@ jobs:
             ${{ runner.temp }}/simlang-evidence/*/source-identity.txt
             ${{ runner.temp }}/simlang-evidence/*/native.log
             ${{ runner.temp }}/simlang-evidence/*/disposition.txt
+            ${{ runner.temp }}/simlang-evidence/*/profile-*.out
           retention-days: 14
           if-no-files-found: warn

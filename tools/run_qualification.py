@@ -26,7 +26,7 @@ def checkout(dst):
             elif m.isfile(): p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(t.extractfile(m).read())
             else: require(False,'nonregular tracked path '+m.name)
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--verify-only',action='store_true');ap.add_argument('--evidence-dir',type=Path,default=ROOT.parent/'SimLang-native-evidence'); args=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--verify-only',action='store_true');ap.add_argument('--profile-only',action='store_true',help='diagnostic only; not qualification');ap.add_argument('--evidence-dir',type=Path,default=ROOT.parent/'SimLang-native-evidence'); args=ap.parse_args()
     require(not git('status','--porcelain','--untracked-files=all').strip(),'commit or stash tracked/untracked changes before qualification')
     commit=git('rev-parse','HEAD').decode().strip()
     with tempfile.TemporaryDirectory(prefix='simlang-qualification-') as d:
@@ -34,7 +34,8 @@ def main():
         print(f'STATIC PASS: {n} package source hashes; {r} R files; commit {commit}',flush=True)
         if args.verify_only:return
         require(shutil.which('R') and shutil.which('Rscript'),'R and Rscript required')
-        require((q/'verify_native.R').is_file(),'no focused suite in this historical commit; use original S0F archive')
+        suite='profile_native.R' if args.profile_only else 'verify_native.R'
+        require((q/suite).is_file(),'selected suite unavailable')
         ev=args.evidence_dir.expanduser().resolve();require(ROOT.resolve()!=ev and ROOT.resolve() not in ev.parents,'evidence must be outside repository');ev.mkdir(parents=True,exist_ok=True)
         work=Path(tempfile.mkdtemp(prefix=commit[:12]+'_',dir=ev));lib=work/'library';lib.mkdir()
         print('Evidence:',work,flush=True)
@@ -50,7 +51,7 @@ def main():
         run(['R','CMD','build',str(p)]);a=work/f'SimLang_{v}.tar.gz';require(a.is_file(),'missing built package')
         run(['R','CMD','INSTALL','--library='+str(lib),str(a)])
         im=lib/'SimLang/provenance/integrated-source.sha256';require(sha(im)==h,'installed manifest mismatch')
-        run(['Rscript','--vanilla',str(q/'verify_native.R'),str(q),str(lib)])
-        (work/'disposition.txt').write_text('Focused native runner returned success; interpret its scoped assertions and limitations.\n',encoding='utf-8')
+        run(['Rscript','--vanilla',str(q/suite),str(q),str(lib)])
+        (work/'disposition.txt').write_text(('Diagnostic only; no native qualification claimed.\n' if args.profile_only else 'Focused native runner returned success; interpret its scoped assertions and limitations.\n'),encoding='utf-8')
         print('Evidence:',work,flush=True)
 if __name__=='__main__':main()
