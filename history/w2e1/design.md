@@ -1,0 +1,3 @@
+# W2E.1
+
+Base a804209e35bc3f72307771ec48ff3aca216c3ee3; W2D3 native PASS 159 assertions run 52356872025. Adopt exact registered CustomMetric source. Scope one Real target slot, aligned Estimate and Truth, squared scientific error contribution, root of expectation population functional and separate MCSE request. Named template argument binding, exact target reference candidate, observed-only mean, scenario roster, no name-based dispatch. Numerical reference realization, admission, squared error, RMSE and MCSE deferred to later increments. No arbitrary metric expressions, no production execution. Native pending.

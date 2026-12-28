@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9037
+
+- W2E.1 target-indexed custom metric contracts; native pending.
+
 # SimLang 0.0.0.9036
 
 - Materialize W2D3 sorted slot roster before snapshot identity; native diagnostic and requalification pending.
