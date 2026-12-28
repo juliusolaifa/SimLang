@@ -14,4 +14,7 @@ W1C4	Operator-reported native PASS, 300 assertions, 12 interval references
 W1D1	Operator-reported native PASS, 97 assertions; corrected v0.1.1
 W1D2	Operator-reported native PASS, 198 assertions, 12 reused interval references
 W1D3	Operator-reported native PASS, 222 assertions; fixture only
-W1D4	Bounded registered procedure candidate; native pending
+W1D4	Operator-reported native PASS, 199 assertions; 12 registered units; no aggregation or full study execution
+W1E1	Operator-reported native PASS, 97 assertions; no aggregation or scientific execution
+W1E2	Operator-reported native PASS, 73 assertions; 12 reduced-study units; no pairing or full execution
+W1E3	Bounded paired coverage candidate; native pending

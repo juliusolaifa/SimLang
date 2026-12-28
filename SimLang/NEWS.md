@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9014
+
+- Internal bounded replay-verified paired coverage differences and joint membership counts.
+
 # SimLang 0.0.0.9013
 
 - Internal bounded replay-verified RMSE and coverage reduction.

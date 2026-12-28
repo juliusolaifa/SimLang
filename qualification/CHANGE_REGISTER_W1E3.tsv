@@ -1,0 +1,8 @@
+path	change
+SimLang/R/w1e-paired.R	new scoped paired reducer
+SimLang/DESCRIPTION	version and Collate
+SimLang/NEWS.md	release note
+SimLang/inst/provenance/software-build.tsv	current version and parent
+SimLang/inst/provenance/qualification-scope.tsv	operator-reported parent qualification and candidate scope
+verify_native.R	focused qualification
+verify_native_W1E2.R	preserved prior native qualification source
