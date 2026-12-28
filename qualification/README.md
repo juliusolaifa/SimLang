@@ -1,3 +1,3 @@
-# W2D.1 — static ComposedMean contracts
+# W2D.2 — shared operation realization
 
-Candidate 0.0.0.9032. Source-bound ordinary operation ports, inherited dependency DAG and information policy, scenario mathematical type and confidence role contracts, negative controls. No realization, calibration or admission.
+Candidate 0.0.0.9033. Source-bound complete prospective roster, selected twelve-unit reduced study, shared typed operation records, independent native R streams and Student intervals, mutation and failure controls. No scientific admission, cohort aggregation or production campaign.

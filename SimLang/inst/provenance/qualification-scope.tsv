@@ -39,4 +39,6 @@ W2B3	Linux scoped native PASS, 192 assertions; integrated; twelve reduced units 
 W2C1	Linux scoped native PASS, 154 assertions; six scenarios and 36 logical addresses; no sampling or admission
 W2C2	Linux scoped native PASS, 126 assertions; twelve actual reduced units and 24 streams; no aggregation or admission
 W2C3	Linux scoped native PASS, 113 assertions; integrated; six reduced MSE references; no full campaign or durable ledger
-W2D1	Static composition candidate; native pending; no realization or admission
+W2D1-original	Linux native FAIL assertion 34 canonical nominal-level fixture; preserved
+W2D1	Linux scoped native PASS, 122 assertions; fixture-only correction; no realization or admission
+W2D2	Shared operation realization candidate; native pending; no admission or aggregation

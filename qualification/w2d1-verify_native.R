@@ -1,0 +1,65 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==2L)
+root<-normalizePath(args[1]);library(SimLang,lib.loc=normalizePath(args[2]))
+fn<-function(x)get(x,asNamespace('SimLang'));profile<-fn('sl_installed_profile')()
+src<-sl_read(file.path(root,'wave2','ComposedMean.study.siml'));txt<-rawToChar(src);Encoding(txt)<-'UTF-8'
+make<-function(s=src,rev='r1')fn('sl_w2d1_contracts')(s,profile,'wave2',rev)
+audit<-function(p)fn('sl_w2d1_check')(p,src,profile,'wave2','r1')
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf('Assertion %d failed: %s',k+1L,paste(deparse(substitute(ok)),collapse=' ')),call.=FALSE);k<<-k+1L}
+err<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
+seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
+prior<-seed();kind<-RNGkind()
+p<-make();check(audit(p));check(length(p$scenarios)==6L&&p$replication$replicates==2000L&&p$replication$seed==2026L)
+check(!p$runnable&&!p$dispatch_authorized&&!p$scientific_admission)
+check(identical(names(p$ports),c('center','spread')))
+check(identical(p$ports$center$type,fn('sl_c_type')('Real'))&&identical(p$ports$spread$type,fn('sl_c_type')('NonnegativeReal')))
+check(!identical(p$ports$center$port,p$ports$spread$port))
+check(identical(p$ports$center$port$producer,p$operation))
+a<-p$analysis;ord<-unlist(a$order,use.names=FALSE)
+for(e in a$graph$edges)check(match(e$producer,ord)<match(e$consumer,ord))
+for(z in p$access)check(z$status=='authorized'&&!z$oracle)
+center<-p$ports$center$node;spread<-p$ports$spread$node
+m<-p$method_nodes$m$node;s<-p$method_nodes$s$node;ci<-p$method_nodes$C$node
+check(center %in% unlist(a$ancestors[[m]])&&spread %in% unlist(a$ancestors[[s]]))
+check(all(c(center,spread,m,s) %in% unlist(a$ancestors[[ci]])))
+check(length(a$provenance[[center]])==1L&&identical(a$provenance[[center]],a$provenance[[spread]]))
+check(length(a$provenance[[ci]])==2L&&a$frequency[[ci]]=='replicate')
+check(!a$hoisting[[center]]$authorized&&!a$hoisting[[spread]]$authorized)
+ref<-expand.grid(mu=c(0,1),n=c(20,50,100),KEEP.OUT.ATTRS=FALSE)
+for(i in 1:6){
+    sc<-p$scenarios[[i]]
+    check(sc$count==ref$n[i])
+    check(identical(sc$operation_types$center$type,fn('sl_c_type')('Real')))
+    check(identical(sc$operation_types$spread$type,fn('sl_c_type')('NonnegativeReal')))
+    check(identical(sc$local_ports$m$port,p$ports$center$port)&&identical(sc$local_ports$s$port,p$ports$spread$port))
+    check(identical(sc$interval$type,fn('sl_d_set_type')(fn('sl_c_type')('Real'))))
+    check(sc$role$role=='ConfidenceSet'&&sc$role$status=='scientific_type_candidate')
+    # Role descriptors store canonical maps; decimal constructors return
+    # sign/digits/exponent in construction order. Require exact canonical
+    # identity and independently check the literal's digits and exponent.
+    raw_level <- fn('sl_d_level')('0.95')
+    expected <- list(digits='95',exponent=-2L,sign=1L)
+    check(identical(fn('sl_i3_canonical')(raw_level),expected))
+    check(identical(sc$role$qualifiers$level,expected))
+    check(!identical(sc$role$qualifiers$level,raw_level))
+    check(!identical(sc$role$qualifiers$level,fn('sl_i3_canonical')(fn('sl_d_level')('0.90'))))
+    check(identical(sc$role$identity$scope$scenario,sc$id)&&is.null(sc$role$identity$scope$unit))
+}
+check(!identical(make(rev='r2')$operation,p$operation))
+q<-p;q$ports$center$type<-q$ports$spread$type;err(audit(q))
+q<-p;q$analysis$order<-rev(q$analysis$order);err(audit(q))
+q<-p;q$runnable<-TRUE;err(audit(q))
+mut<-function(a,b){z<-sub(a,b,txt,fixed=TRUE);check(!identical(z,txt));err(make(charToRaw(enc2utf8(z))))}
+mut('mean(X)','mean(μ)')
+mut('sd(X)','sd(Statistics.center)')
+mut('Statistics.center','Statistics.spread')
+mut('Statistics.spread','Statistics.missing')
+mut('spread : ℝ₀₊','spread : ℝ')
+mut('public(n)','public(n, μ)')
+mut('StudentT(n - 1)','StudentT(n)')
+mut('0.975','0.95')
+mut('ConfidenceSet(center)','ConfidenceSet(spread)')
+mut('coverage(Student.C)','coverage(Statistics.center)')
+mut('[20, 50, 100]','1')
+mut('replicates = 2000','replicates = 2001')
+check(identical(prior,seed())&&identical(kind,RNGkind()))
+cat(sprintf('W2D1 SCOPED NATIVE COMPOSITION CONTRACT PASS; %d assertions; six scenarios, two ordinary operation ports, explicit DAG and transitive information authorization; no operation realization or scientific admission\n',k))
