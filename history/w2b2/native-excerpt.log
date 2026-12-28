@@ -1,0 +1,111 @@
+2026-12-28T16:34:44.7119220Z ##[group]Run python3 tools/run_qualification.py --evidence-dir "$RUNNER_TEMP/simlang-evidence"
+2026-12-28T16:34:44.7119678Z [36;1mpython3 tools/run_qualification.py --evidence-dir "$RUNNER_TEMP/simlang-evidence"[0m
+2026-12-28T16:34:44.7156025Z shell: /usr/bin/bash -e {0}
+2026-12-28T16:34:44.7156168Z env:
+2026-12-28T16:34:44.7156275Z   LANG: C.UTF-8
+2026-12-28T16:34:44.7156390Z   LC_ALL: C.UTF-8
+2026-12-28T16:34:44.7156504Z   TZ: UTC
+2026-12-28T16:34:44.7156634Z   R_LIBS_USER: /home/runner/work/_temp/Library
+2026-12-28T16:34:44.7156803Z   _R_CHECK_SYSTEM_CLOCK_: FALSE
+2026-12-28T16:34:44.7156957Z   NOT_CRAN: true
+2026-12-28T16:34:44.7157073Z ##[endgroup]
+2026-12-28T16:34:44.8071774Z STATIC PASS: 78 package source hashes; 57 R files; commit 1fad5be0edc7071b84c12ba0305a1276766dfeed
+2026-12-28T16:34:44.8074547Z Evidence: /home/runner/work/_temp/simlang-evidence/1fad5be0edc7_8hdwfda2
+2026-12-28T16:34:44.9470220Z R version 4.5.2 (2025-10-31)
+2026-12-28T16:34:44.9498250Z Platform: x86_64-pc-linux-gnu
+2026-12-28T16:34:44.9510056Z Running under: Ubuntu 24.04.5 LTS
+2026-12-28T16:34:44.9510381Z 
+2026-12-28T16:34:44.9510657Z Matrix products: default
+2026-12-28T16:34:44.9511209Z BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+2026-12-28T16:34:44.9511897Z LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.26.so;  LAPACK version 3.12.0
+2026-12-28T16:34:44.9512577Z 
+2026-12-28T16:34:44.9512789Z locale:
+2026-12-28T16:34:44.9513382Z  [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       
+2026-12-28T16:34:44.9513961Z  [4] LC_COLLATE=C.UTF-8     LC_MONETARY=C.UTF-8    LC_MESSAGES=C.UTF-8   
+2026-12-28T16:34:44.9514836Z  [7] LC_PAPER=C.UTF-8       LC_NAME=C              LC_ADDRESS=C          
+2026-12-28T16:34:44.9515411Z [10] LC_TELEPHONE=C         LC_MEASUREMENT=C.UTF-8 LC_IDENTIFICATION=C   
+2026-12-28T16:34:44.9515783Z 
+2026-12-28T16:34:44.9516012Z time zone: UTC
+2026-12-28T16:34:44.9516364Z tzcode source: system (glibc)
+2026-12-28T16:34:44.9516644Z 
+2026-12-28T16:34:44.9516890Z attached base packages:
+2026-12-28T16:34:44.9517361Z [1] stats     graphics  grDevices utils     datasets  methods   base     
+2026-12-28T16:34:44.9517729Z 
+2026-12-28T16:34:44.9518006Z loaded via a namespace (and not attached):
+2026-12-28T16:34:44.9518394Z [1] compiler_4.5.2
+2026-12-28T16:34:44.9519156Z [1] ‘0.6.39’
+2026-12-28T16:34:45.0900273Z * checking for file ‘/tmp/simlang-qualification-m0_yirre/SimLang/DESCRIPTION’ ... OK
+2026-12-28T16:34:45.1038505Z * preparing ‘SimLang’:
+2026-12-28T16:34:45.1104823Z * checking DESCRIPTION meta-information ... OK
+2026-12-28T16:34:45.2570884Z * checking for LF line-endings in source and make files and shell scripts
+2026-12-28T16:34:45.2577201Z * checking for empty or unneeded directories
+2026-12-28T16:34:45.2596197Z * building ‘SimLang_0.0.0.9027.1.tar.gz’
+2026-12-28T16:34:45.3905924Z 
+2026-12-28T16:34:45.5986539Z * installing *source* package ‘SimLang’ ...
+2026-12-28T16:34:45.5987943Z ** this is package ‘SimLang’ version ‘0.0.0.9027.1’
+2026-12-28T16:34:45.5988615Z ** using staged installation
+2026-12-28T16:34:45.6053360Z ** R
+2026-12-28T16:34:45.6290760Z ** inst
+2026-12-28T16:34:45.6307691Z ** byte-compile and prepare package for lazy loading
+2026-12-28T16:34:49.6625396Z ** help
+2026-12-28T16:34:49.6684883Z *** installing help indices
+2026-12-28T16:34:49.6773854Z ** building package indices
+2026-12-28T16:34:49.8854735Z ** testing if installed package can be loaded from temporary location
+2026-12-28T16:34:50.0250481Z ** testing if installed package can be loaded from final location
+2026-12-28T16:34:50.2678010Z ** testing if installed package keeps a record of temporary installation path
+2026-12-28T16:34:50.2743010Z * DONE (SimLang)
+2026-12-28T16:34:50.4632317Z W2B2 EXACT INHERITED METHOD REGRESSION
+2026-12-28T16:34:56.6852837Z W2B2 REPRESENTED STRICT COMPARISON BOUNDARIES
+2026-12-28T16:34:56.6932367Z W2B2 SIX SCENARIOS, TWELVE SUPPLIED OBSERVATION FIXTURES
+2026-12-28T16:35:08.0891622Z W2B2 DOMAIN, REPLAY AND SOURCE-DRIVEN CONTROLS
+2026-12-28T16:35:15.0582807Z W2B2 SCOPED NATIVE NUMERICAL DECISION PASS; 301 assertions; twelve supplied observation fixtures, twenty-four decisions, strict represented ties and unavailable statistic; no generator custody, calibration or admission
+2026-12-28T16:35:15.0687622Z Evidence: /home/runner/work/_temp/simlang-evidence/1fad5be0edc7_8hdwfda2
+2026-12-28T16:35:15.0887373Z ##[group]Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+2026-12-28T16:35:15.0887613Z with:
+2026-12-28T16:35:15.0887798Z   name: simlang-native-1fad5be0edc7071b84c12ba0305a1276766dfeed-1
+2026-12-28T16:35:15.0888265Z   path: /home/runner/work/_temp/simlang-evidence/*/source-identity.txt
+/home/runner/work/_temp/simlang-evidence/*/native.log
+/home/runner/work/_temp/simlang-evidence/*/disposition.txt
+
+2026-12-28T16:35:15.0888680Z   retention-days: 14
+2026-12-28T16:35:15.0888807Z   if-no-files-found: warn
+2026-12-28T16:35:15.0888937Z   compression-level: 6
+2026-12-28T16:35:15.0889275Z   overwrite: false
+2026-12-28T16:35:15.0889401Z   include-hidden-files: false
+2026-12-28T16:35:15.0889533Z env:
+2026-12-28T16:35:15.0889637Z   LANG: C.UTF-8
+2026-12-28T16:35:15.0889746Z   LC_ALL: C.UTF-8
+2026-12-28T16:35:15.0889855Z   TZ: UTC
+2026-12-28T16:35:15.0889980Z   R_LIBS_USER: /home/runner/work/_temp/Library
+2026-12-28T16:35:15.0890146Z   _R_CHECK_SYSTEM_CLOCK_: FALSE
+2026-12-28T16:35:15.0890296Z   NOT_CRAN: true
+2026-12-28T16:35:15.0890429Z ##[endgroup]
+2026-12-28T16:35:15.2151300Z (node:5219) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-28T16:35:15.2153555Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-28T16:35:15.2240513Z With the provided path, there will be 3 files uploaded
+2026-12-28T16:35:15.2269645Z Artifact name is valid!
+2026-12-28T16:35:15.2270096Z Root directory input is valid!
+2026-12-28T16:35:15.4954322Z Beginning upload of artifact content to blob storage
+2026-12-28T16:35:15.5107112Z (node:5219) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-28T16:35:15.6329995Z Uploaded bytes 2026
+2026-12-28T16:35:15.6737042Z Finished uploading artifact content to blob storage!
+2026-12-28T16:35:15.6737913Z SHA256 digest of uploaded artifact zip is 8887e2dbd1747f033f9bd0d01081d765c3c3ff182e610e52e4be8ca2d7f1b120
+2026-12-28T16:35:15.6738632Z Finalizing artifact upload
+2026-12-28T16:35:16.0168715Z Artifact simlang-native-1fad5be0edc7071b84c12ba0305a1276766dfeed-1.zip successfully finalized. Artifact ID 18068151431
+2026-12-28T16:35:16.0170136Z Artifact simlang-native-1fad5be0edc7071b84c12ba0305a1276766dfeed-1 has been successfully uploaded! Final size is 2026 bytes. Artifact ID is 18068151431
+2026-12-28T16:35:16.0173974Z Artifact download URL: https://github.com/juliusolaifa/SimLang/actions/runs/52337990831/artifacts/18068151431
+2026-12-28T16:35:16.0346579Z Post job cleanup.
+2026-12-28T16:35:16.1024625Z [command]/usr/bin/git version
+2026-12-28T16:35:16.1089906Z git version 2.56.1
+2026-12-28T16:35:16.1150138Z Temporarily overriding HOME='/home/runner/work/_temp/bc50b347-f773-484b-a186-889a0a06c5c9' before making global git config changes
+2026-12-28T16:35:16.1151013Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-28T16:35:16.1151769Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SimLang/SimLang
+2026-12-28T16:35:16.1201100Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-28T16:35:16.1271696Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-28T16:35:16.1690449Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-28T16:35:16.1751512Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-28T16:35:16.2010538Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-28T16:35:16.2051479Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-28T16:35:16.2379367Z Cleaning up orphan processes
+2026-12-28T16:35:16.2624691Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+
