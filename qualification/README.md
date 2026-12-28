@@ -1,7 +1,9 @@
-# W1C2 Sample SD v0.1.0 — candidate
+# W1C2 Sample SD v0.1.1 — fixture correction
 
 Parent W1C1 reported 237 native assertions passed. All 36 inherited R files preserved. New top-level sd expression adapter replays inherited sessions, checks the extended catalog, evaluates its operand using the inherited interpreter, and returns a structured outcome. This is not general composition of new operations or scientific admission. No change to default catalog or public API.
 
 The centered/scaled kernel uses sample divisor n-1. Differences from an anchor are used when finite; otherwise scale the original input. Zero on rounded operands is withheld, nonfinite and rounded-to-zero nonconstant outcomes are unavailable. Results are approximate on represented inputs, not certified error bounds. Native reference tolerance: relative 5e-14 or one minimum subnormal absolute, with exact zero checks. SD_REFERENCES.tsv generated independently by 1200-digit Decimal evaluation of the pairwise squared-difference identity on exact binary64 inputs; 52 fixtures. No native execution in preparation environment.
 
 Run python3 run_native.py --verify-only or python3 run_native.py on Mac. No simulation or historical suite replay.
+
+Native v0.1.0 failed assertion 47: decimal ingestion of maximum finite double produced infinities on the user's Mac. Direct finite-boundary probes returned the expected unavailable outcomes. All package bytes remain unchanged (version 0.0.0.9005). The original decimal columns are retained for audit; the added binary64 columns are authoritative for replay. 1455 input values and 50 available reference values encoded as big-endian eight-byte hex strings. All 52 references independently recomputed using 1200-digit Decimal pairwise identity; expected outcomes and numerical tolerances preserved. Native decoder checks exact byte round trips, finite values, maximum double, minimum subnormal and negative zero. Original assertions unchanged in meaning; failure reports identify fixture and assertion. Native execution pending. Parent archive SHA256: 38ab3e0c4417f275e2cad60e55dc507b3ee93253727cffa7bf658283b45d6196.

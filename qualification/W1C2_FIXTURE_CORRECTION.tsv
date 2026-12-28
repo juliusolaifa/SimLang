@@ -1,0 +1,6 @@
+file	disposition
+SD_REFERENCES.tsv	Preserve original columns; append exact binary64 encodings
+verify_native.R	Decode bytes; verify round trips; improve failure labels
+README.md	Document failure and correction
+SimLang/	Entire package byte-identical
+SHA256SUMS	Updated bundle manifest

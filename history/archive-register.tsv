@@ -8,3 +8,4 @@ W1B2	SimLang_W1B2_Semantic_Elaboration_v0.1.0.zip	b2665b0c133c991b376579d5eb3fa8
 W1B3	SimLang_W1B3_Integrated_Language_v0.1.0.zip	1d4a4f0eb215cdcb8ca5e0f2bfd2053dd55c831c79dea53edb3f2ddbf54752e1	158	56	reported-scoped-pass	104
 W1C1	SimLang_W1C1_Operation_Contracts_v0.1.0.zip	599a19f138343d2de1ee5dcb1b9db4f71f3ae766df187c4d4987d20c326d52b8	162	57	reported-scoped-pass	237
 W1C2-failed	SimLang_W1C2_Sample_SD_v0.1.0.zip	38ab3e0c4417f275e2cad60e55dc507b3ee93253727cffa7bf658283b45d6196	166	58	failed-fixture-ingestion	
+W1C2	SimLang_W1C2_Sample_SD_v0.1.1.zip	1fe41c111a5231072a2eb0cc2d1c35b98ace954b4290c9d2bac562fc9001c4f8	167	58	reported-scoped-pass	416
