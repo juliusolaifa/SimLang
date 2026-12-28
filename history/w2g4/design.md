@@ -1,0 +1,3 @@
+# W2G.4
+
+Parent e631dd51ccb8728d84f9f7efc4b13489a8bc635e, W2G3 native PASS 202 assertions run 52408108068. One trusted local snapshot interface for all five qualified profiles, dispatch by source-derived capability. Reuse pure W2B3/C3/D3/E3/E4/F3/F4 reduction kernels; reconstruct source contracts, keep fixed prospective denominator and explicit unavailable states. Bind ordered compact evidence and rows to local serialization digest, retain operational tip separately. RosterRecorded means all units recorded, not all evaluations available. No implicit scientific replay, external receipt admission, general public reporting, full campaign or calibration. Native pending.

@@ -1,3 +1,11 @@
+# SimLang 0.0.0.9049
+
+- W2H scoped Wave 2 integration and freeze candidate; no R implementation changes from W2G4; native pending.
+
+# SimLang 0.0.0.9048
+
+- W2G.4 source-bound trusted persistent scientific reporting across five profiles; qualified reducers and explicit cohort semantics; native pending.
+
 # SimLang 0.0.0.9047
 
 - W2G.3 shared trusted local single-writer checkpoint state machine, five-profile compact evidence validation, explicit recovery and selected replay; native pending.

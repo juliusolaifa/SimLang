@@ -1,3 +1,3 @@
-# W2G.3 — trusted local scientific ledger
+# W2H — Wave 2 integrated qualification
 
-Five-profile compact schema validation, shared W1 state and event publication, explicit retry and recovery, immutable recorded evidence, structural restore versus selected deterministic scientific replay. No concurrency, fsync, portable serialization, external admission or production campaign. Native pending.
+Fifteen exact source blocks, five original prospective plans, complete separately declared two-replication studies across all thirty scenarios, independent Normal/decision/loss/coverage/RMSE/delta/failure-aware references, persistence and report replay; inherited W1G3 regression. No general public dispatch or production campaign. Native pending.
