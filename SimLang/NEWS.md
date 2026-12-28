@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9043
+
+- W2F.3 failure-aware population reduction and binary outer completion bounds; native pending.
+
 # SimLang 0.0.0.9042
 
 - W2F.2 registered failure-aware method outcomes and terminal refusal; native pending.

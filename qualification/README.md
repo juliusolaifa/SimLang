@@ -1,3 +1,3 @@
-# W2F.2 — registered failure outcomes
+# W2F.3 — failure-aware performance and completion bounds
 
-Selected units from full prospective roster; separate procedure sessions on same observations, typed spread adapter, independent R Student references, exact reference and membership separation, boundary and replay controls. Native pending. No cohort aggregation.
+Five source-bound evaluations, fixed eligible roster, explicit known/unknown availability, terminal failure independent of reference, binary outer completion, independent Normal and chi-square references, 216 exhaustive synthetic state cases, strict replay. Native pending. Pairing deferred.
