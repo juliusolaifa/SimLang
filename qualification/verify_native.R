@@ -23,85 +23,70 @@ core<-fn('sl_w1d4_core'); reduce<-fn('sl_w1e3_reduce'); validate3<-fn('sl_w1e3_c
 run<-function(s)core(pl,src,profile,'wave1','r1',md,s)
 receipts<-lapply(pl$selectors,run)
 calc<-function(rr=receipts)reduce(pl,src,profile,'wave1','r1',md,roster,rr)
-z<-calc();check(length(z$results)==6L);check(!z$uncertainty_authorized&&!z$dispatch_authorized)
-check(identical(z$schema,'SimLang-W1E3-performance-v0.1'))
-# Independent reference: compute membership directly on each represented sample.
-hex<-fn('sl_a4_unhex'); old<-fn('sl_w1e2_reduce')(pl,src,profile,'wave1','r1',md,roster,receipts)
-for(s in scs){
+snap<-fn('sl_w1e4_snapshot'); audit<-fn('sl_w1e4_check')
+make<-function(rr=receipts,ss=roster)snap(pl,src,profile,'wave1','r1',md,ss,rr)
+z<-make(); old<-calc()
+check(identical(z$schema,'SimLang-W1E4-snapshot-v0.1'))
+check(identical(z$performance,old));check(z$status=='PointPerformanceAvailable')
+check(!z$dispatch_authorized&&!z$uncertainty_authorized)
+check(identical(z$identity$source_sha256,md$source_sha256))
+check(identical(z$identity$software_manifest_sha256,digest::digest(file=fn('sl_installed_manifest')(),algo='sha256',serialize=FALSE)))
+check(length(z$identity$receipt_versions)==12L)
+check(all(vapply(z$identity$receipt_versions,function(v)v$status=='VerifiedReceipt'&&grepl('^[0-9a-f]{64}$',v$sha256),logical(1))))
+check(identical(lapply(z$identity$receipt_versions,function(v)v$selector),pl$selectors))
+check(identical(z$snapshot_id,fn('sl_w1e4_hash')(z$identity)))
+hex<-fn('sl_a4_unhex')
+for(s in scs) {
     rr<-Filter(function(r)identical(r$unit$scenario,s$id),receipts)
-    mu<-as.double(s$design[['μ']]$literal); n<-s$draw$count
+    mu<-as.double(s$design[['μ']]$literal);n<-s$draw$count
     x<-lapply(rr,function(r)vapply(r$sample$payload$items,function(a)hex(a$bits),numeric(1)))
-    mm<-vapply(x,mean,numeric(1)); ss<-vapply(x,sd,numeric(1))
+    mm<-vapply(x,mean,numeric(1));ss<-vapply(x,sd,numeric(1))
     member<-function(c0)as.integer(mm-c0*ss/sqrt(n)<=mu & mu<=mm+c0*ss/sqrt(n))
-    av<-member(qt(.975,n-1)); bv<-member(qnorm(.975))
-    a<-z$results[[s$id]]; d<-a[['Δ']]
-    for(nm in c('R','C₁','C₂','U'))check(identical(a[[nm]],old$results[[s$id]][[nm]]))
-    check(d$status=='Available'&&d$denominator==2L&&d$available==2L&&d$declared==2L)
-    check(d$value==mean(av-bv));check(d$value==a[['C₁']]$value-a[['C₂']]$value)
-    check(identical(vapply(d$contributions,function(r)r$left$value,integer(1)),av))
-    check(identical(vapply(d$contributions,function(r)r$right$value,integer(1)),bv))
-    check(identical(vapply(d$contributions,function(r)r$value,integer(1)),av-bv))
-    check(identical(lapply(d$contributions,function(r)r$selector),d$contract$cohort$registered_units))
-    check(identical(d$joint_counts,list(n00=sum(av==0L&bv==0L),n01=sum(av==0L&bv==1L),n10=sum(av==1L&bv==0L),n11=sum(av==1L&bv==1L))))
-    check(a$U$status=='UncertaintyPending'&&is.null(a$U$value))
+    av<-member(qt(.975,n-1));bv<-member(qnorm(.975))
+    a<-z$rows[[s$id]];p0<-z$performance$results[[s$id]]
+    check(identical(names(a),names(p0)))
+    check(identical(names(a),c('R','C₁','C₂','Δ','U')))
+    expected<-c(sqrt(mean((mm-mu)^2)),mean(av),mean(bv),mean(av-bv))
+    for(i in seq_along(expected)) {
+        q<-a[[i]];check(q$status=='Available'&&q$declared==2L&&q$registered==2L&&q$available==2L&&q$denominator==2L)
+        check(abs(q$value-expected[i])<=5e-12*max(1,abs(expected[i])))
+        check(identical(q$key,p0[[i]]$contract$key)&&identical(q$target,p0[[i]]$contract$identity))
+    }
+    check(a$U$status=='UncertaintyPending'&&is.null(a$U$value)&&is.null(a$U$denominator)&&is.null(a$U$available))
+    check(identical(a$U$dependencies,list(a[['Δ']]$key)))
+    check(identical(vapply(p0[['Δ']]$contributions,function(r)r$value,integer(1)),av-bv))
 }
-check(identical(z,calc(rev(receipts))))
-# Mathematical-only helper controls, not evidence admission: exercise every joint
-# cell and shuffled row identities. Both rows in each test have identical bits.
-pair<-fn('sl_w1e3_pair_rows'); a<-z$results[[1L]]; e<-a[['Δ']]$contract
-for(i in 0:1)for(j in 0:1){
-    l<-a[['C₁']]; r<-a[['C₂']]
-    l$contributions<-lapply(l$contributions,function(t){t$value<-i;t})
-    r$contributions<-lapply(r$contributions,function(t){t$value<-j;t})
-    l$value<-as.double(i);r$value<-as.double(j)
-    d<-pair(e,l,r);check(d$value==i-j)
-    nm<-paste0('n',i,j);check(d$joint_counts[[nm]]==2L&&sum(unlist(d$joint_counts))==2L)
-    r$contributions<-rev(r$contributions);check(identical(d,pair(e,l,r)))
+check(identical(z,make(rev(receipts),rev(roster))))
+# Missing receipt: seal incomplete evidence, do not alter unaffected scenario.
+missing<-make(receipts[-1L]);sid<-pl$selectors[[1L]]$scenario
+check(missing$status=='PointPerformanceIncomplete'&&!identical(missing$snapshot_id,z$snapshot_id))
+check(missing$identity$receipt_versions[[1L]]$status=='MissingReceipt'&&is.null(missing$identity$receipt_versions[[1L]]$sha256))
+for(n in c('R','C₁','C₂','Δ')) {
+    a<-missing$rows[[sid]][[n]];check(a$status=='Withheld'&&is.null(a$value)&&is.null(a$denominator)&&a$declared==2L&&a$available==1L)
 }
-l<-a[['C₁']];r<-a[['C₂']];r$contributions[[2L]]<-r$contributions[[1L]];checkerr(pair(e,l,r))
-checkerr(pair(e,a[['C₂']],a[['C₁']]))
-checkerr(pair(e,l,z$results[[2L]][['C₂']]))
-r<-a[['C₂']];r$contributions[[1L]]$value<-2L;checkerr(pair(e,l,r))
-# The full source has incomplete declared roster even when its one receipt is valid.
+other<-setdiff(names(z$rows),sid);check(identical(missing$rows[other],z$rows[other]))
+check(is.null(missing$performance$results[[sid]][['Δ']]$joint_counts))
+# Original full study, separately registered one-unit subset: never complete.
 small<-list(roster[[1L]]);sp<-planfun(source,profile,'wave1','r1',metadata,small)
 r<-core(sp,source,profile,'wave1','r1',metadata,small[[1L]])
-f<-function(rr)reduce(sp,source,profile,'wave1','r1',metadata,small,rr)
-a<-f(list(r));d<-a$results[[small[[1L]]$scenario]][['Δ']]
-check(d$status=='Withheld'&&is.null(d$value)&&is.null(d$denominator)&&is.null(d$joint_counts)&&d$reason=='incomplete_declared_roster')
-check(all(vapply(a$results,function(b)b[['Δ']]$status=='Withheld',logical(1))))
+f<-function(rr)snap(sp,source,profile,'wave1','r1',metadata,small,rr)
+s0<-f(list(r));check(s0$status=='PointPerformanceIncomplete')
+check(s0$rows[[sid]]$R$declared==2000L&&s0$rows[[sid]]$R$registered==1L&&is.null(s0$rows[[sid]]$R$denominator))
+check(isTRUE(audit(s0,sp,source,profile,'wave1','r1',metadata,small,list(r))))
 checkerr(f(list(r,r)));q<-r;q$rows$Student$C$membership<-1L-q$rows$Student$C$membership;checkerr(f(list(q)))
 checkerr(f(list(receipts[[1L]])))
-check(isTRUE(validate3(a,sp,source,profile,'wave1','r1',metadata,small,list(r))))
-q<-a;q$results[[small[[1L]]$scenario]][['Δ']]$denominator<-1L;checkerr(validate3(q,sp,source,profile,'wave1','r1',metadata,small,list(r)))
-# Complete registered two-unit scenario but one missing receipt: withhold pairing.
-two<-roster[1:2];tp<-planfun(src,profile,'wave1','r1',md,two)
-tr<-core(tp,src,profile,'wave1','r1',md,two[[1L]])
-b<-reduce(tp,src,profile,'wave1','r1',md,two,list(tr))$results[[two[[1L]]$scenario]][['Δ']]
-check(b$status=='Withheld'&&b$available==1L&&is.null(b$joint_counts)&&is.null(b$value)&&is.null(b$denominator)&&b$reason=='incomplete_paired_operands')
-# Complete one-unit scenario, deliberate failure in one method.
+verify0<-function(x)audit(x,sp,source,profile,'wave1','r1',metadata,small,list(r))
+q<-s0;q$snapshot_id<-paste0('0',substring(q$snapshot_id,2));if(identical(q$snapshot_id,s0$snapshot_id))q$snapshot_id<-'bad';checkerr(verify0(q))
+q<-s0;q$rows[[sid]]$R$value<-0;checkerr(verify0(q))
+q<-s0;q$identity$receipt_versions[[1L]]$sha256<-'forged';checkerr(verify0(q))
+q<-s0;q$performance$results[[sid]][['Δ']]$contributions[[1L]]$value<-42L;checkerr(verify0(q))
+q<-s0;q$rows[[sid]]$U$status<-'Available';q$rows[[sid]]$U$value<-0;checkerr(verify0(q))
+# Complete one-unit scenario with source-defined method failure.
 single<-sub('replicates = 2000','replicates = 1',text,fixed=TRUE)
 failed<-sub('s = sd(X)','s = sd(1)',single,fixed=TRUE)
-fs<-charToRaw(enc2utf8(failed)); fm<-metadata;fm$source_sha256<-digest::digest(fs,algo='sha256',serialize=FALSE)
+fs<-charToRaw(enc2utf8(failed));fm<-metadata;fm$source_sha256<-digest::digest(fs,algo='sha256',serialize=FALSE)
 fp<-planfun(fs,profile,'wave1','r1',fm,small);fr<-core(fp,fs,profile,'wave1','r1',fm,small[[1L]])
-b<-reduce(fp,fs,profile,'wave1','r1',fm,small,list(fr))$results[[small[[1L]]$scenario]]
-check(b[['C₁']]$status=='Withheld'&&b[['C₂']]$status=='Available')
-d<-b[['Δ']];check(d$status=='Withheld'&&is.null(d$denominator)&&is.null(d$joint_counts)&&is.null(d$value))
-check(d$contributions[[1L]]$left$status=='Withheld'&&d$contributions[[1L]]$right$status=='Available')
-# Source-defined discordant procedures, negative and positive differences and self pairing.
-expr<-'interval(m - c × s / sqrt(n), m + c × s / sqrt(n))'
-negative<-sub(expr,'interval(2, 3)',single,fixed=TRUE)
-negative<-sub(expr,'interval(0, 1)',negative,fixed=TRUE)
-negative<-sub('U = mcse(Δ)','U = mcse(Δ)\n        Reverse = paired_difference(C₂, C₁)\n        Self = paired_difference(C₁, C₁)',negative,fixed=TRUE)
-ns<-charToRaw(enc2utf8(negative)); nm<-metadata;nm$source_sha256<-digest::digest(ns,algo='sha256',serialize=FALSE)
-np<-planfun(ns,profile,'wave1','r1',nm,small); nr<-core(np,ns,profile,'wave1','r1',nm,small[[1L]])
-zz<-reduce(np,ns,profile,'wave1','r1',nm,small,list(nr)); b<-zz$results[[small[[1L]]$scenario]]
-check(b[['C₁']]$value==0&&b[['C₂']]$value==1)
-check(b[['Δ']]$status=='Available'&&b[['Δ']]$value==-1&&b[['Δ']]$joint_counts$n01==1L)
-check(b$Reverse$status=='Available'&&b$Reverse$value==1&&b$Reverse$joint_counts$n10==1L)
-check(b$Self$status=='Available'&&b$Self$value==0&&b$Self$joint_counts$n00==1L)
-check(identical(b$Reverse$contract$ports,rev(b[['Δ']]$contract$ports)))
-check(identical(b$Reverse$contributions[[1L]]$selector,b[['Δ']]$contributions[[1L]]$selector))
-q<-zz;q$results[[small[[1L]]$scenario]][['Δ']]$joint_counts$n01<-0L
-checkerr(validate3(q,np,ns,profile,'wave1','r1',nm,small,list(nr)))
+a<-snap(fp,fs,profile,'wave1','r1',fm,small,list(fr))$rows[[sid]]
+check(a[['C₁']]$status=='Withheld'&&a[['C₂']]$status=='Available'&&a[['Δ']]$status=='Withheld')
 check(identical(before,seed()))
-cat('W1E3 SCOPED NATIVE PAIRED PERFORMANCE PASS;',k,'assertions; 12 registered reduced-study units; no MCSE or full study execution\n')
+cat('W1E4 SCOPED NATIVE INTEGRATED PERFORMANCE PASS;',k,'assertions; 12 registered reduced-study units; no MCSE or full study execution\n')

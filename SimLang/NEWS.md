@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9015
+
+- Internal bounded replay-verified scientific point performance snapshot; MCSE pending.
+
 # SimLang 0.0.0.9014
 
 - Internal bounded replay-verified paired coverage differences and joint membership counts.

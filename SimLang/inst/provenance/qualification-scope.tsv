@@ -17,4 +17,5 @@ W1D3	Operator-reported native PASS, 222 assertions; fixture only
 W1D4	Operator-reported native PASS, 199 assertions; 12 registered units; no aggregation or full study execution
 W1E1	Operator-reported native PASS, 97 assertions; no aggregation or scientific execution
 W1E2	Operator-reported native PASS, 73 assertions; 12 reduced-study units; no pairing or full execution
-W1E3	Bounded paired coverage candidate; native pending
+W1E3	Operator-reported native PASS, 117 assertions; 12 reduced-study units; no MCSE or full execution
+W1E4	Bounded integrated point performance snapshot candidate; native pending
