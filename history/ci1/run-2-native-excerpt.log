@@ -1,0 +1,242 @@
+2026-12-28T12:18:56.1803043Z ##[group]Run python3 tools/run_qualification.py --profile-only --evidence-dir "$RUNNER_TEMP/simlang-evidence"
+2026-12-28T12:18:56.1803512Z [36;1mpython3 tools/run_qualification.py --profile-only --evidence-dir "$RUNNER_TEMP/simlang-evidence"[0m
+2026-12-28T12:18:56.1841844Z shell: /usr/bin/bash -e {0}
+2026-12-28T12:18:56.1841998Z env:
+2026-12-28T12:18:56.1842122Z   LANG: C.UTF-8
+2026-12-28T12:18:56.1842248Z   LC_ALL: C.UTF-8
+2026-12-28T12:18:56.1842371Z   TZ: UTC
+2026-12-28T12:18:56.1842512Z   R_LIBS_USER: /home/runner/work/_temp/Library
+2026-12-28T12:18:56.1842693Z   _R_CHECK_SYSTEM_CLOCK_: FALSE
+2026-12-28T12:18:56.1842858Z   NOT_CRAN: true
+2026-12-28T12:18:56.1842985Z ##[endgroup]
+2026-12-28T12:18:56.2666683Z STATIC PASS: 68 package source hashes; 47 R files; commit a2d18f69587717ee955192dd6400141b3b793f2e
+2026-12-28T12:18:56.2671843Z Evidence: /home/runner/work/_temp/simlang-evidence/a2d18f695877_12byaue5
+2026-12-28T12:18:56.4100414Z R version 4.5.2 (2025-10-31)
+2026-12-28T12:18:56.4121564Z Platform: x86_64-pc-linux-gnu
+2026-12-28T12:18:56.4141400Z Running under: Ubuntu 24.04.5 LTS
+2026-12-28T12:18:56.4141639Z 
+2026-12-28T12:18:56.4157310Z Matrix products: default
+2026-12-28T12:18:56.4171820Z BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+2026-12-28T12:18:56.4172630Z LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.26.so;  LAPACK version 3.12.0
+2026-12-28T12:18:56.4173149Z 
+2026-12-28T12:18:56.4173306Z locale:
+2026-12-28T12:18:56.4173711Z  [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       
+2026-12-28T12:18:56.4174292Z  [4] LC_COLLATE=C.UTF-8     LC_MONETARY=C.UTF-8    LC_MESSAGES=C.UTF-8   
+2026-12-28T12:18:56.4175146Z  [7] LC_PAPER=C.UTF-8       LC_NAME=C              LC_ADDRESS=C          
+2026-12-28T12:18:56.4175712Z [10] LC_TELEPHONE=C         LC_MEASUREMENT=C.UTF-8 LC_IDENTIFICATION=C   
+2026-12-28T12:18:56.4176018Z 
+2026-12-28T12:18:56.4176224Z time zone: UTC
+2026-12-28T12:18:56.4176535Z tzcode source: system (glibc)
+2026-12-28T12:18:56.4176784Z 
+2026-12-28T12:18:56.4176969Z attached base packages:
+2026-12-28T12:18:56.4177404Z [1] stats     graphics  grDevices utils     datasets  methods   base     
+2026-12-28T12:18:56.4177766Z 
+2026-12-28T12:18:56.4177988Z loaded via a namespace (and not attached):
+2026-12-28T12:18:56.4178331Z [1] compiler_4.5.2
+2026-12-28T12:18:56.4178960Z [1] ‘0.6.39’
+2026-12-28T12:18:56.5689075Z * checking for file ‘/tmp/simlang-qualification-kfwo2ohf/SimLang/DESCRIPTION’ ... OK
+2026-12-28T12:18:56.5805603Z * preparing ‘SimLang’:
+2026-12-28T12:18:56.5861570Z * checking DESCRIPTION meta-information ... OK
+2026-12-28T12:18:56.7410265Z * checking for LF line-endings in source and make files and shell scripts
+2026-12-28T12:18:56.7415480Z * checking for empty or unneeded directories
+2026-12-28T12:18:56.7434447Z * building ‘SimLang_0.0.0.9015.tar.gz’
+2026-12-28T12:18:56.8710472Z 
+2026-12-28T12:18:57.0632668Z * installing *source* package ‘SimLang’ ...
+2026-12-28T12:18:57.0652141Z ** this is package ‘SimLang’ version ‘0.0.0.9015’
+2026-12-28T12:18:57.0652848Z ** using staged installation
+2026-12-28T12:18:57.0694579Z ** R
+2026-12-28T12:18:57.0888666Z ** inst
+2026-12-28T12:18:57.0904543Z ** byte-compile and prepare package for lazy loading
+2026-12-28T12:19:00.6684244Z ** help
+2026-12-28T12:19:00.6745909Z *** installing help indices
+2026-12-28T12:19:00.6814061Z ** building package indices
+2026-12-28T12:19:00.8256019Z ** testing if installed package can be loaded from temporary location
+2026-12-28T12:19:00.9664304Z ** testing if installed package can be loaded from final location
+2026-12-28T12:19:01.1914279Z ** testing if installed package keeps a record of temporary installation path
+2026-12-28T12:19:01.1969579Z * DONE (SimLang)
+2026-12-28T12:19:03.5975088Z PROFILE START plan 2026-12-28 12:19:03 
+2026-12-28T12:19:06.4216768Z PROFILE END plan elapsed_seconds 2.776 cpu_seconds 2.775 
+2026-12-28T12:19:06.4260948Z                     total.time total.pct self.time self.pct
+2026-12-28T12:19:06.4263239Z "system.time"             2.82    100.00      0.00     0.00
+2026-12-28T12:19:06.4263789Z "timed"                   2.82    100.00      0.00     0.00
+2026-12-28T12:19:06.4264247Z "tryCatch"                2.78     98.58      0.10     3.55
+2026-12-28T12:19:06.4264707Z "tryCatchList"            2.78     98.58      0.08     2.84
+2026-12-28T12:19:06.4265145Z "force"                   2.78     98.58      0.00     0.00
+2026-12-28T12:19:06.4265581Z "planfun"                 2.78     98.58      0.00     0.00
+2026-12-28T12:19:06.4265985Z "FUN"                     2.26     80.14      0.18     6.38
+2026-12-28T12:19:06.4267395Z "sl_w1d1_contracts"       2.24     79.43      0.00     0.00
+2026-12-28T12:19:06.4267852Z "lapply"                  1.80     63.83      0.18     6.38
+2026-12-28T12:19:06.4268273Z "vapply"                  1.64     58.16      0.16     5.67
+2026-12-28T12:19:06.4268701Z "sl_key_token"            1.30     46.10      0.04     1.42
+2026-12-28T12:19:06.4269126Z "sl_reg_tokens"           1.28     45.39      0.00     0.00
+2026-12-28T12:19:06.4269556Z "sl_w1b_ir"               1.24     43.97      0.00     0.00
+2026-12-28T12:19:06.4269973Z "sl_reg_get"              1.18     41.84      0.00     0.00
+2026-12-28T12:19:06.4270391Z "sl_i3_canonical"         1.08     38.30      0.00     0.00
+2026-12-28T12:19:06.4270935Z "which"                   1.08     38.30      0.00     0.00
+2026-12-28T12:19:06.4271353Z "sl_key_check"            0.80     28.37      0.00     0.00
+2026-12-28T12:19:06.4271766Z "setNames"                0.76     26.95      0.00     0.00
+2026-12-28T12:19:06.4272185Z "sl_d_role"               0.68     24.11      0.00     0.00
+2026-12-28T12:19:06.4272836Z "sl_i3_fields"            0.60     21.28      0.06     2.13
+2026-12-28T12:19:06.4273319Z                           self.time self.pct total.time total.pct
+2026-12-28T12:19:06.4273788Z "sl_i3_text"                   0.48    17.02       0.58     20.57
+2026-12-28T12:19:06.4274241Z "paste0"                       0.20     7.09       0.32     11.35
+2026-12-28T12:19:06.4274679Z "FUN"                          0.18     6.38       2.26     80.14
+2026-12-28T12:19:06.4275123Z "lapply"                       0.18     6.38       1.80     63.83
+2026-12-28T12:19:06.4275568Z "vapply"                       0.16     5.67       1.64     58.16
+2026-12-28T12:19:06.4276039Z ".set_ops_need_as_vector"      0.14     4.96       0.46     16.31
+2026-12-28T12:19:06.4276495Z "order"                        0.12     4.26       0.42     14.89
+2026-12-28T12:19:06.4276947Z "tryCatch"                     0.10     3.55       2.78     98.58
+2026-12-28T12:19:06.4277375Z "match.arg"                    0.10     3.55       0.26      9.22
+2026-12-28T12:19:06.4277830Z "tryCatchList"                 0.08     2.84       2.78     98.58
+2026-12-28T12:19:06.4278294Z "doTryCatch"                   0.08     2.84       0.56     19.86
+2026-12-28T12:19:06.4278753Z "Encoding"                     0.08     2.84       0.08      2.84
+2026-12-28T12:19:06.4279200Z "sl_i3_fields"                 0.06     2.13       0.60     21.28
+2026-12-28T12:19:06.4279653Z "sl_i3_path"                   0.06     2.13       0.60     21.28
+2026-12-28T12:19:06.4280105Z "%in%"                         0.06     2.13       0.32     11.35
+2026-12-28T12:19:06.4280524Z "sl_key"                       0.06     2.13       0.28      9.93
+2026-12-28T12:19:06.4281099Z "anyDuplicated"                0.06     2.13       0.10      3.55
+2026-12-28T12:19:06.4281560Z "match.fun"                    0.06     2.13       0.06      2.13
+2026-12-28T12:19:06.4282023Z "sl_key_token"                 0.04     1.42       1.30     46.10
+2026-12-28T12:19:06.4282470Z "eval"                         0.04     1.42       0.08      2.84
+2026-12-28T12:19:06.4331661Z PROFILE START core-n20 2026-12-28 12:19:06 
+2026-12-28T12:19:18.3939750Z PROFILE END core-n20 elapsed_seconds 11.91 cpu_seconds 11.908 
+2026-12-28T12:19:18.4032682Z                     total.time total.pct self.time self.pct
+2026-12-28T12:19:18.4034808Z "system.time"            11.94    100.00      0.00     0.00
+2026-12-28T12:19:18.4036017Z "timed"                  11.94    100.00      0.00     0.00
+2026-12-28T12:19:18.4036570Z "tryCatch"               11.90     99.66      0.36     3.02
+2026-12-28T12:19:18.4037080Z "tryCatchList"           11.90     99.66      0.14     1.17
+2026-12-28T12:19:18.4037568Z "core"                   11.90     99.66      0.00     0.00
+2026-12-28T12:19:18.4038056Z "force"                  11.90     99.66      0.00     0.00
+2026-12-28T12:19:18.4038531Z "FUN"                    10.48     87.77      1.16     9.72
+2026-12-28T12:19:18.4039018Z "sl_w1d2_realize"         9.04     75.71      0.00     0.00
+2026-12-28T12:19:18.4039515Z "lapply"                  8.62     72.19      0.84     7.04
+2026-12-28T12:19:18.4040018Z "vapply"                  7.40     61.98      1.10     9.21
+2026-12-28T12:19:18.4040507Z "sl_w1d1_contracts"       7.40     61.98      0.00     0.00
+2026-12-28T12:19:18.4041135Z "sl_w1d3_admit"           7.36     61.64      0.00     0.00
+2026-12-28T12:19:18.4041627Z "sl_i3_canonical"         5.64     47.24      0.08     0.67
+2026-12-28T12:19:18.4042109Z "sl_reg_tokens"           5.02     42.04      0.00     0.00
+2026-12-28T12:19:18.4042591Z "sl_key_token"            4.98     41.71      0.02     0.17
+2026-12-28T12:19:18.4043075Z "isTRUE"                  4.82     40.37      0.02     0.17
+2026-12-28T12:19:18.4043553Z "sl_w1b_need"             4.64     38.86      0.00     0.00
+2026-12-28T12:19:18.4044036Z "sl_w1d2_check"           4.64     38.86      0.00     0.00
+2026-12-28T12:19:18.4044526Z "tryCatchOne"             4.60     38.53      0.10     0.84
+2026-12-28T12:19:18.4045020Z "doTryCatch"              4.50     37.69      0.32     2.68
+2026-12-28T12:19:18.4045798Z                           self.time self.pct total.time total.pct
+2026-12-28T12:19:18.4046309Z "sl_i3_text"                   1.36    11.39       2.54     21.27
+2026-12-28T12:19:18.4046802Z "FUN"                          1.16     9.72      10.48     87.77
+2026-12-28T12:19:18.4047287Z "vapply"                       1.10     9.21       7.40     61.98
+2026-12-28T12:19:18.4047773Z "lapply"                       0.84     7.04       8.62     72.19
+2026-12-28T12:19:18.4048263Z "paste0"                       0.64     5.36       1.46     12.23
+2026-12-28T12:19:18.4048754Z "Encoding"                     0.48     4.02       0.48      4.02
+2026-12-28T12:19:18.4049242Z "order"                        0.40     3.35       1.50     12.56
+2026-12-28T12:19:18.4049752Z "anyDuplicated"                0.40     3.35       0.42      3.52
+2026-12-28T12:19:18.4050255Z "tryCatch"                     0.36     3.02      11.90     99.66
+2026-12-28T12:19:18.4050728Z "match.arg"                    0.34     2.85       0.84      7.04
+2026-12-28T12:19:18.4051360Z "doTryCatch"                   0.32     2.68       4.50     37.69
+2026-12-28T12:19:18.4051913Z "validUTF8"                    0.32     2.68       0.38      3.18
+2026-12-28T12:19:18.4052417Z "%in%"                         0.24     2.01       1.84     15.41
+2026-12-28T12:19:18.4052922Z ".set_ops_need_as_vector"      0.22     1.84       1.46     12.23
+2026-12-28T12:19:18.4067892Z "sl_i3_id"                     0.18     1.51       0.78      6.53
+2026-12-28T12:19:18.4068370Z "match.fun"                    0.18     1.51       0.20      1.68
+2026-12-28T12:19:18.4068869Z "tryCatchList"                 0.14     1.17      11.90     99.66
+2026-12-28T12:19:18.4069336Z "sl_i3_fields"                 0.14     1.17       2.08     17.42
+2026-12-28T12:19:18.4069789Z "is.na"                        0.14     1.17       0.14      1.17
+2026-12-28T12:19:18.4070232Z "setequal"                     0.12     1.01       1.58     13.23
+2026-12-28T12:19:18.4070661Z PROFILE RECEIPT RegisteredAdmitted n 20 
+2026-12-28T12:19:18.4071387Z PROFILE START core-n100 2026-12-28 12:19:18 
+2026-12-28T12:19:31.7831974Z PROFILE END core-n100 elapsed_seconds 13.324 cpu_seconds 13.321 
+2026-12-28T12:19:31.7943583Z                     total.time total.pct self.time self.pct
+2026-12-28T12:19:31.7945673Z "system.time"            13.36    100.00      0.00     0.00
+2026-12-28T12:19:31.7946477Z "timed"                  13.36    100.00      0.00     0.00
+2026-12-28T12:19:31.7946998Z "tryCatch"               13.32     99.70      0.30     2.25
+2026-12-28T12:19:31.7947516Z "tryCatchList"           13.32     99.70      0.14     1.05
+2026-12-28T12:19:31.7948009Z "core"                   13.32     99.70      0.00     0.00
+2026-12-28T12:19:31.7948489Z "force"                  13.32     99.70      0.00     0.00
+2026-12-28T12:19:31.7948948Z "FUN"                    11.54     86.38      1.14     8.53
+2026-12-28T12:19:31.7949420Z "sl_w1d2_realize"        10.58     79.19      0.00     0.00
+2026-12-28T12:19:31.7949915Z "lapply"                  9.54     71.41      1.00     7.49
+2026-12-28T12:19:31.7950396Z "sl_w1d3_admit"           7.96     59.58      0.00     0.00
+2026-12-28T12:19:31.7951006Z "vapply"                  7.30     54.64      0.94     7.04
+2026-12-28T12:19:31.7951488Z "sl_w1d1_contracts"       7.08     52.99      0.00     0.00
+2026-12-28T12:19:31.7951982Z "sl_i3_canonical"         6.80     50.90      0.10     0.75
+2026-12-28T12:19:31.7952474Z "tryCatchOne"             6.22     46.56      0.04     0.30
+2026-12-28T12:19:31.7952958Z "doTryCatch"              6.18     46.26      0.28     2.10
+2026-12-28T12:19:31.7953418Z "f"                       5.88     44.01      0.02     0.15
+2026-12-28T12:19:31.7953870Z "sl_a4_guard"             5.88     44.01      0.00     0.00
+2026-12-28T12:19:31.7954333Z "isTRUE"                  5.76     43.11      0.04     0.30
+2026-12-28T12:19:31.7954795Z "sl_w1b_need"             5.30     39.67      0.00     0.00
+2026-12-28T12:19:31.7955270Z "sl_w1d2_check"           5.30     39.67      0.00     0.00
+2026-12-28T12:19:31.7956077Z                           self.time self.pct total.time total.pct
+2026-12-28T12:19:31.7956581Z "sl_i3_text"                   1.72    12.87       2.84     21.26
+2026-12-28T12:19:31.7957061Z "FUN"                          1.14     8.53      11.54     86.38
+2026-12-28T12:19:31.7957546Z "lapply"                       1.00     7.49       9.54     71.41
+2026-12-28T12:19:31.7958026Z "vapply"                       0.94     7.04       7.30     54.64
+2026-12-28T12:19:31.7958512Z "paste0"                       0.94     7.04       1.20      8.98
+2026-12-28T12:19:31.7959001Z "anyDuplicated"                0.64     4.79       0.88      6.59
+2026-12-28T12:19:31.7959510Z "validUTF8"                    0.56     4.19       0.56      4.19
+2026-12-28T12:19:31.7959984Z "order"                        0.50     3.74       1.30      9.73
+2026-12-28T12:19:31.7960462Z "Encoding"                     0.40     2.99       0.40      2.99
+2026-12-28T12:19:31.7961023Z "tryCatch"                     0.30     2.25      13.32     99.70
+2026-12-28T12:19:31.7961498Z "doTryCatch"                   0.28     2.10       6.18     46.26
+2026-12-28T12:19:31.7961969Z "match.fun"                    0.26     1.95       0.32      2.40
+2026-12-28T12:19:31.7963501Z ".set_ops_need_as_vector"      0.24     1.80       1.20      8.98
+2026-12-28T12:19:31.7964008Z "match.arg"                    0.24     1.80       0.54      4.04
+2026-12-28T12:19:31.7964483Z "anyDuplicated.default"        0.24     1.80       0.24      1.80
+2026-12-28T12:19:31.7964964Z "setequal"                     0.22     1.65       1.42     10.63
+2026-12-28T12:19:31.7965443Z "sl_i3_fields"                 0.16     1.20       2.06     15.42
+2026-12-28T12:19:31.7965948Z "tryCatchList"                 0.14     1.05      13.32     99.70
+2026-12-28T12:19:31.7966437Z "%in%"                         0.14     1.05       1.92     14.37
+2026-12-28T12:19:31.7967058Z "unname"                       0.14     1.05       0.18      1.35
+2026-12-28T12:19:31.7967495Z PROFILE RECEIPT RegisteredAdmitted n 100 
+2026-12-28T12:19:31.7967973Z DIAGNOSTIC COMPLETE; no native qualification claimed
+2026-12-28T12:19:31.8067905Z Evidence: /home/runner/work/_temp/simlang-evidence/a2d18f695877_12byaue5
+2026-12-28T12:19:31.8530066Z ##[group]Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+2026-12-28T12:19:31.8530324Z with:
+2026-12-28T12:19:31.8530503Z   name: simlang-native-a2d18f69587717ee955192dd6400141b3b793f2e-1
+2026-12-28T12:19:31.8531475Z   path: /home/runner/work/_temp/simlang-evidence/*/source-identity.txt
+/home/runner/work/_temp/simlang-evidence/*/native.log
+/home/runner/work/_temp/simlang-evidence/*/disposition.txt
+/home/runner/work/_temp/simlang-evidence/*/profile-*.out
+
+2026-12-28T12:19:31.8532061Z   retention-days: 14
+2026-12-28T12:19:31.8532201Z   if-no-files-found: warn
+2026-12-28T12:19:31.8532343Z   compression-level: 6
+2026-12-28T12:19:31.8532477Z   overwrite: false
+2026-12-28T12:19:31.8532611Z   include-hidden-files: false
+2026-12-28T12:19:31.8532757Z env:
+2026-12-28T12:19:31.8532895Z   LANG: C.UTF-8
+2026-12-28T12:19:31.8533018Z   LC_ALL: C.UTF-8
+2026-12-28T12:19:31.8533139Z   TZ: UTC
+2026-12-28T12:19:31.8533272Z   R_LIBS_USER: /home/runner/work/_temp/Library
+2026-12-28T12:19:31.8533473Z   _R_CHECK_SYSTEM_CLOCK_: FALSE
+2026-12-28T12:19:31.8533616Z   NOT_CRAN: true
+2026-12-28T12:19:31.8533741Z ##[endgroup]
+2026-12-28T12:19:31.9810744Z (node:5193) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-28T12:19:31.9811803Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-28T12:19:31.9968488Z With the provided path, there will be 6 files uploaded
+2026-12-28T12:19:31.9978489Z Artifact name is valid!
+2026-12-28T12:19:31.9978989Z Root directory input is valid!
+2026-12-28T12:19:32.2702011Z Beginning upload of artifact content to blob storage
+2026-12-28T12:19:32.2941495Z (node:5193) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-28T12:19:32.4703786Z Uploaded bytes 21370
+2026-12-28T12:19:32.5129452Z Finished uploading artifact content to blob storage!
+2026-12-28T12:19:32.5130343Z SHA256 digest of uploaded artifact zip is fda22e42828d89e4eccd84e49fe9f7af71cffc531fcc94375e450e6a876a370f
+2026-12-28T12:19:32.5132070Z Finalizing artifact upload
+2026-12-28T12:19:32.8683754Z Artifact simlang-native-a2d18f69587717ee955192dd6400141b3b793f2e-1.zip successfully finalized. Artifact ID 18048249774
+2026-12-28T12:19:32.8684846Z Artifact simlang-native-a2d18f69587717ee955192dd6400141b3b793f2e-1 has been successfully uploaded! Final size is 21370 bytes. Artifact ID is 18048249774
+2026-12-28T12:19:32.8689217Z Artifact download URL: https://github.com/juliusolaifa/SimLang/actions/runs/52293331631/artifacts/18048249774
+2026-12-28T12:19:32.8866622Z Post job cleanup.
+2026-12-28T12:19:32.9556859Z [command]/usr/bin/git version
+2026-12-28T12:19:32.9641788Z git version 2.56.1
+2026-12-28T12:19:32.9672217Z Temporarily overriding HOME='/home/runner/work/_temp/38035b55-6ec3-4704-aa27-7e5ed67c5a8a' before making global git config changes
+2026-12-28T12:19:32.9691721Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-28T12:19:32.9698926Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/SimLang/SimLang
+2026-12-28T12:19:32.9779703Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-28T12:19:32.9892535Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-28T12:19:33.0222299Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-28T12:19:33.0243875Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-28T12:19:33.0602665Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-28T12:19:33.0644157Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-28T12:19:33.1125502Z Cleaning up orphan processes
+2026-12-28T12:19:33.1360619Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+
