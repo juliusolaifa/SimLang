@@ -1,6 +1,6 @@
 field	value
 package	SimLang
-version	0.0.0.9035
+version	0.0.0.9036
 profile	W2D3 registered composed coverage candidate
 backend	R reference
 qualification	Native pending
@@ -41,3 +41,5 @@ parent_w2d1_failed_git_commit	fa05d78cdc084ddd895ac0d07fefc1bb414ca084
 parent_w2d1_git_commit	f458d7f5a94a41ff56cdc023a3d1a54fb9abd5cc
 parent_w2d2_git_commit	2bd41b8d70ed69c21e64e8b7eaae5df938a74dd8
 parent_w2d3_failed_git_commit	54b64ac25d27e2d5a2240ca6092685228b142fab
+parent_w2d3_failed_port_fixture_git_commit	85c620355c852f90e7253a3a5dd495ad75d34783
+parent_w2d3_failed_snapshot_git_commit	6de6fb511209a1653300ec470e2d9928533209ec

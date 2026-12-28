@@ -68,7 +68,27 @@ check(all(vapply(z$rows[3:6],function(x)x$status=='Withheld'&&x$recorded==0L,log
 orig<-performance(full,0L,original)
 check(orig$declared==12000L&&orig$recorded==1L&&orig$status=='PerformanceIncomplete')
 check(all(vapply(orig$rows,function(x)x$declared==2000L&&is.null(x$denominator)&&is.null(x$value),logical(1))))
+# Isolate the old serialization boundary without assuming ALTREP behavior.
+# Compare equal-value sorted vectors and then the entire corrected snapshots.
+a0<-sort(c(2L,0L,1L));b0<-sort(0:2)
+check(identical(a0,b0))
+cat('W2D3 SLOT DIAGNOSTIC: old sorted vector hashes',hash(a0),hash(b0),'equal',identical(hash(a0),hash(b0)),'\n')
+old_a<-z$identity;old_b<-z$identity;old_a$slots<-a0;old_b$slots<-b0
+cat('W2D3 SLOT DIAGNOSTIC: old identity hashes equal',identical(hash(old_a),hash(old_b)),'\n')
+replayed<-performance(p,0:2)
+for(n in names(z)){
+    eq<-identical(z[[n]],replayed[[n]])
+    cat('W2D3 REPLAY FIELD:',n,eq,'\n')
+    if(!eq)cat('W2D3 REPLAY DIFFERENCE:',paste(all.equal(z[[n]],replayed[[n]]),collapse='; '),'\n')
+    check(eq)
+}
+check(identical(z,replayed))
+check(identical(z$snapshot_id,hash(z$identity)))
+check(identical(replayed$snapshot_id,hash(replayed$identity)))
 check(fn('sl_w2d3_check')(z,p,src,profile,'wave2','r1',0:2))
+check(!identical(z$snapshot_id,orig$snapshot_id))
+badid<-z;badid$identity$slots<-c(0L,1L,3L)
+err(fn('sl_w2d3_check')(badid,p,src,profile,'wave2','r1',0:2))
 bad<-z;bad$rows[[1]]$value<--1;err(fn('sl_w2d3_check')(bad,p,src,profile,'wave2','r1',0:2))
 err(performance(p,c(0L,0L)));err(performance(p,12L))
 bad<-p;bad$identity$replicates<-1L;err(performance(bad,0L))

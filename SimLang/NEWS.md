@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9036
+
+- Materialize W2D3 sorted slot roster before snapshot identity; native diagnostic and requalification pending.
+
 # SimLang 0.0.0.9035
 
 - Correct canonical port comparison at W2D3 admission boundary; native pending.

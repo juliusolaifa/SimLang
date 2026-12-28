@@ -85,7 +85,12 @@ sl_w2d3_run <- function(plan,source,profile,namespace,revision,slots){
     sl_w2d2_plan_check(plan,source,profile,namespace,revision)
     p <- sl_w2d1_contracts(source,profile,namespace,revision);h <- plan$identity;B <- h$replicates
     need(all(slots>=0L&slots<h$declared_units),'COMP_SLOT','declared unit slots required')
-    slots <- sort(slots)
+    # Materialize the bounded, sorted integer roster before any receipt or
+    # snapshot identity is constructed. R serialization v3 can distinguish
+    # compact ALTREP sequences from ordinary vectors of identical values.
+    ordered <- sort(slots)
+    slots <- integer(length(ordered))
+    for(j in seq_along(ordered)) slots[[j]] <- ordered[[j]]
     receipts <- lapply(slots,function(k)sl_w2d2_unit_local(plan,p,profile,k))
     admitted <- lapply(receipts,sl_w2d3_admit_local,plan=plan,p=p)
     rows <- list()
