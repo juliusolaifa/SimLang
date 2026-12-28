@@ -1,0 +1,58 @@
+name: SimLang focused native qualification
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simlang-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      TZ: UTC
+    steps:
+      - name: Check out exact triggering commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Verify committed package source
+        run: python3 tools/run_qualification.py --verify-only
+
+      - name: Set up R 4.5.2
+        uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+
+      - name: Install and record required dependency
+        run: |
+          Rscript --vanilla -e 'stopifnot(as.character(getRversion()) == "4.5.2"); install.packages("digest", repos="https://cloud.r-project.org"); stopifnot(requireNamespace("digest", quietly=TRUE)); print(sessionInfo()); print(packageVersion("digest"))'
+
+      - name: Run exact-commit focused native suite
+        run: python3 tools/run_qualification.py --evidence-dir "$RUNNER_TEMP/simlang-evidence"
+
+      - name: Retain scoped qualification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: simlang-native-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/simlang-evidence/*/source-identity.txt
+            ${{ runner.temp }}/simlang-evidence/*/native.log
+            ${{ runner.temp }}/simlang-evidence/*/disposition.txt
+          retention-days: 14
+          if-no-files-found: warn
