@@ -1,0 +1,6 @@
+path	change
+SimLang/R/w1e-reduction.R	new scoped reduction
+SimLang/DESCRIPTION	version and Collate
+SimLang/NEWS.md	release note
+SimLang/inst/provenance/software-build.tsv	current version and parent
+verify_native.R	focused qualification

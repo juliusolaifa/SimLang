@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9013
+
+- Internal bounded replay-verified RMSE and coverage reduction.
+
 # SimLang 0.0.0.9012
 
 - Internal W1E1 source-bound performance and cohort contracts; no aggregation.

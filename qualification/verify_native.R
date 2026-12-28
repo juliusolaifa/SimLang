@@ -17,42 +17,55 @@ roster<-unlist(lapply(scs,function(s)lapply(1:2,function(r)sel(s$id,r))),recursi
 plan<-planfun(source,profile,'wave1','r1',metadata,roster)
 build<-function(pl=plan,rr=roster,src=source,md=metadata)fn('sl_w1e1_contracts')(pl,src,profile,'wave1','r1',md,rr)
 validate<-function(z)fn('sl_w1e1_check')(z,plan,source,profile,'wave1','r1',metadata,roster)
-z<-build(); check(length(z$cohorts)==6L);check(length(z$contracts)==6L)
-check(!z$aggregation_authorized&&!z$uncertainty_authorized&&!z$dispatch_authorized)
-for(s in scs){
-    c0<-z$cohorts[[s$id]]; e<-z$contracts[[s$id]]
-    check(c0$declared==2000L&&c0$registered==2L&&c0$unregistered==1998L)
-    check(!c0$roster_complete&&is.null(c0$denominator)&&c0$evidence_status=='not_assessed')
-    check(length(e)==5L);check(identical(e$R$contribution,'squared_error')&&e$R$transform=='sqrt')
-    check(e$R$roles[[1L]]$role=='Estimate');check(e[['C₁']]$roles[[1L]]$role=='ConfidenceSet')
-    check(e[['C₂']]$roles[[1L]]$role=='ConfidenceSet')
-    check(!identical(e[['C₁']]$ports,e[['C₂']]$ports))
-    d<-e[['Δ']]; u<-e$U
-    check(identical(d$ports,c(e[['C₁']]$ports,e[['C₂']]$ports)))
-    check(identical(d$identity,e[['C₁']]$identity)&&identical(d$identity,e[['C₂']]$identity))
-    check(d$pairing=='same_scientific_unit'&&d$contribution=='paired_indicator_difference')
-    check(identical(u$ports,d$ports)&&u$status=='UncertaintyPending')
-    check(all(vapply(e,function(a)identical(a$cohort,c0)&&a$missing_operands=='withhold_point_estimate'&&is.null(a$value),logical(1))))
-}
-check(sum(vapply(z$cohorts,function(a)as.double(a$declared),numeric(1)))==12000)
-check(sum(vapply(z$cohorts,function(a)as.double(a$registered),numeric(1)))==12)
-check(isTRUE(validate(z)));check(identical(z,build(rr=rev(roster))))
-q<-z;q$cohorts[[1L]]$denominator<-2L;checkerr(validate(q))
-q<-z;q$contracts[[1L]][['Δ']]$ports<-rev(q$contracts[[1L]][['Δ']]$ports);checkerr(validate(q))
-q<-z;q$contracts[[1L]]$R$identity<-q$contracts[[2L]]$R$identity;checkerr(validate(q))
-q<-z;q$aggregation_authorized<-TRUE;checkerr(validate(q))
-q<-plan;q$selectors<-rev(q$selectors);checkerr(build(pl=q))
-checkerr(build(rr=c(roster,list(roster[[1L]]))))
-# Scenario omission must remain visible, not silently delete that population.
-small<-list(roster[[1L]]); pl<-planfun(source,profile,'wave1','r1',metadata,small); a<-build(pl,small)
-check(length(a$cohorts)==6L);check(sum(vapply(a$cohorts,function(x)x$registered,integer(1)))==1L)
-check(all(vapply(a$cohorts,function(x)!x$roster_complete&&is.null(x$denominator),logical(1))))
-# A separate reduced source may be roster-complete, but evidence is still unassessed.
+# Separately declared reduced study; do not treat the original partial roster as complete.
 text<-rawToChar(source);Encoding(text)<-'UTF-8'
 src<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',text,fixed=TRUE)))
 md<-metadata;md$source_sha256<-digest::digest(src,algo='sha256',serialize=FALSE)
-pl<-planfun(src,profile,'wave1','r1',md,roster); a<-build(pl,roster,src,md)
-check(all(vapply(a$cohorts,function(x)x$roster_complete&&x$declared==2L&&is.null(x$denominator)&&x$evidence_status=='not_assessed',logical(1))))
-checkerr(build(plan,roster,src,md))
+pl<-planfun(src,profile,'wave1','r1',md,roster)
+core<-fn('sl_w1d4_core'); reduce<-fn('sl_w1e2_reduce'); validate2<-fn('sl_w1e2_check')
+run<-function(s)core(pl,src,profile,'wave1','r1',md,s)
+receipts<-lapply(pl$selectors,run)
+calc<-function(rr=receipts)reduce(pl,src,profile,'wave1','r1',md,roster,rr)
+z<-calc();check(length(z$results)==6L);check(!z$uncertainty_authorized&&!z$dispatch_authorized)
+# Independently reduce base-R estimates and interval membership from the represented observations.
+hex<-fn('sl_a4_unhex')
+for(s in scs){
+    rr<-Filter(function(r)identical(r$unit$scenario,s$id),receipts)
+    mu<-as.double(s$design[['μ']]$literal); n<-s$draw$count
+    x<-lapply(rr,function(r)vapply(r$sample$payload$items,function(a)hex(a$bits),numeric(1)))
+    mm<-vapply(x,mean,numeric(1)); ss<-vapply(x,sd,numeric(1))
+    member<-function(c0)as.integer(mm-c0*ss/sqrt(n)<=mu & mu<=mm+c0*ss/sqrt(n))
+    a<-z$results[[s$id]]
+    check(abs(a$R$value-sqrt(mean((mm-mu)^2)))<=5e-11*max(1,abs(mu),abs(mm)))
+    check(a[['C₁']]$value==mean(member(qt(.975,n-1))))
+    check(a[['C₂']]$value==mean(member(qnorm(.975))))
+    for(k0 in c('R','C₁','C₂')){
+        check(a[[k0]]$status=='Available'&&a[[k0]]$denominator==2L&&a[[k0]]$available==2L)
+        check(length(a[[k0]]$contributions)==2L)
+    }
+    check(a[['Δ']]$status=='PairingPending'&&a$U$status=='UncertaintyPending')
+}
+check(identical(z,calc(rev(receipts))))
+# Cheap negative and partial controls use one registered unit, not the full roster.
+small<-list(roster[[1L]])
+sp<-planfun(source,profile,'wave1','r1',metadata,small)
+r<-core(sp,source,profile,'wave1','r1',metadata,small[[1L]])
+f<-function(rr)reduce(sp,source,profile,'wave1','r1',metadata,small,rr)
+a<-f(list(r));check(all(vapply(a$results,function(b)b$R$status=='Withheld'&&is.null(b$R$denominator),logical(1))))
+checkerr(f(list(r,r)))
+q<-r;q$rows$Student$C$membership<-1L-q$rows$Student$C$membership;checkerr(f(list(q)))
+checkerr(f(list(receipts[[1L]])))
+check(isTRUE(validate2(a,sp,source,profile,'wave1','r1',metadata,small,list(r))))
+q<-a;q$results[[1L]]$R$denominator<-1L;checkerr(validate2(q,sp,source,profile,'wave1','r1',metadata,small,list(r)))
+# Complete one-unit scenario with a failed method and a successful peer.
+single<-sub('replicates = 2000','replicates = 1',text,fixed=TRUE)
+single<-sub('s = sd(X)','s = sd(1)',single,fixed=TRUE)
+fs<-charToRaw(enc2utf8(single)); fm<-metadata;fm$source_sha256<-digest::digest(fs,algo='sha256',serialize=FALSE)
+fp<-planfun(fs,profile,'wave1','r1',fm,small);fr<-core(fp,fs,profile,'wave1','r1',fm,small[[1L]])
+b<-reduce(fp,fs,profile,'wave1','r1',fm,small,list(fr))$results[[small[[1L]]$scenario]]
+check(b[['C₁']]$status=='Withheld'&&is.null(b[['C₁']]$value))
+check(b[['C₂']]$status=='Available'&&b[['C₂']]$denominator==1L)
+b<-reduce(fp,fs,profile,'wave1','r1',fm,small,list())$results[[small[[1L]]$scenario]]
+check(b[['C₂']]$status=='Withheld'&&is.null(b[['C₂']]$denominator))
 check(identical(before,seed()))
-cat('W1E1 SCOPED NATIVE PERFORMANCE CONTRACT PASS;',k,'assertions; no aggregation or scientific execution\n')
+cat('W1E2 SCOPED NATIVE RMSE COVERAGE PASS;',k,'assertions; 12 registered reduced-study units; no paired aggregation or full study execution\n')

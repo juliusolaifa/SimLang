@@ -1,5 +1,7 @@
-# W1E1 — performance contracts and cohort identities
-Candidate SimLang 0.0.0.9012. Parent W1D4 native PASS is operator-reported.
-Run `python3 run_native.py` on Mac R >=4.5.2; `--verify-only` is static only.
-Source authority: inherited W1B/W1D declarations, Book III chapter 6 (evaluation populations, complete-cohort evaluation), inherited I6B reducer contract. Full Books I/II not freshly audited.
-The original 2000-per-scenario source has 12000 declared units, 12 registered qualification units, and 11988 unregistered units. All six scenarios remain visible even if no units registered. A separate two-per-scenario source tests roster completeness, not admitted evidence. No denominator or result is emitted even for complete rosters. No receipt validation, aggregation, uncertainty or scientific execution occurs. Pairing is ordered and requires common target and cohort; nominal levels retained, no claim of calibration. Scope: RMSE, coverage, paired coverage difference and deferred MCSE only. No arbitrary successful/available case estimator. R source is not natively tested in preparation environment.
+# W1E2 — bounded registered RMSE and coverage
+
+Candidate SimLang 0.0.0.9013. Parent W1E1 native PASS reported by operator. Run `python3 run_native.py` on Mac; `--verify-only` for static integrity. No R runtime was available in preparation.
+
+Replay verifies every submitted receipt once per reducer invocation using the independently reconstructed plan. Duplicate or disputed receipts are refused. Missing registered receipts or incomplete declared rosters withhold affected estimates. Each evaluation has its own required operands; unavailable confidence sets are not zeros. Squared-error contributions retain the represented error factor and reuse the inherited scaled RMSE reducer rather than materializing squares. No new numerical certification is claimed.
+
+Tests use a separately declared two-replication-per-scenario study (12 units), compare to base R statistics on represented observations, exercise order, mutation, incomplete roster and failed-method controls. Paired aggregation and MCSE remain pending. The 24-unit roster limit, full replay cost, and inherited finite-precision limitations remain. No full campaign.

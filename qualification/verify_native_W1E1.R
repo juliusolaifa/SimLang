@@ -1,0 +1,58 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==2L)
+root<-normalizePath(args[1]);library(SimLang,lib.loc=normalizePath(args[2]))
+fn<-function(x)get(x,asNamespace('SimLang')); profile<-fn('sl_installed_profile')()
+source<-sl_read(file.path(root,'NormalMean.study.siml'))
+key<-function(kind,id,rev='r1')fn('sl_key')(kind,fn('sl_i3_path')('wave1','NormalMean',id),rev)
+tab<-read.delim(file.path(root,'PROCEDURE_METADATA.tsv'),colClasses='character',check.names=FALSE)
+stopifnot(nrow(tab)==2L,all(tab$namespace=='wave1'),all(tab$revision=='r1'),all(tab$study=='NormalMean'),length(unique(tab$source_sha256))==1L)
+metadata<-list(schema='SimLang-W1D1-metadata-v0.1',source_sha256=tab$source_sha256[1],study=key('study','study'),entries=lapply(seq_len(nrow(tab)),function(i)list(port=list(producer=key('method',tab$method[i]),output=tab$output[i]),target=key('target',tab$target[i]),level=tab$level[i],representation=tab$representation[i],basis=tab$basis[i])))
+f<-fn('sl_w1d1_contracts'); verify<-fn('sl_w1d1_check')
+check<-function(ok){if(!isTRUE(ok))stop(sprintf('Assertion %d failed: %s',k+1L,paste(deparse(substitute(ok)),collapse=' ')),call.=FALSE);k<<-k+1L};k<-0L
+seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
+before<-seed(); p<-fn('sl_w1d1_contracts')(source,profile,'wave1','r1',metadata)
+scs<-p$static$semantic$scenarios
+checkerr<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
+sel<-fn('sl_5e_selector'); planfun<-fn('sl_w1d4_plan'); exec<-fn('sl_w1d4_execute'); verify<-fn('sl_w1d4_check')
+roster<-unlist(lapply(scs,function(s)lapply(1:2,function(r)sel(s$id,r))),recursive=FALSE,use.names=FALSE)
+plan<-planfun(source,profile,'wave1','r1',metadata,roster)
+build<-function(pl=plan,rr=roster,src=source,md=metadata)fn('sl_w1e1_contracts')(pl,src,profile,'wave1','r1',md,rr)
+validate<-function(z)fn('sl_w1e1_check')(z,plan,source,profile,'wave1','r1',metadata,roster)
+z<-build(); check(length(z$cohorts)==6L);check(length(z$contracts)==6L)
+check(!z$aggregation_authorized&&!z$uncertainty_authorized&&!z$dispatch_authorized)
+for(s in scs){
+    c0<-z$cohorts[[s$id]]; e<-z$contracts[[s$id]]
+    check(c0$declared==2000L&&c0$registered==2L&&c0$unregistered==1998L)
+    check(!c0$roster_complete&&is.null(c0$denominator)&&c0$evidence_status=='not_assessed')
+    check(length(e)==5L);check(identical(e$R$contribution,'squared_error')&&e$R$transform=='sqrt')
+    check(e$R$roles[[1L]]$role=='Estimate');check(e[['C₁']]$roles[[1L]]$role=='ConfidenceSet')
+    check(e[['C₂']]$roles[[1L]]$role=='ConfidenceSet')
+    check(!identical(e[['C₁']]$ports,e[['C₂']]$ports))
+    d<-e[['Δ']]; u<-e$U
+    check(identical(d$ports,c(e[['C₁']]$ports,e[['C₂']]$ports)))
+    check(identical(d$identity,e[['C₁']]$identity)&&identical(d$identity,e[['C₂']]$identity))
+    check(d$pairing=='same_scientific_unit'&&d$contribution=='paired_indicator_difference')
+    check(identical(u$ports,d$ports)&&u$status=='UncertaintyPending')
+    check(all(vapply(e,function(a)identical(a$cohort,c0)&&a$missing_operands=='withhold_point_estimate'&&is.null(a$value),logical(1))))
+}
+check(sum(vapply(z$cohorts,function(a)as.double(a$declared),numeric(1)))==12000)
+check(sum(vapply(z$cohorts,function(a)as.double(a$registered),numeric(1)))==12)
+check(isTRUE(validate(z)));check(identical(z,build(rr=rev(roster))))
+q<-z;q$cohorts[[1L]]$denominator<-2L;checkerr(validate(q))
+q<-z;q$contracts[[1L]][['Δ']]$ports<-rev(q$contracts[[1L]][['Δ']]$ports);checkerr(validate(q))
+q<-z;q$contracts[[1L]]$R$identity<-q$contracts[[2L]]$R$identity;checkerr(validate(q))
+q<-z;q$aggregation_authorized<-TRUE;checkerr(validate(q))
+q<-plan;q$selectors<-rev(q$selectors);checkerr(build(pl=q))
+checkerr(build(rr=c(roster,list(roster[[1L]]))))
+# Scenario omission must remain visible, not silently delete that population.
+small<-list(roster[[1L]]); pl<-planfun(source,profile,'wave1','r1',metadata,small); a<-build(pl,small)
+check(length(a$cohorts)==6L);check(sum(vapply(a$cohorts,function(x)x$registered,integer(1)))==1L)
+check(all(vapply(a$cohorts,function(x)!x$roster_complete&&is.null(x$denominator),logical(1))))
+# A separate reduced source may be roster-complete, but evidence is still unassessed.
+text<-rawToChar(source);Encoding(text)<-'UTF-8'
+src<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',text,fixed=TRUE)))
+md<-metadata;md$source_sha256<-digest::digest(src,algo='sha256',serialize=FALSE)
+pl<-planfun(src,profile,'wave1','r1',md,roster); a<-build(pl,roster,src,md)
+check(all(vapply(a$cohorts,function(x)x$roster_complete&&x$declared==2L&&is.null(x$denominator)&&x$evidence_status=='not_assessed',logical(1))))
+checkerr(build(plan,roster,src,md))
+check(identical(before,seed()))
+cat('W1E1 SCOPED NATIVE PERFORMANCE CONTRACT PASS;',k,'assertions; no aggregation or scientific execution\n')
