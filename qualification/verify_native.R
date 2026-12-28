@@ -22,112 +22,67 @@ check(identical(k0$minimum_replications,2L)&&!k0$fallback&&!k0$ideal_law_exactne
 check(identical(k0$sample_covariance_denominator,'B-1')&&identical(k0$mean_variance_denominator,'B'))
 check(identical(k0$independence,'model_assumption_not_proved_by_pseudorandom_streams'))
 checkerr(proc('fixed_iid_normal_mean_delta_v1'));checkerr(proc('bootstrap'));checkerr(proc(NULL))
-snap <- fn('sl_w1f4_snapshot'); audit4 <- fn('sl_w1f4_check'); hash <- fn('sl_w1e4_hash')
-close <- function(a,b) isTRUE(all.equal(unname(a),unname(b),tolerance=5e-12,check.attributes=FALSE))
-setup <- function(txt,B,registered,levels=c('0.95','0.95'),all_scenarios=TRUE) {
-    s <- charToRaw(enc2utf8(sub('replicates = 2000',paste0('replicates = ',B),txt,fixed=TRUE)))
-    m <- metadata;m$source_sha256<-digest::digest(s,algo='sha256',serialize=FALSE)
-    for(i in seq_along(m$entries))m$entries[[i]]$level<-levels[i]
-    p <- fn('sl_w1d1_contracts')(s,profile,'wave1','r1',m)
-    scs <- p$static$semantic$scenarios
-    ids <- vapply(scs,function(x)x$id,character(1))
-    if(!all_scenarios)ids<-ids[1L]
-    ss <- unlist(lapply(ids,function(sid)lapply(seq_len(registered),function(i)fn('sl_5e_selector')(sid,i))),recursive=FALSE,use.names=FALSE)
-    pl <- fn('sl_w1d4_plan')(s,profile,'wave1','r1',m,ss)
-    rr <- lapply(pl$selectors,function(i)fn('sl_w1d4_core_validated')(pl,p,s,profile,i))
-    list(src=s,metadata=m,selectors=ss,plan=pl,receipts=rr,scenarios=scs,sid=ids[1L])
-}
-make4 <- function(a,rr=a$receipts,ss=a$selectors,procedure=k0$id)
-    snap(a$plan,a$src,profile,'wave1','r1',a$metadata,ss,rr,procedure)
-verify4 <- function(z,a,rr=a$receipts)
-    audit4(z,a$plan,a$src,profile,'wave1','r1',a$metadata,a$selectors,rr)
-errcode <- function(expr,code) {
-    e<-tryCatch(force(expr),error=function(e)e)
-    check(inherits(e,'simlang_w1b_error')&&identical(e$code,code))
-}
-parent <- function(z)z$numerical_preview$moments$contracts$snapshot
-refs <- function(a,s,pA=.975,pB=.975) {
-    rr<-Filter(function(r)identical(r$unit$scenario,s$id),a$receipts)
-    mu<-as.double(s$design[['μ']]$literal);n<-s$draw$count
-    x<-lapply(rr,function(r)vapply(r$sample$payload$items,function(t)fn('sl_a4_unhex')(t$bits),numeric(1)))
-    mm<-vapply(x,mean,numeric(1));ss<-vapply(x,sd,numeric(1))
-    member<-function(c0)as.integer(mm-c0*ss/sqrt(n)<=mu & mu<=mm+c0*ss/sqrt(n))
-    av<-member(qt(pA,n-1));bv<-member(qnorm(pB));d<-av-bv
-    list(R=sqrt(mean((mm-mu)^2)),A=mean(av),B=mean(bv),D=mean(d),
-         U=if(length(d)>1L)sd(d)/sqrt(length(d))else NULL,d=d)
-}
-cat('W1F4 ORIGINAL SIX-SCENARIO REDUCED STUDY\n');flush.console()
-a<-setup(text,2L,2L);z<-make4(a);p<-parent(z)
-check(identical(z$schema,'SimLang-W1F4-integrated-snapshot-v0.1'))
-check(z$status=='PerformanceAvailable'&&z$point_status=='PointPerformanceAvailable')
-check(z$uncertainty_requested==6L&&z$uncertainty_admitted==6L&&z$uncertainty_authorized&&!z$dispatch_authorized)
-check(identical(z$snapshot_id,hash(z$identity))&&!identical(z$snapshot_id,p$snapshot_id))
-check(identical(z$identity$point_snapshot_id,p$snapshot_id)&&identical(z$identity$point_identity,p$identity))
-check(identical(z$identity$rows_sha256,hash(z$rows))&&identical(z$identity$numerical_preview_sha256,hash(z$numerical_preview)))
-check(length(p$identity$receipt_versions)==12L)
-for(s in a$scenarios) {
-    r<-z$rows[[s$id]];pr<-p$rows[[s$id]];u<-r$U;v<-refs(a,s)
-    check(identical(names(r),c('R','C₁','C₂','Δ','U')))
-    check(identical(r[-5L],pr[-5L])&&pr$U$status=='UncertaintyPending'&&is.null(pr$U$value))
-    expected<-c(v$R,v$A,v$B,v$D,v$U)
-    for(i in seq_along(r)) {
-        check(r[[i]]$status=='Available'&&r[[i]]$denominator==2L&&r[[i]]$available==2L&&close(r[[i]]$value,expected[i]))
+planfun<-fn('sl_w1g1_plan'); audit<-fn('sl_w1g1_check'); locations<-fn('sl_w1g1_locations')
+task<-fn('sl_w1g1_task_local'); select<-fn('sl_w1g1_select'); hash<-fn('sl_w1e4_hash')
+make<-function(s=source,m=metadata)planfun(s,profile,'wave1','r1',m)
+verify<-function(q,s=source,m=metadata)audit(q,s,profile,'wave1','r1',m)
+batch<-function(q,slots,s=source,m=metadata)select(q,s,profile,'wave1','r1',m,slots)
+modify<-function(txt){s<-charToRaw(enc2utf8(txt));m<-metadata;m$source_sha256<-digest::digest(s,algo='sha256',serialize=FALSE);list(s=s,m=m)}
+cat('W1G1 ORIGINAL FULL PLAN; NO RNG OR EXECUTION\n');flush.console()
+t0<-proc.time()[['elapsed']];z<-make(); elapsed<-proc.time()[['elapsed']]-t0;h<-z$identity
+p<-fn('sl_w1d1_contracts')(source,profile,'wave1','r1',metadata)
+scs<-p$static$semantic$scenarios
+ids<-vapply(scs,function(s)s$id,character(1),USE.NAMES=FALSE)
+check(identical(z$schema,'SimLang-W1G1-full-plan-v0.1')&&identical(z$status,'ProspectiveCompleteRoster'))
+check(identical(z$plan_id,hash(h))&&identical(h$source_sha256,metadata$source_sha256)&&identical(h$metadata_sha256,hash(metadata)))
+check(!z$registered_state_realized&&!z$scientific_admission&&!z$dispatch_authorized)
+check(identical(h$scenario_order,ids)&&length(ids)==6L&&h$replication$replicates==2000L&&h$declared_units==12000L)
+check(h$config$capacity==12000L&&h$config$seed==2026L&&length(h$methods)==2L&&length(h$evaluations)==5L)
+check(length(h$blocks)==6L&&identical(names(h$blocks),ids)&&!('registry' %in% names(h)))
+slots<-0:11999; l<-locations(z,slots)
+# Independent full Cartesian roster (replicate varies fastest).
+reference<-expand.grid(replication=seq_len(2000L),scenario_index=seq_len(6L),KEEP.OUT.ATTRS=FALSE)
+check(identical(l$scenario_index,reference$scenario_index)&&identical(l$replication,reference$replication))
+check(!anyDuplicated(data.frame(scenario=ids[l$scenario_index],replication=l$replication)))
+check(identical((l$scenario_index-1L)*2000L+l$replication-1L,slots))
+for(i in seq_along(ids)){
+    b<-h$blocks[[i]]
+    check(identical(b$scenario,ids[[i]])&&b$first_slot==2000L*(i-1L)&&b$last_slot==2000L*i-1L)
+    check(b$law$count==scs[[i]]$draw$count&&b$request_template$budget==2L*b$law$count)
+    for(s in c(b$first_slot,b$first_slot+1L,b$last_slot)){
+        q<-task(z,s);r<-q$prospective_record
+        check(identical(r$slot,s)&&identical(q$selector,fn('sl_5e_selector')(ids[[i]],as.integer(s-b$first_slot+1L))))
+        check(identical(r$request$address$scenario,ids[[i]])&&identical(r$request$address$replicate,q$selector$replicate)&&identical(r$request$address$role,'data'))
+        check(identical(r$request$contract,b$law$law$contract)&&identical(r$request$budget,b$request_template$budget)&&!r$state_realized&&!q$dispatch_authorized)
     }
-    c1<-u$uncertainty
-    check(c1$admitted&&identical(c1$procedure,k0)&&identical(c1$point_evaluation,r[['Δ']]$key))
-    check(identical(c1$target,u$target)&&identical(c1$point_value,r[['Δ']]$value)&&identical(c1$point_snapshot_id,p$snapshot_id))
-    check(identical(c1$cohort,p$performance$contracts$cohorts[[s$id]])&&!c1$population_zero_variance_established)
-    check(identical(c1$observed_zero_variation,v$U==0)&&identical(c1$numerical_sha256,hash(z$numerical_preview$groups[[s$id]]$U$numerical)))
 }
-cat('W1F4 PARTIAL COHORT AND SCENARIO ISOLATION\n');flush.console()
-missing<-make4(a,a$receipts[-1L]);sid<-a$sid
-check(missing$status=='PerformanceIncomplete'&&missing$uncertainty_requested==6L&&missing$uncertainty_admitted==5L)
-u<-missing$rows[[sid]]$U
-check(u$status=='Withheld'&&u$available==1L&&is.null(u$value)&&is.null(u$denominator)&&!u$uncertainty$admitted)
-check(!identical(missing$snapshot_id,z$snapshot_id))
-for(s in setdiff(names(z$rows),sid)) {
-    check(identical(missing$rows[[s]][-5L],z$rows[[s]][-5L]))
-    check(identical(missing$rows[[s]]$U$value,z$rows[[s]]$U$value)&&missing$rows[[s]]$U$uncertainty$admitted)
-}
-cat('W1F4 INDEPENDENT ALTERNATIVE LEVELS AND MULTIPLE REQUESTS\n');flush.console()
-# Predeclared distinct nominal levels; fixture only, not a new science campaign.
-alt<-sub('StudentT(n - 1), 0.975','StudentT(n - 1), 0.75',base,fixed=TRUE)
-alt<-sub('Normal(0, 1), 0.975','Normal(0, 1), 0.51',alt,fixed=TRUE)
-alt<-sub('U = mcse(Δ)',paste('U = mcse(Δ)','Alias = mcse(Δ)','Reverse = paired_difference(C₂, C₁)','V = mcse(Reverse)','Self = paired_difference(C₁, C₁)','W = mcse(Self)',sep='\n        '),alt,fixed=TRUE)
-b<-setup(alt,8L,8L,levels=c('0.5','0.02'));q<-make4(b);r<-q$rows[[b$sid]]
-v<-refs(b,b$scenarios[[1L]],.75,.51)
-check(q$uncertainty_requested==4L&&q$uncertainty_admitted==4L&&q$status=='PerformanceAvailable')
-check(close(r$U$value,v$U)&&close(r[['Δ']]$value,v$D)&&close(r$Alias$value,v$U))
-check(close(r$V$value,v$U)&&close(r$Reverse$value,-v$D)&&r$W$value==0&&r$Self$value==0)
-check(!identical(r$U$key,r$Alias$key)&&identical(r$U$uncertainty$point_evaluation,r$Alias$uncertainty$point_evaluation))
-check(identical(r$V$uncertainty$ordered_operands,rev(r$U$uncertainty$ordered_operands)))
-check(r$W$uncertainty$observed_zero_variation&&!r$W$uncertainty$population_zero_variance_established)
-cat('W1F4 ALTERNATIVE FIXTURE MCSE:',format(v$U,digits=17),'; paired differences:',paste(v$d,collapse=','),'\n')
-cat('W1F4 REPLAY, REFUSALS AND BOUNDARIES\n');flush.console()
-b<-setup(base,2L,2L);q<-make4(b);sid<-b$sid
-check(identical(q,make4(b,rev(b$receipts),rev(b$selectors))))
-check(isTRUE(verify4(q,b)))
-bad<-q;bad$rows[[sid]]$U$value<-q$rows[[sid]]$U$value+1
-errcode(verify4(bad,b),'INTEGRATED_UNCERTAINTY_REPLAY')
-bad<-q;bad$rows[[sid]]$U$uncertainty$point_evaluation<-q$rows[[sid]]$R$key
-errcode(verify4(bad,b),'INTEGRATED_UNCERTAINTY_REPLAY')
-bad<-q;bad$identity$rows_sha256<-'forged';errcode(verify4(bad,b),'INTEGRATED_UNCERTAINTY_REPLAY')
-bad<-b$receipts;bad[[1L]]$rows$Student$C$membership<-1L-bad[[1L]]$rows$Student$C$membership
-errcode(make4(b,bad),'RECEIPT_REPLAY')
-errcode(make4(b,c(b$receipts,b$receipts[1L])),'RECEIPT_DUPLICATE')
-errcode(make4(b,procedure='unregistered'),'MCSE_PROCEDURE')
-b<-setup(base,1L,1L);q<-make4(b);r<-q$rows[[b$sid]]
-check(q$status=='PerformanceIncomplete'&&q$point_status=='PointPerformanceAvailable'&&q$uncertainty_admitted==0L&&!q$uncertainty_authorized)
-check(r$U$status=='InsufficientReplications'&&is.null(r$U$value)&&is.null(r$U$denominator)&&!r$U$uncertainty$admitted)
-b<-setup(base,2000L,1L);q<-make4(b);r<-q$rows[[b$sid]]
-check(r$U$status=='Withheld'&&r$U$declared==2000L&&r$U$registered==1L&&is.null(r$U$value))
-failed<-sub('s = sd(X)','s = sd(1)',base,fixed=TRUE)
-b<-setup(failed,2L,2L);q<-make4(b);r<-q$rows[[b$sid]]
-check(r[['C₁']]$status=='Withheld'&&r[['C₂']]$status=='Available'&&r[['Δ']]$status=='Withheld')
-check(r$U$status=='Withheld'&&!r$U$uncertainty$admitted&&is.null(r$U$value)&&q$uncertainty_admitted==0L)
-none<-sub('        U = mcse(Δ)\n','',base,fixed=TRUE)
-b<-setup(none,2L,2L);q<-make4(b)
-check(q$status=='PointPerformanceAvailableNoUncertaintyRequested'&&q$uncertainty_requested==0L&&q$uncertainty_admitted==0L&&!q$uncertainty_authorized)
-check(identical(q$rows,parent(q)$rows))
+check(sum(vapply(h$blocks,function(b)as.double(b$law$count)*b$replications,numeric(1)))==680000)
+cat('W1G1 FULL PLAN:',h$declared_units,'units;',length(h$blocks),'templates; seconds',elapsed,'; object bytes',as.numeric(object.size(z)),'\n');flush.console()
+cat('W1G1 INDEPENDENT BOUNDED REGISTRY EQUIVALENCE\n');flush.console()
+a<-modify(sub('replicates = 2000','replicates = 2',text,fixed=TRUE))
+small<-make(a$s,a$m);r<-unlist(lapply(ids,function(s)lapply(1:2,function(i)fn('sl_5e_selector')(s,i))),recursive=FALSE,use.names=FALSE)
+old<-fn('sl_w1d4_plan')(a$s,profile,'wave1','r1',a$m,rev(r))
+got<-batch(small,0:11,a$s,a$m)
+check(identical(small$identity$config,old$registry$config))
+check(identical(lapply(got,function(x)x$prospective_record),old$registry$records))
+check(identical(lapply(got,function(x)x$selector),old$selectors))
+check(identical(got,rev(batch(small,11:0,a$s,a$m))))
+check(identical(got[c(12L,1L,5L)],batch(small,c(11L,0L,4L),a$s,a$m)))
+check(!identical(small$plan_id,z$plan_id))
+# Compare projection with original full plan for same scientific selector but
+# different declared cohort: later scenario slots must not be confused.
+check(task(z,2000L)$selector$scenario==got[[3L]]$selector$scenario)
+check(task(z,2000L)$prospective_record$slot!=got[[3L]]$prospective_record$slot)
+cat('W1G1 RECONSTRUCTION AND REFUSALS\n');flush.console()
+check(isTRUE(verify(small,a$s,a$m)))
+bad<-small;bad$identity$blocks[[1L]]$first_slot<-1L;bad$plan_id<-hash(bad$identity)
+checkerr(verify(bad,a$s,a$m))
+bad<-small;bad$identity$config$seed<-2027L;bad$plan_id<-hash(bad$identity)
+checkerr(verify(bad,a$s,a$m))
+checkerr(verify(small))
+checkerr(locations(z,c(-1L,0L)));checkerr(locations(z,12000L));checkerr(locations(z,0));checkerr(locations(z,NA_integer_))
+checkerr(batch(small,c(1L,1L),a$s,a$m));checkerr(batch(small,integer(),a$s,a$m));checkerr(batch(z,0:24))
+large<-modify(sub('replicates = 2000','replicates = 2001',text,fixed=TRUE))
+checkerr(make(large$s,large$m))
 check(identical(before,seed()))
-cat('W1F4 SCOPED NATIVE INTEGRATED UNCERTAINTY PASS;',k,'assertions; six reduced original scenarios, alternative levels, incomplete evidence; no full study execution\n')
+cat('W1G1 SCOPED NATIVE FULL PLAN PASS;',k,'assertions; 12000 indexed units, 12 exact legacy registry references; no state realization or execution\n')

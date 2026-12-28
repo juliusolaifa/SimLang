@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9020 (W1G.1 candidate)
+
+- Compact prospective complete-cohort plan for the fixed W1 Normal profile, with canonical stream-slot ranges and source-bound batch projection. No state realization or dispatch. Native qualification pending.
+
 # SimLang 0.0.0.9019 (W1F.4 candidate)
 
 - Integrate replay-verified, model-scoped paired coverage MCSE into a separate scientific performance snapshot. Retain inherited point rows and explicit withholding. Native qualification pending; no general execution or dispatch.

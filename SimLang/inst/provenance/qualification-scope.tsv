@@ -23,4 +23,5 @@ CI1	Linux scoped native PASS, 17 optimization plus 134 inherited assertions; int
 W1F1	Linux scoped native PASS, 39 assertions; integrated; no numerical MCSE
 W1F2	Linux scoped native PASS, 5503 assertions and 1822 independent table references; integrated
 W1F3	Linux scoped native PASS, 81920 assertions and 20470 independent joint-table references; integrated
-W1F4	Integrated model-scoped paired uncertainty snapshot candidate; native pending; no full execution
+W1F4	Linux scoped native PASS, 115 assertions; integrated; bounded model-scoped paired uncertainty
+W1G1	Compact prospective full-cohort plan candidate; native pending; no state realization or execution
