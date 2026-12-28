@@ -1,3 +1,3 @@
-# W2G.2 — common selected task execution and compact evidence
+# W2G.3 — trusted local scientific ledger
 
-Reuse qualified native cores; verify exact common stream allocation and consumption; retain typed physical operands, dispositions and hashes. Independent Normal and procedure references, native parity and compact replay. No durable ledger or public interface change. Native pending.
+Five-profile compact schema validation, shared W1 state and event publication, explicit retry and recovery, immutable recorded evidence, structural restore versus selected deterministic scientific replay. No concurrency, fsync, portable serialization, external admission or production campaign. Native pending.
