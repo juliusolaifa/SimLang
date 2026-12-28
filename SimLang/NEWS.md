@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9027.1 (W2B.2 fixture correction)
+
+- Replace locale-dependent sorting in the observed-input inventory fixture with strict cardinality and exact set membership, independently checking both environment and supplied inputs. Verify order invariance and reject extra, duplicate or substituted names. All R implementation files unchanged; native pending.
+
 # SimLang 0.0.0.9027 (W2B.2 candidate)
 
 - Source-driven numerical test realization on supplied observations, nested SD in pure arithmetic, represented strict decision previews retaining both operands. Shared inherited method and expression execution; no general comparison relaxation, admission, calibration or stochastic execution. Native pending.

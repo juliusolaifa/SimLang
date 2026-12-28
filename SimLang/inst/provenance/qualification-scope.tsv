@@ -33,4 +33,5 @@ W2A	Linux scoped native PASS, 114 assertions; integrated; five programs and 15 e
 W2B1-original	Linux native FAIL, TEST_PORT unique declared test decision required; exact W1 static regression passed; original candidate preserved
 W2B1-port-correction	Linux native FAIL, assertion 18 noncanonical nominal level fixture; prior TEST_PORT failure resolved
 W2B1	Linux scoped native PASS, 198 assertions; integrated; six scenarios and twelve Boolean decision roles
-W2B2	Represented numerical test decision preview candidate; native pending; no stochastic custody or admission
+W2B2-original	Linux native FAIL, assertion 19 default-sort input inventory fixture; inherited exact method regression and represented boundary checks passed
+W2B2	Exact input inventory fixture correction; native pending; no stochastic custody or admission

@@ -51,8 +51,14 @@ for(a in c(2-2^-52,2,2+2^-51)){
 }
 checkerr(cmp(hex(-1),hex(2)));checkerr(cmp(hex(1),hex(0)))
 checkerr(cmp(hex(Inf),hex(2)));checkerr(cmp(hex(NaN),hex(2)))
-# Ordinary mathematical comparison with rounded quantile is still unsupported,
-# not globally changed to a represented decision.
+# The input inventory is an exact set contract, independent of locale.
+exact_inputs<-function(x)is.character(x)&&length(x)==2L&&!anyNA(x)&&
+    !anyDuplicated(x)&&setequal(x,c('X','n'))
+check(exact_inputs(c('X','n'))&&exact_inputs(c('n','X')))
+for(bad in list(c('X','n','μ'),c('X','X'),c('X','H₀'),c('X'),c('X',NA_character_)))check(!exact_inputs(bad))
+# The ordinary mathematical comparison remains unavailable when an operand
+# has no exactness witness. The scientific preview is a separate operation.
+check(identical(fn('sl_c4_primitive')('binary','>',list(2,1.96),c(TRUE,FALSE))$code,'UNRESOLVED_COMPARISON'))
 cat('W2B2 SIX SCENARIOS, TWELVE SUPPLIED OBSERVATION FIXTURES\n');flush.console()
 p<-make()
 realize<-function(sid,x,r=1L)fn('sl_w1d2_realize_validated')(p,src,profile,sid,r,x)
@@ -69,7 +75,10 @@ for(i in seq_along(ids)) {
         for(j in seq_along(v$methods)){
             m<-v$methods[[j]];o<-m$outputs[['δ']];r<-o$result
             check(o$status=='Available'&&r$status=='Available'&&o$admission=='not_established')
-            check(identical(sort(names(m$session$base$inputs)),c('X','n')))
+            check(exact_inputs(names(m$session$base$inputs)))
+            check(exact_inputs(names(m$session$base$env)))
+            check(identical(names(m$session$base$inputs),c('X','n'))&&
+                  identical(names(m$session$base$env),c('X','n')))
             check(identical(o$role,p$scenarios[[sid]]$roles[[j]][['δ']])&&identical(o$unit,v$unit))
             check(close(decode(r$statistic_bits),refs[j])&&close(decode(r$critical_bits),crit[j]))
             check(identical(r$decision,refs[j]>crit[j])&&r$decision==(shift==1))
@@ -102,7 +111,9 @@ check(isTRUE(fn('sl_w2b2_check')(first,src,profile,'wave2','r1',md,ids[1L],2L,fi
 bad<-first;bad$methods$Student$outputs[['δ']]$result$decision<-FALSE
 checkerr(fn('sl_w2b2_check')(bad,src,profile,'wave2','r1',md,ids[1L],2L,firstx))
 # Source-driven changed statistic: not dispatch by procedure name.
-a<-modify(sub('z = sqrt(n) × mean(X)','z = mean(X)',txt,fixed=TRUE))
+changed<-sub('z = sqrt(n) × mean(X)','z = mean(X)',txt,fixed=TRUE)
+check(!identical(changed,txt))
+a<-modify(changed)
 q<-make(a$s,a$m)
 v<-fn('sl_w1d2_realize_validated')(q,a$s,profile,names(q$scenarios)[1L],2L,firstx)
 r<-v$methods$KnownVariance$outputs[['δ']]$result

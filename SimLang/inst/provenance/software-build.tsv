@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9027
-profile	W2B2 represented numerical decision candidate
+version	0.0.0.9027.1
+profile	W2B2 exact input inventory fixture correction candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -31,3 +31,4 @@ parent_w2a_git_commit	784f195dd29afd42e78b2806581508401c80ff00
 parent_w2b1_failed_git_commit	17c3aac62c5a2c4a3e970ac798cf60eeaf7708c0
 parent_w2b1_failed_requalification_git_commit	7d80398d2ada0372ad7c08f50f713bdd62154754
 parent_w2b1_git_commit	f9d73e0341119c96bd60d36b478ce95504e83ba5
+parent_w2b2_failed_git_commit	3409c96733f9c53dea6fe03b2714d5413571f46c
