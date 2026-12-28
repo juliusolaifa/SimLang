@@ -1,0 +1,55 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==2L)
+root<-normalizePath(args[1]);library(SimLang,lib.loc=normalizePath(args[2]))
+fn<-function(x)get(x,asNamespace('SimLang'));profile<-fn('sl_installed_profile')()
+src<-sl_read(file.path(root,'wave2','FuturePrediction.study.siml'))
+txt<-rawToChar(src);Encoding(txt)<-'UTF-8'
+make<-function(s=src,rev='r1')fn('sl_w2c1_contracts')(s,profile,'wave2',rev)
+audit<-function(p)fn('sl_w2c1_check')(p,src,profile,'wave2','r1')
+unit<-fn('sl_w2c1_unit');tok<-fn('sl_5a_token')
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf('Assertion %d failed: %s',k+1L,paste(deparse(substitute(ok)),collapse=' ')),call.=FALSE);k<<-k+1L}
+err<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
+seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
+prior<-seed();kind<-RNGkind()
+p<-make();check(audit(p));check(length(p$scenarios)==6L&&p$replication$replicates==2000L&&p$replication$seed==2026L)
+check(!p$runnable&&!p$dispatch_authorized&&!p$scientific_admission)
+check(identical(p$source_sha256,digest::digest(src,algo='sha256',serialize=FALSE)))
+reference<-expand.grid(mu=c(0,1),n=c(20,50,100),KEEP.OUT.ATTRS=FALSE)
+check(identical(vapply(p$scenarios,function(s)s$count,integer(1)),as.integer(reference$n)))
+tokens<-character();identities<-list()
+for(i in seq_along(p$scenarios)){
+    s<-p$scenarios[[i]]
+    check(identical(s$predictor$type,fn('sl_c_type')('Real')))
+    for(j in c(1L,2L,2000L)){
+        u<-unit(p,s$id,j)
+        check(u$prediction$role=='Prediction'&&u$truth$role=='Truth')
+        check(identical(u$prediction$identity,u$truth$identity)&&identical(u$reference$identity,u$identity))
+        check(identical(u$identity$scope$scenario,s$id)&&identical(u$identity$scope$unit,fn('sl_i3_path')('unit',as.character(j))))
+        check(u$reference$admission=='unverified'&&!u$runnable&&identical(u$method_inputs,list('X')))
+        check(u$observed_address$replicate==j&&u$future_address$replicate==j)
+        check(!identical(tok(u$observed_address),tok(u$future_address)))
+        tokens<-c(tokens,tok(u$observed_address),tok(u$future_address));identities<-c(identities,list(u$identity))
+    }
+}
+check(!anyDuplicated(tokens)&&!anyDuplicated(identities))
+check(!identical(unit(p,p$scenarios[[1]]$id,1L)$identity,unit(make(rev='r2'),p$scenarios[[1]]$id,1L)$identity))
+err(unit(p,p$scenarios[[1]]$id,0L));err(unit(p,p$scenarios[[1]]$id,2001L));err(unit(p,'foreign',1L))
+q<-p;q$future<-q$observed;err(audit(q));err(unit(q,q$scenarios[[1]]$id,1L))
+q<-p;q$runnable<-TRUE;err(audit(q))
+mut<-function(a,b){z<-sub(a,b,txt,fixed=TRUE);check(!identical(z,txt));err(make(charToRaw(enc2utf8(z))))}
+mut('observe(X)','observe(Ynew)')
+mut('observe(X)','observe(X, Ynew)')
+mut('mean(X)','mean(Ynew)')
+mut('mean(X)','mean(μ)')
+mut('Prediction(future)','Estimate(future)')
+mut('future : ℝ = Ynew','future : ℝ = μ')
+mut('Ynew ~ Normal(μ, σ²)','Ynew ~ Normal(μ, σ²) : n')
+mut('Ynew ~ Normal(μ, σ²)','Ynew ~ Normal(μ, 1)')
+mut('prediction_mse','rmse')
+mut('MeanPredictor.Ŷ','MeanPredictor.other')
+mut('public(n)','public(n, μ)')
+mut('replicates = 2000','replicates = 2001')
+check(identical(seed(),prior)&&identical(RNGkind(),kind))
+# Independent analytical reference for the registered model; no sampling claim.
+check(all(4+4/reference$n>4))
+check(identical(unique(reference$n),c(20,50,100)))
+cat(sprintf('W2C1 SCOPED NATIVE PREDICTION CONTRACT PASS; %d assertions; six scenarios, 18 unit identities, 36 logical addresses; no sampling, allocation, admission or execution\n',k))

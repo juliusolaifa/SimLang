@@ -36,4 +36,5 @@ W2B1	Linux scoped native PASS, 198 assertions; integrated; six scenarios and twe
 W2B2-original	Linux native FAIL, assertion 19 default-sort input inventory fixture; inherited exact method regression and represented boundary checks passed
 W2B2	Linux scoped native PASS, 301 assertions; integrated; 12 supplied fixtures and 24 decisions
 W2B3	Linux scoped native PASS, 192 assertions; integrated; twelve reduced units and 24 decisions; no durable ledger or calibration
-W2C1	Static prediction contract candidate; native pending; no sampling or admission
+W2C1	Linux scoped native PASS, 154 assertions; six scenarios and 36 logical addresses; no sampling or admission
+W2C2	Selected represented prediction realization candidate; native pending; no aggregation or admission
