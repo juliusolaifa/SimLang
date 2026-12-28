@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9006 (development candidate)
+
+- Opt-in Normal and Student quantile realization; native qualification pending.
+
 # SimLang 0.0.0.9005 (development candidate)
 
 - Opt-in sample SD realization; native qualification pending.

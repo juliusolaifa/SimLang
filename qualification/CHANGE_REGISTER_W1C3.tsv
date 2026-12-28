@@ -1,0 +1,7 @@
+path	change
+R/w1c-quantile.R	new opt-in evaluator
+DESCRIPTION	version and Collate
+NEWS.md	development notice
+inst/provenance	manifest and version metadata
+verify_native.R	focused new native suite
+QUANTILE_REFERENCES.tsv	independent binary64 references
