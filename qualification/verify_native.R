@@ -43,6 +43,18 @@ check(z$calibration=='not_established'&&z$static$gate$status=='blocked')
 check(length(z$scenarios)==6L&&z$static$semantic$replication$replicates==2000L)
 check(z$static$semantic$target_contract$class=='hypothesis'&&z$static$semantic$target_contract$carrier$domain=='Boolean')
 check(identical(z$static$semantic$structure$public,list('n')))
+# Test canonicalization separately: equal representations pass, changed
+# exact digits, exponent or sign do not. No floating-point coercion.
+canon_level<-fn('sl_i3_canonical')
+raw_level<-fn('sl_d_level')('0.05')
+level_ref<-list(digits='5',exponent=-2L,sign=1L)
+check(!identical(raw_level,level_ref)&&identical(canon_level(raw_level),level_ref))
+check(identical(canon_level(rev(raw_level)),level_ref))
+for(field in names(level_ref)){
+    changed<-level_ref
+    changed[[field]]<-switch(field,digits='6',exponent=-3L,sign=-1L)
+    check(!identical(canon_level(changed),level_ref))
+}
 ref<-expand.grid(mu=c(0,.2,.5),n=c(20,100),KEEP.OUT.ATTRS=FALSE)
 for(i in seq_along(z$scenarios)) {
     s<-z$scenarios[[i]]; design<-z$static$semantic$scenarios[[i]]$design
@@ -53,7 +65,9 @@ for(i in seq_along(z$scenarios)) {
         d<-s$roles[[m]][['δ']]
         check(d$role=='TestDecision'&&d$carrier$domain=='Boolean'&&identical(d$identity,s$target))
         check(identical(d$qualifiers$test,d$qualifiers$port$producer)&&d$qualifiers$boundary=='retain_on_equality')
-        check(identical(d$qualifiers$level,fn('sl_d_level')('0.05')))
+        # Independent canonical decimal for 5 x 10^(-2), not a tolerance.
+        check(identical(d$qualifiers$level,list(digits='5',exponent=-2L,sign=1L)))
+        check(identical(d$qualifiers$level,fn('sl_i3_canonical')(fn('sl_d_level')('0.05'))))
         check(s$method_contracts[[m]][['δ']]$type$domain=='Boolean')
         check(isTRUE(tryCatch({fn('sl_d_role_check')(z$static$ir$rho,d);TRUE},error=function(e)FALSE)))
     }
@@ -94,7 +108,7 @@ for(t in c(sub('public(n)','public(n, μ)',txt,fixed=TRUE),
            sub('0.975','0.95',txt,fixed=TRUE),
            sub('paired_difference(R, Q)','paired_difference(S, Q)',txt,fixed=TRUE),
            sub('μ == 0','μ > 0',txt,fixed=TRUE))){
-    a<-modify(t);checkerr(make(a$s,a$m))
+    check(!identical(t,txt));a<-modify(t);checkerr(make(a$s,a$m))
 }
 m<-md;m$entries[[1L]]$boundary<-'reject_on_equality';checkerr(make(src,m))
 m<-md;m$entries[[1L]]$level<-'0.1';checkerr(make(src,m))

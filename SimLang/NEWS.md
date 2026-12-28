@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9026.2 (W2B.1 fixture correction)
+
+- Correct the nominal-level fixture to compare canonical exact decimal records, with independent literal and altered-value controls. Scientific R implementation unchanged from 0.0.0.9026.1; native pending.
+
 # SimLang 0.0.0.9026.1 (W2B.1 targeted correction)
 
 - Canonicalize exact scientific output port maps at hypothesis evaluation binding. Preserve the unique-match gate and all scientific contracts; regression tests cover field-order invariance and different producer identities. Requalification pending.

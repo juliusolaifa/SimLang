@@ -31,4 +31,5 @@ W1G4	Linux scoped native PASS, 387 assertions; integrated; 64 synthetic joint re
 W1H	Linux scoped native PASS, 138 assertions; integrated Wave 1 freeze; twelve reduced units and thirty evaluation references
 W2A	Linux scoped native PASS, 114 assertions; integrated; five programs and 15 exact source blocks
 W2B1-original	Linux native FAIL, TEST_PORT unique declared test decision required; exact W1 static regression passed; original candidate preserved
-W2B1	Canonical port identity correction; native pending; no decision realization or admission
+W2B1-port-correction	Linux native FAIL, assertion 18 noncanonical nominal level fixture; prior TEST_PORT failure resolved
+W2B1	Canonical nominal-level fixture correction; native pending; no decision realization or admission
