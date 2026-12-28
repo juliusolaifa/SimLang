@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9044
-profile	W2F4 jointly available paired performance candidate
+version	0.0.0.9045
+profile	W2G1 common plan and task contracts candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -51,3 +51,4 @@ parent_w2e4_git_commit	b241a3ef4abe0bdf200d1ac26e2b4dfde96f8930
 parent_w2f1_git_commit	caa6c24dbfb3bf327f002feb98bc03bd17daca89
 parent_w2f2_git_commit	2db3fd7d16b510e33b817f3d78b6b568bbeb1fbc
 parent_w2f3_git_commit	648ab42893bc81ebe453f8276ceec7d6df41d991
+parent_w2f4_git_commit	0a7e8de52c72a749a9ee262898bb11f2f2880270
