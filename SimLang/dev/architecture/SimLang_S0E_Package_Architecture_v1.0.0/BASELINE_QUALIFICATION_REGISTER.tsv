@@ -1,0 +1,13 @@
+group	responsibility	evidence	status
+BQ01	Source and resource preservation	Verify manifests, source lineage and change ledger	NOT_RUN
+BQ02	Package construction	Clean build, install and namespace load	NOT_RUN
+BQ03	Namespace and initialization	Collation, aliases, installed resources, exports	NOT_RUN
+BQ04	Effective parser equivalence	Frozen corrected tokens, ASTs, Unicode, diagnostics	NOT_RUN
+BQ05	Scientific contract preservation	Types, identity, scope, authorization	NOT_RUN
+BQ06	Mathematical realization	Applicable independent inherited operation references	NOT_RUN
+BQ07	Stochastic realization	Logical RNG, sampler and replay controls	NOT_RUN
+BQ08	Scientific evaluation	Admission, bias, RMSE and scoped uncertainty	NOT_RUN
+BQ09	Integrated execution and persistence	Fixed-roster serial execution, checkpoint and reporting	NOT_RUN
+BQ10	Negative and isolation controls	Resource refusals, integrity and independent state	NOT_RUN
+BQ11	Reproducibility	Clean installation and evidence reconstruction	NOT_RUN
+BQ12	Baseline disposition	Review all applicable gates, inheritance and limitations	NOT_RUN

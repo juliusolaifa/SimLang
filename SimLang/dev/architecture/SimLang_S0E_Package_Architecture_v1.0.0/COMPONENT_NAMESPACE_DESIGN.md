@@ -1,0 +1,10 @@
+# Component and namespace design
+S0E.2 | Adopted design
+
+The S0B inventory and S0C ownership/dependency register supply the initial implementation map. Account for 32 active files, consolidate original parser plus corrected overlay into one effective parser, and retain the remaining 30 files wherever possible. The resulting 31 inherited files exclude new integration infrastructure. Preserve original sources in the archive. Use the effective parser definitions, not an earlier uncorrected parser. The parser correction concerns U+2119 ℙ; preserve the effective sl_parse_tokens, sl_parse and sl_parse_file definitions and helpers, subject to source verification.
+
+## Ownership and dependency policy
+One namespace. Distinguish public exports, documented developer interfaces and private implementation. Preserve inherited names; use descriptive sl_ names for new internal functions. No exportPattern or uncontrolled global sourcing. Reuse mixed-responsibility files without duplication or premature splitting. The 147 directed static file pairs are a baseline, not a complete dynamic call graph. Preserve the legitimate recursive evaluator group integrated.R / array_composition.R / statistical_composition.R. Runtime recursion is not an initialization cycle. Use explicit collation for actual top-level dependencies; confirm the 14 aliases from the frozen source before choosing final order. Check unresolved dynamic references and collisions, including imported names.
+
+## State and registration
+Keep operation catalogs, type/identity registries, scientific study state, RNG state and execution state distinct. Preserve closure-local mutation where part of the existing contract. Do not introduce ambient mutable study state. Namespace-level resources are immutable or privately controlled; no automatic creation of study stores. Preserve independent study lifecycles. Any scientific behavior modification requires separate justification. NG01–NG10 govern source accounting, equivalence, alias resolution, exports, dependencies, isolation and inherited regression.

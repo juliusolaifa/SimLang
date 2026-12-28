@@ -1,0 +1,5 @@
+report NormalMean {
+    store = "results/01-normal"
+    snapshot = "snapshot-001"
+    table(R, C₁, C₂, Δ, U)
+}

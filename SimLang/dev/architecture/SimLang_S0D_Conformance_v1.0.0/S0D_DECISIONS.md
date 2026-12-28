@@ -1,0 +1,88 @@
+# Adopted S0D decisions
+
+All 84 adopted in conversation. Concise faithful engineering restatements, not verbatim transcripts.
+
+- **D-D01:** Track eight conformance dimensions independently
+- **D-D02:** Distinguish implementation support from qualification evidence
+- **D-D03:** Map language obligations to adopted Book II
+- **D-D04:** Retain authoritative grammar type system and IR
+- **D-D05:** Distinguish descriptors sampling and integrated support
+- **D-D06:** Prioritize existing law vocabulary by scientific requirements
+- **D-D07:** Generalize admission architecture
+- **D-D08:** Generalize contribution aggregation transformation
+- **D-D09:** Preserve evaluation populations and denominators
+- **D-D10:** Extend joint-moment uncertainty
+- **D-D11:** Use thirteen representative programs
+- **D-D12:** Classify frozen NormalMean as subset
+- **D-D13:** Preserve nine workstreams
+- **D-D14:** Prioritize complete NormalMean after S0
+- **D-D15:** Use fingerprint-matched chapters as local authority
+- **D-D16:** Adopt LC01–LC116
+- **D-D17:** Preserve lexer/parser unless demonstrated defect
+- **D-D18:** Generalize design algebra
+- **D-D19:** Generalize authorized stochastic dependency graphs
+- **D-D20:** Distinguish target from reference evidence
+- **D-D21:** Independent scientific output-port dispositions
+- **D-D22:** Explicit populations and failure accounting
+- **D-D23:** Generalize reusable templates through common IR
+- **D-D24:** Separate Phase 5 science and Phase 6 infrastructure
+- **D-D25:** No specification revision solely for implementation gap
+- **D-D26:** Preserve 52 signatures 48 realizations 60 inventory entries
+- **D-D27:** Preserve scalar semantics and explicit outcomes
+- **D-D28:** Preserve shapes indexing and scalar expansion
+- **D-D29:** No silent clipping jitter or regularization
+- **D-D30:** Distinguish reductions from binders
+- **D-D31:** Preserve eleven law identities and parameterizations
+- **D-D32:** Distinguish descriptor deterministic operations sampling admission
+- **D-D33:** Law-specific applicability and moment existence
+- **D-D34:** Extend logical RNG with variable consumption contracts
+- **D-D35:** Prioritize sample variance SD Normal and Student quantiles
+- **D-D36:** Distinguish mathematical operations and numerical algorithms
+- **D-D37:** Adopt S3A–S3H
+- **D-D38:** Prioritize program-driven library extension
+- **D-D39:** Preserve target identities independent of numeric equality
+- **D-D40:** Distinguish exact bounded approximate estimated reference evidence
+- **D-D41:** Procedure identities independent of numerical implementation
+- **D-D42:** Distinguish hypothesis truth decision pointwise null rate global size
+- **D-D43:** Independent port and intended-use admission
+- **D-D44:** Common contribution aggregation transformation where applicable
+- **D-D45:** Distinct eligible successful available populations
+- **D-D46:** Failure-aware evaluation and completion bounds
+- **D-D47:** Separate performance and uncertainty admission
+- **D-D48:** Generalize joint moments and covariance
+- **D-D49:** Explicit nonregularity moment existence and unavailability
+- **D-D50:** Design-aware and reference-aware uncertainty
+- **D-D51:** Scientifically aligned paired comparisons
+- **D-D52:** Adopt ST01–ST34 PM01–PM24 MC01–MC20
+- **D-D53:** Adopt S2A–S2G S4A–S4I S5A–S5I
+- **D-D54:** Vertical integration without duplicate implementation
+- **D-D55:** Adopt RP01–RP13
+- **D-D56:** Adopt RP-G1–RP-G7
+- **D-D57:** Distinguish candidate fixture-qualified program-conformant production-executed
+- **D-D58:** Preserve exact scientific intentions
+- **D-D59:** Reduced identified fixtures before production
+- **D-D60:** NormalMean first vertical target
+- **D-D61:** Prioritize MeanTests FuturePrediction ComposedMean CustomMetric FailureAware
+- **D-D62:** Reusable external method and structured target contracts
+- **D-D63:** Scoped analytical optimization not general qualification
+- **D-D64:** Separate outer and inner RNG identities
+- **D-D65:** Qualified stopping-aware uncertainty
+- **D-D66:** Explicit cross-revision compatibility
+- **D-D67:** Separate scientific reuse from parallel backend
+- **D-D68:** Five flexible development waves
+- **D-D69:** Reuse common capabilities across programs
+- **D-D70:** Complementary registers
+- **D-D71:** Adopt CG01–CG36
+- **D-D72:** One authoritative implementation owner
+- **D-D73:** Explicit cross-references
+- **D-D74:** Independent CF1–CF8 and scoped Q0–Q5
+- **D-D75:** Adopt DR01–DR10
+- **D-D76:** Separate Phase 5 and Phase 6
+- **D-D77:** R reference Rust engine specialized C++ kernels
+- **D-D78:** Priority classes P0–P3
+- **D-D79:** NormalMean acceptance limited to actual requirements
+- **D-D80:** Preserve five waves
+- **D-D81:** Seven-stage development qualification workflow
+- **D-D82:** Reuse justified evidence avoid redundant qualification
+- **D-D83:** Permanent machine-readable registers
+- **D-D84:** Integrated baseline before substantial expansion

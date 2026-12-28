@@ -1,0 +1,10 @@
+id	issue	adopted_resolution	implementation_status
+AM1	Operation and realization catalogs	Separate conceptual contracts from implementation bindings; reuse existing catalogs	pending integration or relevant future workstream
+AM2	Mathematical sessions and execution ledgers	Preserve distinct state models	pending integration or relevant future workstream
+AM3	Scientific and execution dependencies	Core establishes scientific relationships; runtime consumes authorized dependencies	pending integration or relevant future workstream
+AM4	RNG cursors and sampling	Runtime owns RNG; library owns law-specific transformations; preserve consumption contracts	pending integration or relevant future workstream
+AM5	Task authorization and admission	Core authority; runtime evidence; library reference constructions	pending integration or relevant future workstream
+AM6	Evaluation and admission checks	Retain shared evaluation architecture and admission boundary	pending integration or relevant future workstream
+AM7	Checkpoint and report export	Distinguish persistence, reporting and portable interchange	pending integration or relevant future workstream
+AM8	Parser overlay	Use corrected effective parser explicitly; preserve original historically	pending integration or relevant future workstream
+AM9	Historical loaders and qualification	Replace active loaders; retain qualification evidence; no fifth layer	pending integration or relevant future workstream

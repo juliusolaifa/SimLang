@@ -1,0 +1,11 @@
+rule	prerequisite	dependent	requirement	scope
+DR01	CG12	CG13	Operation contracts before numerical realization	illustrative group edge; specific contract precedes use, not entire group closure
+DR02	CG06	CG10	Target and procedure compatibility before scientific admission	illustrative group edge; specific contract precedes use, not entire group closure
+DR03	CG10	CG19	Admission before performance contributions	illustrative group edge; specific contract precedes use, not entire group closure
+DR04	CG23	CG19	Evaluation populations before aggregation	illustrative group edge; specific contract precedes use, not entire group closure
+DR05	CG26	CG27	Joint contribution identities before covariance	illustrative group edge; specific contract precedes use, not entire group closure
+DR06	CG29	CG27	Uncertainty applicability before MCSE reporting	illustrative group edge; specific contract precedes use, not entire group closure
+DR07	CG16	CG32	Stochastic identity and allocation before nested sampling	illustrative group edge; specific contract precedes use, not entire group closure
+DR08	CG31	CG32	Stopping-aware uncertainty before precision execution	illustrative group edge; specific contract precedes use, not entire group closure
+DR09	CG32	CG36	Scientific compatibility before cross-revision reuse	illustrative group edge; specific contract precedes use, not entire group closure
+DR10	CG35	CG36	Reference interpreter behavior before native equivalence qualification	illustrative group edge; specific contract precedes use, not entire group closure

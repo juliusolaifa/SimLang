@@ -1,0 +1,7 @@
+milestone	responsibility	deliverables	evidence_groups	status
+S0F-A	Source preparation and provenance	Verify all inputs; extract effective I6E source; resource and lineage registers; scaffold	BQ01	PENDING
+S0F-B	Interpreter integration	Consolidate corrected parser, preserve remaining source, collate and resolve aliases	BQ01,BQ03,BQ04	PENDING
+S0F-C	Installed resources and package interfaces	Resolve metadata; relocate resources and provenance; document minimal API; clean installation	BQ02,BQ03	PENDING
+S0F-D	Integration-specific qualification	Namespace, parser, resource, RNG and independent study controls	BQ03,BQ04,BQ05,BQ10	PENDING
+S0F-E	Inherited scientific workflow qualification	Restricted Phase 4 workflow; independent references and checkpoint continuation	BQ05,BQ06,BQ07,BQ08,BQ09	PENDING
+S0F-F	Final baseline review and freeze	Complete package checks; review all gates; archive source, evidence and rollback	BQ11,BQ12	PENDING

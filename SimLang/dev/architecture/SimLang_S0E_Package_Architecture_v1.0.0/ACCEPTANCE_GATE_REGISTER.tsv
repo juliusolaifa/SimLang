@@ -1,0 +1,89 @@
+gate	requirement	planned_S0F_applicability	primary_evidence_group	status
+PK01	Valid package metadata	baseline	BQ02	NOT_ASSESSED
+PK02	Controlled namespace	baseline	BQ03	NOT_ASSESSED
+PK03	Source traceability	baseline	BQ01	NOT_ASSESSED
+PK04	Corrected effective parser	baseline	BQ04	NOT_ASSESSED
+PK05	Installed resources	baseline	BQ03	NOT_ASSESSED
+PK06	No historical nesting dependence	baseline	BQ03	NOT_ASSESSED
+PK07	Clean install and load	baseline	BQ02	NOT_ASSESSED
+PK08	Inherited workflow preservation	baseline	BQ09	NOT_ASSESSED
+PK09	Regression and independent verification	baseline	BQ06	NOT_ASSESSED
+PK10	Reproducible build and rollback	baseline	BQ12	NOT_ASSESSED
+NG01	Account for all 32 inherited source files	baseline	BQ01	NOT_ASSESSED
+NG02	Corrected parser equivalence	baseline	BQ04	NOT_ASSESSED
+NG03	Other 30 sources preserved or explicit change ledger	baseline	BQ01	NOT_ASSESSED
+NG04	All 14 aliases resolved	baseline	BQ03	NOT_ASSESSED
+NG05	No uncontrolled global sourcing	baseline	BQ03	NOT_ASSESSED
+NG06	No accidental historical loader order	baseline	BQ03	NOT_ASSESSED
+NG07	Exports match registered interface	baseline	BQ03	NOT_ASSESSED
+NG08	No unintended collision or unresolved required dependency	baseline	BQ03	NOT_ASSESSED
+NG09	Study state isolation	baseline	BQ10	NOT_ASSESSED
+NG10	Inherited scientific regression	baseline	BQ09	NOT_ASSESSED
+IG01	All 16 historical loaders removed from installed runtime dependence	baseline	BQ03	NOT_ASSESSED
+IG02	All 14 active alias dependencies correctly resolved	baseline	BQ03	NOT_ASSESSED
+IG03	Deterministic source collation	baseline	BQ03	NOT_ASSESSED
+IG04	Ordinary package installation and namespace loading	baseline	BQ02	NOT_ASSESSED
+IG05	All four Unicode fingerprints preserved	baseline	BQ01	NOT_ASSESSED
+IG06	Unicode 15.1.0 profile and lexical behavior preserved	baseline	BQ04	NOT_ASSESSED
+IG07	Existing 52-signature catalog and identities preserved	baseline	BQ05	NOT_ASSESSED
+IG08	Integrated software provenance explicitly discoverable	baseline	BQ03	NOT_ASSESSED
+IG09	Reporting independent of ambient SHA256SUMS	baseline	BQ09	NOT_ASSESSED
+IG10	Scientific functionality independent of historical working directories	baseline	BQ03	NOT_ASSESSED
+IG11	Missing and corrupted resource controls produce explicit dispositions	baseline	BQ10	NOT_ASSESSED
+IG12	No network requirement and host RNG preserved during package loading	baseline	BQ10	NOT_ASSESSED
+IG13	Independent scientific study states isolated	baseline	BQ10	NOT_ASSESSED
+IG14	Inherited execution and reporting regression	baseline	BQ09	NOT_ASSESSED
+AG01	Explicit documented exports	baseline	BQ02	NOT_ASSESSED
+AG02	Public wrappers preserve inherited scientific contracts	baseline	BQ05	NOT_ASSESSED
+AG03	Native source and optional R declarations share scientific semantics	deferred	later phase	DEFERRED
+AG04	No silent resolution of unauthorized ambient variables	baseline	BQ05	NOT_ASSESSED
+AG05	Validation distinct from execution	baseline	BQ05	NOT_ASSESSED
+AG06	Scientific configuration distinct from physical execution	baseline	BQ09	NOT_ASSESSED
+AG07	Result inspection preserves populations and provenance	baseline	BQ08	NOT_ASSESSED
+AG08	Resume and extension retain distinct compatibility contracts	partial: inherited scope only	BQ09	NOT_ASSESSED
+AG09	Unsupported capabilities receive explicit dispositions	baseline	BQ10	NOT_ASSESSED
+AG10	External methods subject to authorization and admission	deferred	later phase	DEFERRED
+AG11	Public developer and internal API boundaries documented	baseline	BQ02	NOT_ASSESSED
+AG12	Applicable positive and negative API regression	baseline	BQ10	NOT_ASSESSED
+PG01	Scientific identities and revision relationships preserved	partial: inherited scope only	BQ05	NOT_ASSESSED
+PG02	Original source and specification identity retained	partial: inherited scope only	BQ01	NOT_ASSESSED
+PG03	Resolved IR and applicable validation evidence preserved	baseline	BQ05	NOT_ASSESSED
+PG04	Logical RNG allocations and replay evidence preserved	baseline	BQ07	NOT_ASSESSED
+PG05	Scientific units distinguished from attempts	baseline	BQ09	NOT_ASSESSED
+PG06	Checkpoint and continuation semantics preserved	baseline	BQ09	NOT_ASSESSED
+PG07	Structured outcome dispositions retained	baseline	BQ08	NOT_ASSESSED
+PG08	Admission evidence associated with applicable scientific uses	baseline	BQ08	NOT_ASSESSED
+PG09	Evaluation populations and contribution identities retained	baseline	BQ08	NOT_ASSESSED
+PG10	Applicable joint moments and uncertainty evidence preserved	partial: inherited scope only	BQ08	NOT_ASSESSED
+PG11	Retention policies preserve required scientific evidence	partial: inherited scope only	BQ11	NOT_ASSESSED
+PG12	Reconstruction claims independently qualified within scope	partial: inherited scope only	BQ11	NOT_ASSESSED
+PG13	Portable interchange preserves declared semantics	deferred	later phase	DEFERRED
+PG14	Cross-revision reuse requires verified compatibility	deferred	later phase	DEFERRED
+PG15	Corruption duplication and conflict explicit	partial: inherited scope only	BQ10	NOT_ASSESSED
+PG16	Applicable storage recovery and reproducibility tests	baseline	BQ09	NOT_ASSESSED
+TG01	Explicit capability scopes	baseline	BQ12	NOT_ASSESSED
+TG02	Distinct mathematical numerical statistical and scientific correctness	baseline	BQ12	NOT_ASSESSED
+TG03	Applicable independent references	baseline	BQ06	NOT_ASSESSED
+TG04	Declared justified acceptance criteria	baseline	BQ12	NOT_ASSESSED
+TG05	Boundary and adversarial controls	baseline	BQ10	NOT_ASSESSED
+TG06	Language tests trace to specification	baseline	BQ04	NOT_ASSESSED
+TG07	Scientific identity and authorization mutations	baseline	BQ05	NOT_ASSESSED
+TG08	Separate randomization sampling and replay qualification	baseline	BQ07	NOT_ASSESSED
+TG09	Performance and uncertainty applicability independently assessed	baseline	BQ08	NOT_ASSESSED
+TG10	Persistence and recovery preserve scientific identities	baseline	BQ09	NOT_ASSESSED
+TG11	Representative programs retain native semantics	partial: inherited scope only	BQ09	NOT_ASSESSED
+TG12	Regression scope justified by impact	baseline	BQ12	NOT_ASSESSED
+TG13	Evidence inheritance justified by compatibility	baseline	BQ12	NOT_ASSESSED
+TG14	No unregistered selective stochastic reruns	baseline	BQ07	NOT_ASSESSED
+TG15	Reproducible integrity-verifiable evidence	baseline	BQ11	NOT_ASSESSED
+TG16	All applicable mandatory release gates	partial: inherited scope only	BQ12	NOT_ASSESSED
+MG01	Authoritative source and design inputs verified	baseline	BQ01	NOT_ASSESSED
+MG02	Frozen source and historical evidence preserved	baseline	BQ01	NOT_ASSESSED
+MG03	Every inherited source traceable	baseline	BQ01	NOT_ASSESSED
+MG04	Integration changes classified and justified	baseline	BQ01	NOT_ASSESSED
+MG05	Effective inherited interpreter behavior preserved	baseline	BQ09	NOT_ASSESSED
+MG06	Clean package build install and load	baseline	BQ02	NOT_ASSESSED
+MG07	Applicable PK NG IG AG PG TG gates assessed	baseline	BQ12	NOT_ASSESSED
+MG08	Evidence inheritance and regression impact documented	baseline	BQ12	NOT_ASSESSED
+MG09	Reproducible archive and rollback established	baseline	BQ11	NOT_ASSESSED
+MG10	Baseline limitations recorded before expansion	baseline	BQ12	NOT_ASSESSED

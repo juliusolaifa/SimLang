@@ -1,0 +1,45 @@
+Package: SimLang
+Type: Package
+Title: Scientific Simulation Language and Reference Interpreter
+Version: 0.0.0.9000
+Authors@R: person("Julius", "Olaifa", email = "julius.olaifa@okstate.edu", role = c("aut", "cre"))
+Description: Development reference interpreter for the native SimLang scientific
+    simulation language. Implements a bounded scientific workflow and associated
+    mathematical, randomization and reporting contracts.
+License: MIT + file LICENSE
+Depends: R (>= 4.5.2)
+Imports: digest, stats, utils
+Encoding: UTF-8
+Collate:
+    'lexer.R'
+    'parser.R'
+    'registry.R'
+    'index.R'
+    'types.R'
+    'operations.R'
+    'expressions.R'
+    'roles.R'
+    'authorization.R'
+    'inventory.R'
+    'dependencies.R'
+    'references.R'
+    'validation.R'
+    'elaborate.R'
+    'runtime.R'
+    'scalar.R'
+    'arrays.R'
+    'statistical.R'
+    'array_composition.R'
+    'statistical_composition.R'
+    'integrated.R'
+    'randomization.R'
+    'backend.R'
+    'sampling.R'
+    'declaration.R'
+    'serial.R'
+    'admission.R'
+    'performance.R'
+    'uncertainty.R'
+    'orchestration.R'
+    'report.R'
+    'package-interface.R'

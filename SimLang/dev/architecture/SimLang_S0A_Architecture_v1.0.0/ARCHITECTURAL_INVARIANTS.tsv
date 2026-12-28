@@ -1,0 +1,106 @@
+contract	invariant_id	normative_text	adoption_status	source_reconciliation
+AC1	CI1	Program meaning does not depend on the execution backend.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC1	CI2	Scientific identity is not erased by numerical type compatibility.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC1	CI3	Operation resolution must respect declared contracts.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC1	CI4	Information authorization must be preserved throughout realization.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC1	CI5	Unresolved validation obligations must not be silently treated as satisfied.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC1	CI6	Numerical realization does not automatically imply scientific admission.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC1	CI7	Unsupported functionality must be explicitly identified.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC1	CI8	Backend substitution must preserve the applicable semantic contract.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC1	CI9	Operational metadata must not silently alter scientific meaning.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC1	CI10	A library extension must not implicitly redefine existing language semantics.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC2	RI1	Physical execution assignment must not redefine scientific identity.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC2	RI2	Logical randomization must be independent of incidental scheduling decisions.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC2	RI3	Computational dependencies must be respected.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC2	RI4	Execution attempts must remain distinct from scientific replications.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC2	RI5	Infrastructure retries must preserve the applicable logical task and stochastic identity.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC2	RI6	Operational recovery must not silently change statistical procedures or study populations.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC2	RI7	Persistence and continuation must preserve the authorized study identity.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC2	RI8	Conflicting execution evidence must not be silently resolved by arrival order or statistical desirability.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC2	RI9	Execution completeness must remain distinct from scientific completeness.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC2	RI10	Operational provenance must remain distinguishable from scientific outcomes.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC2	RI11	Scheduling independence must be distinguished from numerical equivalence.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC2	RI12	Resource constraints must not silently redefine scientific stopping rules.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC3	LI1	Library operations must have explicit mathematical or scientific semantics.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC3	LI2	Distribution parameterizations must be unambiguous.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC3	LI3	Numerical realizations must preserve the requested mathematical problem.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC3	LI4	Statistical procedures must preserve their declared scientific targets.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC3	LI5	Performance measures must respect their declared evaluation populations and denominators.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC3	LI6	Monte Carlo uncertainty procedures must respect the applicable scientific design.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC3	LI7	Scientific comparisons must preserve relevant pairing, coupling and target relationships.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC3	LI8	Unsupported, unavailable and nonregular outcomes must be represented explicitly.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC3	LI9	Scientific stopping criteria must remain distinct from operational resource limitations.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC3	LI10	Library operations must not bypass information authorization or scientific admission.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC3	LI11	Semantic revisions must remain distinguishable from implementation revisions.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC3	LI12	External extensions must not receive automatic scientific qualification merely because they are computationally executable.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC3	LI13	New library functionality must reuse existing mathematical and statistical abstractions where appropriate.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC3	LI14	Qualification claims must remain limited to demonstrated mathematical, numerical and scientific scope.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I1	The scientific meaning of a SimLang program must be independent of the interface used to access it.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I2	Native SimLang source programs must remain independent of host-language conventions.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I3	Host-language conversion must preserve applicable mathematical and scientific contracts.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I4	Public interfaces must not bypass authorization or validation.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I5	Exploratory computations must remain distinguishable from registered scientific execution.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I6	Diagnostic presentation must preserve the underlying diagnostic meaning and disposition.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I7	Suppressing diagnostic messages must not suppress scientific or numerical validation.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I8	Operational progress must remain distinguishable from scientific completeness.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I9	Presentation transformations must not silently redefine scientific quantities.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I10	Scientific reporting must preserve applicable evaluation populations and uncertainty assumptions.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I11	Portable scientific exports must preserve the required scientific identities and provenance.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I12	Public interfaces must remain distinguishable from internal implementation details.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I13	Unsupported functionality must not be hidden through silent substitution.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I14	Interface compatibility must remain distinguishable from language and backend compatibility.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC4	UI-I15	Different levels of user inspection must remain consistent with the same underlying scientific records.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI1	Architectural responsibilities must have identifiable owners.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI2	Components must communicate through explicit applicable contracts.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI3	Shared contracts must not create ambiguous scientific authority.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI4	Concrete implementations must not introduce uncontrolled circular dependencies.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI5	Scientific identities and authorization must survive inter-layer communication.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI6	A computational request must preserve its applicable semantics and numerical requirements.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI7	Returned outcomes must preserve their dispositions and required provenance.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI8	Operational state changes must not silently redefine scientific state.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI9	Mutable registries and implementation selection must be controlled and identifiable.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI10	Scientifically relevant ambient dependencies must be controlled or recorded.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI11	Internal validation evidence may be reused only under applicable integrity and compatibility conditions.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI12	Scientific interchange must preserve required meaning independently of physical representation.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI13	Architectural separation must not impose unnecessary copying or serialization.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI14	Computational control flow must remain distinguishable from implementation dependency structure.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI15	Logical architectural boundaries must not prematurely dictate physical package boundaries.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC5	DI16	Architectural restructuring must preserve previously qualified behavior within its registered scope.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI1	Scientific operations must remain distinguishable from their concrete implementations.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI2	External extensions must have identifiable and applicable contracts.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI3	Registration must not automatically establish computational or scientific qualification.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI4	Extensions must preserve declared scientific identities and target relationships.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI5	Extensions must not bypass information authorization.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI6	Declared authorization must remain distinguishable from technically enforced isolation.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI7	External stochastic methods must preserve the applicable randomization and coupling contracts.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI8	Backend substitution must preserve applicable mathematical and scientific semantics.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI9	Numerical equivalence must remain distinguishable from bitwise equality.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI10	Agreement between implementations must not be treated as independent proof of correctness.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI11	Backend capability and qualification profiles must remain explicit.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI12	Unsupported operations must not be silently approximated or substituted.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI13	Implementation fallback must preserve the requested scientific and numerical contracts.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI14	External failures and diagnostics must retain their relevant meaning and provenance.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI15	Interoperability must preserve mathematical representation and scientific identity.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI16	Changes to scientific methods must remain distinguishable from numerical implementation revisions.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI17	Extension and backend qualification must remain limited to demonstrated scope.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC6	EI18	The use of external software must not redefine SimLang's language semantics.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI1	Every qualification claim must identify its applicable scope.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI2	Implementation must remain distinguishable from qualification.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI3	Mathematical correctness must remain distinguishable from numerical accuracy.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI4	Numerical agreement must not be treated as independent proof of accuracy.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI5	Empirical numerical evidence must remain distinguishable from certified guarantees.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI6	Scientific admission must remain distinguishable from statistical method validity.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI7	Stochastic qualification must preserve the applicable randomization and coupling contracts.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI8	Language recognition must remain distinguishable from realization and execution support.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI9	Qualification must assess required refusal behavior as well as successful realization.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI10	Acceptance criteria must not be silently weakened after observing failures.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI11	Unsupported, unavailable and unresolved capabilities must remain explicit.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI12	Qualification evidence must be sufficiently independent for the corresponding claim.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI13	Previously qualified evidence may be inherited only under justified applicability conditions.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI14	Regression requirements must follow the actual impact of changes.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI15	Qualification decisions must preserve relevant provenance and limitations.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI16	Operational success must remain distinguishable from scientific completeness.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI17	Backend qualification must identify the applicable equivalence properties.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI18	Release qualification must not be inferred solely from aggregate test counts.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI19	Qualification must be proportionate, efficient and continuous throughout development.	ADOPTED	PENDING_SOURCE_RECONCILIATION
+AC7	QI20	No scientific, mathematical or computational claim may exceed its supporting evidence.	ADOPTED	PENDING_SOURCE_RECONCILIATION

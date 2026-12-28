@@ -1,0 +1,6 @@
+capability	disposition
+source environment	Mac operator-reported S0F-B PASS
+installed package	Mac operator-reported S0F-C and D PASS on parent
+restricted scientific workflow	Mac operator-reported S0F-E PASS 120 assertions on parent
+parent package check	Audited Status OK
+final candidate	Native check pending; source-identical R implementation

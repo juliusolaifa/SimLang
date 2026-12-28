@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Build the exact committed package and run its focused native qualification."""
+from pathlib import Path, PurePosixPath
+import argparse, hashlib, io, os, re, shutil, subprocess, tarfile, tempfile
+ROOT=Path(__file__).resolve().parents[1]
+def require(ok,msg):
+    if not ok: raise SystemExit('FAIL: '+msg)
+def git(*a): return subprocess.check_output(['git','-C',str(ROOT),*a])
+def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+def verify(p):
+    m=p/'inst/provenance/integrated-source.sha256'; seen=set()
+    for line in m.read_text(encoding='utf-8').splitlines():
+        h,n=line.split('  ',1); q=p/n
+        require(n not in seen and q.is_file() and p.resolve() in q.resolve().parents,'invalid manifest path '+n)
+        require(sha(q)==h,'source hash mismatch '+n); seen.add(n)
+    require(sha(m)==(m.parent/'manifest.sha256').read_text().strip(),'manifest fingerprint')
+    r={x.relative_to(p).as_posix() for x in (p/'R').glob('*.R')}
+    require(r <= seen,'unregistered R source')
+    return len(seen),len(r),sha(m)
+def checkout(dst):
+    with tarfile.open(fileobj=io.BytesIO(git('archive','--format=tar','HEAD'))) as t:
+        for m in t.getmembers():
+            n=PurePosixPath(m.name); require(not n.is_absolute() and '..' not in n.parts,'unsafe archive path')
+            p=dst/m.name
+            if m.isdir(): p.mkdir(parents=True,exist_ok=True)
+            elif m.isfile(): p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(t.extractfile(m).read())
+            else: require(False,'nonregular tracked path '+m.name)
+def main():
+    ap=argparse.ArgumentParser();ap.add_argument('--verify-only',action='store_true');ap.add_argument('--evidence-dir',type=Path,default=ROOT.parent/'SimLang-native-evidence'); args=ap.parse_args()
+    require(not git('status','--porcelain','--untracked-files=all').strip(),'commit or stash tracked/untracked changes before qualification')
+    commit=git('rev-parse','HEAD').decode().strip()
+    with tempfile.TemporaryDirectory(prefix='simlang-qualification-') as d:
+        stage=Path(d);checkout(stage);p=stage/'SimLang';q=stage/'qualification'; n,r,h=verify(p)
+        print(f'STATIC PASS: {n} package source hashes; {r} R files; commit {commit}',flush=True)
+        if args.verify_only:return
+        require(shutil.which('R') and shutil.which('Rscript'),'R and Rscript required')
+        require((q/'verify_native.R').is_file(),'no focused suite in this historical commit; use original S0F archive')
+        ev=args.evidence_dir.expanduser().resolve();require(ROOT.resolve()!=ev and ROOT.resolve() not in ev.parents,'evidence must be outside repository');ev.mkdir(parents=True,exist_ok=True)
+        work=Path(tempfile.mkdtemp(prefix=commit[:12]+'_',dir=ev));lib=work/'library';lib.mkdir()
+        print('Evidence:',work,flush=True)
+        (work/'source-identity.txt').write_text(f'commit={commit}\nmanifest_sha256={h}\n',encoding='utf-8')
+        def run(argv):
+            with (work/'native.log').open('a',encoding='utf-8') as log:
+                log.write('\nCOMMAND: '+repr(argv)+'\n');log.flush()
+                proc=subprocess.Popen(argv,cwd=work,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace')
+                for line in proc.stdout:print(line,end='',flush=True);log.write(line);log.flush()
+                require(proc.wait()==0,'native command failed; '+str(work/'native.log'))
+        run(['Rscript','--vanilla','-e','print(sessionInfo()); stopifnot(getRversion() >= "4.5.2", requireNamespace("digest", quietly=TRUE)); print(packageVersion("digest"))'])
+        v=re.search(r'^Version:\s*(\S+)',(p/'DESCRIPTION').read_text(),re.M).group(1)
+        run(['R','CMD','build',str(p)]);a=work/f'SimLang_{v}.tar.gz';require(a.is_file(),'missing built package')
+        run(['R','CMD','INSTALL','--library='+str(lib),str(a)])
+        im=lib/'SimLang/provenance/integrated-source.sha256';require(sha(im)==h,'installed manifest mismatch')
+        run(['Rscript','--vanilla',str(q/'verify_native.R'),str(q),str(lib)])
+        (work/'disposition.txt').write_text('Focused native runner returned success; interpret its scoped assertions and limitations.\n',encoding='utf-8')
+        print('Evidence:',work,flush=True)
+if __name__=='__main__':main()

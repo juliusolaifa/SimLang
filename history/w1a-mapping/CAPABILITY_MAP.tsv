@@ -1,0 +1,25 @@
+id	requirement	source_anchor	static_disposition	milestone	acceptance
+W1A-01	aims and identity	elaborate.R:16	scoped	W1B	preserve source and revision
+W1A-02	typed factors n, μ, σ; Cartesian design	elaborate.R:65	scoped	W1B	six exact assignments
+W1A-03	public(n), observe(X), private μ and σ	elaborate.R:85,86,87	scoped	W1B	both methods authorized only declared inputs
+W1A-04	Normal(μ, σ²): n	elaborate.R:43,45	scoped	W1G	one sample per unit, existing RNG
+W1A-05	center: Real = μ	admission.R:24	scoped	W1D	exact truth shared across procedures
+W1A-06	two inline methods	elaborate.R:21	gap	W1B	separate method scopes and identities
+W1A-07	method-local m,s,c	elaborate.R:56	partial	W1B	immutable sequential locals within each method
+W1A-08	mean(X)	operations.R:18	scoped	W1C	reuse existing mean
+W1A-09	sd(X)	operations.R:18	gap	W1C	sample SD n-1; n>=2; zero SD allowed
+W1A-10	StudentT and Normal descriptors	operations.R:24	scoped	W1C	preserve df and variance parameterization
+W1A-11	quantile(D,0.975)	operations.R:7	gap	W1C	continuous Normal/Student inverse CDF, domain and accuracy
+W1A-12	arithmetic, sqrt	operations.R:17	scoped	W1C	composition and numeric provenance
+W1A-13	interval(lower,upper)	roles.R:82	partial	W1C	closed interval represented endpoints; numeric failure explicit
+W1A-14	two Estimate ports and two ConfidenceSet ports	elaborate.R:53	gap	W1D	distinct producer keys, compatible target
+W1A-15	confidence procedure and level 0.95	roles.R:42	partial	W1D	explicit versioned contract binding; no inference from name alone
+W1A-16	closed interval membership	statistical.R:122	preview	W1D	admit then evaluate represented boundaries; no exact population claim
+W1A-17	R = rmse(Student.μ̂)	performance.R:8,15	scoped	W1E	correct named port and eligible cohort
+W1A-18	C₁ and C₂ coverage	elaborate.R:60	gap	W1E	binary contributions; withhold unresolved eligible cohort
+W1A-19	Δ paired_difference(C₁,C₂)	elaborate.R:60	gap	W1E	align same unit/scenario/target; no marginal subtraction on different cohorts
+W1A-20	U = mcse(Δ)	uncertainty.R:23	gap	W1F	sample variance of paired differences / R; singleton refusal
+W1A-21	seed 2026; 2000 reps	serial.R:10	partial	W1G	full roster contract; bounded fixtures distinct; no cap bypass
+W1A-22	execute store request	parser.R:209	partial	W1G	module requests resolved separately; explicit store
+W1A-23	report snapshot and table	report.R:4	partial	W1G	named metrics and snapshot identity; not hardcoded bias/RMSE
+W1A-24	integrated qualification	orchestration.R:10	gap	W1H	independent deterministic references and schedule/recovery controls

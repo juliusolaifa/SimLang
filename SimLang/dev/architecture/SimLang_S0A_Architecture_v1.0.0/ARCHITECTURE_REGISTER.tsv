@@ -1,0 +1,8 @@
+contract	title	kind	invariant_count	adoption	implementation_reconciliation	next_gate
+AC1	Core Language	functional	10	ADOPTED	OPEN	S0C-S0F
+AC2	Execution Runtime	functional	12	ADOPTED	OPEN	S0C-S0F
+AC3	Scientific Standard Library	functional	14	ADOPTED	OPEN	S0C-S0F
+AC4	User Interfaces	functional	15	ADOPTED	OPEN	S0C-S0F
+AC5	Inter-layer Dependencies and Communication	cross-cutting	16	ADOPTED	OPEN	S0C-S0F
+AC6	External Extensions and Backend Independence	cross-cutting	18	ADOPTED	OPEN	S0C-S0F
+AC7	Scientific, Numerical and Computational Qualification	cross-cutting	20	ADOPTED	OPEN	S0C-S0F

@@ -1,0 +1,13 @@
+id	layer	name	responsibility	status
+C01	Core	Front end	Lexer, parser and source representation	adopted logical component
+C02	Core	Semantic system	Registries, types, expressions and operation resolution	adopted logical component
+C03	Core	Scientific system	Roles, identities, authorization, dependencies and IR	adopted logical component
+C04	Core	Realization and admission	Typed values, evaluator control, validation and admission	adopted logical component
+R01	Runtime	Randomization	Logical allocation, RNG state and streams	adopted logical component
+R02	Runtime	Execution	Stochastic declarations, serial execution and orchestration	adopted logical component
+R03	Runtime	Persistence	Checkpoints, continuation, attempts and reconciliation	adopted logical component
+L01	Library	Mathematics	Scalar, vector, matrix and array operations	adopted logical component
+L02	Library	Probability and statistics	Laws, sampling, references and procedures	adopted logical component
+L03	Library	Scientific evaluation	Performance, uncertainty and comparisons	adopted logical component
+U01	Interfaces	Public access	Package integration, initialization, inspection and diagnostics	adopted logical component
+U02	Interfaces	Scientific reporting	Presentation, exports and reproducibility access	adopted logical component

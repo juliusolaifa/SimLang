@@ -1,0 +1,37 @@
+id	responsibility	primary_owner	priority	related_entries	status
+CG01	Lexical and parser conformance	S1	P2	LC23;LC24;LC25;LC26;LC27;LC29;LC30;LC31;LC32	planning group; specific gaps and scoped inherited support in linked registers
+CG02	General scientific declaration elaboration	S1	P0	LC02;LC03;LC13;LC34;LC50;LC71;RP01;RP02;RP03;RP12	planning group; specific gaps and scoped inherited support in linked registers
+CG03	Experimental design algebra	S1	P2	LC35;LC36;LC37;LC38;LC39;LC40;LC43;LC44;LC45;LC46	planning group; specific gaps and scoped inherited support in linked registers
+CG04	Reusable declarations and template binding	S1	P1	LC33;LC42;LC55;LC69;LC77;LC78;ST19;RP13	planning group; specific gaps and scoped inherited support in linked registers
+CG05	Scientific dependency and information authorization	S1	P1	LC04;LC10;LC16;LC41;LC52;LC53;LC54;LC72;LC80;RP05;RP12	planning group; specific gaps and scoped inherited support in linked registers
+CG06	Scientific targets scopes and identities	S2A	P0	LC01;LC06;LC08;LC58;LC59;LC60;LC61;ST01;ST02;ST03;ST04;ST05;ST06;ST07;RP01;RP02;RP04;RP05;RP13	planning group; specific gaps and scoped inherited support in linked registers
+CG07	Reference evidence and compatibility	S2B	P0	LC64;LC65;LC66;LC67;LC68;ST08;ST09;ST10;ST11;ST13;RP01;RP05;RP13	planning group; specific gaps and scoped inherited support in linked registers
+CG08	Statistical procedure contracts	S2C	P0	LC70;ST14;ST15;ST16;RP01;RP02;RP07	planning group; specific gaps and scoped inherited support in linked registers
+CG09	Hypothesis and confidence-set semantics	S2D	P0	LC07;LC62;LC63;ST20;ST21;ST22;ST24;ST27;RP01;RP03;RP06;RP08;RP09;RP10;RP11	planning group; specific gaps and scoped inherited support in linked registers
+CG10	Scientific output ports and admission	S2E	P0	LC18;LC73;LC74;LC75;LC76;ST17;ST23;ST25;ST26;ST28;ST29;ST30;ST31;ST32;ST33;ST34;OP53;OP54;OP55;OP56;RP01;RP02;RP03;RP04;RP05;RP06;RP07;RP08;RP09;RP10;RP11;RP12;RP13	planning group; specific gaps and scoped inherited support in linked registers
+CG11	External statistical method interoperability	S2F	P2	LC15;LC81;ST18;RP02	planning group; specific gaps and scoped inherited support in linked registers
+CG12	Mathematical operation registry	S3A	P0	LC11;RP01;ML9	planning group; specific gaps and scoped inherited support in linked registers
+CG13	Scalar array and structured mathematics	S3B	P2	LC05;LC09;LC12;LC28;OP01;OP02;OP03;OP04;OP05;OP06;OP07;OP08;OP09;OP10;OP11;OP12;OP13;OP14;OP15;OP16;OP17;OP18;OP19;OP20;OP21;OP22;OP26;OP27;OP28;OP29;OP30;OP31;OP32;OP33;RP04;ML1;ML2;ML3	planning group; specific gaps and scoped inherited support in linked registers
+CG14	Reductions and mathematical binders	S3C	P2	OP23;OP24;OP25;OP34;OP46;OP47;OP48;OP49;OP50;OP51;OP52;RP07;ML4	planning group; specific gaps and scoped inherited support in linked registers
+CG15	Probability-law operations	S3D	P0	OP35;OP36;OP37;OP38;OP39;OP40;OP41;OP42;OP43;OP44;OP45;RP01;RP03;RP06;ML5;ML6	planning group; specific gaps and scoped inherited support in linked registers
+CG16	Sampling and stochastic realization	S3E	P1	LC14;LC47;LC48;LC49;LC51;LC56;LAW:Normal;LAW:StudentT;LAW:Bernoulli;LAW:Binomial;LAW:Poisson;LAW:Uniform;LAW:Gamma;LAW:Exponential;LAW:MVNormal;LAW:IndependentPoisson;LAW:PointMass;OP60;RP02;RP04;RP05;RP06;ML7	planning group; specific gaps and scoped inherited support in linked registers
+CG17	Foundational statistical operations	S3F	P0	RP01;RP03;RP06;RP12;ML8	planning group; specific gaps and scoped inherited support in linked registers
+CG18	Numerical algorithms and adapters	S3G	P2	RP07;ML9;ML9	planning group; specific gaps and scoped inherited support in linked registers
+CG19	Evaluation contracts and aggregation	S4A–S4B	P0	LC83;LC93;PM13;RP01	planning group; specific gaps and scoped inherited support in linked registers
+CG20	Point-estimation performance	S4C	P0	LC91;PM01;PM02;PM03;PM04;PM05;OP57;OP58;RP01;RP02;RP07;RP10;RP11	planning group; specific gaps and scoped inherited support in linked registers
+CG21	Inferential performance	S4D	P0	PM06;PM07;PM08;PM09;RP01;RP03;RP06;RP08;RP09;RP10;RP11;RP12	planning group; specific gaps and scoped inherited support in linked registers
+CG22	Prediction and structured performance	S4E	P1	PM10;PM14;RP04;RP05	planning group; specific gaps and scoped inherited support in linked registers
+CG23	Evaluation populations and conditional risks	S4F	P0	LC21;LC84;LC85;LC86;LC87;LC88;PM15;PM16;PM17;PM18;PM21;PM24;RP01;RP03;RP08	planning group; specific gaps and scoped inherited support in linked registers
+CG24	Failure accounting and completion bounds	S4G	P1	LC89;LC90;PM11;PM19;PM20;PM22;PM23;RP02;RP06;RP08	planning group; specific gaps and scoped inherited support in linked registers
+CG25	Reusable scientific metric templates	S4H	P1	LC92;PM12;RP13	planning group; specific gaps and scoped inherited support in linked registers
+CG26	Joint contributions and stable moments	S5A–S5B	P0	LC94;MC03;MC04;MC20;RP01;RP13	planning group; specific gaps and scoped inherited support in linked registers
+CG27	Regular transformations and applicable MCSE	S5C–S5D	P0	LC96;MC01;MC02;MC05;MC07;MC08;OP59;RP01;RP06;RP09;RP13	planning group; specific gaps and scoped inherited support in linked registers
+CG28	Paired scientific comparisons	S5E	P0	LC95;MC13;MC14;MC15;MC16;MC17;MC18;MC19;RP01;RP02;RP03;RP08	planning group; specific gaps and scoped inherited support in linked registers
+CG29	Nonregular and unavailable uncertainty	S5F	P1	MC06;RP02;RP13	planning group; specific gaps and scoped inherited support in linked registers
+CG30	Reference-aware dependent and nested uncertainty	S5G	P2	ST12;MC09;MC10;MC11	planning group; specific gaps and scoped inherited support in linked registers
+CG31	Sequential uncertainty and precision monitoring	S5H	P2	LC98;LC99;MC12;RP09	planning group; specific gaps and scoped inherited support in linked registers
+CG32	Advanced scientific study structures and compatible extension	S6	P1	LC57;LC79;LC82;LC97;LC100;LC101;LC106;LC107;LC108;LC109;LC110;LC111;LC112;RP06;RP09;RP10;RP11;RP12	planning group; specific gaps and scoped inherited support in linked registers
+CG33	Scientific diagnostics and evidence accounting	S7	P2	LC17;LC116	planning group; specific gaps and scoped inherited support in linked registers
+CG34	Public R interfaces and researcher-facing tools	S8	P0	LC113;LC114;RP01	planning group; specific gaps and scoped inherited support in linked registers
+CG35	Integrated representative-program qualification	S9	P0	RP01	planning group; specific gaps and scoped inherited support in linked registers
+CG36	Scalable execution and native backend architecture	Phase 6	P3	LC19;LC20;LC22;LC102;LC103;LC104;LC105;LC115;RP11	planning group; specific gaps and scoped inherited support in linked registers

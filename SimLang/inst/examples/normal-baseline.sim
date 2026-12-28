@@ -1,0 +1,30 @@
+study InitialNormalMean {
+    aims {
+        "Evaluate a sample mean under independent Normal sampling."
+    }
+    design {
+        n : ℕ₊ = [20, 50]
+        μ : ℝ = [-1, 0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method SampleMean {
+        m = mean(X)
+        output μ̂ : Estimate(center) = m
+    }
+    evaluate {
+        B = bias(SampleMean.μ̂)
+        R = rmse(SampleMean.μ̂)
+    }
+    replication {
+        seed = 2026
+        replicates = 2
+    }
+}

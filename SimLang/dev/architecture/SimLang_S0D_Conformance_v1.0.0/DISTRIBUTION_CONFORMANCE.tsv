@@ -1,0 +1,12 @@
+law	parameterization	descriptor	sampling	admission	execution	limitations	evidence
+Normal	mean: Real; variance: PositiveReal	scoped descriptor	scoped sampler	scoped Normal task profile only	scoped	I5C Box–Muller cosine, two steps per represented draw; I5D–I6E admitted task profile only	I3C/I4D/I4E/I5C
+StudentT	df: PositiveReal	scoped descriptor	unsupported	unresolved	unresolved	No sampler	I3C/I4D/I4E
+Bernoulli	p: Probability	scoped descriptor	scoped sampler	unresolved	unresolved	I5C exact grid threshold; zero steps at p=0 or 1, otherwise one; no fitted study admission	I3C/I4D/I4E/I5C
+Binomial	n: Natural; p: Probability	scoped descriptor	unsupported	unresolved	unresolved	No sampler	I3C/I4D/I4E
+Poisson	rate: NonnegativeReal	scoped descriptor	unsupported	unresolved	unresolved	No sampler	I3C/I4D/I4E
+Uniform	a: Real; b: Real	scoped descriptor	unsupported	unresolved	unresolved	No sampler; a<b	I3C/I4D/I4E
+Gamma	shape: PositiveReal; rate: PositiveReal	scoped descriptor	unsupported	unresolved	unresolved	No sampler	I3C/I4D/I4E
+Exponential	rate: PositiveReal	scoped descriptor	unsupported	unresolved	unresolved	No sampler	I3C/I4D/I4E
+MVNormal	mean: RealVector; covariance: PSDMatrix	scoped descriptor	unsupported	unresolved	unresolved	No sampler; descriptor requires supported PSD and shape evidence	I3C/I4D/I4E
+IndependentPoisson	rate: NonnegativeVector	scoped descriptor	unsupported	unresolved	unresolved	No sampler; independent nonidentical descriptor	I3C/I4D/I4E
+PointMass	x: AdmittedCarrier	scoped descriptor	scoped sampler	unresolved	unresolved	I5C scalar represented point mass, zero steps; no study admission	I3C/I4D/I4E/I5C
