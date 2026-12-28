@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9017
-profile	W1F2 paired binary joint empirical moments candidate
+version	0.0.0.9018
+profile	W1F3 paired coverage numerical MCSE candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -19,3 +19,4 @@ parent_w1e3_sha256	ecbd77b2039e5460387fad591290d2e3cc855beb747db358fd615a6a1f6d9
 parent_w1e4_git_commit	861e11858688be11c20de49992a75f27f016349c
 parent_ci1_git_commit	eefc61870ae00eb9f9118b4ad83e42e894c40966
 parent_w1f1_git_commit	d26b7a99ba50baa7f1717448a8b786dc461f74e0
+parent_w1f2_git_commit	6af6c40c3c72bbd8496669d40be5b2cd6d313cef

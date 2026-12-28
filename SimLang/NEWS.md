@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9018 (W1F.3 candidate)
+
+- Realize bounded paired coverage numerical MCSE using exact count numerators and denominators before binary64 division and square root. Preserve unavailable outcomes and defer integrated uncertainty admission. Native qualification pending.
+
 # SimLang 0.0.0.9017 (W1F.2 candidate)
 
 - Realize bounded paired binary joint empirical means and sample covariance from replay-verified complete cohorts; numerical MCSE remains pending. Native qualification pending.

@@ -21,4 +21,5 @@ W1E3	Operator-reported native PASS, 117 assertions; 12 reduced-study units; no M
 W1E4	Operator-reported native PASS, 134 assertions; 12 reduced-study units; no MCSE or full execution
 CI1	Linux scoped native PASS, 17 optimization plus 134 inherited assertions; integrated
 W1F1	Linux scoped native PASS, 39 assertions; integrated; no numerical MCSE
-W1F2	Joint binary moments candidate; native pending; no numerical MCSE
+W1F2	Linux scoped native PASS, 5503 assertions and 1822 independent table references; integrated
+W1F3	Bounded paired numerical MCSE candidate; native pending; no integrated uncertainty admission

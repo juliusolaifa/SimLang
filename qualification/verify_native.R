@@ -36,66 +36,64 @@ make <- function(a,rr=a$receipts,ss=a$selectors,procedure=k0$id)
     contract(a$plan,a$src,profile,'wave1','r1',a$metadata,ss,rr,procedure)
 verify <- function(z,a)
     audit(z,a$plan,a$src,profile,'wave1','r1',a$metadata,a$selectors,a$receipts)
-kernel <- fn('sl_w1f2_binary_moments'); moment <- fn('sl_w1f2_moments'); audit2 <- fn('sl_w1f2_check')
+kernel <- fn('sl_w1f3_binary_mcse'); realize <- fn('sl_w1f3_mcse'); audit3 <- fn('sl_w1f3_check')
 labels <- c('n00','n01','n10','n11')
 counts <- function(v)as.list(setNames(as.integer(v),labels))
-close <- function(a,b) isTRUE(all.equal(unname(a),unname(b),tolerance=1e-13,check.attributes=FALSE))
-# Independent base R centered covariance references for every joint table
-# of sizes 2 through 12, plus boundary cases at the registered cap.
+close <- function(a,b)isTRUE(all.equal(unname(a),unname(b),tolerance=1e-13,check.attributes=FALSE))
+# Independent centered difference references for every feasible table B=2..24.
+# Also compare the previously qualified covariance contrast, allowing binary64
+# cancellation in the independent reference, never clipping the candidate.
 cases <- 0L
-for(B in 2:12)for(i in 0:B)for(j in 0:(B-i))for(l in 0:(B-i-j)) {
-    v <- c(i,j,l,B-i-j-l); q <- kernel(counts(v))
-    H <- cbind(rep(c(0,0,1,1),v),rep(c(0,1,0,1),v))
-    check(close(q$mean,colMeans(H)))
-    check(close(q$sample_covariance,stats::cov(H)))
-    check(identical(q$joint_counts,counts(v))&&identical(q$n,as.integer(B)))
-    cases <- cases+1L
+for(B in 2:24)for(i in 0:B)for(j in 0:(B-i))for(l in 0:(B-i-j)) {
+    v<-c(i,j,l,B-i-j-l); q<-kernel(counts(v))
+    A<-rep(c(0,0,1,1),v);C<-rep(c(0,1,0,1),v);D<-A-C
+    reference<-stats::sd(D)/sqrt(B)
+    check(close(q$mcse,reference)&&close(q$estimated_mean_variance,stats::var(D)/B))
+    check(close(q$difference_mean,mean(D))&&identical(q$n,as.integer(B)))
+    check(identical(q$observed_zero_variation,length(unique(D))==1L)&&!q$population_zero_variance_established)
+    S<-fn('sl_w1f2_binary_moments')(counts(v))$sample_covariance
+    check(close(q$estimated_mean_variance,drop(c(1,-1)%*%S%*%c(1,-1))/B))
+    cases<-cases+1L
 }
-for(v in list(c(24,0,0,0),c(0,24,0,0),c(0,0,24,0),c(0,0,0,24),c(12,0,0,12),c(0,12,12,0),c(21,1,1,1))) {
-    q <- kernel(counts(v));H<-cbind(rep(c(0,0,1,1),v),rep(c(0,1,0,1),v))
-    check(close(q$sample_covariance,stats::cov(H)))
-    check(identical(unname(q$observed_zero_variation),apply(H,2,function(x)length(unique(x))==1L)))
-    check(!q$population_zero_variance_established)
-    cases <- cases+1L
-}
-q <- kernel(counts(c(1,2,3,4)));r <- kernel(counts(c(1,3,2,4)))
-check(close(q$mean,rev(r$mean))&&close(q$sample_covariance,r$sample_covariance[2:1,2:1]))
-check(kernel(counts(c(1,0,0,1)))$sample_covariance[1,2]>0)
-check(kernel(counts(c(0,1,1,0)))$sample_covariance[1,2]<0)
-check(kernel(counts(rep(1,4)))$sample_covariance[1,2]==0)
-for(q in list(NULL,list(n00=2L),counts(c(1,0,0,0)),counts(c(25,0,0,0)),
-              counts(c(-1,2,1,0)),list(n00=0.5,n01=1,n10=1,n11=0),
-              list(n00=Inf,n01=1,n10=1,n11=0),list(n00=NA,n01=1,n10=1,n11=0),
-              list(n00='2',n01=1,n10=1,n11=0),rev(counts(rep(1,4)))))
+q<-kernel(counts(c(1,2,3,4)));r<-kernel(counts(c(1,3,2,4)))
+check(identical(q$mcse,r$mcse)&&identical(q$difference_mean,-r$difference_mean))
+check(kernel(counts(c(12,0,0,12)))$mcse==0)
+check(kernel(counts(c(0,0,24,0)))$mcse==0)
+check(kernel(counts(c(0,12,12,0)))$mcse>0)
+check(close(kernel(counts(c(1,1,2,0)))$estimated_mean_variance,11/48))
+for(q in list(NULL,list(n00=2L),counts(c(1,0,0,0)),counts(c(25,0,0,0)),counts(c(-1,2,1,0)),
+              list(n00=0.5,n01=1,n10=1,n11=0),list(n00=Inf,n01=1,n10=1,n11=0),
+              list(n00=NA,n01=1,n10=1,n11=0),list(n00='2',n01=1,n10=1,n11=0),rev(counts(rep(1,4)))))
     checkerr(kernel(q))
-cat('W1F2 INDEPENDENT TABLE REFERENCES PASS;',cases,'tables\n');flush.console()
-make2 <- function(a,rr=a$receipts,ss=a$selectors)
-    moment(a$plan,a$src,profile,'wave1','r1',a$metadata,ss,rr)
-verify2 <- function(z,a)audit2(z,a$plan,a$src,profile,'wave1','r1',a$metadata,a$selectors,a$receipts)
-a <- setup(base,2L,2L);z<-make2(a);u<-z$groups[[a$sid]]$U
-H<-cbind(vapply(a$receipts,function(r)r$rows$Student$C$membership,integer(1)),
-         vapply(a$receipts,function(r)r$rows$NormalApprox$C$membership,integer(1)))
-check(identical(z$schema,'SimLang-W1F2-joint-moments-v0.1')&&identical(u$status,'MomentsAvailable'))
-check(identical(u$contract,z$contracts$groups[[a$sid]]$U))
-check(close(u$moments$mean,colMeans(H))&&close(u$moments$sample_covariance,stats::cov(H)))
-check(is.null(u$mcse)&&!u$uncertainty_admitted&&!z$uncertainty_authorized&&!z$numerical_mcse_realized&&!z$dispatch_authorized)
-check(identical(z,make2(a,rev(a$receipts),rev(a$selectors))))
-check(isTRUE(verify2(z,a)))
-q<-z;q$groups[[a$sid]]$U$moments$sample_covariance[1,2]<-123;checkerr(verify2(q,a))
-q<-z;q$groups[[a$sid]]$U$moments$joint_counts$n00<-99L;checkerr(verify2(q,a))
-q<-z;q$groups[[a$sid]]$U$contract$snapshot_id<-'forged';checkerr(verify2(q,a))
-q<-a$receipts;q[[1L]]$rows$Student$C$membership<-1L-q[[1L]]$rows$Student$C$membership;checkerr(make2(a,q))
-m<-make2(a,a$receipts[-1L])$groups[[a$sid]]$U
-check(identical(m$status,'Withheld')&&is.null(m$moments)&&is.null(m$mcse))
-b<-setup(base,1L,1L);m<-make2(b)$groups[[b$sid]]$U
-check(identical(m$status,'InsufficientReplications')&&is.null(m$moments))
-b<-setup(base,3L,1L);m<-make2(b)$groups[[b$sid]]$U
-check(identical(m$status,'Withheld')&&is.null(m$moments))
+cat('W1F3 INDEPENDENT MCSE REFERENCES PASS;',cases,'tables\n');flush.console()
+make3<-function(a,rr=a$receipts,ss=a$selectors)
+    realize(a$plan,a$src,profile,'wave1','r1',a$metadata,ss,rr)
+verify3<-function(z,a)audit3(z,a$plan,a$src,profile,'wave1','r1',a$metadata,a$selectors,a$receipts)
+a<-setup(base,2L,2L);z<-make3(a);u<-z$groups[[a$sid]]$U
+D<-vapply(a$receipts,function(r)r$rows$Student$C$membership-r$rows$NormalApprox$C$membership,integer(1))
+check(identical(z$schema,'SimLang-W1F3-numerical-mcse-v0.1')&&identical(u$status,'NumericalMCSEAvailable'))
+check(close(u$mcse,stats::sd(D)/sqrt(length(D))))
+check(identical(u$contract,z$moments$groups[[a$sid]]$U$contract))
+check(identical(u$moments_sha256,fn('sl_w1e4_hash')(z$moments$groups[[a$sid]]$U$moments)))
+check(z$numerical_mcse_realized&&!z$uncertainty_authorized&&!z$dispatch_authorized&&!u$uncertainty_admitted)
+check(!u$population_zero_variance_established)
+check(identical(z,make3(a,rev(a$receipts),rev(a$selectors))))
+check(isTRUE(verify3(z,a)))
+q<-z;q$groups[[a$sid]]$U$mcse<-u$mcse+1;checkerr(verify3(q,a))
+q<-z;q$groups[[a$sid]]$U$numerical$variance_numerator<-999;checkerr(verify3(q,a))
+q<-z;q$groups[[a$sid]]$U$uncertainty_admitted<-TRUE;checkerr(verify3(q,a))
+q<-a$receipts;q[[1L]]$rows$Student$C$membership<-1L-q[[1L]]$rows$Student$C$membership;checkerr(make3(a,q))
+m<-make3(a,a$receipts[-1L]);v<-m$groups[[a$sid]]$U
+check(identical(v$status,'Withheld')&&is.null(v$mcse)&&is.null(v$numerical)&&!m$numerical_mcse_realized)
+b<-setup(base,1L,1L);v<-make3(b)$groups[[b$sid]]$U
+check(identical(v$status,'InsufficientReplications')&&is.null(v$mcse)&&is.null(v$numerical))
+b<-setup(base,3L,1L);v<-make3(b)$groups[[b$sid]]$U
+check(identical(v$status,'Withheld')&&is.null(v$mcse))
 reversed<-sub('paired_difference(C₁, C₂)','paired_difference(C₂, C₁)',base,fixed=TRUE)
-b<-setup(reversed,2L,2L);m<-make2(b)$groups[[b$sid]]$U
-check(close(m$moments$mean,rev(u$moments$mean))&&close(m$moments$sample_covariance,u$moments$sample_covariance[2:1,2:1]))
+b<-setup(reversed,2L,2L);v<-make3(b)$groups[[b$sid]]$U
+check(identical(v$mcse,u$mcse)&&close(v$contract$point,-u$contract$point))
 failed<-sub('s = sd(X)','s = sd(1)',base,fixed=TRUE)
-b<-setup(failed,2L,2L);m<-make2(b)$groups[[b$sid]]$U
-check(identical(m$status,'Withheld')&&is.null(m$moments)&&is.null(m$mcse))
+b<-setup(failed,2L,2L);v<-make3(b)$groups[[b$sid]]$U
+check(identical(v$status,'Withheld')&&is.null(v$mcse)&&!v$uncertainty_admitted)
 check(identical(before,seed()))
-cat('W1F2 SCOPED NATIVE JOINT MOMENTS PASS;',k,'assertions;',cases,'independent table references; no MCSE or full study execution\n')
+cat('W1F3 SCOPED NATIVE NUMERICAL MCSE PASS;',k,'assertions;',cases,'independent table references; no integrated admission or full study execution\n')
