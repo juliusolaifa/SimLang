@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9008 (development candidate)
+
+- Scoped source-bound nominal procedure metadata and role candidates; no admission.
+
 # SimLang 0.0.0.9007 (development candidate)
 
 - Scoped replay-validated mathematical composition and represented closed intervals; native pending.

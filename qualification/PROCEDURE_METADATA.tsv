@@ -1,0 +1,3 @@
+source_sha256	namespace	revision	study	method	output	target	level	representation	basis
+0421f551815339d8c1f55ec09fe2c16267217c8481453215a16d6375f1b96d0c	wave1	r1	NormalMean	Student	C	center	0.95	closed_interval	Book-II-ch02-ch13
+0421f551815339d8c1f55ec09fe2c16267217c8481453215a16d6375f1b96d0c	wave1	r1	NormalMean	NormalApprox	C	center	0.95	closed_interval	Book-II-ch02-ch13

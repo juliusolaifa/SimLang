@@ -1,0 +1,5 @@
+path	change
+R/w1d-procedures.R	new procedure contract layer
+DESCRIPTION, NEWS.md, inst/provenance	version and provenance
+PROCEDURE_METADATA.tsv	explicit nominal level fixture
+verify_native.R	new scoped assertions
