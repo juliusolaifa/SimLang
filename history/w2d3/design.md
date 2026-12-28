@@ -1,0 +1,3 @@
+# W2D.3
+
+Base 2bd41b8d70ed69c21e64e8b7eaae5df938a74dd8; W2D2 native PASS 172 assertions run 52353671734. Reuse W2D1 contracts, W2D2 selected-unit realization, W1D3 role relation and closed represented interval membership. Admission only inside source-reconstructed call. Retain shared operation and sample custody, exact represented source reference; withhold unavailable or incomplete cohorts. Analytical ideal Normal Student coverage .95 separate from empirical represented coverage; no MCSE declared. Reduced B=2, original 12000 prospective plan and one selected unit. No durable ledger, external receipt trust, production campaign, exact-law or general calibration claim. Native pending.

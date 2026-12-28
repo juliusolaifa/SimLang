@@ -27,45 +27,62 @@ reference<-function(){
     };out
 }
 ref<-reference();check(identical(prior,seed())&&identical(kind,RNGkind()))
-cat('W2D2 INDEPENDENT COMPOSED INTERVAL REFERENCES\n');flush.console()
-r<-run(p,0:11)
-val<-function(a)fn('sl_c4_items')(a$outcome)[[1L]]
-for(i in seq_along(r)){
-    z<-r[[i]]$receipt;a<-ref[[i]]
-    check(z$status=='ComposedIntervalPreviewAvailable'&&!z$scientific_admission&&!z$aggregation_authorized)
-    check(z$sample$start$record$slot==i-1L&&z$sample$primitive_steps==2L*length(a$x))
-    check(close(vapply(z$sample$payload$items,function(q)decode(q$bits),numeric(1)),a$x))
-    check(identical(names(z$operation$ports),c('center','spread')))
-    m<-z$operation$ports$center;s<-z$operation$ports$spread
-    check(close(val(m$result),a$mean)&&close(val(s$result),a$sd))
-    check(identical(m$type,fn('sl_c_type')('Real'))&&identical(s$type,fn('sl_c_type')('NonnegativeReal')))
-    check(identical(z$method$aliases$m$result_sha256,m$result_sha256)&&identical(z$method$aliases$s$result_sha256,s$result_sha256))
-    check(identical(z$method$operation_sha256,hash(z$operation))&&identical(m$unit,z$unit)&&identical(s$unit,z$unit))
-    check(identical(s$result$outcome$payload$items[[1L]]$relation,'rounded_unbounded')&&!isTRUE(s$result$element_exactness[[1L]]))
-    check(close(val(z$method$quantile),a$q))
-    ci<-z$method$interval$outcome
-    check(identical(ci$schema,'SimLang-W1C4-interval-preview-v0.1')&&close(c(decode(ci$payload$lower_bits),decode(ci$payload$upper_bits)),a$ci))
-    check(identical(ci$payload$order_scope,'represented_binary64_only')&&!z$ideal_law_exactness)
-    check(identical(z$method$role$identity$scope$scenario,z$unit$scenario))
+performance<-function(p,slots,s=src)fn('sl_w2d3_run')(p,s,profile,'wave2','r1',slots)
+cat('W2D3 REGISTERED COMPOSED COVERAGE REFERENCES\n');flush.console()
+r<-performance(p,11:0)
+check(r$status=='PerformanceAvailable'&&r$declared==12L&&r$recorded==12L)
+check(identical(r$identity$slots,0:11)&&!r$ideal_law_exactness&&!r$dispatch_authorized)
+grid<-expand.grid(mu=c(0,1),n=c(20,50,100),KEEP.OUT.ATTRS=FALSE)
+expected<-integer(12)
+for(i in seq_len(12L)){
+    j<-(i-1L)%/%2L+1L;mu<-grid$mu[j];a<-r$admitted[[i]];z<-r$receipts[[i]]$receipt
+    expected[i]<-as.integer(ref[[i]]$ci[1]<=mu&&mu<=ref[[i]]$ci[2])
+    check(a$status=='RegisteredAdmitted'&&identical(a$membership,expected[i]))
+    check(identical(a$unit,z$unit)&&identical(a$role,z$method$role)&&identical(a$role$identity,a$truth$identity))
+    check(identical(a$receipt_sha256,r$receipts[[i]]$receipt_sha256))
+    check(decode(a$reference_outcome$payload$items[[1L]]$bits)==mu)
+    check(close(c(decode(a$lower_bits),decode(a$upper_bits)),ref[[i]]$ci)&&!a$ideal_law_exactness)
 }
-check(identical(run(p,c(11L,0L)),r[c(12,1)]))
-check(fn('sl_w2d2_check')(r[1],p,src,profile,'wave2','r1',0L))
-err(run(p,c(0L,0L)));err(run(p,12L))
-bad<-p;bad$identity$aliases$m<-'spread';err(run(bad,0L))
-bad<-r[1];bad[[1]]$receipt$method$aliases$m$result_sha256<-'bad';err(fn('sl_w2d2_check')(bad,p,src,profile,'wave2','r1',0L))
-cat('W2D2 SHARED RECORD AND FAILURE CONTROLS\n');flush.console()
-static<-fn('sl_w2d1_contracts')(src,profile,'wave2','r1');s<-static$scenarios[[1]];z<-r[[1]]$receipt
-method<-fn('sl_w2d2_method_local')
-err(method(static,s,p$identity,z$unit,r[[2]]$receipt$operation,profile))
-bad<-z$operation;bad$ports$center$result_sha256<-'bad';err(method(static,s,p$identity,z$unit,bad,profile))
-# Synthetic unavailable operation exercises propagation, not external admission.
-bad<-z$operation;bad$ports$spread$result$status<-'Unavailable';bad$ports$spread$result_sha256<-hash(bad$ports$spread$result)
-fail<-method(static,s,p$identity,z$unit,bad,profile)
-check(fail$status=='OperationUnavailable'&&is.null(fail$interval))
-# Constant observed fixture: zero sample SD is legitimate.
-ops<-fn('sl_w2d2_operations_local')(static,s,p$identity,z$unit,rep(2,s$count),profile)
-check(val(ops$ports$spread$result)==0)
-ci<-method(static,s,p$identity,z$unit,ops,profile)
-check(ci$status=='ComposedIntervalPreviewAvailable'&&decode(ci$interval$outcome$payload$lower_bits)==2&&decode(ci$interval$outcome$payload$upper_bits)==2)
+for(i in seq_len(6L)){
+    z<-r$rows[[i]];v<-expected[(2L*i-1L):(2L*i)]
+    check(z$status=='Available'&&z$declared==2L&&z$recorded==2L&&z$available==2L&&z$denominator==2L)
+    check(z$covered==sum(v)&&z$value==mean(v)&&z$operation=='coverage')
+    check(z$model_reference$value==.95&&is.null(z$mcse))
+    cat('W2D3 REDUCED SCENARIO:',grid$n[i],grid$mu[i],z$covered,z$denominator,z$value,'\n')
+}
+cat('W2D3 INCOMPLETE COHORT AND CUSTODY CONTROLS\n');flush.console()
+z<-performance(p,c(2L,0L,1L))
+check(z$status=='PerformanceIncomplete'&&z$recorded==3L)
+check(z$rows[[1]]$status=='Available'&&z$rows[[1]]$value==r$rows[[1]]$value)
+check(z$rows[[2]]$status=='Withheld'&&z$rows[[2]]$recorded==1L&&z$rows[[2]]$available==1L&&is.null(z$rows[[2]]$denominator)&&is.null(z$rows[[2]]$value))
+check(all(vapply(z$rows[3:6],function(x)x$status=='Withheld'&&x$recorded==0L,logical(1))))
+orig<-performance(full,0L,original)
+check(orig$declared==12000L&&orig$recorded==1L&&orig$status=='PerformanceIncomplete')
+check(all(vapply(orig$rows,function(x)x$declared==2000L&&is.null(x$denominator)&&is.null(x$value),logical(1))))
+check(fn('sl_w2d3_check')(z,p,src,profile,'wave2','r1',0:2))
+bad<-z;bad$rows[[1]]$value<--1;err(fn('sl_w2d3_check')(bad,p,src,profile,'wave2','r1',0:2))
+err(performance(p,c(0L,0L)));err(performance(p,12L))
+bad<-p;bad$identity$replicates<-1L;err(performance(bad,0L))
+static<-fn('sl_w2d1_contracts')(src,profile,'wave2','r1');admit<-fn('sl_w2d3_admit_local')
+q<-r$receipts[[1]];q$receipt$method<-r$receipts[[2]]$receipt$method;q$receipt_sha256<-hash(q$receipt);err(admit(q,p,static))
+q<-r$receipts[[1]];q$receipt$method$aliases$m$result_sha256<-'bad';q$receipt_sha256<-hash(q$receipt);err(admit(q,p,static))
+q<-r$receipts[[1]];q$receipt$method$role<-static$scenarios[[2]]$role;q$receipt_sha256<-hash(q$receipt);err(admit(q,p,static))
+q<-r$receipts[[1]];q$receipt$operation$observation_sha256<-'bad';q$receipt$method$operation_sha256<-hash(q$receipt$operation);q$receipt_sha256<-hash(q$receipt);err(admit(q,p,static))
+# Synthetic unavailable receipt control, not external admission.
+q<-r$receipts[[1]];q$receipt$status<-'OperationUnavailable';q$receipt$method$status<-'OperationUnavailable';q$receipt$method$interval<-NULL;q$receipt_sha256<-hash(q$receipt)
+a<-admit(q,p,static);check(a$status=='Withheld'&&is.null(a$membership))
+reduce<-fn('sl_w2d3_reduce_local')
+for(B in c(1L,2L,7L,2000L)){
+    v<-as.integer(seq_len(B)%%2L);a<-reduce(v,B,B)
+    check(a$status=='Available'&&a$denominator==B&&a$covered==sum(v)&&a$value==sum(v)/B)
+    v[1]<-NA_integer_;a<-reduce(v,B,B)
+    check(a$status=='Withheld'&&is.null(a$value)&&is.null(a$denominator))
+}
+check(reduce(c(0L,0L),2L,2L)$value==0&&reduce(c(1L,1L),2L,2L)$value==1)
+err(reduce(c(1L,2L),2L,2L));err(reduce(c(1,0),2L,2L));err(reduce(c(1L,0L),2L,1L))
+member<-fn('sl_w1d3_membership');hex<-fn('sl_a4_hex')
+check(member(hex(0),hex(1),hex(0))==1L&&member(hex(0),hex(1),hex(1))==1L)
+check(member(hex(1),hex(1),hex(1))==1L&&member(hex(1),hex(1),hex(0))==0L)
+err(member(hex(1),hex(0),hex(0)))
 check(identical(prior,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W2D2 SCOPED NATIVE SHARED OPERATION REALIZATION PASS; %d assertions; twelve actual reduced units, 24 shared port records, independent Student intervals, replay and failure controls; no scientific admission or aggregation\n',k))
+cat(sprintf('W2D3 SCOPED NATIVE REGISTERED COMPOSED COVERAGE PASS; %d assertions; twelve actual reduced units, six coverage references, complete prospective plan, incomplete and custody controls; no full campaign, durable ledger or ideal-law qualification\n',k))

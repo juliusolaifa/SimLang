@@ -1,3 +1,3 @@
-# W2D.2 — shared operation realization
+# W2D.3 — registered composed coverage
 
-Candidate 0.0.0.9033. Source-bound complete prospective roster, selected twelve-unit reduced study, shared typed operation records, independent native R streams and Student intervals, mutation and failure controls. No scientific admission, cohort aggregation or production campaign.
+Candidate 0.0.0.9034. Original source and reduced study, local admission with exact reference and shared record custody, fixed declared cohort coverage, independent R interval and membership references, incomplete and mutation controls. No full campaign or durable ledger.

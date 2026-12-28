@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9033
-profile	W2D2 shared operation realization candidate
+version	0.0.0.9034
+profile	W2D3 registered composed coverage candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -39,3 +39,4 @@ parent_w2c2_git_commit	97e3ff64f7f9b04d429d470343875e63755019c7
 parent_w2c3_git_commit	86db3ab83ea513ab08b337354089b426d99b3477
 parent_w2d1_failed_git_commit	fa05d78cdc084ddd895ac0d07fefc1bb414ca084
 parent_w2d1_git_commit	f458d7f5a94a41ff56cdc023a3d1a54fb9abd5cc
+parent_w2d2_git_commit	2bd41b8d70ed69c21e64e8b7eaae5df938a74dd8

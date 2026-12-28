@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9034
+
+- W2D.3 bounded registered composed coverage; native pending.
+
 # SimLang 0.0.0.9033
 
 - W2D.2 bounded shared operation realization; native pending.
