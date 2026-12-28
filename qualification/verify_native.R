@@ -1,28 +1,32 @@
 args <- commandArgs(TRUE); stopifnot(length(args)==2L)
-root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
-ns<-asNamespace('SimLang'); f<-get('sl_w1b_ir',ns); check_ir<-get('sl_w1b_ir_check',ns); profile<-get('sl_installed_profile',ns)()
-src<-sl_read(file.path(root,'NormalMean.study.siml')); txt<-rawToChar(src)
-run<-function(source=src,rev='r1')f(source,profile,'wave1',rev)
-n<-0L; check<-function(ok){stopifnot(isTRUE(ok));n<<-n+1L}
+root<-normalizePath(args[1]); lib<-normalizePath(args[2]); library(SimLang,lib.loc=lib)
+ns<-asNamespace('SimLang'); fn<-function(x)get(x,ns); profile<-fn('sl_installed_profile')()
+n<-0L; check<-function(ok){stopifnot(isTRUE(ok)); n<<-n+1L}
 seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
-before<-seed(); p<-run();check(!p$runnable&&!p$dispatch_authorized&&p$gate$status=='blocked')
-check(length(p$ir$B$M)==2L);check(length(p$ir$B$E)==5L);check(length(p$scenarios)==6L)
-check(isTRUE(get('sl_reg_check',ns)(p$ir$rho)));check(isTRUE(check_ir(p,src,profile,'wave1','r1')))
-ids<-vapply(p$requirements,function(r)r$id,character(1));check(!anyDuplicated(ids));check(length(p$gate$blockers)>0L)
-for(sc in p$scenarios){
- check(identical(sc$id,sc$target$scope$scenario));check(length(sc$ports)==2L)
- for(m in sc$ports){check(length(m)==2L);for(o in m){check(identical(o$target_instance,sc$target));check(o$admission=='not_established')}}
- check(!identical(sc$ports[[1]][[1]]$port,sc$ports[[2]][[1]]$port))
-}
-for(e in p$semantic$structure$evaluations) check(identical(get('sl_reg_get',ns)(p$ir$rho,e$key)$key,e$key))
-check(length(Filter(function(r)r$predicate$code=='CONFIDENCE_PROCEDURE_PENDING',p$requirements))==12L)
-check(length(Filter(function(r)r$predicate$code=='OUTCOME_ADMISSION_PENDING',p$requirements))==24L)
-check(length(Filter(function(r)r$predicate$code=='EVALUATION_APPLICABILITY_PENDING',p$requirements))==30L)
-check(all(c('sd','quantile','interval') %in% vapply(Filter(function(r)r$predicate$code=='OPERATION_CONTRACT_PENDING',p$requirements),function(r)r$predicate$detail$operation,character(1))))
-reject<-function(q,source=src,rev='r1'){e<-tryCatch(check_ir(q,source,profile,'wave1',rev),error=function(e)e);check(inherits(e,'simlang_w1b_error')&&identical(e$code,'IR_REPLAY'))}
-q<-p;q$runnable<-TRUE;reject(q);q<-p;q$requirements<-q$requirements[-1L];reject(q);q<-p;q$gate$status<-'pass';reject(q);q<-p;q$scenarios[[1]]$ports[[1]][[1]]$target_instance<-p$scenarios[[2]]$target;reject(q)
-reject(p,rev='r2');check(!identical(run(rev='r2')$ir$s,p$ir$s))
-# Renamed method and all references must resolve, without special names.
-renamed<-charToRaw(enc2utf8(gsub('NormalApprox','Alternative',txt,fixed=TRUE)))
-q<-run(renamed);check('Alternative' %in% names(q$scenarios[[1]]$ports));reject(p,renamed)
-check(identical(before,seed()));cat('W1B3 SCOPED NATIVE INTEGRATED STATIC PASS;',n,'assertions; no scientific execution\n')
+before<-seed(); old<-fn('sl_c_catalog')(); new<-fn('sl_w1c_catalog')(); check(length(old)==52L); check(length(new)==55L); check(identical(old,new[names(old)])); check(identical(old,fn('sl_c_catalog')()))
+for(id in c('sd','quantile','interval')) {x<-fn('sl_c_lookup')(new,'call',id);check(x$id==id&&x$revision=='r1'&&x$realization=='unqualified')}
+ast<-function(s)fn('sl_parse')(charToRaw(enc2utf8(s)),profile,'expression')$tree
+infer<-function(s,e=list())fn('sl_w1c_infer')(ast(s),e)
+typ<-fn('sl_c_type');dimn<-fn('sl_c_dim');bind<-fn('sl_c_binding')
+vec<-function(k)list(X=bind(typ('Real',list(dimn(k))),authorized=TRUE))
+status<-function(z,code){o<-Filter(function(x)x$code==code,z$obligations);stopifnot(length(o)==1L);o[[1L]]$status}
+reject<-function(s,code,e=list()){x<-tryCatch(infer(s,e),error=function(e)e);check(inherits(x,'simlang_expression_error')&&identical(x$code,code))}
+for(k in c(0L,1L,2L,3L,20L,50L,100L)) {z<-infer('sd(X)',vec(k)); check(identical(z$type,typ('NonnegativeReal')));check(status(z,'SD_MINIMUM_COUNT')==if(k>=2L)'satisfied'else'violated');check(!z$runnable)}
+check(status(infer('sd(X)',vec(NULL)),'SD_MINIMUM_COUNT')=='unresolved')
+reject('sd(1)','SD_SHAPE');reject('sd(X)','SD_SHAPE',list(X=bind(typ('Real',list(dimn(2),dimn(3))),authorized=TRUE)));reject('sd(X)','UNAUTHORIZED_NAME',list(X=bind(typ('Real',list(dimn(20))),authorized=FALSE)))
+for(law in c('Normal(0,1)','StudentT(19)'))for(prob in c('0','1','0.5','0.975','0.000000001','-0.1','1.1')) {z<-infer(paste0('quantile(',law,',',prob,')'));check(identical(z$type,typ('Real')));check(status(z,'QUANTILE_INTERIOR_PROBABILITY')==if(prob %in% c('0.5','0.975','0.000000001'))'satisfied'else'violated');check(!z$runnable)}
+check(status(infer('quantile(Normal(0,1),p)',list(p=bind(typ('Probability'),authorized=TRUE))),'QUANTILE_INTERIOR_PROBABILITY')=='unresolved')
+check(any(vapply(infer('quantile(Normal(0,0),0.5)')$obligations,function(o)o$status=='violated',logical(1))))
+reject('quantile(1,0.5)','QUANTILE_LAW'); reject('quantile(Poisson(2),0.5)','QUANTILE_PROFILE');reject('quantile(Normal(0,1),X)','NUMERIC_TYPE',vec(20))
+for(i in -3:3)for(j in -3:3){z<-infer(sprintf('interval(%d,%d)',i,j));check(identical(z$type,fn('sl_d_set_type')(typ('Real'))));check(status(z,'INTERVAL_ORDER')==if(i<=j)'satisfied'else'violated');check(!z$runnable)}
+check(status(infer('interval(a,b)',list(a=bind(typ('Real'),authorized=TRUE),b=bind(typ('Real'),authorized=TRUE))),'INTERVAL_ORDER')=='unresolved')
+check(status(infer('interval(0.0000000001,1)'),'INTERVAL_ORDER')=='unresolved')
+reject('interval(1,2)+1','NUMERIC_TYPE'); reject('interval(1)','ARITY')
+# New operation composes with inherited arithmetic, but does not dispatch.
+z<-infer('interval(mean(X)-quantile(StudentT(19),0.975)*sd(X)/sqrt(20),mean(X)+quantile(StudentT(19),0.975)*sd(X)/sqrt(20))',vec(20));check(identical(z$type,fn('sl_d_set_type')(typ('Real'))));check(status(z,'INTERVAL_ORDER')=='unresolved');check(!z$runnable)
+# Inherited default catalog still refuses newly registered operations.
+x<-tryCatch(fn('sl_c_infer')(ast('sd(X)'),vec(20)),error=function(e)e);check(inherits(x,'simlang_expression_error')&&x$code=='UNKNOWN_OPERATION')
+check(identical(fn('sl_c_infer')(ast('mean(X)'),vec(20)),infer('mean(X)',vec(20))))
+# Existing study gate remains blocked; do not replace the W1B semantics yet.
+z<-fn('sl_w1b_ir')(sl_read(file.path(root,'NormalMean.study.siml')),profile,'wave1','r1');check(!z$runnable&&!z$dispatch_authorized&&z$gate$status=='blocked')
+check(identical(before,seed()));cat('W1C1 SCOPED NATIVE OPERATION CONTRACT PASS;',n,'assertions; no numerical realization or scientific execution\n')

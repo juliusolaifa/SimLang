@@ -120,6 +120,34 @@ sl_c_infer <- function(ast,env=list(),catalog=sl_c_catalog()) {
     vals<-lapply(x$arguments,function(a)infer(a$expression,e,g));a<-setNames(vector('list',length(args)),names(args));j<-1L
     for(i in seq_along(vals)){k<-x$arguments[[i]]$name;if(is.null(k)){k<-names(a)[j];j<-j+1L};a[[k]]<-vals[[i]]}
     z<-a[[1L]];t<-z$type;rule<-c$rule
+    # W1C1 opt-in rules; inherited default catalog does not contain these signatures.
+    if(rule=='w1c_sample_sd') {
+      numeric_req(z)
+      if(t$kind!='array'||length(t$dimensions)!=1L)sl_c_fail('SD_SHAPE','numeric vector required')
+      d<-t$dimensions[[1L]]
+      issue('SD_MINIMUM_COUNT',if(d$status!='satisfied'||is.null(d$value))'unresolved'else if(d$value>=2L)'satisfied'else'violated',x,g,list(minimum=2L))
+      return(result(sl_c_type('NonnegativeReal')))
+    }
+    if(rule=='w1c_quantile') {
+      if(!identical(t$kind,'distribution'))sl_c_fail('QUANTILE_LAW','distribution descriptor required')
+      if(!t$law %in% c('Normal','StudentT')||!identical(t$revision,'r1')||!identical(t$sample,sl_c_type('Real'))||!identical(t$support,'real_line'))sl_c_fail('QUANTILE_PROFILE','law outside initial scalar quantile profile')
+      prob<-a[[2L]];numeric_req(prob,TRUE)
+      need(prob,'Probability',x,g)
+      # Endpoints belong to the mathematical extended-real quantile problem,
+      # but are outside this initial finite-real result profile.
+      zz<-if(is.null(prob$value))NULL else prob$value$exact
+      s<-if(is.null(zz))'unresolved'else if(sl_b_scalar_check('Probability',prob$value)$status!='satisfied'||zz$sign==0L||(zz$digits=='1'&&zz$exponent==0L))'violated'else'satisfied'
+      issue('QUANTILE_INTERIOR_PROBABILITY',s,x,g,list(profile='finite_real'))
+      return(result(sl_c_type('Real')))
+    }
+    if(rule=='w1c_interval') {
+      numeric_req(z,TRUE);numeric_req(a[[2L]],TRUE)
+      lo<-sl_c_rat(z$value);hi<-sl_c_rat(a[[2L]]$value)
+      # Bounded rational operands are <= 2^25; cross products <= 2^50,
+      # hence exact in binary64. Otherwise retain the ordering obligation.
+      issue('INTERVAL_ORDER',if(is.null(lo)||is.null(hi))'unresolved'else if(lo[1]*hi[2]<=hi[1]*lo[2])'satisfied'else'violated',x,g)
+      return(result(sl_d_set_type(sl_c_type('Real'))))
+    }
     if(rule=='distribution') {
       for(j in seq_along(a)) {v<-a[[j]];d<-c$domains[[j]]
         if(d=='RealVector'||d=='NonnegativeVector'){numeric_req(v);if(length(v$type$dimensions)!=1L)sl_c_fail('LAW_SHAPE','vector parameter required');if(d=='NonnegativeVector')issue('NONNEGATIVE_VECTOR',if(sl_c_implies(v$type$domain,'NonnegativeReal'))'satisfied'else'unresolved',x,g)} else if(d=='PSDMatrix'){numeric_req(v);dd<-v$type$dimensions;if(length(dd)!=2L)sl_c_fail('LAW_SHAPE','covariance matrix required');eqdim(dd[[1]],dd[[2]],x,g);issue('PSD_MEMBERSHIP',if(sl_c_implies(v$type$domain,'PSD'))'satisfied'else'unresolved',x,g)} else if(d=='AdmittedCarrier'){if(!v$type$kind %in% c('scalar','array','sequence','set'))sl_c_fail('LAW_CARRIER','unsupported point mass carrier');issue('POINT_MASS_CARRIER','unresolved',x,g)}else need(v,d,x,g)

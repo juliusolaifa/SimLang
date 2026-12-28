@@ -1,0 +1,6 @@
+file	disposition
+R/expressions.R	Three opt-in static inference branches; original default catalog untouched
+R/w1c-contracts.R	Three versioned signatures and explicit static inference entry point
+DESCRIPTION	Version and collation
+NEWS.md	Development record
+inst/provenance/	Source manifest and qualification record

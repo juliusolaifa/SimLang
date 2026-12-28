@@ -23,7 +23,7 @@ print(f'PASS: {n} bundle hashes, {k} package source hashes; static only',flush=T
 if '--verify-only' in sys.argv:sys.exit(0)
 require(shutil.which('R') and shutil.which('Rscript'),'R and Rscript required')
 # Keep evidence outside the immutable bundle and ordinary R library.
-work=Path(tempfile.mkdtemp(prefix='W1B3_native_',dir=root.parent)); lib=work/'library';lib.mkdir()
+work=Path(tempfile.mkdtemp(prefix='W1C1_native_',dir=root.parent)); lib=work/'library';lib.mkdir()
 print('Evidence:',work,flush=True)
 env=os.environ.copy()
 def run(argv):
@@ -34,7 +34,7 @@ def run(argv):
         require(proc.wait()==0,'Native command failed; inspect '+str(work/'native.log'))
 run(['Rscript','--vanilla','-e','stopifnot(getRversion() >= "4.5.2", requireNamespace("digest", quietly=TRUE))'])
 run(['R','CMD','build',str(p)])
-archive=work/'SimLang_0.0.0.9003.tar.gz';require(archive.is_file(),'Expected archive missing')
+archive=work/'SimLang_0.0.0.9004.tar.gz';require(archive.is_file(),'Expected archive missing')
 run(['R','CMD','INSTALL','--library='+str(lib),str(archive)])
 run(['Rscript','--vanilla',str(root/'verify_native.R'),str(root),str(lib)])
 print('Evidence:',work,flush=True)

@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9004 (development candidate)
+
+- Opt-in W1C1 static operation contracts for sample SD, quantile and closed interval; no numerical realization or execution.
+
 # SimLang 0.0.0.9003 (development candidate)
 
 - Internal W1B3 revision-bound static registry and gate; native pending, no execution.
