@@ -49,4 +49,5 @@ W2D3	Linux scoped native PASS, 159 assertions; integrated; six reduced coverage 
 W2E1	Linux scoped native PASS, 95 assertions; target-indexed template and uncertainty request; no realization
 W2E2	Linux scoped native PASS, 154 assertions; twelve reduced units, exact reference and squared error; no aggregation or MCSE
 W2E3	Linux scoped native PASS, 105 assertions; six independent RMSE and built-in parity references; no MCSE or durable ledger
-W2E4	Model-based custom metric delta MCSE candidate; native pending; no full campaign or durable ledger
+W2E4	Linux scoped native PASS, 93 assertions; integrated; six independent delta MCSE references; no full campaign or durable ledger
+W2F1	Failure-aware scientific contract candidate; native pending; no realization or aggregation

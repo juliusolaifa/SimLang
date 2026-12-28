@@ -1,3 +1,3 @@
-# W2E.4 — model-based custom metric delta MCSE
+# W2F.1 — FailureAware static scientific contracts
 
-Focused independent Normal and squared-error delta references, complete cohort, zero-risk and observed constant positive risk controls, scaled moments, exact source and snapshot replay. Native pending. No full campaign or portable persistence.
+Registered source, terminal-refusal adapter, six evaluation populations and operand identity, explicit evaluation-only reference, negative controls. No execution or reduction. Native pending.

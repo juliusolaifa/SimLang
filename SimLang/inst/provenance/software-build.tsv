@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9040
-profile	W2E4 custom metric delta MCSE candidate
+version	0.0.0.9041
+profile	W2F1 failure-aware contracts candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -47,3 +47,4 @@ parent_w2d3_git_commit	a804209e35bc3f72307771ec48ff3aca216c3ee3
 parent_w2e1_git_commit	5e0268d1cfd85bb67e2e5c9e0b22ed1c014e73b8
 parent_w2e2_git_commit	bb6e7207589653014e61fd3a2be7117f8f4de460
 parent_w2e3_git_commit	70ace9423ae4bd9a5af05975e6ad523ef3bf3cde
+parent_w2e4_git_commit	b241a3ef4abe0bdf200d1ac26e2b4dfde96f8930

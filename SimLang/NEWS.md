@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9041
+
+- W2F.1 failure-aware scientific contracts; native pending.
+
 # SimLang 0.0.0.9040
 
 - W2E.4 model-conditional custom metric delta MCSE; native pending.
