@@ -1,0 +1,3 @@
+# W1G.1 qualification and integration
+
+2026-12-28. Linux R 4.5.2 scoped native PASS, candidate 6c5f6ef13554185d0c655a8888d0076a0b4367b4, package 0.0.0.9020, manifest SHA256 872d18d81c51168b0214285dd5d34da65336c443f3a047980c592ef0dd18fe5c. 73 source hashes, 52 R files, build/install and 104 assertions, all 12000 indexed units and 12 exact legacy registry references. Full plan 8.742 seconds, object.size 637560 bytes, one observed fixture timing only. No state realization or execution. Run https://github.com/juliusolaifa/SimLang/actions/runs/52312620513; artifact 18058410217 SHA256 33cc8a543a2244c5d81f44e59a6b0f4dd2e915e871706d54ad3bc00406ed7023, expires 2027-01-11. Adjacent log selected native-step excerpt; no package bytes changed for integration, no redundant rerun.
