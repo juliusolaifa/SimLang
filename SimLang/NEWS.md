@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9019 (W1F.4 candidate)
+
+- Integrate replay-verified, model-scoped paired coverage MCSE into a separate scientific performance snapshot. Retain inherited point rows and explicit withholding. Native qualification pending; no general execution or dispatch.
+
 # SimLang 0.0.0.9018 (W1F.3 candidate)
 
 - Realize bounded paired coverage numerical MCSE using exact count numerators and denominators before binary64 division and square root. Preserve unavailable outcomes and defer integrated uncertainty admission. Native qualification pending.
