@@ -1,55 +1,100 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);library(SimLang,lib.loc=normalizePath(args[2]))
 fn<-function(x)get(x,asNamespace('SimLang'));profile<-fn('sl_installed_profile')()
-src<-sl_read(file.path(root,'wave2','FailureAware.study.siml'));txt<-rawToChar(src);Encoding(txt)<-'UTF-8'
-make<-function(s=src)fn('sl_w2f1_contracts')(s,profile,'wave2','r1')
-mut<-function(a,b)charToRaw(enc2utf8(sub(a,b,txt,fixed=TRUE)))
+original<-sl_read(file.path(root,'wave2','FailureAware.study.siml'));txt<-rawToChar(original);Encoding(txt)<-'UTF-8'
+src<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',txt,fixed=TRUE)))
+make<-function(s=src)fn('sl_w2f2_plan')(s,profile,'wave2','r1')
+run<-function(p,slots,s=src)fn('sl_w2f2_execute')(p,s,profile,'wave2','r1',slots)
 k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf('Assertion %d failed: %s',k+1L,paste(deparse(substitute(ok)),collapse=' ')),call.=FALSE);k<<-k+1L}
 err<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
 seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
-prior<-seed();kind<-RNGkind()
-cat('W2F1 SOURCE FAILURE AND POPULATION CONTRACTS\n');flush.console()
-p<-make();check(length(p$scenarios)==6L&&p$replication$replicates==2000L&&p$replication$seed==2026L)
-check(length(p$scenarios)*p$replication$replicates==12000L&&!p$runnable&&!p$scientific_admission&&!p$aggregation_authorized&&!p$dispatch_authorized)
-check(is.null(p$regular_spec$guard)&&p$restricted_spec$guard$operation=='require_spread')
-check(identical(p$restricted_spec$guard$minimum,list(sign=1L,digits='2',exponent=0L)))
-check(p$restricted_spec$guard$boundary=='success_on_equality'&&p$restricted_spec$guard$refusal=='TerminalScientificFailure')
-check(!p$failure_contract$pending_is_failure&&!p$failure_contract$missing_reference_is_failure&&!p$failure_contract$completion_is_confidence_interval)
-check(p$failure_contract$paired_orientation=='regular_minus_restricted'&&p$failure_contract$paired_population=='jointly_available')
-grid<-expand.grid(mu=c(0,1),n=c(20,50,100),KEEP.OUT.ATTRS=FALSE)
-pop<-c('eligible','available','eligible','eligible','eligible','jointly_available')
-con<-c('resolved_membership','resolved_membership','piecewise_terminal_failure_zero_success_membership','terminal_failure_indicator','hypothetical_binary_completion_outer_set','ordered_paired_membership_difference')
-den<-c('complete_eligible_membership','resolved_available_count_positive_after_complete_classification','complete_eligible_joint_event','complete_eligible_terminal_status','fixed_eligible_count','jointly_available_count_positive_after_complete_classification')
-for(i in seq_len(6L)){
-    s<-p$scenarios[[i]];v<-s$evaluations
-    check(s$count==grid$n[i]&&s$reference_factor=='μ')
-    check(s$regular$role=='ConfidenceSet'&&s$restricted$role=='ConfidenceSet'&&s$estimate$role=='Estimate')
-    check(identical(s$regular$identity,s$restricted$identity)&&identical(s$regular$identity,s$truth$identity)&&identical(s$regular$identity,s$reference$identity))
-    check(identical(s$regular$qualifiers$port,list(output='C',producer=list(id=p$regular$id,kind='method',revision=p$regular$revision))))
-    check(identical(s$restricted$qualifiers$port,list(output='C',producer=list(id=p$restricted$id,kind='method',revision=p$restricted$revision))))
-    check(!identical(s$regular$qualifiers$procedure,s$restricted$qualifiers$procedure))
-    check(identical(s$regular$qualifiers$level,list(digits='95',exponent=-2L,sign=1L))&&identical(s$regular$qualifiers$level,s$restricted$qualifiers$level))
-    check(identical(unname(vapply(v,function(a)a$population,character(1))),pop))
-    check(identical(unname(vapply(v,function(a)a$contribution,character(1))),con))
-    check(identical(unname(vapply(v,function(a)a$denominator_policy,character(1))),den))
-    check(all(vapply(v,function(a)a$base_population=='eligible'&&a$declared==2000L&&is.null(a$value)&&identical(a$target,s$truth$identity),logical(1))))
-    check(identical(v[[5]]$operand,v[[1]]$key)&&identical(v[[6]]$operand,v[[1]]$key))
-    check(identical(v[[6]]$ports,list(s$regular$qualifiers$port,s$restricted$qualifiers$port)))
-    check(identical(v[[5]]$result_type,fn('sl_d_set_type')(fn('sl_c_type')('Probability'))))
-    check(s$typed[[p$regular_spec$name]]$locals[[p$regular_spec$spread]]$type$domain=='NonnegativeReal')
+prior<-seed();kind<-RNGkind();decode<-fn('sl_a4_unhex');hash<-fn('sl_w1e4_hash')
+close<-function(x,y)isTRUE(all.equal(x,y,tolerance=2e-12,check.attributes=FALSE))
+full<-make(original);check(full$identity$declared_units==12000L&&full$identity$config$capacity==12000L)
+p<-make();check(p$identity$declared_units==12L&&p$identity$config$capacity==12L)
+check(!p$aggregation_authorized&&!p$dispatch_authorized)
+reference<-function(){
+    kind<-RNGkind();prior<-seed()
+    on.exit({do.call(RNGkind,as.list(kind));if(is.null(prior)){if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))rm('.Random.seed',envir=.GlobalEnv)}else assign('.Random.seed',prior,.GlobalEnv)},add=TRUE)
+    RNGkind("L'Ecuyer-CMRG");set.seed(2026L);s<-get('.Random.seed',.GlobalEnv)
+    grid<-expand.grid(mu=c(0,1),n=c(20,50,100),KEEP.OUT.ATTRS=FALSE);out<-vector('list',12L)
+    for(i in seq_len(12L)){
+        j<-(i-1L)%/%2L+1L;n<-grid$n[j];mu<-grid$mu[j]
+        assign('.Random.seed',s,.GlobalEnv);u<-runif(2L*n)
+        x<-mu+2*sqrt(-2*log(u[seq(1,2*n,2)]))*cos(2*pi*u[seq(2,2*n,2)])
+        s<-parallel::nextRNGStream(s);a<-mean(x);b<-sd(x);q<-qt(.975,n-1)
+        out[[i]]<-list(x=x,mean=a,sd=b,q=q,ci=a+c(-1,1)*q*b/sqrt(n))
+    };out
 }
-sources<-unname(p$policy$sources)
-truth<-fn('sl_d_source_token')(Filter(function(a)isTRUE(a$truth_bearing),sources)[[1L]])
-info<-fn('sl_d_information')(p$policy,truth);access<-fn('sl_d_access')
-check(access(p$policy,p$regular,info)$status=='denied'&&access(p$policy,p$restricted,info)$status=='denied')
-check(access(p$policy,p$evaluations[[4]],info)$status=='denied'&&access(p$policy,p$evaluations[[3]],info)$status=='authorized')
-check(fn('sl_w2f1_check')(p,src,profile,'wave2','r1'))
-bad<-p;bad$scenarios[[1]]$evaluations[[2]]$population<-'eligible';err(fn('sl_w2f1_check')(bad,src,profile,'wave2','r1'))
-cat('W2F1 NEGATIVE SOURCE AND RENAMING CONTROLS\n');flush.console()
-for(z in list(c('minimum = 2','minimum = 3'),c('spread = s','spread = m'),c('s = sd(X)','s = sd(μ)'),c('cohort = available','cohort = successful'),c('joint_success_coverage(Restricted.C)','joint_success_coverage(Regular.C)'),c('failure_rate(Restricted.C)','failure_rate(Regular.C)'),c('completion_bounds(C)','completion_bounds(A)'),c('coverage(Regular.C), C','coverage(Restricted.C), C'),c('coverage(Regular.C), C','C, coverage(Regular.C)'),c('public(n)','public(μ)'),c('ConfidenceSet(center)','ConfidenceSet(other)'),c('StudentT(n - 1)','StudentT(n)'),c('0.975','0.95')))err(make(mut(z[1],z[2])))
-ren<-gsub('Regular','Ordinary',txt,fixed=TRUE);ren<-gsub('Restricted','Guarded',ren,fixed=TRUE);q<-make(charToRaw(enc2utf8(ren)))
-check(q$regular_spec$name=='Ordinary'&&q$restricted_spec$name=='Guarded'&&identical(q$failure_contract,p$failure_contract))
-check(identical(lapply(q$scenarios,function(a)a$id),lapply(p$scenarios,function(a)a$id)))
-q<-make(mut('replicates = 2000','replicates = 2'));check(q$replication$replicates==2L)
+ref<-reference();check(identical(prior,seed())&&identical(kind,RNGkind()))
+static<-fn('sl_w2f1_contracts')(src,profile,'wave2','r1')
+hex<-fn('sl_a4_hex');val<-function(a)fn('sl_c4_items')(a$outcome)[[1L]]
+grid<-expand.grid(mu=c(0,1),n=c(20,50,100),KEEP.OUT.ATTRS=FALSE)
+cat('W2F2 INDEPENDENT SHARED DATA AND REFUSAL REFERENCES\n');flush.console()
+r<-run(p,0:11);success<-0L;failure<-0L
+for(i in seq_along(r)){
+    z<-r[[i]]$receipt;a<-ref[[i]];s<-static$scenarios[[(i-1L)%/%2L+1L]];mu<-grid$mu[(i-1L)%/%2L+1L]
+    check(z$status=='RecordedMethodOutcomes'&&!z$aggregation_authorized&&!z$ideal_law_exactness)
+    check(z$sample$start$record$slot==i-1L&&z$sample$primitive_steps==2L*length(a$x))
+    check(close(vapply(z$sample$payload$items,function(q)decode(q$bits),numeric(1)),a$x))
+    check(identical(z$regular$unit,z$unit)&&identical(z$restricted$unit,z$unit)&&identical(z$regular$observation_sha256,z$restricted$observation_sha256))
+    check(identical(z$regular$role,s$regular)&&identical(z$restricted$role,s$restricted))
+    check(close(val(z$regular$locals[[static$regular_spec$mean]]),a$mean)&&close(val(z$restricted$locals[[static$restricted_spec$mean]]),a$mean))
+    check(close(val(z$regular$locals[[static$regular_spec$spread]]),a$sd)&&close(val(z$restricted$locals[[static$restricted_spec$spread]]),a$sd))
+    check(close(val(z$regular$locals[[static$regular_spec$quantile]]),a$q)&&close(val(z$restricted$locals[[static$restricted_spec$quantile]]),a$q))
+    check(close(val(z$regular$estimate),a$mean)&&z$regular$status=='Valid')
+    ci<-z$regular$interval$outcome$payload;check(close(c(decode(ci$lower_bits),decode(ci$upper_bits)),a$ci))
+    ci2<-z$restricted$candidate_interval$outcome$payload;check(close(c(decode(ci2$lower_bits),decode(ci2$upper_bits)),a$ci))
+    covered<-as.integer(a$ci[1]<=mu&&mu<=a$ci[2])
+    check(z$reference$status=='ExactRepresentedReference'&&decode(z$reference$outcome$payload$items[[1L]]$bits)==mu)
+    check(z$memberships$regular$status=='Available'&&identical(z$memberships$regular$membership,covered))
+    if(a$sd>=2){
+        success<-success+1L
+        check(z$restricted$status=='Valid'&&identical(z$restricted$interval,z$restricted$candidate_interval))
+        check(z$memberships$restricted$status=='Available'&&identical(z$memberships$restricted$membership,covered))
+    }else{
+        failure<-failure+1L
+        check(z$restricted$status=='TerminalScientificFailure'&&is.null(z$restricted$interval)&&z$restricted$reason=='sample_spread_below_minimum')
+        check(z$memberships$restricted$status=='Withheld'&&is.null(z$memberships$restricted$membership))
+    }
+    check(z$regular$access$status=='authorized'&&z$restricted$access$status=='authorized'&&length(z$restricted$access$information$sources)==2L)
+    check(identical(r[[i]]$receipt_sha256,hash(z)))
+    cat('W2F2 REDUCED UNIT:',i-1L,grid$n[(i-1L)%/%2L+1L],mu,format(a$sd,digits=16),z$restricted$status,'\n')
+}
+check(success>0L&&failure>0L&&success+failure==12L)
+cat('W2F2 REDUCED DISPOSITIONS:',success,'valid;',failure,'terminal refusals\n')
+check(identical(run(p,c(11L,0L)),r[c(12,1)]))
+check(fn('sl_w2f2_check')(r[1],p,src,profile,'wave2','r1',0L))
+check(run(full,11999L,original)[[1]]$receipt$sample$start$record$slot==11999L)
+err(run(p,c(0L,0L)));err(run(p,12L))
+bad<-p;bad$identity$restricted$interval<-'μ';err(run(bad,0L))
+bad<-r[1];bad[[1]]$receipt$restricted$status<-'Valid';bad[[1]]$receipt$restricted$reason<-'forged';bad[[1]]$receipt_sha256<-hash(bad[[1]]$receipt);err(fn('sl_w2f2_check')(bad,p,src,profile,'wave2','r1',0L))
+cat('W2F2 GUARD BOUNDARY AND UNAVAILABLE EVIDENCE CONTROLS\n');flush.console()
+z<-r[[1]]$receipt;s<-static$scenarios[[1]];guard<-fn('sl_w2f2_guard_local')
+ci<-z$restricted$candidate_interval;spread<-z$restricted$locals[[static$restricted_spec$spread]]
+# Synthetic boundary records exercise only the local adapter, never admission.
+for(v in c(0,2-.Machine$double.eps,2,2+2*.Machine$double.eps)){
+    a<-spread;a$outcome$payload$items[[1L]]$bits<-hex(v)
+    q<-guard(ci,a,p$identity$restricted$guard)
+    check(q$status==if(v<2)'TerminalScientificFailure'else'Valid')
+    check(if(v<2)is.null(q$interval)else identical(q$interval,ci))
+}
+bad<-ci;bad$status<-'Unavailable';q<-guard(bad,spread,p$identity$restricted$guard)
+check(q$status=='Unresolved'&&is.null(q$interval))
+bad<-spread;bad$status<-'Unavailable';q<-guard(ci,bad,p$identity$restricted$guard)
+check(q$status=='Unresolved'&&is.null(q$interval))
+finish<-fn('sl_w2f2_finish_local');err(finish(static,s,p$identity,z$unit,r[[2]]$receipt$sample,profile))
+bad<-z$sample;bad$status<-'Unavailable';q<-finish(static,s,p$identity,z$unit,bad,profile)
+check(q$status=='GeneratorUnavailable'&&is.null(q$restricted)&&is.null(q$memberships))
+# A constant observation vector produces a legitimate zero SD and explicit refusal.
+q<-fn('sl_w2f2_method_local')(static,s,p$identity,z$unit,rep(2.0,s$count),'restricted',profile)
+check(q$status=='TerminalScientificFailure'&&is.null(q$interval)&&val(q$locals[[static$restricted_spec$spread]])==0)
+nonexact<-charToRaw(enc2utf8(sub('[0, 1]','[0, 0.1]',rawToChar(src),fixed=TRUE)))
+np<-make(nonexact);nr<-run(np,2:3,nonexact)
+for(q in nr){
+    a<-q$receipt;check(a$regular$status=='Valid'&&a$reference$status=='ReferenceUnavailable'&&is.null(a$memberships$regular$membership))
+    check(a$restricted$status %in% c('Valid','TerminalScientificFailure')&&is.null(a$memberships$restricted$membership))
+}
+check(length(np$identity$laws[[2]]$source_mean_conversions)==1L)
 check(identical(prior,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W2F1 SCOPED NATIVE FAILURE-AWARE CONTRACT PASS; %d assertions; six scenarios, explicit refusal adapter, six evaluation populations, ordered paired operands, completion semantics and information authorization; no sampling, failure realization or aggregation\n',k))
+cat(sprintf('W2F2 SCOPED NATIVE REGISTERED FAILURE OUTCOMES PASS; %d assertions; twelve actual reduced units, paired Student procedures, terminal refusal and equality boundary, missing reference and unresolved controls, strict unit replay; no cohort aggregation\n',k))

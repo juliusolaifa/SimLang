@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9042
+
+- W2F.2 registered failure-aware method outcomes and terminal refusal; native pending.
+
 # SimLang 0.0.0.9041
 
 - W2F.1 failure-aware scientific contracts; native pending.
