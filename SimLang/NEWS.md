@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9026 (W2B.1 candidate)
+
+- Opt-in hypothesis declaration and static TestDecision contracts, exact scenario null truth and source-bound nominal metadata, distinct null/alternative eligible populations. No numerical testing, calibration, admission or execution. Native pending.
+
 # SimLang 0.0.0.9025 (W2A candidate)
 
 - Register the exact five Wave 2 representative programs from adopted Book II, with source hashes, scoped parser recognition, and explicit inherited W1 boundary checks. No R algorithm changes or new scientific realization. Native qualification pending.

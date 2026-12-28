@@ -1,8 +1,9 @@
 # W1B3: revision-bound static declaration registry and execution blockers.
 # No new mathematical operations, evidence admission or dispatch.
-sl_w1b_ir <- function(source, profile, namespace, revision) {
+sl_w1b_ir <- function(source, profile, namespace, revision, profile_kind='estimation') {
     need <- sl_w1b_need
-    s <- sl_w1b_semantics(source,profile,namespace,revision)
+    s <- sl_w1b_semantics(source,profile,namespace,revision,profile_kind)
+    testing <- identical(profile_kind,'hypothesis')
     z <- s$structure; sk <- z$study; scope <- sl_key_token(sk)
     d <- z$ast$tree$declarations[[1L]]; bs <- d$body
     tags <- vapply(bs,function(x)x$tag,character(1))
@@ -24,7 +25,7 @@ sl_w1b_ir <- function(source, profile, namespace, revision) {
         e <- z$evaluations[[n]]
         keys <- if(length(e$dependencies)) e$operands else list(e$operands[[1L]]$producer,z$target)
         tokens <- vapply(keys,sl_key_token,character(1)); keys <- keys[!duplicated(tokens)]
-        put(e$key,list(operation=e$operation,operands=e$operands,population='eligible'),lapply(keys,function(k)sl_edge('data',k)))
+        put(e$key,list(operation=e$operation,operands=e$operands,population=s$evaluations[[n]]$population),lapply(keys,function(k)sl_edge('data',k)))
     }
     put(rk,s$replication)
     B <- list(A=list(ak),D=list(dk),G=list(gk),T=list(z$target),M=unname(lapply(z$methods,function(m)m$key)),E=unname(lapply(z$evaluations,function(e)e$key)),R=list(rk))
@@ -70,6 +71,7 @@ sl_w1b_ir <- function(source, profile, namespace, revision) {
                 import(o$expression,m$key,id,'post_realization')
                 add(sl_i3_path(id,'admission'),m$key,'OUTCOME_ADMISSION_PENDING','evaluation')
                 if(o$role=='ConfidenceSet') add(sl_i3_path(id,'procedure'),m$key,'CONFIDENCE_PROCEDURE_PENDING','preflight')
+                if(o$role=='TestDecision') add(sl_i3_path(id,'procedure'),m$key,'TEST_PROCEDURE_PENDING','preflight')
                 outputs[[l]] <- list(port=port,target_instance=identity,role=o$role,admission='not_established')
             }
             methods[[n]] <- outputs
@@ -80,8 +82,8 @@ sl_w1b_ir <- function(source, profile, namespace, revision) {
     add(sl_i3_path(scope,'backend'),gk,'GENERAL_EXECUTION_PENDING','preflight')
     gate <- sl_e_gate(scope,'execution','preflight',req)
     need(identical(gate$status,'blocked'),'IR_GATE','unqualified candidate must be blocked')
-    list(schema='SimLang-W1B3-static-v0.1',status='integrated_static_candidate',runnable=FALSE,dispatch_authorized=FALSE,
-         ir=list(v='W1B3-static-v0.1',s=sk,rho=reg,B=B),semantic=s,scenarios=scenarios,requirements=req,reported_candidates=candidates,gate=gate)
+    list(schema=if(testing)'SimLang-W2B1-static-v0.1'else'SimLang-W1B3-static-v0.1',status='integrated_static_candidate',runnable=FALSE,dispatch_authorized=FALSE,
+         ir=list(v=if(testing)'W2B1-static-v0.1'else'W1B3-static-v0.1',s=sk,rho=reg,B=B),semantic=s,scenarios=scenarios,requirements=req,reported_candidates=candidates,gate=gate)
 }
 # Replay from separately provided source and revision; not authentication.
 sl_w1b_ir_check <- function(candidate,source,profile,namespace,revision) {

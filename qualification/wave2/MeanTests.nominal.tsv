@@ -1,0 +1,3 @@
+source_sha256	method	output	target	level	rule	boundary
+0e2a62d14575e57350cd4b5ddad8765b8efcaf5821c84ab3125ce972bdcacd5d	Student	δ	H₀	0.05	abs_stat_gt_quantile	retain_on_equality
+0e2a62d14575e57350cd4b5ddad8765b8efcaf5821c84ab3125ce972bdcacd5d	KnownVariance	δ	H₀	0.05	abs_stat_gt_quantile	retain_on_equality

@@ -1,3 +1,3 @@
-# W2A — Wave 2 source authority and recognition
+# W2B.1 — static hypothesis and decision contracts
 
-Candidate 0.0.0.9025. Run `python3 tools/run_qualification.py` in a clean checkout with R 4.5.2 and digest. Exact adopted source blocks in `wave2/`, hash and program registers, scoped recognition and inherited W1 refusal tests. No new elaboration, dispatch or scientific realization. Prior suites retained. See `history/w2a/authority-and-plan.md`.
+Candidate 0.0.0.9026. Clean checkout: `python3 tools/run_qualification.py`. Source-bound nominal metadata, exact private scenario truth, Boolean decision typing and eligible null/alternative populations. No numerical decisions or execution. Prior W2A and W1 suites retained. See history/w2b1/design.md.

@@ -1,9 +1,10 @@
 # W1B2: scenario-bound semantic candidate, deliberately not executable.
 # Reuse the inherited exact factor and expression contracts. No assumed result
 # type for a deferred operation or any expression depending on one.
-sl_w1b_semantics <- function(source, profile, namespace, revision) {
+sl_w1b_semantics <- function(source, profile, namespace, revision, profile_kind='estimation') {
     need <- sl_w1b_need
-    p <- sl_w1b_structure(source,profile,namespace,revision)
+    p <- sl_w1b_structure(source,profile,namespace,revision,profile_kind)
+    testing <- identical(profile_kind,'hypothesis')
     d <- p$ast$tree$declarations[[1L]]; bs <- d$body
     tags <- vapply(bs,function(x)x$tag,character(1))
     block <- function(t) bs[[match(t,tags)]]$body
@@ -20,10 +21,16 @@ sl_w1b_semantics <- function(source, profile, namespace, revision) {
     }
     draw <- block('generate')[[1L]]; nn <- draw$count$name
     need(identical(factors[[nn]]$type$domain,'PositiveInteger'),'COUNT_TYPE','positive integer count declaration required')
-    target <- block('targets')[[1L]]; truthname <- sl_b_ungroup(target$expression)$name
-    tt <- sl_b_type(target$type)
-    need(sl_d_numeric_scalar(tt)&&sl_c_implies(factors[[truthname]]$type$domain,tt$domain),'TARGET_TYPE','target carrier incompatible')
-    tc <- sl_d_target_contract('estimand',tt,sl_ast_payload(target$expression),setNames(list(factors[[truthname]]$type),truthname),'scenario','original','scalar')
+    target <- block('targets')[[1L]]; tx <- sl_b_ungroup(target$expression)
+    if(testing) {
+        truthname <- sl_b_ungroup(tx$left)$name; tt <- sl_c_type('Boolean')
+        tc <- sl_d_target_contract('hypothesis',tt,sl_ast_payload(target$expression),
+                setNames(list(factors[[truthname]]$type),truthname),'scenario','original','scalar')
+    } else {
+        truthname <- tx$name; tt <- sl_b_type(target$type)
+        need(sl_d_numeric_scalar(tt)&&sl_c_implies(factors[[truthname]]$type$domain,tt$domain),'TARGET_TYPE','target carrier incompatible')
+        tc <- sl_d_target_contract('estimand',tt,sl_ast_payload(target$expression),setNames(list(factors[[truthname]]$type),truthname),'scenario','original','scalar')
+    }
     rep <- block('replication'); rn <- vapply(rep,function(x)if(is.null(x$name))''else x$name,character(1))
     need(length(rep)==2L&&setequal(rn,c('seed','replicates'))&&all(vapply(rep,function(x)x$tag=='binding'&&is.null(x$type),logical(1))),'REPLICATION_PROFILE','fixed seed and replicate count required')
     seed <- sl_f_integer(sl_f_literal(rep[[match('seed',rn)]]$expression),2147483647L,FALSE)
@@ -59,6 +66,7 @@ sl_w1b_semantics <- function(source, profile, namespace, revision) {
         sid <- do.call(sl_i3_path,parts)
         ge <- lapply(names(factors),function(n)sl_c_binding(factors[[n]]$type,cv[[n]],TRUE));names(ge)<-names(factors)
         law <- known(draw$law,ge); count <- known(draw$count,ge)
+        if(testing)need(identical(known(target$expression,ge)$type,tt),'HYPOTHESIS_TYPE','Boolean predicate required')
         N <- sl_f_integer(cv[[nn]])
         extent <- sl_b_dimension(draw$count,setNames(list(sl_b_dim_binding(factors[[nn]]$type$domain,cv[[nn]],TRUE)),nn),positive=TRUE)
         need(extent$status=='satisfied'&&extent$value==N,'COUNT_TYPE','extent unresolved')
@@ -89,9 +97,9 @@ sl_w1b_semantics <- function(source, profile, namespace, revision) {
     ev<-list()
     for(n in unlist(p$evaluation_order,use.names=FALSE)) {
         x<-p$evaluations[[n]]; dep<-unlist(x$dependencies,use.names=FALSE); op<-x$operation
-        if(op=='paired_difference')need(length(dep)==2L&&all(vapply(dep,function(k)ev[[k]]$operation=='coverage',logical(1))),'EVALUATION_TYPE','paired coverage profile requires two coverage requests')
+        if(op=='paired_difference')need(length(dep)==2L&&all(vapply(dep,function(k)ev[[k]]$operation==(if(testing)'rejection_rate'else'coverage'),logical(1))),'EVALUATION_TYPE','paired profile requires two compatible marginal requests')
         if(op=='mcse')need(length(dep)==1L&&ev[[dep[1L]]]$operation=='paired_difference','EVALUATION_TYPE','MCSE profile requires paired difference')
-        ev[[n]]<-c(x,list(result_type=sl_c_type(switch(op,coverage='Probability',rmse='NonnegativeReal',mcse='NonnegativeReal','Real')),population='eligible',applicability='unresolved',realization='not_established'))
+        ev[[n]]<-c(x,list(result_type=sl_c_type(switch(op,coverage='Probability',rejection_rate='Probability',size='Probability',power='Probability',rmse='NonnegativeReal',mcse='NonnegativeReal','Real')),population=switch(op,size='null',power='alternative','eligible'),applicability='unresolved',realization='not_established'))
     }
-    list(schema='SimLang-W1B2-semantic-v0.1',status='semantic_candidate',runnable=FALSE,dispatch_authorized=FALSE,structure=p,factors=factors,target_contract=tc,scenarios=scenarios,replication=list(seed=seed,replicates=reps,scope='per_scenario',policy='fixed'),evaluations=ev,limitations=c('not_general_IR','no_deferred_operation_types','no_confidence_procedure_contract','no_admission','no_execution'))
+    list(schema=if(testing)'SimLang-W2B1-semantic-v0.1'else'SimLang-W1B2-semantic-v0.1',status='semantic_candidate',runnable=FALSE,dispatch_authorized=FALSE,structure=p,factors=factors,target_contract=tc,scenarios=scenarios,replication=list(seed=seed,replicates=reps,scope='per_scenario',policy='fixed'),evaluations=ev,limitations=c('not_general_IR','no_deferred_operation_types','no_confidence_procedure_contract','no_admission','no_execution'))
 }

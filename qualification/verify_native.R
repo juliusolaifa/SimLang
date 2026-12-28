@@ -22,57 +22,81 @@ check(identical(k0$minimum_replications,2L)&&!k0$fallback&&!k0$ideal_law_exactne
 check(identical(k0$sample_covariance_denominator,'B-1')&&identical(k0$mean_variance_denominator,'B'))
 check(identical(k0$independence,'model_assumption_not_proved_by_pseudorandom_streams'))
 checkerr(proc('fixed_iid_normal_mean_delta_v1'));checkerr(proc('bootstrap'));checkerr(proc(NULL))
-cat('W2A SOURCE AUTHORITY AND RECOGNITION\n');flush.console()
-sr<-read.delim(file.path(root,'wave2','SOURCE_REGISTER.tsv'),colClasses='character',check.names=FALSE)
-pr<-read.delim(file.path(root,'wave2','PROGRAM_REGISTER.tsv'),colClasses='character',check.names=FALSE)
-check(nrow(sr)==15L&&nrow(pr)==5L&&!anyDuplicated(sr$path)&&!anyDuplicated(pr$id))
-check(all(sr$book_commit=='01b2ce76db129d47c4cc937dc9a6f8f6e287c9a3'))
-check(identical(pr$program,c('MeanTests','FuturePrediction','ComposedMean','CustomMetric','FailureAware')))
-check(all(pr$declared_scenarios=='6'&pr$declared_units=='12000'))
-read_module<-function(row){
-    s<-sl_read(file.path(root,row$path))
-    check(identical(digest::digest(s,algo='sha256',serialize=FALSE),row$sha256))
-    s
+cat('W2B1 INHERITED W1 EXACT STATIC REGRESSION\n');flush.console()
+old<-new.env(parent=asNamespace('SimLang'))
+for(f in c('w1b-structure.R','w1b-semantics.R','w1b-ir.R'))sys.source(file.path(root,'w2b1-reference',f),envir=old)
+check(identical(old$sl_w1b_ir(source,profile,'wave1','r1'),fn('sl_w1b_ir')(source,profile,'wave1','r1')))
+src<-sl_read(file.path(root,'wave2','MeanTests.study.siml'))
+txt<-rawToChar(src);Encoding(txt)<-'UTF-8'
+tab2<-read.delim(file.path(root,'wave2','MeanTests.nominal.tsv'),colClasses='character',check.names=FALSE)
+key2<-function(kind,id,rev='r1',study='MeanTests')fn('sl_key')(kind,fn('sl_i3_path')('wave2',study,id),rev)
+md<-list(schema='SimLang-W2B1-metadata-v0.1',source_sha256=tab2$source_sha256[1L],study=key2('study','study'),
+    entries=lapply(seq_len(nrow(tab2)),function(i)list(port=list(producer=key2('method',tab2$method[i]),output=tab2$output[i]),
+        target=key2('target',tab2$target[i]),level=tab2$level[i],rule=tab2$rule[i],boundary=tab2$boundary[i])))
+make<-function(s=src,m=md,rev='r1')fn('sl_w2b1_contracts')(s,profile,'wave2',rev,m)
+audit<-function(z,s=src,m=md)fn('sl_w2b1_check')(z,s,profile,'wave2','r1',m)
+modify<-function(t,m=md){s<-charToRaw(enc2utf8(t));m$source_sha256<-digest::digest(s,algo='sha256',serialize=FALSE);list(s=s,m=m)}
+cat('W2B1 SOURCE-BOUND HYPOTHESIS AND BOOLEAN DECISION CONTRACTS\n');flush.console()
+z<-make()
+check(z$schema=='SimLang-W2B1-hypothesis-contracts-v0.1'&&!z$runnable&&!z$dispatch_authorized&&!z$decision_admission)
+check(z$calibration=='not_established'&&z$static$gate$status=='blocked')
+check(length(z$scenarios)==6L&&z$static$semantic$replication$replicates==2000L)
+check(z$static$semantic$target_contract$class=='hypothesis'&&z$static$semantic$target_contract$carrier$domain=='Boolean')
+check(identical(z$static$semantic$structure$public,list('n')))
+ref<-expand.grid(mu=c(0,.2,.5),n=c(20,100),KEEP.OUT.ATTRS=FALSE)
+for(i in seq_along(z$scenarios)) {
+    s<-z$scenarios[[i]]; design<-z$static$semantic$scenarios[[i]]$design
+    truth<-ref$mu[i]==0
+    check(as.double(design[['μ']]$literal)==ref$mu[i]&&as.double(design$n$literal)==ref$n[i])
+    check(identical(s$hypothesis_truth$value,truth)&&s$hypothesis_truth$authorized_for=='scientific_evaluation_only')
+    for(m in names(s$roles)){
+        d<-s$roles[[m]][['δ']]
+        check(d$role=='TestDecision'&&d$carrier$domain=='Boolean'&&identical(d$identity,s$target))
+        check(identical(d$qualifiers$test,d$qualifiers$port$producer)&&d$qualifiers$boundary=='retain_on_equality')
+        check(identical(d$qualifiers$level,fn('sl_d_level')('0.05')))
+        check(s$method_contracts[[m]][['δ']]$type$domain=='Boolean')
+        check(isTRUE(tryCatch({fn('sl_d_role_check')(z$static$ir$rho,d);TRUE},error=function(e)FALSE)))
+    }
+    ev<-s$evaluations
+    check(identical(names(ev),c('R','S','P','Q','Δ')))
+    check(ev$S$population=='null'&&identical(ev$S$eligible,truth)&&ev$S$declared_eligible==if(truth)2000L else 0L)
+    check(ev$P$population=='alternative'&&identical(ev$P$eligible,!truth)&&ev$P$declared_eligible==if(truth)0L else 2000L)
+    check(ev$S$status==if(truth)'PendingAdmission'else'EmptyEligibleCohort')
+    check(ev$P$status==if(truth)'EmptyEligibleCohort'else'PendingAdmission')
+    check(all(vapply(ev,function(x)is.null(x$value)&&is.null(x$denominator),logical(1))))
+    check(identical(ev[['Δ']]$ports,c(ev$R$ports,ev$Q$ports))&&identical(ev[['Δ']]$roles,c(ev$R$roles,ev$Q$roles)))
+    check(identical(ev[['Δ']]$dependencies,list(ev$R$key,ev$Q$key))&&ev[['Δ']]$eligible)
 }
-block<-function(study,tag) {
-    x<-Filter(function(x)identical(x$tag,tag),study$body)
-    check(length(x)==1L);x[[1L]]$body
+check(sum(vapply(z$scenarios,function(s)s$hypothesis_truth$value,logical(1)))==2L)
+check(isTRUE(audit(z)))
+cat('W2B1 EXACT TRUTH, AUTHORIZATION AND METADATA NEGATIVE CONTROLS\n');flush.console()
+# Shift the null to an exact non-binary decimal; equality is not floating point tolerance.
+a<-modify(sub('μ == 0','μ == 0.20',txt,fixed=TRUE))
+q<-make(a$s,a$m)
+check(identical(unname(vapply(q$scenarios,function(s)s$hypothesis_truth$value,logical(1))),ref$mu==.2))
+check(!identical(q$source_sha256,z$source_sha256))
+# Renaming a method and study must not select a different implementation.
+ren<-gsub('MeanTests','RenamedStudy',gsub('KnownVariance','OtherTest',txt,fixed=TRUE),fixed=TRUE)
+m<-md;m$study<-key2('study','study',study='RenamedStudy')
+for(i in seq_along(m$entries)){e<-m$entries[[i]];e$target<-key2('target','H₀',study='RenamedStudy');e$port$producer<-key2('method',if(i==1L)'Student'else'OtherTest',study='RenamedStudy');m$entries[[i]]<-e}
+a<-modify(ren,m);q<-make(a$s,a$m);check(length(q$scenarios)==6L&&all(vapply(q$scenarios,function(s)'OtherTest' %in% names(s$roles),logical(1))))
+for(t in c(sub('public(n)','public(n, μ)',txt,fixed=TRUE),
+           sub('mean(X) / sd(X)','(mean(X) + μ) / sd(X)',txt,fixed=TRUE),
+           sub('sqrt(n) × mean(X)\n        output','sqrt(n) × H₀\n        output',txt,fixed=TRUE),
+           sub('abs(t) >','abs(t) >=',txt,fixed=TRUE),
+           sub('abs(t) > quantile(StudentT(n - 1), 0.975)','mean(X)',txt,fixed=TRUE),
+           sub('0.975','0.95',txt,fixed=TRUE),
+           sub('paired_difference(R, Q)','paired_difference(S, Q)',txt,fixed=TRUE),
+           sub('μ == 0','μ > 0',txt,fixed=TRUE))){
+    a<-modify(t);checkerr(make(a$s,a$m))
 }
-for(i in seq_len(nrow(pr))){
-    r<-pr[i,];ss<-sr[sr$program==r$program,]
-    check(identical(ss$kind,c('study','execute','report')))
-    raw<-lapply(seq_len(nrow(ss)),function(j)read_module(ss[j,]))
-    ast<-lapply(raw,sl_parse_source)
-    combined<-sl_parse_source(do.call(c,raw))
-    ds<-combined$tree$declarations
-    expected<-c(if(r$program=='CustomMetric')'metric_declaration','study_declaration','execute_declaration','report_declaration')
-    check(identical(vapply(ds,function(d)d$tag,character(1)),expected))
-    check(identical(lapply(ds,fn('sl_ast_payload')),lapply(unlist(lapply(ast,function(x)x$tree$declarations),recursive=FALSE,use.names=FALSE),fn('sl_ast_payload'))))
-    study<-Filter(function(x)x$tag=='study_declaration',ds)[[1L]]
-    check(identical(study$name,r$program))
-    check(all(vapply(tail(ds,2L),function(d)identical(d$name,r$program),logical(1))))
-    ev<-block(study,'evaluate')
-    check(identical(vapply(ev,function(x)x$name,character(1)),strsplit(r$evaluations,';',fixed=TRUE)[[1L]]))
-    ms<-Filter(function(x)x$tag=='inline_method',study$body)
-    check(identical(vapply(ms,function(x)x$name,character(1)),strsplit(r$methods,';',fixed=TRUE)[[1L]]))
-    g<-block(study,'generate')
-    check(sum(vapply(g,function(x)x$tag=='draw',logical(1)))==as.integer(r$draws))
-    check(sum(vapply(study$body,function(x)x$tag=='operation',logical(1)))==as.integer(r$operations))
-    rp<-block(study,'replication')
-    check(identical(vapply(rp,function(x)x$name,character(1)),c('seed','replicates')))
-    check(identical(fn('sl_f_integer')(fn('sl_f_literal')(rp[[2L]]$expression)),2000L))
-    design<-Filter(function(x)x$tag=='binding',block(study,'design'))
-    counts<-vapply(design,function(x){v<-fn('sl_b_ungroup')(x$expression);if(v$tag=='sequence')length(v$items)else 1L},integer(1))
-    check(prod(counts)==6)
-    # Current W1 must reject rather than silently reinterpret these programs.
-    e<-tryCatch(fn('sl_w1b_structure')(raw[[1L]],profile,'wave2','r1'),error=function(e)e)
-    check(inherits(e,'simlang_w1b_error')&&identical(e$code,r$w1_structural_refusal))
-    cat('W2A RECOGNITION PASS:',r$id,r$program,'; 6 scenarios, 12000 prospective units; W1 refusal',e$code,'\n')
-    flush.console()
-}
-# Inherited W1 remains structurally recognized, not dispatched.
-w1<-fn('sl_w1b_structure')(source,profile,'wave1','r1')
-check(identical(w1$status,'structural_candidate')&&!w1$runnable&&!w1$dispatch_authorized)
-check(identical(names(w1$evaluations),c('R','C₁','C₂','Δ','U')))
+m<-md;m$entries[[1L]]$boundary<-'reject_on_equality';checkerr(make(src,m))
+m<-md;m$entries[[1L]]$level<-'0.1';checkerr(make(src,m))
+m<-md;m$entries<-m$entries[1L];checkerr(make(src,m))
+m<-md;m$entries[[2L]]<-m$entries[[1L]];checkerr(make(src,m))
+m<-md;m$source_sha256<-'forged';checkerr(make(src,m))
+bad<-z;bad$scenarios[[1L]]$hypothesis_truth$value<-FALSE;checkerr(audit(bad))
+checkerr(fn('sl_w1b_ir')(src,profile,'wave2','r1'))
+checkerr(fn('sl_w1b_ir')(source,profile,'wave1','r1','hypothesis'))
 check(identical(before,seed()))
-cat('W2A SCOPED NATIVE SOURCE RECOGNITION PASS;',k,'assertions; 15 exact source blocks, five programs; no new elaboration or execution\n')
+cat('W2B1 SCOPED NATIVE HYPOTHESIS CONTRACT PASS;',k,'assertions; six scenarios, twelve Boolean decision roles; no numerical decisions, calibration, admission or execution\n')

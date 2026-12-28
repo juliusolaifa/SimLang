@@ -4,8 +4,10 @@ sl_w1b_need <- function(ok, code, message) {
     if (!isTRUE(ok)) stop(structure(list(message=message, call=NULL, code=code),
         class=c('simlang_w1b_error','error','condition')))
 }
-sl_w1b_structure <- function(source, profile, namespace, revision) {
+sl_w1b_structure <- function(source, profile, namespace, revision, profile_kind='estimation') {
     need <- sl_w1b_need
+    need(identical(profile_kind,'estimation')||identical(profile_kind,'hypothesis'),'DECLARATION_PROFILE','explicit supported declaration profile required')
+    testing <- identical(profile_kind,'hypothesis')
     namespace <- sl_i3_id(namespace); revision <- sl_i3_id(revision)
     ast <- sl_parse(source, profile, 'module'); ds <- ast$tree$declarations
     need(length(ds)==1L && ds[[1L]]$tag=='study_declaration','MODULE_SCOPE','one inline study required in W1B1')
@@ -33,7 +35,16 @@ sl_w1b_structure <- function(source, profile, namespace, revision) {
     need(!xname %in% c(fn,reserved)&&identical(gen[[2L]]$names,list(xname))&&!length(gen[[1L]]$parents),'OBSERVATION_SCOPE','one distinct unconditioned observed draw required')
     ts <- block('targets'); need(length(ts)==1L&&ts[[1L]]$tag=='target','TARGET_SCOPE','one target required')
     tn <- ts[[1L]]$name; tx <- sl_b_ungroup(ts[[1L]]$expression)
-    need(!tn %in% c(fn,xname,reserved)&&tx$tag=='name'&&tx$name %in% fn&&!tx$name %in% pub,'TARGET_SCOPE','distinct private factor target required')
+    if(testing) {
+        a <- sl_b_ungroup(tx$left); b <- sl_b_ungroup(tx$right)
+        need(!tn %in% c(fn,xname,reserved)&&identical(sl_b_type(ts[[1L]]$type)$domain,'Hypothesis')&&
+             identical(tx$tag,'binary')&&identical(tx$operator,'==')&&
+             identical(a$tag,'name')&&a$name %in% fn&&!a$name %in% pub,
+             'HYPOTHESIS_SCOPE','exact private-factor equality predicate required')
+        need(!is.null(sl_f_literal(b)$exact),'HYPOTHESIS_LITERAL','exact decimal comparator required')
+    } else {
+        need(!tn %in% c(fn,xname,reserved)&&tx$tag=='name'&&tx$name %in% fn&&!tx$name %in% pub,'TARGET_SCOPE','distinct private factor target required')
+    }
     target <- key('target',tn)
     catalog <- sl_c_catalog()
     deferred <- c(sd=1L,quantile=2L,interval=2L)
@@ -77,8 +88,8 @@ sl_w1b_structure <- function(source, profile, namespace, revision) {
                 locals[[s$name]]<-list(node=node,syntax=sl_ast_payload(s),references=r)
                 env<-c(env,list(sl_e_binding(list(s$name),node)))
             } else {
-                role<-if(sl_f_call(s$type,'Estimate',1L))'Estimate' else if(sl_f_call(s$type,'ConfidenceSet',1L))'ConfidenceSet' else NULL
-                need(!is.null(role),'ROLE_SCOPE','Estimate or ConfidenceSet role required')
+                role<-if(testing) {if(sl_f_call(s$type,'TestDecision',1L))'TestDecision'else NULL} else if(sl_f_call(s$type,'Estimate',1L))'Estimate' else if(sl_f_call(s$type,'ConfidenceSet',1L))'ConfidenceSet' else NULL
+                need(!is.null(role),'ROLE_SCOPE','role outside selected declaration profile')
                 a<-sl_b_ungroup(s$type)$arguments[[1L]]$expression
                 need(a$tag %in% c('name','target_identity')&&identical(a$name,tn),'TARGET_ALIGNMENT','declared target identity required')
                 port<-list(producer=mk,output=s$name)
@@ -96,13 +107,13 @@ sl_w1b_structure <- function(source, profile, namespace, revision) {
     ev<-list()
     for(e in es) {
         a<-sl_b_ungroup(e$expression); op<-if(a$tag=='call'&&a$callee$tag=='name')a$callee$name else ''
-        arity<-c(bias=1L,rmse=1L,coverage=1L,paired_difference=2L,mcse=1L)
+        arity<-if(testing)c(rejection_rate=1L,size=1L,power=1L,paired_difference=2L)else c(bias=1L,rmse=1L,coverage=1L,paired_difference=2L,mcse=1L)
         need(op %in% names(arity)&&sl_f_call(a,op,arity[[op]]),'EVALUATION_CALL','unsupported evaluation form')
         args<-lapply(a$arguments,function(q)sl_b_ungroup(q$expression)); operands<-list(); deps<-character()
-        if(op %in% c('bias','rmse','coverage')) {
+        if(op %in% c('bias','rmse','coverage','rejection_rate','size','power')) {
             f<-args[[1L]]; need(f$tag=='field'&&f$object$tag=='name','PORT_REFERENCE','qualified method output required')
             p<-ports[[sl_i3_path(f$object$name,f$name)]]
-            need(!is.null(p)&&p$role==(if(op=='coverage')'ConfidenceSet' else 'Estimate'),'PORT_ROLE','unresolved or incompatible port role')
+            need(!is.null(p)&&p$role==(if(testing)'TestDecision'else if(op=='coverage')'ConfidenceSet' else 'Estimate'),'PORT_ROLE','unresolved or incompatible port role')
             operands<-list(p$port)
         } else {
             need(all(vapply(args,function(q)q$tag=='name'&&q$name %in% en,logical(1))),'EVALUATION_REFERENCE','named evaluation operand required')
@@ -117,7 +128,7 @@ sl_w1b_structure <- function(source, profile, namespace, revision) {
         order<-c(order,ready);pending<-setdiff(pending,ready)
     }
     # Deliberately no scientific applicability/type/admission or execution claim.
-    list(schema='SimLang-W1B1-structure-v0.1',status='structural_candidate',runnable=FALSE,dispatch_authorized=FALSE,
+    list(schema=if(testing)'SimLang-W2B1-structure-v0.1'else'SimLang-W1B1-structure-v0.1',status='structural_candidate',runnable=FALSE,dispatch_authorized=FALSE,
          study=study,source=source,ast=ast,public=as.list(pub),observed=xname,target=target,generator_references=gr,
          methods=methods,evaluations=ev,evaluation_order=as.list(order),
          limitations=c('no_general_scientific_IR','no_domain_or_replication_validation','no_new_operation_contracts','no_admission','no_execution'))
