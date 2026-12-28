@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9029
+
+- W2C.1 bounded static RP05 prediction contracts; native pending.
+
 # SimLang 0.0.0.9028 (W2B.3 candidate)
 
 - Extend shared fixed Normal planning and sampling to the hypothesis profile, retaining exact source mean and represented conversion evidence. Bounded registered decision admission, complete-cohort rejection rates, null size, alternative power and paired rejection difference. No durable hypothesis ledger, calibration or full production execution. Native pending.

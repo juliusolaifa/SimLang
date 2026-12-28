@@ -1,0 +1,3 @@
+# W2C.1
+
+Base f8d87e665c84da6dc62e3a2eda36515f7f257b6c. Bounded RP05 source-derived static contract using inherited parser, type inference, registry, role and logical address constructors. No modifications to inherited implementation. Same unconditional Normal laws, one observed vector and private scalar target, one mean predictor and prediction_mse request; no interval or parameter RMSE. Exact scenario and unit identities, separate prospective addresses; no allocation, sampling, numerical MSE or admission. Native qualification pending. Later increments must integrate existing execution rather than create a separate permanent engine.
