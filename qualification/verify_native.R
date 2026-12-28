@@ -10,11 +10,11 @@ f<-fn('sl_w1d1_contracts'); verify<-fn('sl_w1d1_check')
 run<-function(m=metadata,s=source,rev='r1')f(s,profile,'wave1',rev,m)
 n<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf('Assertion %d failed: %s',n+1L,paste(deparse(substitute(ok)),collapse=' ')),call.=FALSE);n<<-n+1L}
 seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
-before<-seed();p<-run();check(!p$runnable&&!p$dispatch_authorized&&p$static$gate$status=='blocked');check(p$calibration=='not_established'&&p$admission=='not_established');check(length(p$metadata)==2L);check(length(p$scenarios)==6L)
+before<-seed();check(identical(fn('sl_i3_canonical')(fn('sl_d_level')('0.95')),list(digits='95',exponent=-2L,sign=1L)));p<-run();check(!p$runnable&&!p$dispatch_authorized&&p$static$gate$status=='blocked');check(p$calibration=='not_established'&&p$admission=='not_established');check(length(p$metadata)==2L);check(length(p$scenarios)==6L)
 check(isTRUE(verify(p,source,profile,'wave1','r1',metadata)))
 for(sc in p$scenarios){
  a<-sc$roles$Student$C;b<-sc$roles$NormalApprox$C
- check(a$role=='ConfidenceSet'&&b$role=='ConfidenceSet');check(identical(a$identity,b$identity));check(!identical(a$qualifiers$procedure,b$qualifiers$procedure));check(!identical(a$qualifiers$port,b$qualifiers$port));check(identical(a$qualifiers$level,fn('sl_d_level')('0.95')));check(identical(a$qualifiers$level,b$qualifiers$level));check(a$qualifiers$representation=='closed_interval');check(!a$runnable&&!b$runnable)
+ check(a$role=='ConfidenceSet'&&b$role=='ConfidenceSet');check(identical(a$identity,b$identity));check(!identical(a$qualifiers$procedure,b$qualifiers$procedure));check(!identical(a$qualifiers$port,b$qualifiers$port));check(identical(a$qualifiers$level,fn('sl_i3_canonical')(fn('sl_d_level')('0.95'))));check(identical(a$qualifiers$level,b$qualifiers$level));check(a$qualifiers$representation=='closed_interval');check(!a$runnable&&!b$runnable)
  for(m in sc$roles)for(o in m)check(isTRUE(fn('sl_d_role_check')(p$static$ir$rho,o)))
 }
 q<-metadata;q$entries<-rev(q$entries);check(identical(p,run(q)))

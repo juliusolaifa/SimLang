@@ -1,0 +1,4 @@
+path	change
+verify_native.R	canonical expected level comparison; added independent exact field assertion
+README.md	correction provenance and failed parent hash
+SHA256SUMS	updated bundle manifest
