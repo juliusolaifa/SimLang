@@ -1,0 +1,70 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==2L)
+root<-normalizePath(args[1]);library(SimLang,lib.loc=normalizePath(args[2]))
+fn<-function(x)get(x,asNamespace('SimLang'));profile<-fn('sl_installed_profile')()
+original<-sl_read(file.path(root,'wave2','FuturePrediction.study.siml'))
+txt<-rawToChar(original);Encoding(txt)<-'UTF-8'
+src<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',txt,fixed=TRUE)))
+make<-function(s=src)fn('sl_w2c2_plan')(s,profile,'wave2','r1')
+run<-function(p,slots,s=src)fn('sl_w2c2_execute')(p,s,profile,'wave2','r1',slots)
+check<-function(ok){if(!isTRUE(ok))stop(sprintf('Assertion %d failed: %s',k+1L,paste(deparse(substitute(ok)),collapse=' ')),call.=FALSE);k<<-k+1L};k<-0L
+err<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
+seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
+prior<-seed();kind<-RNGkind();decode<-fn('sl_a4_unhex')
+close<-function(x,y)isTRUE(all.equal(x,y,tolerance=2e-12,check.attributes=FALSE))
+full<-make(original)
+check(full$identity$declared_units==12000L&&full$identity$config$capacity==24000L&&!full$registered_state_realized)
+p<-make();check(p$identity$declared_units==12L&&p$identity$config$capacity==24L)
+check(identical(p$identity$predictor_source,'mean(X)'))
+check(!p$scientific_admission&&!p$dispatch_authorized)
+check(identical(prior,seed())&&identical(kind,RNGkind()))
+cat('W2C2 INDEPENDENT TWO-STREAM NORMAL REFERENCE\n');flush.console()
+reference<-function(){
+    kind<-RNGkind();prior<-seed()
+    on.exit({do.call(RNGkind,as.list(kind));if(is.null(prior)){if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))rm('.Random.seed',envir=.GlobalEnv)}else assign('.Random.seed',prior,.GlobalEnv)},add=TRUE)
+    RNGkind("L'Ecuyer-CMRG");set.seed(2026L);s<-get('.Random.seed',.GlobalEnv)
+    grid<-expand.grid(mu=c(0,1),n=c(20,50,100),KEEP.OUT.ATTRS=FALSE)
+    out<-vector('list',12L)
+    for(i in seq_len(12L)){
+        j<-(i-1L)%/%2L+1L;n<-grid$n[j];mu<-grid$mu[j]
+        assign('.Random.seed',s,.GlobalEnv);u<-runif(2L*n)
+        x<-mu+2*sqrt(-2*log(u[seq(1,2*n,2)]))*cos(2*pi*u[seq(2,2*n,2)])
+        s<-parallel::nextRNGStream(s);assign('.Random.seed',s,.GlobalEnv);v<-runif(2)
+        y<-mu+2*sqrt(-2*log(v[1]))*cos(2*pi*v[2])
+        s<-parallel::nextRNGStream(s)
+        out[[i]]<-list(x=x,y=y,mean=mean(x),error=mean(x)-y,loss=(mean(x)-y)^2)
+    };out
+}
+ref<-reference();r<-run(p,0:11)
+for(i in seq_along(r)){
+    z<-r[[i]]$receipt;a<-ref[[i]]
+    check(z$status=='PredictionPreviewAvailable'&&!z$scientific_admission&&!z$aggregation_authorized)
+    check(z$observed$start$record$slot==2L*(i-1L)&&z$future$start$record$slot==2L*(i-1L)+1L)
+    check(z$observed$primitive_steps==2L*length(a$x)&&z$future$primitive_steps==2L)
+    check(close(vapply(z$observed$payload$items,function(q)decode(q$bits),numeric(1)),a$x))
+    check(close(decode(z$reference_bits),a$y))
+    check(close(decode(z$prediction_bits),a$mean))
+    check(close(decode(z$error_bits),a$error)&&close(decode(z$squared_error_bits),a$loss))
+    check(identical(z$unit$prediction$identity,z$unit$truth$identity))
+    check(!z$ideal_law_exactness)
+}
+check(identical(run(p,c(11L,0L)),r[c(12,1)]))
+check(identical(prior,seed())&&identical(kind,RNGkind()))
+err(run(p,c(0L,0L)));err(run(p,12L))
+q<-p;q$identity$config$seed<-1L;err(run(q,0L))
+q<-p;q$identity$allocation<-'subset';err(run(q,0L))
+check(fn('sl_w2c2_check')(r[1],p,src,profile,'wave2','r1',0L))
+q<-r[1];q[[1]]$receipt$squared_error_bits<-fn('sl_a4_hex')(0);err(fn('sl_w2c2_check')(q,p,src,profile,'wave2','r1',0L))
+cat('W2C2 PRIVATE REFERENCE AND FAILURE CONTROLS\n');flush.console()
+static<-fn('sl_w2c1_contracts')(src,profile,'wave2','r1')
+z<-r[[1]]$receipt;s<-static$scenarios[[1]]
+finish<-fn('sl_w2c2_finish_local')
+b<-z$future;b$payload$items[[1]]$bits<-fn('sl_a4_hex')(123)
+alt<-finish(static,s,z$unit,z$observed,b,p$identity$predictor_source,profile)
+check(identical(alt$predictor,z$predictor)&&identical(alt$prediction_bits,z$prediction_bits))
+check(!identical(alt$squared_error_bits,z$squared_error_bits))
+b<-z$future;b$status<-'Unavailable';b$payload<-NULL
+fail<-finish(static,s,z$unit,z$observed,b,p$identity$predictor_source,profile)
+check(fail$status=='GeneratorUnavailable'&&is.null(fail$squared_error_bits))
+err(finish(static,s,z$unit,z$observed,r[[2]]$receipt$future,p$identity$predictor_source,profile))
+check(identical(prior,seed())&&identical(kind,RNGkind()))
+cat(sprintf('W2C2 SCOPED NATIVE PREDICTION REALIZATION PASS; %d assertions; twelve actual reduced units, 24 streams, independent Normal and loss references; no cohort aggregation or scientific admission\n',k))

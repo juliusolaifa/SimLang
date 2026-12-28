@@ -1,0 +1,3 @@
+# W2C.3
+
+Base 97e3ff64f7f9b04d429d470343875e63755019c7; W2C2 native PASS 126 assertions, run 52348473031. Reuse source-reconstructed W2C2 full-plan selected-unit realization and W2C1 role contracts; locally admit only aligned represented squared prediction loss. Fixed declared denominator, missing and failed contributions withhold MSE, no available-case normalization or RMSE. Source scenario ideal Normal analytical variance*(1+1/n) reported separately from empirical represented MSE, no MCSE requested by RP05. Reduced B=2 actual study; original plan plus one selected incomplete unit; independent base R references. No durable ledger, external receipt trust, full campaign or public dispatch. Native pending.

@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9031
+
+- W2C.3 bounded registered prediction MSE; native pending.
+
 # SimLang 0.0.0.9030
 
 - W2C.2 bounded selected predictive realization; native pending.

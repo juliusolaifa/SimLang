@@ -1,3 +1,3 @@
-# W2C.2 — selected prediction realization
+# W2C.3 — bounded registered prediction MSE
 
-Candidate 0.0.0.9030. Run `python3 tools/run_qualification.py`. Full prospective 24000 stream slots, reduced twelve actual units, independent native stream and loss reference, private target and replay controls. No aggregation or scientific admission.
+Candidate 0.0.0.9031. Run `python3 tools/run_qualification.py`. Actual reduced RP05, separate streams, aligned predictive roles, complete-cohort denominator, independent base R references, incomplete/failure/mutation controls. No full campaign, durable ledger or ideal-law qualification.
