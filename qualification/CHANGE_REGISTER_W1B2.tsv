@@ -1,0 +1,8 @@
+file	disposition
+R/w1b-semantics.R	new internal non-runnable semantic candidate
+DESCRIPTION	version and collation
+NEWS.md	development scope
+inst/provenance/software-build.tsv	new version and parent hash
+inst/provenance/qualification-scope.tsv	operator-reported parent result and candidate scope
+inst/provenance/integrated-source.sha256	regenerated
+inst/provenance/manifest.sha256	regenerated

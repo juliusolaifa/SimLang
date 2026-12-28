@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9002 (development candidate)
+
+- Internal W1B2 scenario-bound semantic candidate; unresolved operations withhold types and execution. Native qualification pending.
+
 # SimLang 0.0.0.9001 (development candidate)
 
 - Internal W1B1 structural name/port/evaluation resolver; non-runnable, native qualification pending. Existing public interfaces unchanged.
