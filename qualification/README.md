@@ -1,3 +1,3 @@
-# W2E.1 — CustomMetric contracts
+# W2E.2 — registered contributions
 
-Focused source-bound template, target and explicit reference, population functional and MCSE request, negative and renaming controls. Native pending. No numerical realization.
+Focused selected-unit source reconstruction, exact reference and separate information access, independent R Normal and squared error, failure and mutation controls. No cohort reduction or MCSE. Native pending.

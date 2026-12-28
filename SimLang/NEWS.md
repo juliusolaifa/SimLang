@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9038
+
+- W2E.2 registered represented custom-metric contributions; native pending.
+
 # SimLang 0.0.0.9037
 
 - W2E.1 target-indexed custom metric contracts; native pending.

@@ -46,4 +46,5 @@ W2D3-original	Linux native FAIL COMPOSED_TARGET canonical port comparison; prese
 W2D3-port-correction	Linux native FAIL assertion 5 nested canonical producer fixture; preserved
 W2D3-snapshot-failure	Linux native FAIL strict snapshot replay; twelve admissions and six independent coverage references passed; preserved
 W2D3	Linux scoped native PASS, 159 assertions; integrated; six reduced coverage references and strict snapshot replay; no full campaign or durable ledger
-W2E1	Custom metric contract candidate; native pending; no realization
+W2E1	Linux scoped native PASS, 95 assertions; target-indexed template and uncertainty request; no realization
+W2E2	Registered contribution candidate; native pending; no aggregation or MCSE
