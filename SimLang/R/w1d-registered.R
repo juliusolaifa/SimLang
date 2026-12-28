@@ -64,8 +64,13 @@ sl_w1d4_core_validated <- function(plan,p,source,profile,selector) {
     need(identical(rec$request,task$request),'GENERATOR_ALLOCATION','allocation mismatch')
     cursor <- sl_5b_open(reg,task$request$address,l$law$contract)
     sample <- sl_5c_sample(reg,cursor,l$law,l$count,profile)
-    unit <- list(study=plan$study,scenario=selector$scenario,replicate=selector$replicate)
-    out <- list(schema='SimLang-W1D4-receipt-v0.1',unit=unit,source_sha256=plan$source_sha256,task=task,sample=sample,methods=NULL,fixture=NULL,rows=NULL,status='GeneratorUnavailable',scope='registered_represented_observations',aggregation_authorized=FALSE,dispatch_authorized=FALSE)
+    sl_w1d4_finish_validated(p,source,profile,selector,task,l,sample)
+}
+# Internal only: locally reconstructed law, task and sample share custody.
+sl_w1d4_finish_validated <- function(p,source,profile,selector,task,l,sample) {
+    need <- sl_w1b_need
+    unit <- list(study=p$study,scenario=selector$scenario,replicate=selector$replicate)
+    out <- list(schema='SimLang-W1D4-receipt-v0.1',unit=unit,source_sha256=p$source_sha256,task=task,sample=sample,methods=NULL,fixture=NULL,rows=NULL,status='GeneratorUnavailable',scope='registered_represented_observations',aggregation_authorized=FALSE,dispatch_authorized=FALSE)
     if(sample$status!='Available')return(out)
     need(identical(sample$payload$shape,list(l$count))&&length(sample$payload$items)==l$count,'GENERATOR_SAMPLE','sample extent mismatch')
     x <- vapply(sample$payload$items,function(a){

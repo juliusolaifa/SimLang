@@ -80,7 +80,12 @@ sl_5c_sample <- function(reg,cursor,plan,n,profile=sl_5c_profile()){
   sl_5c_need(identical(cursor$record$request$contract,plan$contract),'CONTRACT','sampling plan differs from allocation contract')
   k<-as.integer(n*plan$steps_per_sample)
   sl_5c_need(k<=cursor$record$request$budget-cursor$used,'BUDGET','primitive-step budget exhausted before sampling')
-  b<-sl_5b_draw(reg,cursor,k);l<-plan$law$outcome$payload;t<-l$sample;law<-plan$law$outcome$type$law
+  b<-sl_5b_draw(reg,cursor,k)
+  sl_5c_sample_local(cursor,plan,n,k,b)
+}
+# Internal only: source-validated law and locally generated exact cursor batch.
+sl_5c_sample_local <- function(cursor,plan,n,k,b){
+  l<-plan$law$outcome$payload;t<-l$sample;law<-plan$law$outcome$type$law
   param<-function(nm)sl_c4_items(l$parameters[[nm]])[[1L]]
   items<-vector('list',n);code<-NULL;failed<-NULL
   if(law=='Normal'){mu<-param('mean');var<-param('variance')}

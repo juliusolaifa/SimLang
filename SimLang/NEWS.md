@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9021 (W1G.2 candidate)
+
+- Realize selected scientific units from the immutable complete plan via shared locally validated sampler and receipt assembly. Preserve legacy validation and algorithms; exact archived-source regression required. No full execution, persistence or aggregation. Native qualification pending.
+
 # SimLang 0.0.0.9020 (W1G.1 candidate)
 
 - Compact prospective complete-cohort plan for the fixed W1 Normal profile, with canonical stream-slot ranges and source-bound batch projection. No state realization or dispatch. Native qualification pending.

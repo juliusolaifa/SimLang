@@ -1,0 +1,88 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==2L)
+root<-normalizePath(args[1]);library(SimLang,lib.loc=normalizePath(args[2]))
+fn<-function(x)get(x,asNamespace('SimLang')); profile<-fn('sl_installed_profile')()
+source<-sl_read(file.path(root,'NormalMean.study.siml'))
+key<-function(kind,id,rev='r1')fn('sl_key')(kind,fn('sl_i3_path')('wave1','NormalMean',id),rev)
+tab<-read.delim(file.path(root,'PROCEDURE_METADATA.tsv'),colClasses='character',check.names=FALSE)
+stopifnot(nrow(tab)==2L,all(tab$namespace=='wave1'),all(tab$revision=='r1'),all(tab$study=='NormalMean'),length(unique(tab$source_sha256))==1L)
+metadata<-list(schema='SimLang-W1D1-metadata-v0.1',source_sha256=tab$source_sha256[1],study=key('study','study'),entries=lapply(seq_len(nrow(tab)),function(i)list(port=list(producer=key('method',tab$method[i]),output=tab$output[i]),target=key('target',tab$target[i]),level=tab$level[i],representation=tab$representation[i],basis=tab$basis[i])))
+f<-fn('sl_w1d1_contracts'); verify<-fn('sl_w1d1_check')
+check<-function(ok){if(!isTRUE(ok))stop(sprintf('Assertion %d failed: %s',k+1L,paste(deparse(substitute(ok)),collapse=' ')),call.=FALSE);k<<-k+1L};k<-0L
+seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
+before <- seed()
+text <- rawToChar(source); Encoding(text)<-'UTF-8'
+# Separate declared reduced study, not a subset silently used as complete.
+base <- sub('[20, 50, 100]','20',text,fixed=TRUE)
+base <- sub('[0, 1]','0',base,fixed=TRUE)
+proc <- fn('sl_w1f1_procedure'); contract <- fn('sl_w1f1_contracts'); audit <- fn('sl_w1f1_check')
+checkerr <- function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
+k0 <- proc()
+check(identical(k0$id,'fixed_iid_paired_coverage_v1'))
+check(identical(k0$minimum_replications,2L)&&!k0$fallback&&!k0$ideal_law_exactness)
+check(identical(k0$sample_covariance_denominator,'B-1')&&identical(k0$mean_variance_denominator,'B'))
+check(identical(k0$independence,'model_assumption_not_proved_by_pseudorandom_streams'))
+checkerr(proc('fixed_iid_normal_mean_delta_v1'));checkerr(proc('bootstrap'));checkerr(proc(NULL))
+planfun<-fn('sl_w1g1_plan'); audit<-fn('sl_w1g1_check'); locations<-fn('sl_w1g1_locations')
+task<-fn('sl_w1g1_task_local'); select<-fn('sl_w1g1_select'); hash<-fn('sl_w1e4_hash')
+make<-function(s=source,m=metadata)planfun(s,profile,'wave1','r1',m)
+verify<-function(q,s=source,m=metadata)audit(q,s,profile,'wave1','r1',m)
+batch<-function(q,slots,s=source,m=metadata)select(q,s,profile,'wave1','r1',m,slots)
+modify<-function(txt){s<-charToRaw(enc2utf8(txt));m<-metadata;m$source_sha256<-digest::digest(s,algo='sha256',serialize=FALSE);list(s=s,m=m)}
+cat('W1G1 ORIGINAL FULL PLAN; NO RNG OR EXECUTION\n');flush.console()
+t0<-proc.time()[['elapsed']];z<-make(); elapsed<-proc.time()[['elapsed']]-t0;h<-z$identity
+p<-fn('sl_w1d1_contracts')(source,profile,'wave1','r1',metadata)
+scs<-p$static$semantic$scenarios
+ids<-vapply(scs,function(s)s$id,character(1),USE.NAMES=FALSE)
+check(identical(z$schema,'SimLang-W1G1-full-plan-v0.1')&&identical(z$status,'ProspectiveCompleteRoster'))
+check(identical(z$plan_id,hash(h))&&identical(h$source_sha256,metadata$source_sha256)&&identical(h$metadata_sha256,hash(metadata)))
+check(!z$registered_state_realized&&!z$scientific_admission&&!z$dispatch_authorized)
+check(identical(h$scenario_order,ids)&&length(ids)==6L&&h$replication$replicates==2000L&&h$declared_units==12000L)
+check(h$config$capacity==12000L&&h$config$seed==2026L&&length(h$methods)==2L&&length(h$evaluations)==5L)
+check(length(h$blocks)==6L&&identical(names(h$blocks),ids)&&!('registry' %in% names(h)))
+slots<-0:11999; l<-locations(z,slots)
+# Independent full Cartesian roster (replicate varies fastest).
+reference<-expand.grid(replication=seq_len(2000L),scenario_index=seq_len(6L),KEEP.OUT.ATTRS=FALSE)
+check(identical(l$scenario_index,reference$scenario_index)&&identical(l$replication,reference$replication))
+check(!anyDuplicated(data.frame(scenario=ids[l$scenario_index],replication=l$replication)))
+check(identical((l$scenario_index-1L)*2000L+l$replication-1L,slots))
+for(i in seq_along(ids)){
+    b<-h$blocks[[i]]
+    check(identical(b$scenario,ids[[i]])&&b$first_slot==2000L*(i-1L)&&b$last_slot==2000L*i-1L)
+    check(b$law$count==scs[[i]]$draw$count&&b$request_template$budget==2L*b$law$count)
+    for(s in c(b$first_slot,b$first_slot+1L,b$last_slot)){
+        q<-task(z,s);r<-q$prospective_record
+        check(identical(r$slot,s)&&identical(q$selector,fn('sl_5e_selector')(ids[[i]],as.integer(s-b$first_slot+1L))))
+        check(identical(r$request$address$scenario,ids[[i]])&&identical(r$request$address$replicate,q$selector$replicate)&&identical(r$request$address$role,'data'))
+        check(identical(r$request$contract,b$law$law$contract)&&identical(r$request$budget,b$request_template$budget)&&!r$state_realized&&!q$dispatch_authorized)
+    }
+}
+check(sum(vapply(h$blocks,function(b)as.double(b$law$count)*b$replications,numeric(1)))==680000)
+cat('W1G1 FULL PLAN:',h$declared_units,'units;',length(h$blocks),'templates; seconds',elapsed,'; object bytes',as.numeric(object.size(z)),'\n');flush.console()
+cat('W1G1 INDEPENDENT BOUNDED REGISTRY EQUIVALENCE\n');flush.console()
+a<-modify(sub('replicates = 2000','replicates = 2',text,fixed=TRUE))
+small<-make(a$s,a$m);r<-unlist(lapply(ids,function(s)lapply(1:2,function(i)fn('sl_5e_selector')(s,i))),recursive=FALSE,use.names=FALSE)
+old<-fn('sl_w1d4_plan')(a$s,profile,'wave1','r1',a$m,rev(r))
+got<-batch(small,0:11,a$s,a$m)
+check(identical(small$identity$config,old$registry$config))
+check(identical(lapply(got,function(x)x$prospective_record),old$registry$records))
+check(identical(lapply(got,function(x)x$selector),old$selectors))
+check(identical(got,rev(batch(small,11:0,a$s,a$m))))
+check(identical(got[c(12L,1L,5L)],batch(small,c(11L,0L,4L),a$s,a$m)))
+check(!identical(small$plan_id,z$plan_id))
+# Compare projection with original full plan for same scientific selector but
+# different declared cohort: later scenario slots must not be confused.
+check(task(z,2000L)$selector$scenario==got[[3L]]$selector$scenario)
+check(task(z,2000L)$prospective_record$slot!=got[[3L]]$prospective_record$slot)
+cat('W1G1 RECONSTRUCTION AND REFUSALS\n');flush.console()
+check(isTRUE(verify(small,a$s,a$m)))
+bad<-small;bad$identity$blocks[[1L]]$first_slot<-1L;bad$plan_id<-hash(bad$identity)
+checkerr(verify(bad,a$s,a$m))
+bad<-small;bad$identity$config$seed<-2027L;bad$plan_id<-hash(bad$identity)
+checkerr(verify(bad,a$s,a$m))
+checkerr(verify(small))
+checkerr(locations(z,c(-1L,0L)));checkerr(locations(z,12000L));checkerr(locations(z,0));checkerr(locations(z,NA_integer_))
+checkerr(batch(small,c(1L,1L),a$s,a$m));checkerr(batch(small,integer(),a$s,a$m));checkerr(batch(z,0:24))
+large<-modify(sub('replicates = 2000','replicates = 2001',text,fixed=TRUE))
+checkerr(make(large$s,large$m))
+check(identical(before,seed()))
+cat('W1G1 SCOPED NATIVE FULL PLAN PASS;',k,'assertions; 12000 indexed units, 12 exact legacy registry references; no state realization or execution\n')
