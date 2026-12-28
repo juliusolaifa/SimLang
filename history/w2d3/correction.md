@@ -1,0 +1,3 @@
+# W2D.3 targeted implementation correction
+
+Failed commit 54b64ac25d27e2d5a2240ca6092685228b142fab, run 52354801029, job 161931374208, artifact 18073953404. Static 85 hashes, 64 R files and build/install passed; native admission failed COMPOSED_TARGET. Source inspection: sl_d_port returns producer/output in construction order; sl_d_role canonicalizes nested maps, including port output/producer. Canonicalize expected port at strict comparison only. Independent expected canonical port and incorrect output controls across six scenarios. No scientific criteria relaxation. Original suite and failed commit retained. Native pending.

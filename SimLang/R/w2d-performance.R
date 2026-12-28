@@ -11,7 +11,7 @@ sl_w2d3_admit_local <- function(q,plan,p){
     factor <- names(tc$context_schema)
     need(length(factor)==1L&&identical(role$role,'ConfidenceSet')&&
          identical(role$identity$scope$scenario,s$id)&&
-         identical(role$qualifiers$port,sl_d_port(reg,p$method,h$output))&&
+         identical(role$qualifiers$port,sl_i3_canonical(sl_d_port(reg,p$method,h$output)))&&
          identical(role$identity$context[[factor]],sl_i3_canonical(list(kind='decimal',exact=s$design[[factor]]$exact))),
          'COMPOSED_TARGET','aligned source target and confidence role required')
     truth <- sl_d_role(reg,'Truth',role$identity,tc$carrier)

@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9035
+
+- Correct canonical port comparison at W2D3 admission boundary; native pending.
+
 # SimLang 0.0.0.9034
 
 - W2D.3 bounded registered composed coverage; native pending.

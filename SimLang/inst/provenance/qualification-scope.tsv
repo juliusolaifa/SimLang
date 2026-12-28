@@ -42,4 +42,5 @@ W2C3	Linux scoped native PASS, 113 assertions; integrated; six reduced MSE refer
 W2D1-original	Linux native FAIL assertion 34 canonical nominal-level fixture; preserved
 W2D1	Linux scoped native PASS, 122 assertions; fixture-only correction; no realization or admission
 W2D2	Linux scoped native PASS, 172 assertions; twelve actual reduced units and 24 shared port records; no admission or aggregation
-W2D3	Registered composed coverage candidate; native pending; no full campaign or durable ledger
+W2D3-original	Linux native FAIL COMPOSED_TARGET canonical port comparison; preserved
+W2D3	Corrected registered composed coverage candidate; native pending; no full campaign or durable ledger
