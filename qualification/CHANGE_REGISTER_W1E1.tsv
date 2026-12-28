@@ -1,0 +1,7 @@
+path	change
+SimLang/R/w1e-contracts.R	add internal contracts
+SimLang/DESCRIPTION	version and Collate
+SimLang/NEWS.md	release note
+SimLang/inst/provenance/integrated-source.sha256	refresh
+SimLang/inst/provenance/manifest.sha256	refresh
+verify_native.R	focused new tests

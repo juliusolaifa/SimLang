@@ -1,8 +1,5 @@
-# W1D4 registered scientific procedures v0.1.0
-Parent W1D3 v0.1.0, user-reported 222 native assertions. SimLang 0.0.0.9011.
-
-Run `python3 run_native.py --verify-only` for static hashes, or `python3 run_native.py` for isolated native build, installation and focused qualification. R >= 4.5.2 and digest required. R unavailable in preparation environment; native qualification pending.
-
-The explicit roster is capped at 24 units for this qualification profile, not a language/model restriction. Registration order is canonical within the supplied roster; arbitrary roster subsets or extensions are NOT guaranteed to preserve slots. No full-study scheduling, aggregation, retries, portability or performance qualification. Twelve units (two per scenario) are planned. R reference checks use independent base R L'Ecuyer streams and Normal transform, statistical functions, and restore host RNG. No native results claimed in advance.
-
-The inherited mathematical fixture adapter computes on represented binary64 observations, treating them as native operands. This is NOT evidence of exact ideal Normal draws. The original sampler receipt, its unbounded transformation evidence, fixture results and registered admission scope are retained separately. A caller-supplied fixture cannot be promoted without replay from the separately supplied roster and source. No cryptographic authentication or arbitrary-code sandbox. No calibrated-coverage claim. Generator failure is explicit with no replacement draw; failure-injection qualification is deferred. Full study compiler integration and efficient custody replay remain open.
+# W1E1 — performance contracts and cohort identities
+Candidate SimLang 0.0.0.9012. Parent W1D4 native PASS is operator-reported.
+Run `python3 run_native.py` on Mac R >=4.5.2; `--verify-only` is static only.
+Source authority: inherited W1B/W1D declarations, Book III chapter 6 (evaluation populations, complete-cohort evaluation), inherited I6B reducer contract. Full Books I/II not freshly audited.
+The original 2000-per-scenario source has 12000 declared units, 12 registered qualification units, and 11988 unregistered units. All six scenarios remain visible even if no units registered. A separate two-per-scenario source tests roster completeness, not admitted evidence. No denominator or result is emitted even for complete rosters. No receipt validation, aggregation, uncertainty or scientific execution occurs. Pairing is ordered and requires common target and cohort; nominal levels retained, no claim of calibration. Scope: RMSE, coverage, paired coverage difference and deferred MCSE only. No arbitrary successful/available case estimator. R source is not natively tested in preparation environment.

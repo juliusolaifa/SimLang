@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9012
+
+- Internal W1E1 source-bound performance and cohort contracts; no aggregation.
+
 # SimLang 0.0.0.9011 (development candidate)
 
 - Bounded registered qualification roster and replay-bound represented-observation admission.

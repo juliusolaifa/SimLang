@@ -15,69 +15,44 @@ checkerr<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error
 sel<-fn('sl_5e_selector'); planfun<-fn('sl_w1d4_plan'); exec<-fn('sl_w1d4_execute'); verify<-fn('sl_w1d4_check')
 roster<-unlist(lapply(scs,function(s)lapply(1:2,function(r)sel(s$id,r))),recursive=FALSE,use.names=FALSE)
 plan<-planfun(source,profile,'wave1','r1',metadata,roster)
-check(length(plan$tasks)==12L);check(length(plan$registry$records)==12L)
-check(identical(plan,planfun(source,profile,'wave1','r1',metadata,rev(roster))))
-checkerr(planfun(source,profile,'wave1','r1',metadata,c(roster,list(roster[[1L]]))))
-checkerr(planfun(source,profile,'wave1','r1',metadata,list(sel(scs[[1L]]$id,2001L))))
-run<-function(s,pl=plan)exec(pl,source,profile,'wave1','r1',metadata,roster,s)
-valid<-function(r,s,pl=plan)verify(r,pl,source,profile,'wave1','r1',metadata,roster,s)
-# Independent R RNG stream reference; isolate host state in a local scope.
-ref<-(function(){
-    kind<-RNGkind(); old<-seed(); had<-exists('.Random.seed',.GlobalEnv,inherits=FALSE)
-    on.exit({do.call(RNGkind,as.list(kind));if(had)assign('.Random.seed',old,.GlobalEnv)else if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))rm('.Random.seed',envir=.GlobalEnv)})
-    RNGkind("L'Ecuyer-CMRG");set.seed(2026L); stream<-get('.Random.seed',.GlobalEnv)
-    lapply(plan$tasks,function(t){
-        assign('.Random.seed',stream,.GlobalEnv)
-        stream<<-parallel::nextRNGStream(stream)
-        sc<-scs[[match(t$selector$scenario,vapply(scs,function(s)s$id,character(1)))]]
-        n<-sc$draw$count; u<-runif(2L*n); j<-seq.int(1L,2L*n,by=2L)
-        # Independent base R Normal transform and statistical references.
-        mu<-as.double(sc$design[['μ']]$literal); sigma<-as.double(sc$design[['σ']]$literal)
-        x<-mu+sigma*sqrt(-2*log(u[j]))*cos(2*pi*u[j+1L])
-        list(x=x,mu=mu,n=n)
-    })
-})()
-check(identical(before,seed()))
-hex<-fn('sl_a4_unhex'); close<-function(x,y)all(abs(x-y)<=5e-11*pmax(1,abs(y)))
-receipts<-vector('list',length(roster))
-for(i in seq_along(roster)){
-    cat('REGISTERED UNIT:',i,'of',length(roster),'\n')
-    r<-run(roster[[i]]);receipts[[i]]<-r; f<-ref[[i]]
-    check(r$status=='RegisteredAdmitted'&&!r$aggregation_authorized&&!r$dispatch_authorized)
-    check(r$sample$evidence=='binary64_transform_unbounded');check(r$sample$primitive_steps==2L*f$n)
-    x<-vapply(r$sample$payload$items,function(a)hex(a$bits),numeric(1));check(close(x,f$x))
-    check(identical(r$methods$observation$bits,r$fixture$observation$bits))
-    for(m in c('Student','NormalApprox')){
-        rr<-r$rows[[m]]; o<-r$methods$methods[[m]]$outputs
-        check(length(rr)==2L&&all(vapply(rr,function(a)a$status=='RegisteredAdmitted'&&!a$ideal_law_exactness,logical(1))))
-        est<-o[[which(vapply(o,function(a)a$role$role=='Estimate',logical(1)))]]
-        check(close(hex(est$result$outcome$payload$items[[1L]]$bits),mean(f$x)))
-        c0<-if(m=='Student')qt(.975,f$n-1)else qnorm(.975)
-        ci<-mean(f$x)+c(-1,1)*c0*sd(f$x)/sqrt(f$n)
-        z<-o$C$result$outcome$payload
-        check(close(c(hex(z$lower_bits),hex(z$upper_bits)),ci))
-        check(rr$C$membership==as.integer(ci[1]<=f$mu&&f$mu<=ci[2]))
-        check(identical(rr$C$unit,r$unit))
-    }
+build<-function(pl=plan,rr=roster,src=source,md=metadata)fn('sl_w1e1_contracts')(pl,src,profile,'wave1','r1',md,rr)
+validate<-function(z)fn('sl_w1e1_check')(z,plan,source,profile,'wave1','r1',metadata,roster)
+z<-build(); check(length(z$cohorts)==6L);check(length(z$contracts)==6L)
+check(!z$aggregation_authorized&&!z$uncertainty_authorized&&!z$dispatch_authorized)
+for(s in scs){
+    c0<-z$cohorts[[s$id]]; e<-z$contracts[[s$id]]
+    check(c0$declared==2000L&&c0$registered==2L&&c0$unregistered==1998L)
+    check(!c0$roster_complete&&is.null(c0$denominator)&&c0$evidence_status=='not_assessed')
+    check(length(e)==5L);check(identical(e$R$contribution,'squared_error')&&e$R$transform=='sqrt')
+    check(e$R$roles[[1L]]$role=='Estimate');check(e[['C₁']]$roles[[1L]]$role=='ConfidenceSet')
+    check(e[['C₂']]$roles[[1L]]$role=='ConfidenceSet')
+    check(!identical(e[['C₁']]$ports,e[['C₂']]$ports))
+    d<-e[['Δ']]; u<-e$U
+    check(identical(d$ports,c(e[['C₁']]$ports,e[['C₂']]$ports)))
+    check(identical(d$identity,e[['C₁']]$identity)&&identical(d$identity,e[['C₂']]$identity))
+    check(d$pairing=='same_scientific_unit'&&d$contribution=='paired_indicator_difference')
+    check(identical(u$ports,d$ports)&&u$status=='UncertaintyPending')
+    check(all(vapply(e,function(a)identical(a$cohort,c0)&&a$missing_operands=='withhold_point_estimate'&&is.null(a$value),logical(1))))
 }
-check(isTRUE(valid(receipts[[1L]],roster[[1L]])))
-check(identical(receipts[[12L]],run(roster[[12L]])))
-check(identical(receipts[[1L]],run(roster[[1L]])))
-checkerr(valid(receipts[[1L]],roster[[2L]]))
-q<-receipts[[1L]];q$sample$payload$items[[1L]]$bits<-fn('sl_a4_hex')(0);checkerr(valid(q,roster[[1L]]))
-q<-receipts[[1L]];q$rows$Student$C$membership<-1L-q$rows$Student$C$membership;checkerr(valid(q,roster[[1L]]))
-q<-plan;q$registry$records[[1L]]$slot<-1L;checkerr(run(roster[[1L]],q))
-checkerr(run(sel(scs[[1L]]$id,3L)))
-# A failed method must not be counted as noncoverage or invalidate its peer.
+check(sum(vapply(z$cohorts,function(a)as.double(a$declared),numeric(1)))==12000)
+check(sum(vapply(z$cohorts,function(a)as.double(a$registered),numeric(1)))==12)
+check(isTRUE(validate(z)));check(identical(z,build(rr=rev(roster))))
+q<-z;q$cohorts[[1L]]$denominator<-2L;checkerr(validate(q))
+q<-z;q$contracts[[1L]][['Δ']]$ports<-rev(q$contracts[[1L]][['Δ']]$ports);checkerr(validate(q))
+q<-z;q$contracts[[1L]]$R$identity<-q$contracts[[2L]]$R$identity;checkerr(validate(q))
+q<-z;q$aggregation_authorized<-TRUE;checkerr(validate(q))
+q<-plan;q$selectors<-rev(q$selectors);checkerr(build(pl=q))
+checkerr(build(rr=c(roster,list(roster[[1L]]))))
+# Scenario omission must remain visible, not silently delete that population.
+small<-list(roster[[1L]]); pl<-planfun(source,profile,'wave1','r1',metadata,small); a<-build(pl,small)
+check(length(a$cohorts)==6L);check(sum(vapply(a$cohorts,function(x)x$registered,integer(1)))==1L)
+check(all(vapply(a$cohorts,function(x)!x$roster_complete&&is.null(x$denominator),logical(1))))
+# A separate reduced source may be roster-complete, but evidence is still unassessed.
 text<-rawToChar(source);Encoding(text)<-'UTF-8'
-src<-charToRaw(enc2utf8(sub('s = sd(X)','s = sd(1)',text,fixed=TRUE)))
+src<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',text,fixed=TRUE)))
 md<-metadata;md$source_sha256<-digest::digest(src,algo='sha256',serialize=FALSE)
-small<-list(roster[[1L]])
-failplan<-planfun(src,profile,'wave1','r1',md,small)
-failreceipt<-exec(failplan,src,profile,'wave1','r1',md,small,small[[1L]])
-check(failreceipt$status=='PartiallyWithheld')
-check(failreceipt$rows$Student$C$status=='Blocked'&&is.null(failreceipt$rows$Student$C$membership))
-check(failreceipt$rows$NormalApprox$C$status=='RegisteredAdmitted')
-checkerr(exec(plan,src,profile,'wave1','r1',md,roster,roster[[1L]]))
+pl<-planfun(src,profile,'wave1','r1',md,roster); a<-build(pl,roster,src,md)
+check(all(vapply(a$cohorts,function(x)x$roster_complete&&x$declared==2L&&is.null(x$denominator)&&x$evidence_status=='not_assessed',logical(1))))
+checkerr(build(plan,roster,src,md))
 check(identical(before,seed()))
-cat('W1D4 SCOPED NATIVE REGISTERED PROCEDURE PASS;',k,'assertions; 12 registered units; no aggregation or full study execution\n')
+cat('W1E1 SCOPED NATIVE PERFORMANCE CONTRACT PASS;',k,'assertions; no aggregation or scientific execution\n')
