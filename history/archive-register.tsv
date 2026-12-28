@@ -3,3 +3,4 @@ external-authority	SimLang_S0F_Baseline_Freeze_v1.0.0.zip	72520332fa91d35c39e855
 external-authority	SimLang_W1A_Program_Mapping_v1.0.0.zip	c9155bd5b1d2572c5b71f2c5d10ecdfcfbe16cd878f8b661bba2484139730973	8		static-archive-verified	
 external-evidence	SimLang_S0FF_Final_Native_Evidence.zip	4c4e0a81ae196e145168178d5d3532c649bb027ffc3d71ca2a1dca2261ede984			retained externally	
 S0F	SimLang_S0F_F_Final_Candidate_v1.0.1.zip	14593a554c26a53eceb5aae9abcf932ad48be2d5c179978acaa2f92f8edb235e	147	53	frozen-native-inspected	
+W1B1	SimLang_W1B1_Structural_Elaboration_v0.1.0.zip	6381591c42adbc7b04eb5b18dbb98aca9de6a9df7c9dcd0a8c7f8271be4b8b1f	151	54	reported-scoped-pass	40

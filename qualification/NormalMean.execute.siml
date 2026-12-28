@@ -1,0 +1,3 @@
+execute NormalMean {
+    store = "results/01-normal"
+}

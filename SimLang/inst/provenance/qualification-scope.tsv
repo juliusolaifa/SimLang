@@ -4,3 +4,4 @@ installed package	Mac operator-reported S0F-C and D PASS on parent
 restricted scientific workflow	Mac operator-reported S0F-E PASS 120 assertions on parent
 parent package check	Audited Status OK
 final candidate	Native check pending; source-identical R implementation
+W1B1	New structural candidate; native pending; no expanded execution
