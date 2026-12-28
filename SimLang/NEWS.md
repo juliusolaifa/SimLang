@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9027 (W2B.2 candidate)
+
+- Source-driven numerical test realization on supplied observations, nested SD in pure arithmetic, represented strict decision previews retaining both operands. Shared inherited method and expression execution; no general comparison relaxation, admission, calibration or stochastic execution. Native pending.
+
 # SimLang 0.0.0.9026.2 (W2B.1 fixture correction)
 
 - Correct the nominal-level fixture to compare canonical exact decimal records, with independent literal and altered-value controls. Scientific R implementation unchanged from 0.0.0.9026.1; native pending.

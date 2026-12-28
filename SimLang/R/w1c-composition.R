@@ -2,7 +2,7 @@
 # New SD/quantile calls consume inherited base-session expressions only.
 # Arithmetic over their immutable local scalar results uses I4E exactness flags.
 # Interval previews describe represented endpoints, not certified exact bounds.
-sl_w1c4_core <- function(base,state,text,profile,id) {
+sl_w1c4_core <- function(base,state,text,profile,id,profile_kind='estimation') {
     st <- NULL; backend <- 'R-W1C-composition-r1'
     ans <- sl_a4_guard(function(){
         sl_i3_id(id); sl_i3_text(text)
@@ -45,7 +45,8 @@ sl_w1c4_core <- function(base,state,text,profile,id) {
         }
         # The old core rejects nested W1C calls; it consumes only reconstructed
         # internal scalar bindings. Retain approximate relations explicitly.
-        r <- sl_e4_core(text,profile,state$env,state$store,id,ast)
+        r <- if(identical(profile_kind,'hypothesis'))sl_w2b2_numeric_local(base,state,text,profile,id,ast,st)else
+            sl_e4_core(text,profile,state$env,state$store,id,ast)
         if(r$status=='Available'&&r$outcome$type$kind %in% c('scalar','array')) {
             for(j in seq_along(r$element_exactness))if(!isTRUE(r$element_exactness[[j]])) {
                 r$outcome$payload$items[[j]]$relation <- 'rounded_unbounded'
@@ -66,30 +67,30 @@ sl_w1c4_add <- function(state,name,result) {
     state$store[[name]] <- result
     state
 }
-sl_w1c4_replay <- function(session,profile) {
+sl_w1c4_replay <- function(session,profile,profile_kind='estimation') {
     sl_i3_fields(session,c('schema','base','steps'))
     sl_a4_require(identical(session,sl_i3_canonical(session))&&identical(session$schema,'SimLang-W1C4-session-v0.1')&&sl_a4_seq(session$steps)&&length(session$steps)<=128L,'SESSION_INTEGRITY','canonical scoped W1C session required')
     state <- sl_e4_replay(session$base,profile)
     for(step in session$steps){
         sl_i3_fields(step,c('name','source','result')); n <- sl_e4_name(step$name,profile)
         sl_a4_require(!n %in% names(state$env),'BINDING_EXISTS','immutable binding')
-        r <- sl_w1c4_core(session$base,state,step$source,profile,paste0('binding:',n))
+        r <- sl_w1c4_core(session$base,state,step$source,profile,paste0('binding:',n),profile_kind)
         sl_a4_require(identical(r,step$result),'REPLAY_MISMATCH','W1C source/result mismatch')
         state <- sl_w1c4_add(state,n,r)
     }
     state
 }
-sl_w1c4_bind <- function(session,name,source,profile=sl_e4_profile())sl_a4_guard(function(){
-    state <- sl_w1c4_replay(session,profile); n <- sl_e4_name(name,profile)
+sl_w1c4_bind <- function(session,name,source,profile=sl_e4_profile(),profile_kind='estimation')sl_a4_guard(function(){
+    state <- sl_w1c4_replay(session,profile,profile_kind); n <- sl_e4_name(name,profile)
     sl_a4_require(!n %in% names(state$env),'BINDING_EXISTS','immutable binding')
     sl_a4_require(length(session$steps)<128L,'RESOURCE_SCOPE','at most 128 local steps')
-    r <- sl_w1c4_core(session$base,state,source,profile,paste0('binding:',n))
+    r <- sl_w1c4_core(session$base,state,source,profile,paste0('binding:',n),profile_kind)
     if(r$status=='Diagnostic')return(r$outcome)
     sl_w1c4_add(state,n,r)
     session$steps[[length(session$steps)+1L]] <- sl_i3_canonical(list(name=n,source=source,result=r))
     sl_i3_canonical(list(schema='SimLang-W1C4-assignment-v0.1',status='Committed',session=session,result=r,scientific_admission='not_established',dispatch_authorized=FALSE))
 })
-sl_w1c4_evaluate <- function(session,text,profile=sl_e4_profile(),id='expression') {
-    r <- sl_a4_guard(function(){state<-sl_w1c4_replay(session,profile);sl_w1c4_core(session$base,state,text,profile,id)})
+sl_w1c4_evaluate <- function(session,text,profile=sl_e4_profile(),id='expression',profile_kind='estimation') {
+    r <- sl_a4_guard(function(){state<-sl_w1c4_replay(session,profile,profile_kind);sl_w1c4_core(session$base,state,text,profile,id,profile_kind)})
     if(identical(r$schema,'SimLang-I4A-outcome-v0.1'))sl_e4_record(r)else r
 }

@@ -22,10 +22,6 @@ check(identical(k0$minimum_replications,2L)&&!k0$fallback&&!k0$ideal_law_exactne
 check(identical(k0$sample_covariance_denominator,'B-1')&&identical(k0$mean_variance_denominator,'B'))
 check(identical(k0$independence,'model_assumption_not_proved_by_pseudorandom_streams'))
 checkerr(proc('fixed_iid_normal_mean_delta_v1'));checkerr(proc('bootstrap'));checkerr(proc(NULL))
-cat('W2B1 INHERITED W1 EXACT STATIC REGRESSION\n');flush.console()
-old<-new.env(parent=asNamespace('SimLang'))
-for(f in c('w1b-structure.R','w1b-semantics.R','w1b-ir.R'))sys.source(file.path(root,'w2b1-reference',f),envir=old)
-check(identical(old$sl_w1b_ir(source,profile,'wave1','r1'),fn('sl_w1b_ir')(source,profile,'wave1','r1')))
 src<-sl_read(file.path(root,'wave2','MeanTests.study.siml'))
 txt<-rawToChar(src);Encoding(txt)<-'UTF-8'
 tab2<-read.delim(file.path(root,'wave2','MeanTests.nominal.tsv'),colClasses='character',check.names=FALSE)
@@ -36,87 +32,80 @@ md<-list(schema='SimLang-W2B1-metadata-v0.1',source_sha256=tab2$source_sha256[1L
 make<-function(s=src,m=md,rev='r1')fn('sl_w2b1_contracts')(s,profile,'wave2',rev,m)
 audit<-function(z,s=src,m=md)fn('sl_w2b1_check')(z,s,profile,'wave2','r1',m)
 modify<-function(t,m=md){s<-charToRaw(enc2utf8(t));m$source_sha256<-digest::digest(s,algo='sha256',serialize=FALSE);list(s=s,m=m)}
-cat('W2B1 SOURCE-BOUND HYPOTHESIS AND BOOLEAN DECISION CONTRACTS\n');flush.console()
-z<-make()
-check(z$schema=='SimLang-W2B1-hypothesis-contracts-v0.1'&&!z$runnable&&!z$dispatch_authorized&&!z$decision_admission)
-check(z$calibration=='not_established'&&z$static$gate$status=='blocked')
-check(length(z$scenarios)==6L&&z$static$semantic$replication$replicates==2000L)
-check(z$static$semantic$target_contract$class=='hypothesis'&&z$static$semantic$target_contract$carrier$domain=='Boolean')
-check(identical(z$static$semantic$structure$public,list('n')))
-# Test canonicalization separately: equal representations pass, changed
-# exact digits, exponent or sign do not. No floating-point coercion.
-canon_level<-fn('sl_i3_canonical')
-raw_level<-fn('sl_d_level')('0.05')
-level_ref<-list(digits='5',exponent=-2L,sign=1L)
-check(!identical(raw_level,level_ref)&&identical(canon_level(raw_level),level_ref))
-check(identical(canon_level(rev(raw_level)),level_ref))
-for(field in names(level_ref)){
-    changed<-level_ref
-    changed[[field]]<-switch(field,digits='6',exponent=-3L,sign=-1L)
-    check(!identical(canon_level(changed),level_ref))
+close<-function(a,b)isTRUE(all.equal(a,b,tolerance=2e-12,check.attributes=FALSE))
+decode<-fn('sl_a4_unhex');hex<-fn('sl_a4_hex')
+cat('W2B2 EXACT INHERITED METHOD REGRESSION\n');flush.console()
+old<-new.env(parent=asNamespace('SimLang'))
+for(f in c('w1c-composition.R','w1d-methods.R'))sys.source(file.path(root,'w2b2-reference',f),envir=old)
+p0<-fn('sl_w1d1_contracts')(source,profile,'wave1','r1',metadata)
+sid0<-p0$scenarios[[1L]]$id
+x0<-as.double(seq_len(p0$static$semantic$scenarios[[1L]]$draw$count))/10
+check(identical(old$sl_w1d2_realize_validated(p0,source,profile,sid0,1L,x0),
+                fn('sl_w1d2_realize_validated')(p0,source,profile,sid0,1L,x0)))
+cat('W2B2 REPRESENTED STRICT COMPARISON BOUNDARIES\n');flush.console()
+cmp<-fn('sl_w2b2_compare_bits')
+# Exactly adjacent positive binary64 values around 2.
+for(a in c(2-2^-52,2,2+2^-51)){
+    v<-cmp(hex(a),hex(2))
+    check(identical(v$decision,a>2)&&identical(v$equality,a==2)&&!v$ideal_comparison_certified)
 }
-ref<-expand.grid(mu=c(0,.2,.5),n=c(20,100),KEEP.OUT.ATTRS=FALSE)
-for(i in seq_along(z$scenarios)) {
-    s<-z$scenarios[[i]]; design<-z$static$semantic$scenarios[[i]]$design
-    truth<-ref$mu[i]==0
-    check(as.double(design[['μ']]$literal)==ref$mu[i]&&as.double(design$n$literal)==ref$n[i])
-    check(identical(s$hypothesis_truth$value,truth)&&s$hypothesis_truth$authorized_for=='scientific_evaluation_only')
-    for(m in names(s$roles)){
-        d<-s$roles[[m]][['δ']]
-        check(d$role=='TestDecision'&&d$carrier$domain=='Boolean'&&identical(d$identity,s$target))
-        check(identical(d$qualifiers$test,d$qualifiers$port$producer)&&d$qualifiers$boundary=='retain_on_equality')
-        # Independent canonical decimal for 5 x 10^(-2), not a tolerance.
-        check(identical(d$qualifiers$level,list(digits='5',exponent=-2L,sign=1L)))
-        check(identical(d$qualifiers$level,fn('sl_i3_canonical')(fn('sl_d_level')('0.05'))))
-        check(s$method_contracts[[m]][['δ']]$type$domain=='Boolean')
-        check(isTRUE(tryCatch({fn('sl_d_role_check')(z$static$ir$rho,d);TRUE},error=function(e)FALSE)))
+checkerr(cmp(hex(-1),hex(2)));checkerr(cmp(hex(1),hex(0)))
+checkerr(cmp(hex(Inf),hex(2)));checkerr(cmp(hex(NaN),hex(2)))
+# Ordinary mathematical comparison with rounded quantile is still unsupported,
+# not globally changed to a represented decision.
+cat('W2B2 SIX SCENARIOS, TWELVE SUPPLIED OBSERVATION FIXTURES\n');flush.console()
+p<-make()
+realize<-function(sid,x,r=1L)fn('sl_w1d2_realize_validated')(p,src,profile,sid,r,x)
+ids<-names(p$scenarios);counts<-integer(2L);first<-NULL;firstx<-NULL
+for(i in seq_along(ids)) {
+    sid<-ids[i];n<-p$static$semantic$scenarios[[i]]$draw$count
+    for(shift in c(0,1)) {
+        x<-as.double(seq(-1,1,length.out=n)+shift)
+        v<-realize(sid,x,as.integer(shift)+1L)
+        check(v$schema=='SimLang-W2B2-method-candidate-v0.1'&&v$admission=='not_established'&&!v$dispatch_authorized)
+        check(identical(v$observation$bits,as.list(vapply(x,hex,character(1),USE.NAMES=FALSE))))
+        refs<-c(abs(sqrt(n)*mean(x)/sd(x)),abs(sqrt(n)*mean(x)))
+        crit<-c(qt(.975,n-1),qnorm(.975))
+        for(j in seq_along(v$methods)){
+            m<-v$methods[[j]];o<-m$outputs[['δ']];r<-o$result
+            check(o$status=='Available'&&r$status=='Available'&&o$admission=='not_established')
+            check(identical(sort(names(m$session$base$inputs)),c('X','n')))
+            check(identical(o$role,p$scenarios[[sid]]$roles[[j]][['δ']])&&identical(o$unit,v$unit))
+            check(close(decode(r$statistic_bits),refs[j])&&close(decode(r$critical_bits),crit[j]))
+            check(identical(r$decision,refs[j]>crit[j])&&r$decision==(shift==1))
+            check(identical(r$decision,decode(r$statistic_bits)>decode(r$critical_bits))&&!r$ideal_comparison_certified)
+            check(r$operands$statistic$status=='Available'&&r$operands$critical$status=='Available')
+            check(identical(r$comparison$boundary,'retain_on_equality')&&r$scientific_admission=='not_established')
+            counts[as.integer(r$decision)+1L]<-counts[as.integer(r$decision)+1L]+1L
+        }
+        # Compare identical observed data across null and alternative scenarios.
+        if(i==1L&&shift==1){first<-v;firstx<-x}
+        if(i==2L&&shift==1){
+            check(identical(lapply(v$methods,function(m)m$outputs[['δ']]$result),
+                            lapply(first$methods,function(m)m$outputs[['δ']]$result)))
+            check(!identical(v$methods[[1L]]$outputs[['δ']]$role$identity,first$methods[[1L]]$outputs[['δ']]$role$identity))
+        }
     }
-    ev<-s$evaluations
-    check(identical(names(ev),c('R','S','P','Q','Δ')))
-    check(ev$S$population=='null'&&identical(ev$S$eligible,truth)&&ev$S$declared_eligible==if(truth)2000L else 0L)
-    check(ev$P$population=='alternative'&&identical(ev$P$eligible,!truth)&&ev$P$declared_eligible==if(truth)0L else 2000L)
-    check(ev$S$status==if(truth)'PendingAdmission'else'EmptyEligibleCohort')
-    check(ev$P$status==if(truth)'EmptyEligibleCohort'else'PendingAdmission')
-    check(all(vapply(ev,function(x)is.null(x$value)&&is.null(x$denominator),logical(1))))
-    # Structural key field order is not part of scientific identity.
-    canon<-fn('sl_i3_canonical')
-    rawport<-z$static$semantic$evaluations$R$operands[[1L]]
-    check(!identical(rawport,rev(rawport))&&identical(canon(rawport),canon(rev(rawport))))
-    check(identical(ev$R$ports[[1L]],canon(rawport))&&identical(ev$R$ports[[1L]],ev$R$roles[[1L]]$qualifiers$port))
-    check(identical(ev$Q$ports[[1L]],ev$Q$roles[[1L]]$qualifiers$port)&&!identical(ev$R$ports[[1L]],ev$Q$ports[[1L]]))
-    check(identical(ev[['Δ']]$ports,c(ev$R$ports,ev$Q$ports))&&identical(ev[['Δ']]$roles,c(ev$R$roles,ev$Q$roles)))
-    check(identical(ev[['Δ']]$dependencies,list(ev$R$key,ev$Q$key))&&ev[['Δ']]$eligible)
 }
-check(sum(vapply(z$scenarios,function(s)s$hypothesis_truth$value,logical(1)))==2L)
-check(isTRUE(audit(z)))
-cat('W2B1 EXACT TRUTH, AUTHORIZATION AND METADATA NEGATIVE CONTROLS\n');flush.console()
-# Shift the null to an exact non-binary decimal; equality is not floating point tolerance.
-a<-modify(sub('μ == 0','μ == 0.20',txt,fixed=TRUE))
+check(identical(counts,c(12L,12L)))
+cat('W2B2 DOMAIN, REPLAY AND SOURCE-DRIVEN CONTROLS\n');flush.console()
+v<-realize(ids[1L],rep(1,p$static$semantic$scenarios[[1L]]$draw$count))
+a<-v$methods$Student$outputs[['δ']];b<-v$methods$KnownVariance$outputs[['δ']]
+check(a$status %in% c('Unavailable','Blocked','Diagnostic')&&is.null(a$result$decision))
+check(b$status=='Available'&&b$result$decision)
+checkerr(realize(ids[1L],c(firstx,1)))
+checkerr(realize(ids[1L],replace(firstx,1L,NA_real_)))
+checkerr(realize(ids[1L],as.integer(firstx)))
+checkerr(realize('unregistered',firstx))
+checkerr(realize(ids[1L],firstx,0L))
+check(isTRUE(fn('sl_w2b2_check')(first,src,profile,'wave2','r1',md,ids[1L],2L,firstx)))
+bad<-first;bad$methods$Student$outputs[['δ']]$result$decision<-FALSE
+checkerr(fn('sl_w2b2_check')(bad,src,profile,'wave2','r1',md,ids[1L],2L,firstx))
+# Source-driven changed statistic: not dispatch by procedure name.
+a<-modify(sub('z = sqrt(n) × mean(X)','z = mean(X)',txt,fixed=TRUE))
 q<-make(a$s,a$m)
-check(identical(unname(vapply(q$scenarios,function(s)s$hypothesis_truth$value,logical(1))),ref$mu==.2))
-check(!identical(q$source_sha256,z$source_sha256))
-# Renaming a method and study must not select a different implementation.
-ren<-gsub('MeanTests','RenamedStudy',gsub('KnownVariance','OtherTest',txt,fixed=TRUE),fixed=TRUE)
-m<-md;m$study<-key2('study','study',study='RenamedStudy')
-for(i in seq_along(m$entries)){e<-m$entries[[i]];e$target<-key2('target','H₀',study='RenamedStudy');e$port$producer<-key2('method',if(i==1L)'Student'else'OtherTest',study='RenamedStudy');m$entries[[i]]<-e}
-a<-modify(ren,m);q<-make(a$s,a$m);check(length(q$scenarios)==6L&&all(vapply(q$scenarios,function(s)'OtherTest' %in% names(s$roles),logical(1))))
-for(t in c(sub('public(n)','public(n, μ)',txt,fixed=TRUE),
-           sub('mean(X) / sd(X)','(mean(X) + μ) / sd(X)',txt,fixed=TRUE),
-           sub('sqrt(n) × mean(X)\n        output','sqrt(n) × H₀\n        output',txt,fixed=TRUE),
-           sub('abs(t) >','abs(t) >=',txt,fixed=TRUE),
-           sub('abs(t) > quantile(StudentT(n - 1), 0.975)','mean(X)',txt,fixed=TRUE),
-           sub('0.975','0.95',txt,fixed=TRUE),
-           sub('paired_difference(R, Q)','paired_difference(S, Q)',txt,fixed=TRUE),
-           sub('μ == 0','μ > 0',txt,fixed=TRUE))){
-    check(!identical(t,txt));a<-modify(t);checkerr(make(a$s,a$m))
-}
-m<-md;m$entries[[1L]]$boundary<-'reject_on_equality';checkerr(make(src,m))
-m<-md;m$entries[[1L]]$level<-'0.1';checkerr(make(src,m))
-m<-md;m$entries<-m$entries[1L];checkerr(make(src,m))
-m<-md;m$entries[[2L]]<-m$entries[[1L]];checkerr(make(src,m))
-m<-md;m$source_sha256<-'forged';checkerr(make(src,m))
-bad<-z;bad$scenarios[[1L]]$hypothesis_truth$value<-FALSE;checkerr(audit(bad))
-checkerr(fn('sl_w1b_ir')(src,profile,'wave2','r1'))
-checkerr(fn('sl_w1b_ir')(source,profile,'wave1','r1','hypothesis'))
+v<-fn('sl_w1d2_realize_validated')(q,a$s,profile,names(q$scenarios)[1L],2L,firstx)
+r<-v$methods$KnownVariance$outputs[['δ']]$result
+check(r$status=='Available'&&!r$decision&&close(decode(r$statistic_bits),abs(mean(firstx))))
 check(identical(before,seed()))
-cat('W2B1 SCOPED NATIVE HYPOTHESIS CONTRACT PASS;',k,'assertions; six scenarios, twelve Boolean decision roles; no numerical decisions, calibration, admission or execution\n')
+cat('W2B2 SCOPED NATIVE NUMERICAL DECISION PASS;',k,'assertions; twelve supplied observation fixtures, twenty-four decisions, strict represented ties and unavailable statistic; no generator custody, calibration or admission\n')

@@ -6,6 +6,8 @@ sl_w1d2_realize <- function(source,profile,namespace,revision,metadata,scenario,
 # Internal only: p must be constructed in the current trusted call.
 sl_w1d2_realize_validated <- function(p,source,profile,scenario,replicate,sample) {
     need <- sl_w1b_need
+    testing <- identical(p$schema,'SimLang-W2B1-hypothesis-contracts-v0.1')
+    profile_kind <- if(testing)'hypothesis'else'estimation'
     sem <- p$static$semantic; structure <- sem$structure
     ix <- which(vapply(sem$scenarios,function(s)identical(s$id,scenario),logical(1)))
     need(length(ix)==1L,'METHOD_SCENARIO','registered scenario required')
@@ -36,15 +38,18 @@ sl_w1d2_realize_validated <- function(p,source,profile,scenario,replicate,sample
             if(stmt$tag=='binding'&&!is.null(failure))next
             text <- sl_5d_text(source_text,stmt$expression)
             if(stmt$tag=='binding') {
-                a <- sl_w1c4_bind(s,stmt$name,text,profile)
+                a <- if(testing)sl_w1c4_bind(s,stmt$name,text,profile,profile_kind)else sl_w1c4_bind(s,stmt$name,text,profile)
                 if(identical(a$status,'Committed'))s <- a$session else failure <- a
             } else {
                 role <- roles[[m$name]][[stmt$name]]
                 sl_d_role_check(p$static$ir$rho,role)
-                r <- if(is.null(failure))sl_w1c4_evaluate(s,text,profile,id=paste0('output:',stmt$name))else NULL
+                r <- if(is.null(failure)) {
+                    if(testing)sl_w2b2_decide_local(s,text,profile,paste0('output:',stmt$name))else
+                        sl_w1c4_evaluate(s,text,profile,id=paste0('output:',stmt$name))
+                } else NULL
                 disposition <- if(is.null(r))'Blocked'else r$status
                 if(identical(disposition,'Available')) {
-                    ok <- if(role$role=='Estimate')sl_c_scalar_numeric(r$outcome$type) else identical(r$outcome$schema,'SimLang-W1C4-interval-preview-v0.1')
+                    ok <- if(testing)identical(role$role,'TestDecision')&&identical(r$schema,'SimLang-W2B2-decision-preview-v0.1')&&is.logical(r$decision)&&length(r$decision)==1L&&!is.na(r$decision) else if(role$role=='Estimate')sl_c_scalar_numeric(r$outcome$type) else identical(r$outcome$schema,'SimLang-W1C4-interval-preview-v0.1')
                     need(ok,'METHOD_OUTPUT','mathematical result incompatible with declared role')
                 }
                 outputs[[stmt$name]] <- list(unit=unit,port=role$qualifiers$port,role=role,source=text,status=disposition,result=r,blocked_by=failure,admission='not_established')
@@ -52,7 +57,7 @@ sl_w1d2_realize_validated <- function(p,source,profile,scenario,replicate,sample
         }
         methods[[m$name]] <- list(key=structure$methods[[m$name]]$key,session=s,outputs=outputs)
     }
-    list(schema='SimLang-W1D2-method-candidate-v0.1',unit=unit,source_sha256=p$source_sha256,observation=obs,methods=methods,admission='not_established',runnable=FALSE,dispatch_authorized=FALSE)
+    list(schema=if(testing)'SimLang-W2B2-method-candidate-v0.1'else'SimLang-W1D2-method-candidate-v0.1',unit=unit,source_sha256=p$source_sha256,observation=obs,methods=methods,admission='not_established',runnable=FALSE,dispatch_authorized=FALSE)
 }
 sl_w1d2_check <- function(candidate,source,profile,namespace,revision,metadata,scenario,replicate,sample) {
     sl_w1b_need(identical(candidate,sl_w1d2_realize(source,profile,namespace,revision,metadata,scenario,replicate,sample)),'METHOD_REPLAY','method candidate differs from reconstruction')
