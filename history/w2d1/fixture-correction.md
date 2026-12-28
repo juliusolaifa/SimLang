@@ -1,0 +1,3 @@
+# W2D.1 fixture correction
+
+Failed commit fa05d78cdc084ddd895ac0d07fefc1bb414ca084; run 52350708513, job 161917332476, artifact 18073162706. Static 83/62, build/install and assertions 1–33 passed; assertion 34 failed comparing canonical role level to constructor-order decimal list. Source inspection: sl_b_scalar exact decimal returns sign/digits/exponent, sl_d_level returns that record, sl_d_role recursively canonicalizes named maps by radix name order. Corrected fixture independently requires digits='95', exponent=-2L, sign=1L in canonical order, verifies ordering difference and rejects 0.90. No package source, version, manifest, scientific procedure or admission changes. Failed suite preserved byte-for-byte. Requalification pending.

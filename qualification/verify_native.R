@@ -33,7 +33,15 @@ for(i in 1:6){
     check(identical(sc$local_ports$m$port,p$ports$center$port)&&identical(sc$local_ports$s$port,p$ports$spread$port))
     check(identical(sc$interval$type,fn('sl_d_set_type')(fn('sl_c_type')('Real'))))
     check(sc$role$role=='ConfidenceSet'&&sc$role$status=='scientific_type_candidate')
-    check(identical(sc$role$qualifiers$level,fn('sl_d_level')('0.95')))
+    # Role descriptors store canonical maps; decimal constructors return
+    # sign/digits/exponent in construction order. Require exact canonical
+    # identity and independently check the literal's digits and exponent.
+    raw_level <- fn('sl_d_level')('0.95')
+    expected <- list(digits='95',exponent=-2L,sign=1L)
+    check(identical(fn('sl_i3_canonical')(raw_level),expected))
+    check(identical(sc$role$qualifiers$level,expected))
+    check(!identical(sc$role$qualifiers$level,raw_level))
+    check(!identical(sc$role$qualifiers$level,fn('sl_i3_canonical')(fn('sl_d_level')('0.90'))))
     check(identical(sc$role$identity$scope$scenario,sc$id)&&is.null(sc$role$identity$scope$unit))
 }
 check(!identical(make(rev='r2')$operation,p$operation))
