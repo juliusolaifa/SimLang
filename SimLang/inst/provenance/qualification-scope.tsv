@@ -38,4 +38,5 @@ W2B2	Linux scoped native PASS, 301 assertions; integrated; 12 supplied fixtures 
 W2B3	Linux scoped native PASS, 192 assertions; integrated; twelve reduced units and 24 decisions; no durable ledger or calibration
 W2C1	Linux scoped native PASS, 154 assertions; six scenarios and 36 logical addresses; no sampling or admission
 W2C2	Linux scoped native PASS, 126 assertions; twelve actual reduced units and 24 streams; no aggregation or admission
-W2C3	Registered prediction performance candidate; native pending; no full campaign or durable ledger
+W2C3	Linux scoped native PASS, 113 assertions; integrated; six reduced MSE references; no full campaign or durable ledger
+W2D1	Static composition candidate; native pending; no realization or admission

@@ -1,0 +1,3 @@
+# W2D.1
+
+Base 86db3ab83ea513ab08b337354089b426d99b3477; W2C3 native PASS 113 assertions, run 52349624910. Original ComposedMean RP source retained. Narrow observed mean and sd operation profile, exact qualified field references and ordinary mathematical types, source-bound Student interval, inherited graph analysis and deny-by-default information policy with explicit observed/public grants, scenario target identity. Nominal 0.95 inferred only from the explicitly restricted symmetric 0.975 Student procedure; not calibration. No generic operation DSL extension, execution or admission. W2D2 realization will preserve one operation result per unit and provenance, W2D3 registered performance. Native pending.

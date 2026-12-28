@@ -1,0 +1,92 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==2L)
+root<-normalizePath(args[1]);library(SimLang,lib.loc=normalizePath(args[2]))
+fn<-function(x)get(x,asNamespace('SimLang'));profile<-fn('sl_installed_profile')()
+original<-sl_read(file.path(root,'wave2','FuturePrediction.study.siml'))
+txt<-rawToChar(original);Encoding(txt)<-'UTF-8'
+src<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',txt,fixed=TRUE)))
+make<-function(s=src)fn('sl_w2c2_plan')(s,profile,'wave2','r1')
+run<-function(p,slots,s=src)fn('sl_w2c2_execute')(p,s,profile,'wave2','r1',slots)
+check<-function(ok){if(!isTRUE(ok))stop(sprintf('Assertion %d failed: %s',k+1L,paste(deparse(substitute(ok)),collapse=' ')),call.=FALSE);k<<-k+1L};k<-0L
+err<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
+seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
+prior<-seed();kind<-RNGkind();decode<-fn('sl_a4_unhex')
+close<-function(x,y)isTRUE(all.equal(x,y,tolerance=2e-12,check.attributes=FALSE))
+full<-make(original)
+check(full$identity$declared_units==12000L&&full$identity$config$capacity==24000L&&!full$registered_state_realized)
+p<-make();check(p$identity$declared_units==12L&&p$identity$config$capacity==24L)
+check(identical(p$identity$predictor_source,'mean(X)'))
+check(!p$scientific_admission&&!p$dispatch_authorized)
+check(identical(prior,seed())&&identical(kind,RNGkind()))
+cat('W2C2 INDEPENDENT TWO-STREAM NORMAL REFERENCE\n');flush.console()
+reference<-function(){
+    kind<-RNGkind();prior<-seed()
+    on.exit({do.call(RNGkind,as.list(kind));if(is.null(prior)){if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))rm('.Random.seed',envir=.GlobalEnv)}else assign('.Random.seed',prior,.GlobalEnv)},add=TRUE)
+    RNGkind("L'Ecuyer-CMRG");set.seed(2026L);s<-get('.Random.seed',.GlobalEnv)
+    grid<-expand.grid(mu=c(0,1),n=c(20,50,100),KEEP.OUT.ATTRS=FALSE)
+    out<-vector('list',12L)
+    for(i in seq_len(12L)){
+        j<-(i-1L)%/%2L+1L;n<-grid$n[j];mu<-grid$mu[j]
+        assign('.Random.seed',s,.GlobalEnv);u<-runif(2L*n)
+        x<-mu+2*sqrt(-2*log(u[seq(1,2*n,2)]))*cos(2*pi*u[seq(2,2*n,2)])
+        s<-parallel::nextRNGStream(s);assign('.Random.seed',s,.GlobalEnv);v<-runif(2)
+        y<-mu+2*sqrt(-2*log(v[1]))*cos(2*pi*v[2])
+        s<-parallel::nextRNGStream(s)
+        out[[i]]<-list(x=x,y=y,mean=mean(x),error=mean(x)-y,loss=(mean(x)-y)^2)
+    };out
+}
+ref<-reference()
+performance<-function(p,slots,s=src)fn('sl_w2c3_run')(p,s,profile,'wave2','r1',slots)
+cat('W2C3 REGISTERED PREDICTION PERFORMANCE\n');flush.console()
+r<-performance(p,11:0)
+check(r$status=='PerformanceAvailable'&&r$declared==12L&&r$recorded==12L)
+check(identical(r$identity$slots,0:11)&&!r$ideal_law_exactness&&!r$dispatch_authorized)
+check(length(r$admitted)==12L&&length(r$rows)==6L)
+grid<-expand.grid(mu=c(0,1),n=c(20,50,100),KEEP.OUT.ATTRS=FALSE)
+for(i in seq_len(12L)){
+    a<-r$admitted[[i]];z<-r$receipts[[i]]$receipt
+    check(a$status=='RegisteredAdmitted'&&a$slot==i-1L)
+    check(identical(a$identity,z$unit$identity)&&identical(a$prediction_role$identity,a$truth_role$identity))
+    check(close(decode(a$squared_error_bits),ref[[i]]$loss)&&!a$ideal_law_exactness)
+    check(identical(a$receipt_sha256,r$receipts[[i]]$receipt_sha256))
+}
+for(i in seq_len(6L)){
+    row<-r$rows[[i]];j<-2L*i-1L;v<-c(ref[[j]]$loss,ref[[j+1L]]$loss)
+    check(row$status=='Available'&&row$declared==2L&&row$recorded==2L&&row$available==2L&&row$denominator==2L)
+    check(close(row$value,sum(v)/2)&&row$operation=='prediction_mse')
+    check(close(row$model_reference$value,4+4/grid$n[i])&&row$model_reference$n==grid$n[i])
+    check(is.null(row$mcse)&&!is.null(row$prediction_port))
+    cat('W2C3 REDUCED SCENARIO:',grid$n[i],grid$mu[i],row$value,'model reference',row$model_reference$value,'\n')
+}
+check(identical(prior,seed())&&identical(kind,RNGkind()))
+cat('W2C3 INCOMPLETE AND MUTATION CONTROLS\n');flush.console()
+z<-performance(p,c(1L,0L,2L))
+check(z$status=='PerformanceIncomplete'&&z$recorded==3L)
+check(z$rows[[1]]$status=='Available'&&close(z$rows[[1]]$value,r$rows[[1]]$value))
+check(z$rows[[2]]$status=='Withheld'&&z$rows[[2]]$recorded==1L&&z$rows[[2]]$available==1L&&is.null(z$rows[[2]]$value)&&is.null(z$rows[[2]]$denominator))
+check(all(vapply(z$rows[3:6],function(x)x$recorded==0L&&x$status=='Withheld'&&is.null(x$denominator),logical(1))))
+orig<-performance(full,0L,original)
+check(orig$declared==12000L&&orig$recorded==1L&&orig$status=='PerformanceIncomplete')
+check(all(vapply(orig$rows,function(x)x$declared==2000L&&is.null(x$value)&&is.null(x$denominator),logical(1))))
+check(fn('sl_w2c3_check')(z,p,src,profile,'wave2','r1',c(2L,1L,0L)))
+bad<-z;bad$rows[[1]]$value<-0;err(fn('sl_w2c3_check')(bad,p,src,profile,'wave2','r1',0:2))
+err(performance(p,c(0L,0L)));err(performance(p,12L))
+q<-p;q$identity$replicates<-1L;err(performance(q,0L))
+static<-fn('sl_w2c1_contracts')(src,profile,'wave2','r1')
+admit<-fn('sl_w2c3_admit_local');hash<-fn('sl_w1e4_hash')
+q<-r$receipts[[1]];q$receipt$reference_bits<-fn('sl_a4_hex')(123);q$receipt_sha256<-hash(q$receipt);err(admit(q,p,static))
+q<-r$receipts[[1]];q$receipt$squared_error_bits<-fn('sl_a4_hex')(0);q$receipt_sha256<-hash(q$receipt);err(admit(q,p,static))
+q<-r$receipts[[1]];q$receipt$future<-r$receipts[[2]]$receipt$future;q$receipt_sha256<-hash(q$receipt);err(admit(q,p,static))
+# Explicit synthetic failure-control receipt, not admitted external evidence.
+q<-r$receipts[[1]];q$receipt$status<-'GeneratorUnavailable';q$receipt$future$status<-'Unavailable';q$receipt$future$payload<-NULL
+q$receipt$squared_error_bits<-NULL;q$receipt_sha256<-hash(q$receipt)
+a<-admit(q,p,static);check(a$status=='Withheld'&&is.null(a$squared_error_bits))
+reduce<-fn('sl_w2c3_reduce_local')
+for(B in c(1L,2L,7L,2000L)){
+    v<-as.double(seq_len(B)^2);a<-reduce(v,B,B)
+    check(a$status=='Available'&&a$denominator==B&&close(a$value,(B+1)*(2*B+1)/6))
+    a<-reduce(rep(0,B),B,B);check(a$status=='Available'&&a$value==0)
+    v[[1]]<-NA_real_;a<-reduce(v,B,B);check(a$status=='Withheld'&&is.null(a$value)&&is.null(a$denominator))
+}
+err(reduce(c(1,-1),2L,2L));err(reduce(c(1,Inf),2L,2L));err(reduce(c(1,NaN),2L,2L));err(reduce(c(1,2),2L,1L))
+check(identical(prior,seed())&&identical(kind,RNGkind()))
+cat(sprintf('W2C3 SCOPED NATIVE REGISTERED PREDICTION PERFORMANCE PASS; %d assertions; twelve actual reduced units, six scenario MSE references, complete prospective plan, incomplete and failure controls; no full campaign, durable ledger or ideal-law qualification\n',k))

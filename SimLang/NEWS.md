@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9032
+
+- W2D.1 bounded static composed operation contracts; native pending.
+
 # SimLang 0.0.0.9031
 
 - W2C.3 bounded registered prediction MSE; native pending.

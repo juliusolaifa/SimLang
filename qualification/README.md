@@ -1,3 +1,3 @@
-# W2C.3 — bounded registered prediction MSE
+# W2D.1 — static ComposedMean contracts
 
-Candidate 0.0.0.9031. Run `python3 tools/run_qualification.py`. Actual reduced RP05, separate streams, aligned predictive roles, complete-cohort denominator, independent base R references, incomplete/failure/mutation controls. No full campaign, durable ledger or ideal-law qualification.
+Candidate 0.0.0.9032. Source-bound ordinary operation ports, inherited dependency DAG and information policy, scenario mathematical type and confidence role contracts, negative controls. No realization, calibration or admission.

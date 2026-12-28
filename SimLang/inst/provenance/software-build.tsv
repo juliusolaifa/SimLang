@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9031
-profile	W2C3 registered prediction performance candidate
+version	0.0.0.9032
+profile	W2D1 static composition candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -36,3 +36,4 @@ parent_w2b2_git_commit	8bd6ab56182a680ba106880d1b6d290c310b8b40
 parent_w2b3_git_commit	f8d87e665c84da6dc62e3a2eda36515f7f257b6c
 parent_w2c1_git_commit	6d505183b2740f3fa988c74451e99bf61a11a331
 parent_w2c2_git_commit	97e3ff64f7f9b04d429d470343875e63755019c7
+parent_w2c3_git_commit	86db3ab83ea513ab08b337354089b426d99b3477
