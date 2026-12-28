@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9023 (W1G.4 candidate)
+
+- Source-bound compact checkpoint reduction for the full fixed cohort, with complete-cohort RMSE, coverage, paired difference and model-scoped MCSE. Shared evaluation contract builder; exact prior-route regression required. No implicit refits or production campaign. Native qualification pending.
+
 # SimLang 0.0.0.9022 (W1G.3 candidate)
 
 - Trusted local single-writer append-only checkpoint ledger with compact replayable scientific evidence, explicit interruption and same-unit retry, and selected independent audit. No replacement draws, full-study execution, crash durability or general dispatch. Native pending.

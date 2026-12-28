@@ -26,4 +26,5 @@ W1F3	Linux scoped native PASS, 81920 assertions and 20470 independent joint-tabl
 W1F4	Linux scoped native PASS, 115 assertions; integrated; bounded model-scoped paired uncertainty
 W1G1	Linux scoped native PASS, 104 assertions; integrated; 12000 indexed units and 12 exact legacy registry references
 W1G2	Linux scoped native PASS, 61 assertions; integrated; four exact legacy and four stream references
-W1G3	Trusted local single-writer checkpoint and recovery candidate; native pending; no full execution or aggregation
+W1G3	Linux scoped native PASS, 59 assertions; integrated; three units, four attempts, one source-defined failure
+W1G4	Compact full-cohort reduction candidate; native pending; no full production campaign

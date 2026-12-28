@@ -23,90 +23,118 @@ check(identical(k0$sample_covariance_denominator,'B-1')&&identical(k0$mean_varia
 check(identical(k0$independence,'model_assumption_not_proved_by_pseudorandom_streams'))
 checkerr(proc('fixed_iid_normal_mean_delta_v1'));checkerr(proc('bootstrap'));checkerr(proc(NULL))
 make<-function(s,m)fn('sl_w1g1_plan')(s,profile,'wave1','r1',m)
-modify<-function(txt){s<-charToRaw(enc2utf8(txt));m<-metadata;m$source_sha256<-digest::digest(s,algo='sha256',serialize=FALSE);list(s=s,m=m)}
-hash<-fn('sl_w1e4_hash')
-a<-modify(sub('replicates = 2000','replicates = 3',base,fixed=TRUE));z<-make(a$s,a$m)
-path<-tempfile('simlang-w1g3-')
-start<-function(path)fn('sl_w1g3_start')(path,z,a$s,profile,'wave1','r1',a$m)
-# Avoid self-referencing argument defaults in these test wrappers.
-restore<-function()fn('sl_w1g3_restore')(path,z,a$s,profile,'wave1','r1',a$m)
-run<-function(slots,retry=FALSE)fn('sl_w1g3_run')(path,z,a$s,profile,'wave1','r1',a$m,slots,retry)
-recover<-function(reason)fn('sl_w1g3_recover')(path,z,a$s,profile,'wave1','r1',a$m,reason)
-audit<-function(slots)fn('sl_w1g3_audit')(path,z,a$s,profile,'wave1','r1',a$m,slots)
-errcode<-function(expr,code){e<-tryCatch(force(expr),error=function(e)e);check(inherits(e,'simlang_w1b_error')&&identical(e$code,code))}
-cat('W1G3 CHECKPOINT START AND FIRST UNIT\n');flush.console()
-s<-start(path);check(identical(s,restore()))
-check(s$sequence==0L&&all(s$status=='Pending')&&all(s$attempts==0L)&&is.null(s$active))
-checkerr(start(path));check(identical(before,seed()))
-s<-run(0L);check(identical(s,restore()))
-check(identical(s$status,c('Recorded','Pending','Pending'))&&identical(s$attempts,c(1L,0L,0L)))
-check(s$sequence==2L&&is.null(s$active)&&!s$dispatch_authorized)
-first<-s$terminal[[1L]];check(first$status=='RegisteredAdmitted'&&length(first$rows)==4L)
-check(first$slot==0L&&identical(first$plan_id,z$plan_id)&&!first$ideal_law_exactness)
-check(all(vapply(first$rows,function(r)r$status=='RegisteredAdmitted',logical(1))))
-check(sum(vapply(first$rows,function(r)r$role=='Estimate',logical(1)))==2L)
-check(sum(vapply(first$rows,function(r)r$role=='ConfidenceSet',logical(1)))==2L)
-check(all(vapply(Filter(function(r)r$role=='ConfidenceSet',first$rows),function(r)r$membership %in% 0:1,logical(1))))
-errcode(run(0L),'LEDGER_SELECTION');errcode(run(1L,TRUE),'LEDGER_SELECTION')
-check(identical(s,restore()))
-cat('W1G3 SIMULATED STOP BETWEEN BEGIN AND FINISH\n');flush.console()
-# Simulate process interruption at the durable event boundary; no host crash claim.
-s<-fn('sl_w1g3_append_local')(path,z,s,'begin',1L,1L,list(retry=FALSE))
-check(identical(s,restore())&&identical(s$active,list(slot=1L,attempt=1L)))
-errcode(run(2L),'LEDGER_SELECTION')
-s<-recover('qualification_interrupted_after_begin')
-check(s$status[2L]=='Interrupted'&&s$attempts[2L]==1L&&s$sequence==4L&&is.null(s$active))
-errcode(run(1L),'LEDGER_SELECTION');errcode(recover('no_open_attempt'),'LEDGER_ACTIVE')
-check(identical(s,restore())&&identical(first,s$terminal[[1L]]))
-s<-run(1L,TRUE)
-check(identical(s$status,c('Recorded','Recorded','Pending'))&&identical(s$attempts,c(1L,2L,0L)))
-check(s$sequence==6L&&is.null(s$active)&&identical(first,s$terminal[[1L]]))
-s<-run(2L);check(all(s$status=='Recorded')&&s$sequence==8L&&sum(s$attempts)==4L)
-check(length(Filter(Negate(is.null),s$terminal))==3L&&identical(s,restore()))
-cat('W1G3 INDEPENDENT TASK REPLAY AND COMPACT SIZE\n');flush.console()
-full<-fn('sl_w1g2_execute')(z,a$s,profile,'wave1','r1',a$m,c(1L,0L,2L))
-compact<-lapply(full,fn('sl_w1g3_compact_local'))
-check(identical(s$terminal,compact[c(2L,1L,3L)]))
-check(isTRUE(audit(1L)))
-# Independent numerical membership from retained represented endpoints.
-for(r in s$terminal)for(v in r$rows)if(v$role=='ConfidenceSet') {
-    b<-vapply(v$interval_bits,fn('sl_a4_unhex'),numeric(1));t<-fn('sl_a4_unhex')(r$truth_bits)
-    check(identical(v$membership,as.integer(b[1L]<=t&&t<=b[2L])))
+modify<-function(txt,levels=c('0.95','0.95')){
+    s<-charToRaw(enc2utf8(txt));m<-metadata;m$source_sha256<-digest::digest(s,algo='sha256',serialize=FALSE)
+    for(i in seq_along(m$entries))m$entries[[i]]$level<-levels[i]
+    list(s=s,m=m)
 }
-size<-sum(file.info(list.files(path,full.names=TRUE))$size)
-rawsize<-sum(vapply(full,function(q)length(serialize(q,NULL,version=3)),integer(1)))
-check(size<rawsize)
-cat('W1G3 RETENTION: checkpoint bytes',size,'versus three serialized full receipts',rawsize,'; four attempts, three scientific units\n')
-cat('W1G3 CHAIN, ORPHAN AND SCIENTIFIC MUTATION CONTROLS\n');flush.console()
-# Unpublished temporary files are reported, not treated as committed.
-tmp<-file.path(path,'.simlang-w1g3-orphan');writeLines('partial',tmp)
-check(identical(restore()$orphans,basename(tmp)));unlink(tmp)
-f<-file.path(path,'e-000008.rds');saved<-readRDS(f)
-bad<-saved;bad$record$previous_sha256<-'forged';saveRDS(bad,f,version=3,compress=FALSE)
-errcode(restore(),'LEDGER_CHAIN');saveRDS(saved,f,version=3,compress=FALSE)
-# Consistently rehashed tail mutation is not authenticated by the chain.
-# Explicit scientific replay must refuse it.
-bad<-saved;bad$record$detail$receipt_sha256<-paste(rep('0',64),collapse='')
-bad$sha256<-hash(bad$record);saveRDS(bad,f,version=3,compress=FALSE)
-check(identical(restore()$terminal[[3L]]$receipt_sha256,bad$record$detail$receipt_sha256))
-errcode(audit(2L),'LEDGER_SCIENTIFIC_REPLAY')
-saveRDS(saved,f,version=3,compress=FALSE)
-g<-file.path(path,'e-000007.rds');hold<-paste0(g,'.hold');check(file.rename(g,hold))
-errcode(restore(),'LEDGER_FILES');check(file.rename(hold,g));check(identical(s,restore()))
-errcode(run(c(0L,0L)),'LEDGER_BATCH')
-checkerr(run(3L));checkerr(audit(3L))
-other<-modify(sub('seed = 2026','seed = 2027',rawToChar(a$s),fixed=TRUE))
-op<-make(other$s,other$m)
-errcode(fn('sl_w1g3_restore')(path,op,other$s,profile,'wave1','r1',other$m),'LEDGER_HEADER')
+hash<-fn('sl_w1e4_hash')
+close<-function(a,b)isTRUE(all.equal(unname(a),unname(b),tolerance=5e-12,check.attributes=FALSE))
+errcode<-function(expr,code){e<-tryCatch(force(expr),error=function(e)e);check(inherits(e,'simlang_w1b_error')&&identical(e$code,code))}
+cat('W1G4 SCALED JOINT MOMENT REFERENCES (SYNTHETIC NUMERICAL INPUTS)\n');flush.console()
+joint<-fn('sl_w1g4_joint');cases<-0L
+for(B in c(1L,2L,3L,24L,25L,100L,2000L,12000L)) {
+    for(v in list(c(B,0,0,0),c(0,B,0,0),c(0,0,B,0),c(0,0,0,B),
+                  c(B-1L,0,1L,0),c(0,B%/%2L,B-B%/%2L,0),
+                  c(B%/%2L,0,0,B-B%/%2L),c(B%/%4L,B%/%4L,B%/%4L,B-3L*(B%/%4L)))) {
+        A<-rep(c(0,0,1,1),v);C<-rep(c(0,1,0,1),v);D<-A-C;q<-joint(A,C)
+        check(close(q$difference,mean(D))&&close(q$mean,c(mean(A),mean(C)))&&q$n==B)
+        check(identical(unname(unlist(q$joint_counts)),as.integer(v))&&!q$population_zero_variance_established)
+        if(B>1L) {
+            check(close(q$sample_covariance,cov(cbind(A,C)))&&close(q$mcse,sd(D)/sqrt(B)))
+            check(identical(q$observed_zero_variation,length(unique(D))==1L)&&q$variance_numerator>=0&&q$variance_denominator<2^53)
+            check(identical(q$mcse,joint(C,A)$mcse))
+        } else check(is.null(q$mcse)&&is.null(q$sample_covariance))
+        cases<-cases+1L
+    }
+}
+checkerr(joint(c(0,NA),c(0,1)));checkerr(joint(c(0,2),c(0,1)))
+checkerr(joint(numeric(),numeric()));checkerr(joint(0,1:2));checkerr(joint(rep(0,12001),rep(0,12001)))
+cat('W1G4 SCALED REFERENCES PASS;',cases,'tables through 12000 units; no stochastic execution in this block\n')
+cat('W1G4 INTEGRATED TWO-SCENARIO DECLARED REDUCED STUDY\n');flush.console()
+# Different interval levels are predeclared, to exercise nonzero paired MCSE.
+txt<-sub('[20, 50, 100]','20',text,fixed=TRUE)
+txt<-sub('StudentT(n - 1), 0.975','StudentT(n - 1), 0.75',txt,fixed=TRUE)
+txt<-sub('Normal(0, 1), 0.975','Normal(0, 1), 0.51',txt,fixed=TRUE)
+txt<-sub('U = mcse(Δ)',paste('U = mcse(Δ)','Alias = mcse(Δ)','Reverse = paired_difference(C₂, C₁)','V = mcse(Reverse)','Self = paired_difference(C₁, C₁)','W = mcse(Self)',sep='\n        '),txt,fixed=TRUE)
+a<-modify(sub('replicates = 2000','replicates = 2',txt,fixed=TRUE),c('0.5','0.02'))
+z<-make(a$s,a$m);path<-tempfile('simlang-w1g4-')
+start<-function(path,z,a)fn('sl_w1g3_start')(path,z,a$s,profile,'wave1','r1',a$m)
+run<-function(path,z,a,slots,retry=FALSE)fn('sl_w1g3_run')(path,z,a$s,profile,'wave1','r1',a$m,slots,retry)
+snap<-function(path,z,a)fn('sl_w1g4_snapshot')(path,z,a$s,profile,'wave1','r1',a$m)
+audit<-function(q,path,z,a)fn('sl_w1g4_check')(q,path,z,a$s,profile,'wave1','r1',a$m)
+invisible(start(path,z,a))
+s<-run(path,z,a,1L)
+q<-snap(path,z,a)
+ids<-z$identity$scenario_order;first<-ids[1L];second<-ids[2L]
+check(q$declared==4L&&q$recorded==1L&&q$status=='PerformanceIncomplete')
+check(q$rows[[first]]$U$available==1L&&is.null(q$rows[[first]]$U$value)&&q$rows[[second]]$U$available==0L)
+check(all(vapply(q$rows[[first]],function(r)is.null(r$denominator),logical(1))))
+s<-run(path,z,a,0L);mid<-snap(path,z,a)
+check(mid$rows[[first]]$U$status=='Available'&&mid$rows[[second]]$U$status=='Withheld')
+check(mid$status=='PerformanceIncomplete'&&mid$recorded==2L)
+# Explicitly interrupt then retry same scientific slot.
+s<-fn('sl_w1g3_append_local')(path,z,s,'begin',3L,1L,list(retry=FALSE))
+s<-fn('sl_w1g3_recover')(path,z,a$s,profile,'wave1','r1',a$m,'qualification_interruption')
+s<-run(path,z,a,3L,TRUE);s<-run(path,z,a,2L)
+out<-snap(path,z,a)
+check(out$status=='PerformanceAvailable'&&out$recorded==4L&&out$attempts==5L)
+check(identical(out$snapshot_id,hash(out$identity))&&identical(out$identity$rows_sha256,hash(out$rows)))
+check(!out$dispatch_authorized&&!out$ideal_law_exactness&&out$evidence_assurance=='structural_restore_not_independent_scientific_replay')
+check(identical(mid$rows[[first]],out$rows[[first]]))
+check(!identical(q$snapshot_id,out$snapshot_id))
+for(i in seq_along(ids)) {
+    rows<-out$rows[[ids[i]]];rec<-s$terminal[(2L*i-1L):(2L*i)]
+    truth<-vapply(rec,function(x)fn('sl_a4_unhex')(x$truth_bits),numeric(1))
+    est<-vapply(rec,function(x)fn('sl_a4_unhex')(x$rows[[1L]]$estimate_bits),numeric(1))
+    member<-function(x,j){
+        b<-vapply(x$rows[[j]]$interval_bits,fn('sl_a4_unhex'),numeric(1));t<-fn('sl_a4_unhex')(x$truth_bits)
+        as.integer(b[1L]<=t&&t<=b[2L])
+    }
+    A<-vapply(rec,member,integer(1),j=2L);C<-vapply(rec,member,integer(1),j=4L);D<-A-C
+    expected<-setNames(c(sqrt(mean((est-truth)^2)),mean(A),mean(C),mean(D),sd(D)/sqrt(2),
+                        sd(D)/sqrt(2),-mean(D),sd(D)/sqrt(2),0,0),
+                      c('R','C₁','C₂','Δ','U','Alias','Reverse','V','Self','W'))
+    for(n in names(expected))check(rows[[n]]$status=='Available'&&rows[[n]]$denominator==2L&&close(rows[[n]]$value,expected[[n]]))
+    check(identical(rows$U$uncertainty$point_evaluation,rows[['Δ']]$contract$key))
+    check(!identical(rows$U$contract$key,rows$Alias$contract$key))
+    check(identical(rows$V$uncertainty$ordered_operands,rev(rows$U$uncertainty$ordered_operands)))
+    check(rows$W$uncertainty$observed_zero_variation&&!rows$W$uncertainty$population_zero_variance_established)
+    check(rows[['Δ']]$joint$n==2L&&close(rows[['Δ']]$joint$sample_covariance,cov(cbind(A,C))))
+}
+check(out$rows[[first]]$U$value>0)
+cat('W1G4 ACTUAL REDUCED STUDY MCSE:',format(out$rows[[first]]$U$value,digits=17),'\n')
+cat('W1G4 EXACT LEGACY CONTRACT REGRESSION AND BOUNDED SNAPSHOT CROSSCHECK\n');flush.console()
+p<-fn('sl_w1d1_contracts')(a$s,profile,'wave1','r1',a$m)
+roster<-unlist(lapply(ids,function(id)lapply(1:2,function(i)fn('sl_5e_selector')(id,i))),recursive=FALSE,use.names=FALSE)
+pl<-fn('sl_w1d4_plan')(a$s,profile,'wave1','r1',a$m,roster)
+env<-new.env(parent=asNamespace('SimLang'));sys.source(file.path(root,'w1g4-reference','w1e-contracts.R'),envir=env)
+check(identical(env$sl_w1e1_contracts(pl,a$s,profile,'wave1','r1',a$m,roster),
+                fn('sl_w1e1_contracts')(pl,a$s,profile,'wave1','r1',a$m,roster)))
+full<-fn('sl_w1g2_execute')(z,a$s,profile,'wave1','r1',a$m,0:3)
+legacy<-fn('sl_w1f4_snapshot')(pl,a$s,profile,'wave1','r1',a$m,roster,lapply(full,function(x)x$receipt))
+for(sid in ids)for(n in names(legacy$rows[[sid]])){
+    r<-out$rows[[sid]][[n]];v<-legacy$rows[[sid]][[n]]
+    check(identical(r$status,v$status)&&identical(r$denominator,v$denominator)&&close(r$value,v$value))
+}
+check(isTRUE(audit(out,path,z,a)))
+bad<-out;bad$rows[[first]]$U$value<-99;errcode(audit(bad,path,z,a),'FULL_REDUCTION_REPLAY')
+errcode(audit(q,path,z,a),'FULL_REDUCTION_REPLAY')
+# A structurally consistent rehash of an incorrect role is not authenticated;
+# source-bound reduction nevertheless rejects it.
+last<-file.path(path,sprintf('e-%06d.rds',s$sequence));saved<-readRDS(last)
+bad<-saved;bad$record$detail$rows[[1L]]$role_sha256<-paste(rep('0',64),collapse='')
+bad$sha256<-hash(bad$record);saveRDS(bad,last,version=3,compress=FALSE)
+errcode(snap(path,z,a),'FULL_REDUCTION_PORT');saveRDS(saved,last,version=3,compress=FALSE)
+check(identical(out,snap(path,z,a)))
+cat('W1G4 INSUFFICIENT AND SOURCE-DEFINED FAILURE CONTROLS\n');flush.console()
+b<-modify(sub('replicates = 2000','replicates = 1',base,fixed=TRUE));bp<-make(b$s,b$m);d2<-tempfile('simlang-w1g4-one-')
+invisible(start(d2,bp,b));invisible(run(d2,bp,b,0L));r<-snap(d2,bp,b)$rows[[bp$identity$scenario_order[1L]]]
+check(r[['Δ']]$status=='Available'&&r$U$status=='InsufficientReplications'&&is.null(r$U$value))
+c0<-modify(sub('s = sd(X)','s = sd(1)',rawToChar(b$s),fixed=TRUE));cp<-make(c0$s,c0$m);d3<-tempfile('simlang-w1g4-fail-')
+invisible(start(d3,cp,c0));invisible(run(d3,cp,c0,0L));f<-snap(d3,cp,c0);r<-f$rows[[cp$identity$scenario_order[1L]]]
+check(f$recorded==1L&&f$status=='PerformanceIncomplete'&&r[['C₁']]$status=='Withheld'&&r[['C₂']]$status=='Available')
+check(r[['Δ']]$status=='Withheld'&&r$U$status=='Withheld'&&!r$U$uncertainty$admitted)
 check(identical(before,seed()))
-# A procedure failure is terminal scientific nonavailability, not retry permission.
-cat('W1G3 SOURCE-DEFINED FAILURE RETENTION\n');flush.console()
-b<-modify(sub('s = sd(X)','s = sd(1)',rawToChar(a$s),fixed=TRUE));bp<-make(b$s,b$m);dir2<-tempfile('simlang-w1g3-fail-')
-fn('sl_w1g3_start')(dir2,bp,b$s,profile,'wave1','r1',b$m)
-v<-fn('sl_w1g3_run')(dir2,bp,b$s,profile,'wave1','r1',b$m,0L)
-check(v$status[1L]=='Recorded'&&v$terminal[[1L]]$status=='PartiallyWithheld')
-check(any(vapply(v$terminal[[1L]]$rows,function(r)r$status!='RegisteredAdmitted',logical(1))))
-errcode(fn('sl_w1g3_run')(dir2,bp,b$s,profile,'wave1','r1',b$m,0L,TRUE),'LEDGER_SELECTION')
-check(identical(before,seed()))
-unlink(c(path,dir2),recursive=TRUE)
-cat('W1G3 SCOPED NATIVE CHECKPOINT RECOVERY PASS;',k,'assertions; three unique units, four attempts, one source-defined failure; no full study execution\n')
+unlink(c(path,d2,d3),recursive=TRUE)
+cat('W1G4 SCOPED NATIVE INTEGRATED EXECUTION PASS;',k,'assertions;',cases,'synthetic joint references through 12000; four reduced-study units plus two boundary units; no full production campaign\n')
