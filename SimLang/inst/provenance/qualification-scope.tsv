@@ -19,4 +19,5 @@ W1E1	Operator-reported native PASS, 97 assertions; no aggregation or scientific 
 W1E2	Operator-reported native PASS, 73 assertions; 12 reduced-study units; no pairing or full execution
 W1E3	Operator-reported native PASS, 117 assertions; 12 reduced-study units; no MCSE or full execution
 W1E4	Operator-reported native PASS, 134 assertions; 12 reduced-study units; no MCSE or full execution
-CI1	Internal replay optimization candidate; native equivalence and baseline qualification pending
+CI1	Linux scoped native PASS, 17 optimization plus 134 inherited assertions; integrated
+W1F1	Paired uncertainty applicability and readiness contracts candidate; native pending; no numerical MCSE
