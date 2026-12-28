@@ -32,7 +32,7 @@ cat('W2D3 REGISTERED COMPOSED COVERAGE REFERENCES\n');flush.console()
 static0<-fn('sl_w2d1_contracts')(src,profile,'wave2','r1')
 for(sc in static0$scenarios){
     raw_port<-fn('sl_d_port')(static0$registry,static0$method,'C')
-    expected<-list(output='C',producer=fn('sl_key_check')(static0$method))
+    expected<-list(output='C',producer=list(id=static0$method$id,kind='method',revision=static0$method$revision))
     check(identical(fn('sl_i3_canonical')(raw_port),expected))
     check(identical(sc$role$qualifiers$port,expected))
     check(!identical(sc$role$qualifiers$port,raw_port))
