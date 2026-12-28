@@ -1,0 +1,36 @@
+study MeanTests {
+    aims {
+        "Compare two-sided tests; known unit variance is a fixed methodological assumption."
+    }
+    design {
+        n : ℕ₊ = [20, 100]
+        μ : ℝ = [0, 0.2, 0.5]
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, 1) : n
+        observe(X)
+    }
+    targets {
+        H₀ : Hypothesis = (μ == 0)
+    }
+    method Student {
+        t = sqrt(n) × mean(X) / sd(X)
+        output δ : TestDecision(H₀) = abs(t) > quantile(StudentT(n - 1), 0.975)
+    }
+    method KnownVariance {
+        z = sqrt(n) × mean(X)
+        output δ : TestDecision(H₀) = abs(z) > quantile(Normal(0, 1), 0.975)
+    }
+    evaluate {
+        R = rejection_rate(Student.δ)
+        S = size(Student.δ)
+        P = power(Student.δ)
+        Q = rejection_rate(KnownVariance.δ)
+        Δ = paired_difference(R, Q)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}

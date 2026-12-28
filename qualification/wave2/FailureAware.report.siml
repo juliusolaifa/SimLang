@@ -1,0 +1,6 @@
+report FailureAware {
+    store = "results/08-failure"
+    snapshot = "snapshot-001"
+    table(C, A, J, F, B, Δ)
+    summarize(failures)
+}

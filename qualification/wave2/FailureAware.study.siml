@@ -1,0 +1,43 @@
+study FailureAware {
+    aims {
+        "Stress-test evidence accounting with deliberately refused intervals when the sample SD is below 2."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Regular {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    method Restricted {
+        s = sd(X)
+        m = mean(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output C : ConfidenceSet(center) = require_spread(interval(m - c × s / sqrt(n), m + c × s / sqrt(n)), spread = s, minimum = 2)
+    }
+    evaluate {
+        C = coverage(Restricted.C)
+        A = coverage(Restricted.C, cohort = available)
+        J = joint_success_coverage(Restricted.C)
+        F = failure_rate(Restricted.C)
+        B = completion_bounds(C)
+        Δ = paired_difference(coverage(Regular.C), C, cohort = available)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}

@@ -22,84 +22,57 @@ check(identical(k0$minimum_replications,2L)&&!k0$fallback&&!k0$ideal_law_exactne
 check(identical(k0$sample_covariance_denominator,'B-1')&&identical(k0$mean_variance_denominator,'B'))
 check(identical(k0$independence,'model_assumption_not_proved_by_pseudorandom_streams'))
 checkerr(proc('fixed_iid_normal_mean_delta_v1'));checkerr(proc('bootstrap'));checkerr(proc(NULL))
-make<-function(s,m)fn('sl_w1g1_plan')(s,profile,'wave1','r1',m)
-hash<-fn('sl_w1e4_hash')
-close<-function(a,b)isTRUE(all.equal(unname(a),unname(b),tolerance=5e-12,check.attributes=FALSE))
-cat('W1H SOURCE AND DECLARED FULL-PLAN BOUNDARY\n');flush.console()
-exe<-sl_read(file.path(root,'NormalMean.execute.siml'))
-rep<-sl_read(file.path(root,'NormalMean.report.siml'))
-ast<-sl_parse_source(c(source,charToRaw('\n'),exe,charToRaw('\n'),rep))
-ds<-ast$tree$declarations
-check(identical(vapply(ds,function(d)d$tag,character(1)),c('study_declaration','execute_declaration','report_declaration')))
-check(all(vapply(ds,function(d)identical(d$name,'NormalMean'),logical(1))))
-# Parsing requests is not dispatch or report realization.
-checkerr(make(c(source,charToRaw('\n'),exe),metadata))
-full<-make(source,metadata)
-check(full$identity$declared_units==12000L&&length(full$identity$blocks)==6L)
-check(!full$registered_state_realized&&!full$dispatch_authorized&&!full$scientific_admission)
-check(full$identity$replication$replicates==2000L&&full$identity$replication$seed==2026L)
-check(identical(full$identity$source_sha256,metadata$source_sha256))
-check(length(full$identity$methods)==2L&&length(full$identity$evaluations)==5L)
-cat('W1H FULL PLAN:',full$identity$declared_units,'units; no original-plan tasks dispatched\n')
-cat('W1H ORIGINAL SIX SCENARIOS, SEPARATELY DECLARED TWO REPLICATIONS\n');flush.console()
-src<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',text,fixed=TRUE)))
-md<-metadata;md$source_sha256<-digest::digest(src,algo='sha256',serialize=FALSE)
-plan<-make(src,md);p<-fn('sl_w1d1_contracts')(src,profile,'wave1','r1',md)
-scs<-p$static$semantic$scenarios;ids<-plan$identity$scenario_order
-path<-tempfile('simlang-w1h-')
-start<-function()fn('sl_w1g3_start')(path,plan,src,profile,'wave1','r1',md)
-run<-function(slots)fn('sl_w1g3_run')(path,plan,src,profile,'wave1','r1',md,slots)
-restore<-function()fn('sl_w1g3_restore')(path,plan,src,profile,'wave1','r1',md)
-snap<-function()fn('sl_w1g4_snapshot')(path,plan,src,profile,'wave1','r1',md)
-s<-start();check(length(s$status)==12L&&all(s$status=='Pending'))
-# First half in reverse scientific order, second half in forward order.
-s<-run(5:0);mid<-snap()
-check(mid$recorded==6L&&mid$declared==12L&&mid$status=='PerformanceIncomplete')
-for(i in seq_along(ids)) {
-    r<-mid$rows[[ids[i]]]
-    check(all(vapply(r,function(x)identical(x$status,if(i<=3L)'Available'else'Withheld'),logical(1))))
+cat('W2A SOURCE AUTHORITY AND RECOGNITION\n');flush.console()
+sr<-read.delim(file.path(root,'wave2','SOURCE_REGISTER.tsv'),colClasses='character',check.names=FALSE)
+pr<-read.delim(file.path(root,'wave2','PROGRAM_REGISTER.tsv'),colClasses='character',check.names=FALSE)
+check(nrow(sr)==15L&&nrow(pr)==5L&&!anyDuplicated(sr$path)&&!anyDuplicated(pr$id))
+check(all(sr$book_commit=='01b2ce76db129d47c4cc937dc9a6f8f6e287c9a3'))
+check(identical(pr$program,c('MeanTests','FuturePrediction','ComposedMean','CustomMetric','FailureAware')))
+check(all(pr$declared_scenarios=='6'&pr$declared_units=='12000'))
+read_module<-function(row){
+    s<-sl_read(file.path(root,row$path))
+    check(identical(digest::digest(s,algo='sha256',serialize=FALSE),row$sha256))
+    s
 }
-s<-run(6:11);out<-snap()
-check(identical(s,restore()))
-check(out$status=='PerformanceAvailable'&&out$declared==12L&&out$recorded==12L&&out$attempts==12L)
-check(all(s$status=='Recorded')&&all(s$attempts==1L)&&s$sequence==24L)
-check(!out$dispatch_authorized&&!out$ideal_law_exactness)
-check(identical(out$snapshot_id,hash(out$identity))&&identical(out$identity$rows_sha256,hash(out$rows)))
-check(identical(out$identity$plan_id,plan$plan_id)&&!identical(full$plan_id,plan$plan_id))
-check(identical(out$identity$ordered_compact_evidence_sha256,hash(out$ordered_compact_evidence)))
-check(identical(mid$rows[ids[1:3]],out$rows[ids[1:3]]))
-decode<-fn('sl_a4_unhex')
-table<-list()
-for(i in seq_along(ids)) {
-    sid<-ids[i];r<-out$rows[[sid]];sc<-scs[[i]]
-    rec<-s$terminal[(2L*i-1L):(2L*i)]
-    check(identical(names(r),c('R','C₁','C₂','Δ','U')))
-    check(all(vapply(rec,function(x)identical(x$selector$scenario,sid)&&x$status=='RegisteredAdmitted',logical(1))))
-    check(identical(vapply(rec,function(x)x$selector$replicate,integer(1)),1:2))
-    truth<-vapply(rec,function(x)decode(x$truth_bits),numeric(1))
-    check(all(truth==as.double(sc$design[['μ']]$literal)))
-    est<-vapply(rec,function(x)decode(x$rows[[1L]]$estimate_bits),numeric(1))
-    member<-function(x,j){
-        b<-vapply(x$rows[[j]]$interval_bits,decode,numeric(1));t<-decode(x$truth_bits)
-        as.integer(b[1L]<=t&&t<=b[2L])
-    }
-    A<-vapply(rec,member,integer(1),j=2L);C<-vapply(rec,member,integer(1),j=4L);D<-A-C
-    ref<-c(sqrt(mean((est-truth)^2)),mean(A),mean(C),mean(D),sd(D)/sqrt(2))
-    for(j in seq_along(r)){
-        check(r[[j]]$status=='Available'&&r[[j]]$available==2L&&r[[j]]$denominator==2L&&close(r[[j]]$value,ref[j]))
-        check(identical(r[[j]]$contract$cohort$scenario,sid)&&identical(r[[j]]$contract$cohort$declared,2L))
-    }
-    check(identical(r$U$uncertainty$point_evaluation,r[['Δ']]$contract$key)&&r$U$uncertainty$admitted)
-    check(close(r[['Δ']]$joint$sample_covariance,cov(cbind(A,C)))&&!r$U$uncertainty$population_zero_variance_established)
-    check(identical(out$ordered_compact_evidence[[sid]],vapply(rec,hash,character(1))))
-    table[[i]]<-data.frame(n=sc$draw$count,mu=truth[1L],R=ref[1L],C1=ref[2L],C2=ref[3L],Delta=ref[4L],U=ref[5L])
+block<-function(study,tag) {
+    x<-Filter(function(x)identical(x$tag,tag),study$body)
+    check(length(x)==1L);x[[1L]]$body
 }
-cat('W1H ACTUAL REDUCED FIXTURE TABLE (independent compact operand references; not production results)\n')
-print(do.call(rbind,table),row.names=FALSE,digits=10)
-check(isTRUE(fn('sl_w1g3_audit')(path,plan,src,profile,'wave1','r1',md,c(0L,11L))))
-check(isTRUE(fn('sl_w1g4_check')(out,path,plan,src,profile,'wave1','r1',md)))
+for(i in seq_len(nrow(pr))){
+    r<-pr[i,];ss<-sr[sr$program==r$program,]
+    check(identical(ss$kind,c('study','execute','report')))
+    raw<-lapply(seq_len(nrow(ss)),function(j)read_module(ss[j,]))
+    ast<-lapply(raw,sl_parse_source)
+    combined<-sl_parse_source(do.call(c,raw))
+    ds<-combined$tree$declarations
+    expected<-c(if(r$program=='CustomMetric')'metric_declaration','study_declaration','execute_declaration','report_declaration')
+    check(identical(vapply(ds,function(d)d$tag,character(1)),expected))
+    check(identical(lapply(ds,fn('sl_ast_payload')),lapply(unlist(lapply(ast,function(x)x$tree$declarations),recursive=FALSE,use.names=FALSE),fn('sl_ast_payload'))))
+    study<-Filter(function(x)x$tag=='study_declaration',ds)[[1L]]
+    check(identical(study$name,r$program))
+    check(all(vapply(tail(ds,2L),function(d)identical(d$name,r$program),logical(1))))
+    ev<-block(study,'evaluate')
+    check(identical(vapply(ev,function(x)x$name,character(1)),strsplit(r$evaluations,';',fixed=TRUE)[[1L]]))
+    ms<-Filter(function(x)x$tag=='inline_method',study$body)
+    check(identical(vapply(ms,function(x)x$name,character(1)),strsplit(r$methods,';',fixed=TRUE)[[1L]]))
+    g<-block(study,'generate')
+    check(sum(vapply(g,function(x)x$tag=='draw',logical(1)))==as.integer(r$draws))
+    check(sum(vapply(study$body,function(x)x$tag=='operation',logical(1)))==as.integer(r$operations))
+    rp<-block(study,'replication')
+    check(identical(vapply(rp,function(x)x$name,character(1)),c('seed','replicates')))
+    check(identical(fn('sl_f_integer')(fn('sl_f_literal')(rp[[2L]]$expression)),2000L))
+    design<-Filter(function(x)x$tag=='binding',block(study,'design'))
+    counts<-vapply(design,function(x){v<-fn('sl_b_ungroup')(x$expression);if(v$tag=='sequence')length(v$items)else 1L},integer(1))
+    check(prod(counts)==6)
+    # Current W1 must reject rather than silently reinterpret these programs.
+    e<-tryCatch(fn('sl_w1b_structure')(raw[[1L]],profile,'wave2','r1'),error=function(e)e)
+    check(inherits(e,'simlang_w1b_error')&&identical(e$code,r$w1_structural_refusal))
+    cat('W2A RECOGNITION PASS:',r$id,r$program,'; 6 scenarios, 12000 prospective units; W1 refusal',e$code,'\n')
+    flush.console()
+}
+# Inherited W1 remains structurally recognized, not dispatched.
+w1<-fn('sl_w1b_structure')(source,profile,'wave1','r1')
+check(identical(w1$status,'structural_candidate')&&!w1$runnable&&!w1$dispatch_authorized)
+check(identical(names(w1$evaluations),c('R','C₁','C₂','Δ','U')))
 check(identical(before,seed()))
-checkerr(run(0L))
-check(identical(out,snap()))
-unlink(path,recursive=TRUE)
-cat('W1H SCOPED NATIVE WAVE 1 INTEGRATION PASS;',k,'assertions; 12 actual reduced units, six scenarios, 30 evaluation references; original full plan only; execute/report parse only; no production campaign\n')
+cat('W2A SCOPED NATIVE SOURCE RECOGNITION PASS;',k,'assertions; 15 exact source blocks, five programs; no new elaboration or execution\n')

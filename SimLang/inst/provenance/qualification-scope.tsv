@@ -28,4 +28,5 @@ W1G1	Linux scoped native PASS, 104 assertions; integrated; 12000 indexed units a
 W1G2	Linux scoped native PASS, 61 assertions; integrated; four exact legacy and four stream references
 W1G3	Linux scoped native PASS, 59 assertions; integrated; three units, four attempts, one source-defined failure
 W1G4	Linux scoped native PASS, 387 assertions; integrated; 64 synthetic joint references through 12000 and reduced actual execution
-W1H	Scoped final Wave 1 integrated qualification candidate; native pending; no production campaign or public execute/report realization
+W1H	Linux scoped native PASS, 138 assertions; integrated Wave 1 freeze; twelve reduced units and thirty evaluation references
+W2A	Five exact Wave 2 programs registered; native recognition qualification pending; no new scientific realization

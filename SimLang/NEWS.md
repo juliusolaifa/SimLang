@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9025 (W2A candidate)
+
+- Register the exact five Wave 2 representative programs from adopted Book II, with source hashes, scoped parser recognition, and explicit inherited W1 boundary checks. No R algorithm changes or new scientific realization. Native qualification pending.
+
 # SimLang 0.0.0.9024 (W1H freeze candidate)
 
 - Consolidate Wave 1 scoped qualification. No R implementation changes. Final six-scenario reduced-study integration tests and source-boundary checks; no production campaign, public API expansion or general execute/report admission. Native qualification pending.

@@ -1,0 +1,37 @@
+metric RootMeanSquaredError {
+    target T : ℝ
+    input estimate : Estimate(T)
+    input truth : Truth(T)
+    contribution = error(estimate, truth)²
+    value = sqrt(𝔼(contribution))
+}
+
+study CustomMetric {
+    aims {
+        "Exercise target-indexed metric template and explicit exact reference binding."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Mean {
+        output μ̂ : Estimate(center) = mean(X)
+    }
+    evaluate {
+        R = RootMeanSquaredError(T = targets.center, estimate = Mean.μ̂, truth = reference(targets.center))
+        U = mcse(R)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}

@@ -1,0 +1,3 @@
+execute FailureAware {
+    store = "results/08-failure"
+}

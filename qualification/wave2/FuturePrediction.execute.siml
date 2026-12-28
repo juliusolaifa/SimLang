@@ -1,0 +1,3 @@
+execute FuturePrediction {
+    store = "results/05-prediction"
+}

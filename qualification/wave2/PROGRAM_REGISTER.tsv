@@ -1,0 +1,6 @@
+id	program	declared_scenarios	declared_units	w1_structural_refusal	gap_ids	evaluations	methods	draws	operations
+RP03	MeanTests	6	12000	TARGET_SCOPE	CG02;CG09;CG10;CG15;CG17;CG21;CG23;CG28	R;S;P;Q;Δ	Student;KnownVariance	1	0
+RP05	FuturePrediction	6	12000	GENERATOR_SCOPE	CG05;CG06;CG07;CG10;CG16;CG22	R	MeanPredictor	2	0
+RP12	ComposedMean	6	12000	COMPONENT_SCOPE	CG02;CG05;CG10;CG17;CG21;CG32	R	Student	1	1
+RP13	CustomMetric	6	12000	MODULE_SCOPE	CG04;CG06;CG07;CG10;CG25;CG26;CG27;CG29	R;U	Mean	1	0
+RP08	FailureAware	6	12000	REFERENCE_REFUSAL	CG09;CG10;CG21;CG23;CG24;CG28	C;A;J;F;B;Δ	Regular;Restricted	1	0

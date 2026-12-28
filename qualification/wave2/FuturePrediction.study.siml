@@ -1,0 +1,29 @@
+study FuturePrediction {
+    aims {
+        "Evaluate prediction of a new response from the same scenario."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        Ynew ~ Normal(μ, σ²)
+        observe(X)
+    }
+    targets {
+        future : ℝ = Ynew
+    }
+    method MeanPredictor {
+        output Ŷ : Prediction(future) = mean(X)
+    }
+    evaluate {
+        R = prediction_mse(MeanPredictor.Ŷ)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}

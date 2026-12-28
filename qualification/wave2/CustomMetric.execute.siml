@@ -1,0 +1,3 @@
+execute CustomMetric {
+    store = "results/12-custom-metric"
+}

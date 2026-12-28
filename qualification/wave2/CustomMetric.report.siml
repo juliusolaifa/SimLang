@@ -1,0 +1,5 @@
+report CustomMetric {
+    store = "results/12-custom-metric"
+    snapshot = "snapshot-001"
+    table(R, U)
+}

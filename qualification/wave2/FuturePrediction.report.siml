@@ -1,0 +1,5 @@
+report FuturePrediction {
+    store = "results/05-prediction"
+    snapshot = "snapshot-001"
+    table(R)
+}

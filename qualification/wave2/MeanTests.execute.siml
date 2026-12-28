@@ -1,0 +1,3 @@
+execute MeanTests {
+    store = "results/03-testing"
+}

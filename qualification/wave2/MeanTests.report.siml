@@ -1,0 +1,5 @@
+report MeanTests {
+    store = "results/03-testing"
+    snapshot = "snapshot-001"
+    table(R, S, P, Q, Δ)
+}
