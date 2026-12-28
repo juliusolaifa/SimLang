@@ -1,8 +1,11 @@
 # W1D4: bounded registered roster, deterministic generator custody and
 # represented-observation admission. No study aggregation or scheduling.
-sl_w1d4_plan <- function(source,profile,namespace,revision,metadata,selectors) {
+sl_w1d4_plan <- function(source,profile,namespace,revision,metadata,selectors,profile_kind='estimation') {
     need <- sl_w1b_need
-    p <- sl_w1d1_contracts(source,profile,namespace,revision,metadata)
+    need(profile_kind %in% c('estimation','hypothesis'),'ROSTER_PROFILE','explicit profile required')
+    testing <- identical(profile_kind,'hypothesis')
+    p <- if(testing)sl_w2b1_contracts(source,profile,namespace,revision,metadata)else
+        sl_w1d1_contracts(source,profile,namespace,revision,metadata)
     sem <- p$static$semantic
     need(is.list(selectors)&&is.null(attributes(selectors))&&length(selectors)>0L&&length(selectors)<=24L,'ROSTER_SCOPE','one to 24 registered qualification units required')
     selectors <- lapply(selectors,sl_5e_selector_check)
@@ -15,12 +18,39 @@ sl_w1d4_plan <- function(source,profile,namespace,revision,metadata,selectors) {
     draw <- Filter(function(b)b$tag=='generate',d$body)[[1L]]$body[[1L]]
     text <- rawToChar(source); Encoding(text)<-'UTF-8'
     laws <- list()
+    if(testing) {
+        # Only Normal(private hypothesis factor, 1) and direct count factor.
+        # Rounded source mean is bridged below, not arbitrary parameters.
+        a <- sl_b_ungroup(draw$law)
+        target <- names(sem$target_contract$context_schema)
+        need(sl_f_call(a,'Normal',2L)&&length(target)==1L,'TEST_LAW','single Normal hypothesis factor required')
+        m <- sl_b_ungroup(a$arguments[[1L]]$expression)
+        need(identical(m$tag,'name')&&identical(m$name,target)&&
+             identical(sl_f_literal(a$arguments[[2L]]$expression)$exact,sl_b_scalar('1')$exact),
+             'TEST_LAW','Normal(private factor,1) required')
+    }
     for(i in ix) {
-        sc <- sem$scenarios[[i]]; env <- list(); inputs <- list()
+        sc <- sem$scenarios[[i]]; env <- list(); inputs <- list(); conversions <- list()
         for(n in names(sem$factors)) {
             t <- sem$factors[[n]]$type
             o <- sl_a4_realize(t,list(sc$design[[n]]$literal),'literal',paste0('factor:',n))
-            need(o$status=='Available'&&identical(o$payload$items[[1L]]$relation,'exact'),'GENERATOR_FACTOR','exact represented factor required')
+            need(o$status=='Available','GENERATOR_FACTOR','available represented factor required')
+            if(!identical(o$payload$items[[1L]]$relation,'exact')) {
+                need(testing&&identical(n,target)&&!n %in% unlist(sem$structure$public,use.names=FALSE)&&
+                     identical(o$payload$items[[1L]]$relation,'rounded_unbounded'),
+                     'GENERATOR_FACTOR','only private Normal mean decimal bridge permitted')
+                v <- sl_a4_unhex(o$payload$items[[1L]]$bits)
+                need(is.finite(v)&&!(v==0&&sc$design[[n]]$exact$sign!=0L),
+                     'GENERATOR_FACTOR','nonzero source mean cannot become represented zero')
+                conversions[[n]] <- list(source_literal=sc$design[[n]]$literal,
+                     exact_decimal=sc$design[[n]]$exact,literal_outcome=o,
+                     represented_bits=sl_a4_hex(v),scope='rounded_source_mean_to_represented_sampling_law',
+                     source_exactness=FALSE)
+                # Native input describes the represented number only. The source
+                # decimal and its nonexact conversion remain attached to the law.
+                o <- sl_a4_realize(t,list(v),'native',paste0('represented-factor:',n))
+                need(o$status=='Available','GENERATOR_FACTOR','represented bridge unavailable')
+            }
             env[[n]] <- sl_c_binding(t,authorized=TRUE); inputs[[n]] <- o
         }
         session <- sl_e4_start(env,inputs,profile)
@@ -32,15 +62,16 @@ sl_w1d4_plan <- function(source,profile,namespace,revision,metadata,selectors) {
         law <- sl_5c_plan(session,sl_5d_text(text,draw$law),profile)
         need(identical(law$law$outcome$type$law,'Normal')&&identical(law$steps_per_sample,2L),'GENERATOR_LAW','Normal profile required')
         laws[[sc$id]] <- list(count=as.integer(n),law=law)
+        if(testing)laws[[sc$id]]$source_mean_conversions <- conversions
     }
     tasks <- lapply(selectors,function(s){
         l <- laws[[s$scenario]]
-        a <- sl_5a_address(namespace,s$scenario,s$replicate,'data',sl_i3_path('W1D4',d$name,revision,draw$name))
+        a <- sl_5a_address(namespace,s$scenario,s$replicate,'data',sl_i3_path(if(testing)'W2B3'else'W1D4',d$name,revision,draw$name))
         list(selector=s,request=sl_5a_request(a,l$law$contract,as.integer(l$count*l$law$steps_per_sample)))
     })
     reg <- sl_5a_start(sl_5a_config(namespace,sem$replication$seed,as.integer(length(tasks))))
     reg <- sl_5a_register(reg,lapply(tasks,function(t)t$request))$registry
-    list(schema='SimLang-W1D4-roster-v0.1',source_sha256=p$source_sha256,study=p$study,selectors=selectors,laws=laws,tasks=tasks,registry=reg,scope='bounded_registered_qualification_roster',aggregation_authorized=FALSE)
+    list(schema=if(testing)'SimLang-W2B3-roster-v0.1'else'SimLang-W1D4-roster-v0.1',source_sha256=p$source_sha256,study=p$study,selectors=selectors,laws=laws,tasks=tasks,registry=reg,scope='bounded_registered_qualification_roster',aggregation_authorized=FALSE)
 }
 sl_w1d4_plan_check <- function(plan,source,profile,namespace,revision,metadata,selectors) {
     sl_w1b_need(identical(plan,sl_w1d4_plan(source,profile,namespace,revision,metadata,selectors)),'ROSTER_REPLAY','registered roster differs from reconstruction')

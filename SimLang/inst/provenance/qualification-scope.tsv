@@ -34,4 +34,5 @@ W2B1-original	Linux native FAIL, TEST_PORT unique declared test decision require
 W2B1-port-correction	Linux native FAIL, assertion 18 noncanonical nominal level fixture; prior TEST_PORT failure resolved
 W2B1	Linux scoped native PASS, 198 assertions; integrated; six scenarios and twelve Boolean decision roles
 W2B2-original	Linux native FAIL, assertion 19 default-sort input inventory fixture; inherited exact method regression and represented boundary checks passed
-W2B2	Exact input inventory fixture correction; native pending; no stochastic custody or admission
+W2B2	Linux scoped native PASS, 301 assertions; integrated; 12 supplied fixtures and 24 decisions
+W2B3	Bounded registered hypothesis performance candidate; native pending; no durable ledger or calibration

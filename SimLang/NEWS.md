@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9028 (W2B.3 candidate)
+
+- Extend shared fixed Normal planning and sampling to the hypothesis profile, retaining exact source mean and represented conversion evidence. Bounded registered decision admission, complete-cohort rejection rates, null size, alternative power and paired rejection difference. No durable hypothesis ledger, calibration or full production execution. Native pending.
+
 # SimLang 0.0.0.9027.1 (W2B.2 fixture correction)
 
 - Replace locale-dependent sorting in the observed-input inventory fixture with strict cardinality and exact set membership, independently checking both environment and supplied inputs. Verify order invariance and reject extra, duplicate or substituted names. All R implementation files unchanged; native pending.

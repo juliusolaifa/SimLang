@@ -1,3 +1,3 @@
-# W2B.2 — represented numerical hypothesis decisions
+# W2B.3 — bounded registered hypothesis performance
 
-Candidate 0.0.0.9027. Clean checkout: `python3 tools/run_qualification.py`. Source-driven supplied-observation tests, exact represented comparison, nested SD arithmetic, independent numerical references, legacy regression and unavailable controls. No stochastic custody or scientific admission. See history/w2b2/design.md.
+Candidate 0.0.0.9028. Clean checkout: `python3 tools/run_qualification.py`. Original complete prospective plan, separately declared reduced actual study, independent stream/statistical references, strict eligibility, incomplete and failed-unit handling. No full campaign or durable hypothesis ledger. See history/w2b3/design.md.

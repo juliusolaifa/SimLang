@@ -20,8 +20,10 @@ sl_w1g2_core_local <- function(plan,p,source,profile,slot) {
          'FULL_TASK_STEPS','fixed complete primitive batch required')
     sample <- sl_5c_sample_local(cursor,l$law,l$count,k,b)
     task <- list(selector=selector,request=rec$request)
-    receipt <- sl_w1d4_finish_validated(p,source,profile,selector,task,l,sample)
-    list(schema='SimLang-W1G2-task-receipt-v0.1',plan_id=plan$plan_id,slot=slot,
+    testing <- identical(p$schema,'SimLang-W2B1-hypothesis-contracts-v0.1')
+    receipt <- if(testing)sl_w2b3_finish_local(p,source,profile,selector,task,l,sample)else
+        sl_w1d4_finish_validated(p,source,profile,selector,task,l,sample)
+    list(schema=if(testing)'SimLang-W2B3-task-receipt-v0.1'else'SimLang-W1G2-task-receipt-v0.1',plan_id=plan$plan_id,slot=slot,
          selector=selector,receipt=receipt,receipt_sha256=sl_w1e4_hash(receipt),
          scope='complete_plan_selected_unit_represented_observation',
          ideal_law_exactness=FALSE,aggregation_authorized=FALSE,dispatch_authorized=FALSE)

@@ -1,9 +1,12 @@
 # W1G1: compact full-cohort planning for the fixed W1 Normal profile.
 # Prospective allocation only. Never reuse the probe registry's slots.
 # No state realization, sampling, admission, checkpoint or dispatch.
-sl_w1g1_plan <- function(source,profile,namespace,revision,metadata) {
+sl_w1g1_plan <- function(source,profile,namespace,revision,metadata,profile_kind='estimation') {
     need <- sl_w1b_need
-    p <- sl_w1d1_contracts(source,profile,namespace,revision,metadata)
+    need(profile_kind %in% c('estimation','hypothesis'),'FULL_PLAN_PROFILE','explicit profile required')
+    testing <- identical(profile_kind,'hypothesis')
+    p <- if(testing)sl_w2b1_contracts(source,profile,namespace,revision,metadata)else
+        sl_w1d1_contracts(source,profile,namespace,revision,metadata)
     sem <- p$static$semantic; r <- sem$replication
     ids <- vapply(sem$scenarios,function(s)s$id,character(1),USE.NAMES=FALSE)
     B <- r$replicates; n <- length(ids)*as.double(B)
@@ -12,11 +15,11 @@ sl_w1g1_plan <- function(source,profile,namespace,revision,metadata) {
          !anyDuplicated(ids)&&n<=12000,
          'FULL_PLAN_SCOPE','fixed per-scenario profile; up to 24 scenarios and 12000 units')
     need(all(vapply(sem$evaluations,function(e)e$operation %in%
-         c('rmse','coverage','paired_difference','mcse'),logical(1))),
+         (if(testing)c('rejection_rate','size','power','paired_difference')else c('rmse','coverage','paired_difference','mcse')),logical(1))),
          'FULL_PLAN_EVALUATION','W1 evaluation profile required')
     # Existing qualified law/count validation, once per scenario. No draws.
     probe <- sl_w1d4_plan(source,profile,namespace,revision,metadata,
-                           lapply(ids,function(s)sl_5e_selector(s,1L)))
+                           lapply(ids,function(s)sl_5e_selector(s,1L)),profile_kind)
     need(identical(names(probe$laws),ids)&&identical(probe$study,p$study)&&
          identical(probe$source_sha256,p$source_sha256),
          'FULL_PLAN_LAW','source-aligned scenario generator templates required')
@@ -35,7 +38,7 @@ sl_w1g1_plan <- function(source,profile,namespace,revision,metadata) {
     methods <- unname(lapply(sem$structure$methods,function(m)m$key))
     evaluations <- unname(lapply(unlist(sem$structure$evaluation_order,use.names=FALSE),
                                   function(x)sem$evaluations[[x]]$key))
-    identity <- list(schema='SimLang-W1G1-full-plan-v0.1',study=p$study,
+    identity <- list(schema=if(testing)'SimLang-W2B3-full-plan-v0.1'else'SimLang-W1G1-full-plan-v0.1',study=p$study,
         source_sha256=p$source_sha256,metadata_sha256=sl_w1e4_hash(metadata),
         software_manifest_sha256=digest::digest(file=sl_installed_manifest(),algo='sha256',serialize=FALSE),
         namespace=namespace,revision=revision,replication=r,scenario_order=ids,
