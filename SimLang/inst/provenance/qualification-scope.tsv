@@ -9,4 +9,5 @@ W1B2	Operator-reported native PASS, 118 assertions; no execution
 W1B3	Operator-reported native PASS, 104 assertions; no execution
 W1C1	Operator-reported native PASS, 237 assertions; no realization
 W1C2	Operator-reported native PASS, 416 assertions, 52 references; corrected fixture v0.1.1
-W1C3	Opt-in quantile numerical candidate; native pending
+W1C3	Operator-reported native PASS, 594 assertions, 96 references
+W1C4	Scoped composition candidate; native pending

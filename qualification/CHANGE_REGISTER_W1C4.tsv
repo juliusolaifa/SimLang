@@ -1,0 +1,5 @@
+path	change
+R/w1c-composition.R	new scoped session and represented interval preview
+DESCRIPTION, NEWS.md, inst/provenance	version and provenance
+verify_native.R	new scoped assertions
+INTERVAL_REFERENCES.tsv	12 independent interval references

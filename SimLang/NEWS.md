@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9007 (development candidate)
+
+- Scoped replay-validated mathematical composition and represented closed intervals; native pending.
+
 # SimLang 0.0.0.9006 (development candidate)
 
 - Opt-in Normal and Student quantile realization; native qualification pending.
