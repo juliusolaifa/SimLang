@@ -1,3 +1,3 @@
-# W2F.3 — failure-aware performance and completion bounds
+# W2F.4 — jointly available paired comparison
 
-Five source-bound evaluations, fixed eligible roster, explicit known/unknown availability, terminal failure independent of reference, binary outer completion, independent Normal and chi-square references, 216 exhaustive synthetic state cases, strict replay. Native pending. Pairing deferred.
+Reconstruct W2F3 evidence, align fixed eligible roster and ordered method ports, classify joint availability via logical conjunction, recompute both marginals on the common cohort, preserve empty and unknown outcomes. Independent reduced study, 676 exhaustive paired configurations, strict replay. Native pending.

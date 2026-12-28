@@ -52,4 +52,5 @@ W2E3	Linux scoped native PASS, 105 assertions; six independent RMSE and built-in
 W2E4	Linux scoped native PASS, 93 assertions; integrated; six independent delta MCSE references; no full campaign or durable ledger
 W2F1	Linux scoped native PASS, 118 assertions; six evaluation population contracts; no realization or aggregation
 W2F2	Linux scoped native PASS, 235 assertions; twelve reduced units, five valid and seven terminal refusals; no aggregation
-W2F3	Failure-aware performance and completion bounds candidate; native pending; no paired reduction
+W2F3	Linux scoped native PASS, 1157 assertions; six scenario references and 216 exhaustive fixed cohort cases; no paired reduction
+W2F4	Jointly available paired performance candidate; native pending; no full campaign or durable ledger
