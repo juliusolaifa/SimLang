@@ -1,3 +1,3 @@
-# W2E.3 — custom metric population functional
+# W2E.4 — model-based custom metric delta MCSE
 
-Bounded source-reconstructed registered operands, complete cohort reduction of represented squares, independent Normal and RMSE parity, missing reference, numerical and replay controls. Native pending. No MCSE or durable ledger.
+Focused independent Normal and squared-error delta references, complete cohort, zero-risk and observed constant positive risk controls, scaled moments, exact source and snapshot replay. Native pending. No full campaign or portable persistence.

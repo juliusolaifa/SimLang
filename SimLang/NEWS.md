@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9040
+
+- W2E.4 model-conditional custom metric delta MCSE; native pending.
+
 # SimLang 0.0.0.9039
 
 - W2E.3 bounded registered custom metric population functional; native pending.
