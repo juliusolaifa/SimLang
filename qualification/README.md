@@ -1,7 +1,8 @@
-# W1E4 — integrated scientific point performance snapshot
+# W1H — scoped Wave 1 integration and freeze candidate
 
-Candidate SimLang 0.0.0.9015. Parent W1E3 v0.1.0 operator-reported native PASS (117 assertions; 12 reduced-study units). Run `python3 run_native.py` on Mac; `--verify-only` for static integrity. No R runtime available during preparation.
+SimLang 0.0.0.9024, native qualification pending. Run from a clean checkout with R >=4.5.2 and digest:
 
-`sl_w1e4_snapshot` reconstructs W1E3, preserves its complete performance and paired contribution records, and produces a deterministic projection in inherited evaluation dependency order. The identity binds source, revision, registered plan, procedure metadata, installed software manifest, ordered receipt versions (including missing receipts) and the performance view. Hash encoding uses local R serialization v3; no cross-platform canonical encoding or authentication is asserted. `sl_w1e4_check` reconstructs from separately supplied inputs. A snapshot may be incomplete; sealing its identity does not authorize missing values or MCSE. No numerical reducer is changed. No public export, persistence or reporting interface is added.
+    python3 tools/run_qualification.py --verify-only
+    python3 tools/run_qualification.py
 
-Focused tests use the separately declared 12-unit reduced study, independent base R estimates and interval membership, source-defined evaluation order, receipt and roster order invariance, missing receipt and unaffected scenario, full-study partial roster, mutation and duplicate refusal, failure isolation, preserved paired contributions and host RNG. No full campaign. The 24-unit roster bound and replay costs remain. Book III chapters 6 and 9 support the separation of scientific evaluation and snapshot identity; Books I and II were not freshly audited. Native qualification pending.
+The current suite verifies original study/execute/report parsing (requests parse only), original prospective 12000-unit plan, and separately declared 12-unit reduced integrated execution. Prior focused runners are retained. No production campaign, no automatic rerun of exhaustive historical numerical tables, no general public CLI or report executor. See history/w1h/scope-and-freeze-plan.md for explicit scientific and operational scope. Candidate status remains pending until actual native logs and guarded integration.

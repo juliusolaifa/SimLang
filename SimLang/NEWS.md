@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9024 (W1H freeze candidate)
+
+- Consolidate Wave 1 scoped qualification. No R implementation changes. Final six-scenario reduced-study integration tests and source-boundary checks; no production campaign, public API expansion or general execute/report admission. Native qualification pending.
+
 # SimLang 0.0.0.9023 (W1G.4 candidate)
 
 - Source-bound compact checkpoint reduction for the full fixed cohort, with complete-cohort RMSE, coverage, paired difference and model-scoped MCSE. Shared evaluation contract builder; exact prior-route regression required. No implicit refits or production campaign. Native qualification pending.
