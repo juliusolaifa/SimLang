@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9005 (development candidate)
+
+- Opt-in sample SD realization; native qualification pending.
+
 # SimLang 0.0.0.9004 (development candidate)
 
 - Opt-in W1C1 static operation contracts for sample SD, quantile and closed interval; no numerical realization or execution.

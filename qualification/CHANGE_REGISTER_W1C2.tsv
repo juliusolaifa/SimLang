@@ -1,0 +1,5 @@
+file	disposition
+R/w1c-sd.R	New opt-in SD operation and replay adapter
+DESCRIPTION	Version and collation
+NEWS.md	Development record
+inst/provenance/	Refreshed manifests

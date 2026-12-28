@@ -1,32 +1,27 @@
-args <- commandArgs(TRUE); stopifnot(length(args)==2L)
-root<-normalizePath(args[1]); lib<-normalizePath(args[2]); library(SimLang,lib.loc=lib)
-ns<-asNamespace('SimLang'); fn<-function(x)get(x,ns); profile<-fn('sl_installed_profile')()
-n<-0L; check<-function(ok){stopifnot(isTRUE(ok)); n<<-n+1L}
+args<-commandArgs(TRUE); stopifnot(length(args)==2L)
+root<-normalizePath(args[1]); library(SimLang,lib.loc=normalizePath(args[2]))
+fn<-function(x)get(x,asNamespace('SimLang')); profile<-fn('sl_installed_profile')()
+n<-0L; check<-function(ok){stopifnot(isTRUE(ok));n<<-n+1L}
 seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
-before<-seed(); old<-fn('sl_c_catalog')(); new<-fn('sl_w1c_catalog')(); check(length(old)==52L); check(length(new)==55L); check(identical(old,new[names(old)])); check(identical(old,fn('sl_c_catalog')()))
-for(id in c('sd','quantile','interval')) {x<-fn('sl_c_lookup')(new,'call',id);check(x$id==id&&x$revision=='r1'&&x$realization=='unqualified')}
-ast<-function(s)fn('sl_parse')(charToRaw(enc2utf8(s)),profile,'expression')$tree
-infer<-function(s,e=list())fn('sl_w1c_infer')(ast(s),e)
-typ<-fn('sl_c_type');dimn<-fn('sl_c_dim');bind<-fn('sl_c_binding')
-vec<-function(k)list(X=bind(typ('Real',list(dimn(k))),authorized=TRUE))
-status<-function(z,code){o<-Filter(function(x)x$code==code,z$obligations);stopifnot(length(o)==1L);o[[1L]]$status}
-reject<-function(s,code,e=list()){x<-tryCatch(infer(s,e),error=function(e)e);check(inherits(x,'simlang_expression_error')&&identical(x$code,code))}
-for(k in c(0L,1L,2L,3L,20L,50L,100L)) {z<-infer('sd(X)',vec(k)); check(identical(z$type,typ('NonnegativeReal')));check(status(z,'SD_MINIMUM_COUNT')==if(k>=2L)'satisfied'else'violated');check(!z$runnable)}
-check(status(infer('sd(X)',vec(NULL)),'SD_MINIMUM_COUNT')=='unresolved')
-reject('sd(1)','SD_SHAPE');reject('sd(X)','SD_SHAPE',list(X=bind(typ('Real',list(dimn(2),dimn(3))),authorized=TRUE)));reject('sd(X)','UNAUTHORIZED_NAME',list(X=bind(typ('Real',list(dimn(20))),authorized=FALSE)))
-for(law in c('Normal(0,1)','StudentT(19)'))for(prob in c('0','1','0.5','0.975','0.000000001','-0.1','1.1')) {z<-infer(paste0('quantile(',law,',',prob,')'));check(identical(z$type,typ('Real')));check(status(z,'QUANTILE_INTERIOR_PROBABILITY')==if(prob %in% c('0.5','0.975','0.000000001'))'satisfied'else'violated');check(!z$runnable)}
-check(status(infer('quantile(Normal(0,1),p)',list(p=bind(typ('Probability'),authorized=TRUE))),'QUANTILE_INTERIOR_PROBABILITY')=='unresolved')
-check(any(vapply(infer('quantile(Normal(0,0),0.5)')$obligations,function(o)o$status=='violated',logical(1))))
-reject('quantile(1,0.5)','QUANTILE_LAW'); reject('quantile(Poisson(2),0.5)','QUANTILE_PROFILE');reject('quantile(Normal(0,1),X)','NUMERIC_TYPE',vec(20))
-for(i in -3:3)for(j in -3:3){z<-infer(sprintf('interval(%d,%d)',i,j));check(identical(z$type,fn('sl_d_set_type')(typ('Real'))));check(status(z,'INTERVAL_ORDER')==if(i<=j)'satisfied'else'violated');check(!z$runnable)}
-check(status(infer('interval(a,b)',list(a=bind(typ('Real'),authorized=TRUE),b=bind(typ('Real'),authorized=TRUE))),'INTERVAL_ORDER')=='unresolved')
-check(status(infer('interval(0.0000000001,1)'),'INTERVAL_ORDER')=='unresolved')
-reject('interval(1,2)+1','NUMERIC_TYPE'); reject('interval(1)','ARITY')
-# New operation composes with inherited arithmetic, but does not dispatch.
-z<-infer('interval(mean(X)-quantile(StudentT(19),0.975)*sd(X)/sqrt(20),mean(X)+quantile(StudentT(19),0.975)*sd(X)/sqrt(20))',vec(20));check(identical(z$type,fn('sl_d_set_type')(typ('Real'))));check(status(z,'INTERVAL_ORDER')=='unresolved');check(!z$runnable)
-# Inherited default catalog still refuses newly registered operations.
-x<-tryCatch(fn('sl_c_infer')(ast('sd(X)'),vec(20)),error=function(e)e);check(inherits(x,'simlang_expression_error')&&x$code=='UNKNOWN_OPERATION')
-check(identical(fn('sl_c_infer')(ast('mean(X)'),vec(20)),infer('mean(X)',vec(20))))
-# Existing study gate remains blocked; do not replace the W1B semantics yet.
-z<-fn('sl_w1b_ir')(sl_read(file.path(root,'NormalMean.study.siml')),profile,'wave1','r1');check(!z$runnable&&!z$dispatch_authorized&&z$gate$status=='blocked')
-check(identical(before,seed()));cat('W1C1 SCOPED NATIVE OPERATION CONTRACT PASS;',n,'assertions; no numerical realization or scientific execution\n')
+before<-seed(); typ<-fn('sl_c_type'); dimn<-fn('sl_c_dim'); bind<-fn('sl_c_binding')
+make<-function(x,authorized=TRUE,absent=FALSE){t<-typ('Real',list(dimn(length(x))));o<-if(absent)fn('sl_a4_absent')(t,'X')else fn('sl_a4_realize')(t,as.list(as.double(x)),'native','X',as.integer(length(x))); fn('sl_e4_start')(list(X=bind(t,authorized=authorized)),list(X=o),profile)}
+evalsd<-function(s,text='sd(X)')fn('sl_w1c_sd')(s,text,profile)
+val<-function(r)fn('sl_a4_unhex')(r$outcome$payload$items[[1L]]$bits)
+close<-function(a,b) if(b==0) a==0 else abs(a-b)<=max(abs(b)*5e-14, 2^-1074)
+tab<-read.delim(file.path(root,'SD_REFERENCES.tsv'),colClasses='character',na.strings=NULL)
+for(i in seq_len(nrow(tab))){x<-as.double(strsplit(tab$inputs[i],',',fixed=TRUE)[[1L]]);r<-evalsd(make(x));expected<-tab$status[i]
+ if(expected=='Available'){check(r$status=='Available');check(close(val(r),as.double(tab$reference[i])));check(identical(r$outcome$type,typ('NonnegativeReal')));check(identical(r$element_exactness,list(all(x==x[1L]))));check(r$outcome$provenance$origin=='sample_sd');check(!r$dispatch_authorized&&r$scientific_admission=='not_established');check(identical(r,evalsd(make(x)))); if(length(x)>2L)check(close(val(evalsd(make(rev(x)))),val(r)))
+ }else{check(r$status=='Unavailable');check(r$outcome$reasons[[1L]]$code==expected)}
+}
+for(x in list(numeric(),1)){r<-evalsd(make(x));check(r$status=='Diagnostic');check(r$outcome$code=='MATHEMATICAL_DOMAIN')}
+r<-evalsd(make(c(1,2),FALSE));check(r$status=='Diagnostic');check(r$outcome$code=='UNAUTHORIZED_NAME')
+r<-evalsd(make(c(1,2),absent=TRUE));check(r$status=='Unavailable');check(r$outcome$reasons[[1L]]$code=='SD_OPERAND_UNAVAILABLE');check(length(r$outcome$reasons[[1L]]$prior)>0L)
+r<-evalsd(make(c(1,2,3)), 'sd(X + 10)');check(r$status=='Available');check(close(val(r),1))
+r<-evalsd(make(c(1,2,3)), 'sd(vector([1,2,3]))');check(r$status=='Available');check(close(val(r),1))
+r<-evalsd(make(c(1,2,3)), 'sd(vector([0.1,0.1]))');check(r$status=='Unavailable');check(r$outcome$reasons[[1L]]$code=='UNRESOLVED_ZERO_SD')
+s<-make(c(1,2,3));s$inputs$X$provenance$origin<-'sample_sd';check(evalsd(s)$status=='Diagnostic')
+check(evalsd(make(c(1,2)), 'mean(X)')$status=='Diagnostic')
+s<-make(c(1,2,3));r<-evalsd(s);check(fn('sl_a4_check_available')(r$outcome,r$outcome$type)$status=='Diagnostic')
+check(length(fn('sl_c_catalog')())==52L);check(length(fn('sl_w1c_catalog')())==55L)
+r<-fn('sl_e4_evaluate')(s,'mean(X)',profile);check(r$status=='Available');check(val(r)==2)
+check(identical(before,seed()));cat('W1C2 SCOPED NATIVE SAMPLE SD PASS;',n,'assertions;',nrow(tab),'independent reference cases; no scientific execution\n')
