@@ -56,3 +56,33 @@ jobs:
             ${{ runner.temp }}/simlang-evidence/*/disposition.txt
           retention-days: 14
           if-no-files-found: warn
+
+  notify-native:
+    needs: focused-native
+    if: always() && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RESULT: ${{ needs.focused-native.result }}
+    steps:
+      - name: Report exact native job result to the current PR
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF_NAME" in
+            feature/w2g2-delivery) milestone=W2G.2 ;;
+            feature/w2g3) milestone=W2G.3 ;;
+            feature/w2g4) milestone=W2G.4 ;;
+            feature/w2h) milestone=W2H ;;
+            *) exit 0 ;;
+          esac
+          repo="repos/$GITHUB_REPOSITORY"
+          prs=$(gh api --method GET "$repo/pulls" -f state=open -f head="$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME")
+          pr=$(jq -er --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            map(select(.head.repo.full_name==$repo and .head.sha==$sha)) |
+            if length==1 then .[0].number else error("missing, stale or ambiguous PR") end' <<< "$prs")
+          body="SIMLANG_NATIVE_V1 milestone=$milestone sha=$GITHUB_SHA run_id=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT conclusion=$RESULT"
+          gh api --method POST "$repo/issues/$pr/comments" -f body="$body" --jq .html_url
