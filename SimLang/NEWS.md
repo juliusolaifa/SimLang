@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9003 (development candidate)
+
+- Internal W1B3 revision-bound static registry and gate; native pending, no execution.
+
 # SimLang 0.0.0.9002 (development candidate)
 
 - Internal W1B2 scenario-bound semantic candidate; unresolved operations withhold types and execution. Native qualification pending.

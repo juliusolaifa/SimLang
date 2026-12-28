@@ -1,8 +1,9 @@
 field	value
 package	SimLang
-version	0.0.0.9002
-profile	W1B2 semantic candidate
+version	0.0.0.9003
+profile	W1B3 static IR candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
 parent_w1b1_sha256	6381591c42adbc7b04eb5b18dbb98aca9de6a9df7c9dcd0a8c7f8271be4b8b1f
+parent_w1b2_sha256	b2665b0c133c991b376579d5eb3fa825f69a5ede2a3aed9dd170ab222a5ac8a1

@@ -5,4 +5,5 @@ restricted scientific workflow	Mac operator-reported S0F-E PASS 120 assertions o
 parent package check	Audited Status OK
 final candidate	Native check pending; source-identical R implementation
 W1B1	Operator-reported native PASS, 40 assertions; no execution
-W1B2	Semantic candidate; native pending; no execution
+W1B2	Operator-reported native PASS, 118 assertions; no execution
+W1B3	Static IR candidate; native pending; no execution

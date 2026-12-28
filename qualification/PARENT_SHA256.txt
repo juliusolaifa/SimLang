@@ -1,1 +1,1 @@
-6381591c42adbc7b04eb5b18dbb98aca9de6a9df7c9dcd0a8c7f8271be4b8b1f  SimLang_W1B1_Structural_Elaboration_v0.1.0.zip
+b2665b0c133c991b376579d5eb3fa825f69a5ede2a3aed9dd170ab222a5ac8a1  SimLang_W1B2_Semantic_Elaboration_v0.1.0.zip

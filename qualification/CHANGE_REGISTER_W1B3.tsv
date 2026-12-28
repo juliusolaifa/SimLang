@@ -1,0 +1,5 @@
+file	disposition
+R/w1b-ir.R	new internal static IR bridge
+DESCRIPTION	version and collation
+NEWS.md	development record
+inst/provenance/	updated manifests and scope
