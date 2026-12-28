@@ -47,4 +47,5 @@ W2D3-port-correction	Linux native FAIL assertion 5 nested canonical producer fix
 W2D3-snapshot-failure	Linux native FAIL strict snapshot replay; twelve admissions and six independent coverage references passed; preserved
 W2D3	Linux scoped native PASS, 159 assertions; integrated; six reduced coverage references and strict snapshot replay; no full campaign or durable ledger
 W2E1	Linux scoped native PASS, 95 assertions; target-indexed template and uncertainty request; no realization
-W2E2	Registered contribution candidate; native pending; no aggregation or MCSE
+W2E2	Linux scoped native PASS, 154 assertions; twelve reduced units, exact reference and squared error; no aggregation or MCSE
+W2E3	Custom metric population functional candidate; native pending; no MCSE or durable ledger

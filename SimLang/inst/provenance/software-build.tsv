@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9038
-profile	W2E2 registered contribution candidate
+version	0.0.0.9039
+profile	W2E3 custom metric population functional candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -45,3 +45,4 @@ parent_w2d3_failed_port_fixture_git_commit	85c620355c852f90e7253a3a5dd495ad75d34
 parent_w2d3_failed_snapshot_git_commit	6de6fb511209a1653300ec470e2d9928533209ec
 parent_w2d3_git_commit	a804209e35bc3f72307771ec48ff3aca216c3ee3
 parent_w2e1_git_commit	5e0268d1cfd85bb67e2e5c9e0b22ed1c014e73b8
+parent_w2e2_git_commit	bb6e7207589653014e61fd3a2be7117f8f4de460

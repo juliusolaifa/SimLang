@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9039
+
+- W2E.3 bounded registered custom metric population functional; native pending.
+
 # SimLang 0.0.0.9038
 
 - W2E.2 registered represented custom-metric contributions; native pending.

@@ -1,0 +1,3 @@
+# W2E.3
+
+Base bb6e7207589653014e61fd3a2be7117f8f4de460; W2E2 native PASS 154 assertions run 52360177900. Retain original represented squared-error contributions rather than replacing by a recomputed factor reduction. Scale by maximum contribution before mean and square root; reject nonzero-to-zero represented mean, no partial denominator. Compare against direct R and inherited scaled error-factor RMSE within declared tolerance, not bitwise equivalence. Preserve ideal-law analytical reference separately. Reuse W2D3 materialized slot roster. Exact reference unavailable case must withhold complete cohort. Bounded selected units only; no MCSE, general metric evaluation or durable ledger. Native pending.

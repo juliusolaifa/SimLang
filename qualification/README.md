@@ -1,3 +1,3 @@
-# W2E.2 — registered contributions
+# W2E.3 — custom metric population functional
 
-Focused selected-unit source reconstruction, exact reference and separate information access, independent R Normal and squared error, failure and mutation controls. No cohort reduction or MCSE. Native pending.
+Bounded source-reconstructed registered operands, complete cohort reduction of represented squares, independent Normal and RMSE parity, missing reference, numerical and replay controls. Native pending. No MCSE or durable ledger.
