@@ -1,0 +1,3 @@
+# W2G.3
+
+Parent 008e3c0bd0380500788588fe0fccdbf31cfccc0c; W2G2 PASS 252 assertions, original run 52393966117 and notification control 52400994294. E5 background implementation stopped without changes; interactive continuation authorized. Reuse W1G3 state, bounded RDS, atomic same-directory publication and hash chain through explicit validator/header parameters with W1 defaults unchanged. Five-profile source-aligned structural validation and explicit selected scientific replay; no hidden reruns on restore. Trusted local single writer only; coherent adversarial rehash, tail deletion, untrusted RDS, authentication, concurrent writers, portable serialization and power-loss durability are outside scope. No full campaign. Native pending.
