@@ -1,3 +1,3 @@
-# W2G.2 — common selected task execution and compact evidence
+# W2G.4 — persistent scientific reduction and reporting
 
-Reuse qualified native cores; verify exact common stream allocation and consumption; retain typed physical operands, dispositions and hashes. Independent Normal and procedure references, native parity and compact replay. No durable ledger or public interface change. Native pending.
+Five qualified profile reducers from structurally restored compact evidence, fixed declared cohort, custom delta MCSE and ordered jointly available failure-aware pairing. Separate structural report replay from scientific audit. Native parity and independent reduced references, no hidden sampling, no full campaign. Native pending.

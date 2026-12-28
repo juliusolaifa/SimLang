@@ -41,74 +41,94 @@ reference<-function(i){
              stat=c(sqrt(20)*m/sd0,sqrt(20)*m),crit=c(qt(.975,19),qnorm(.975)))
     })
 }
-srcs<-plans<-mds<-results<-vector('list',5L);compact_bytes<-0;native_bytes<-0
-cat('W2G2 COMMON TASK EXECUTION AND INDEPENDENT OPERANDS\n');flush.console()
+# New reporting path uses the qualified ledger, not scientific re-execution.
+start<-fn('sl_w2g3_start');run<-fn('sl_w2g3_run');snapshot<-fn('sl_w2g4_snapshot');verify<-fn('sl_w2g4_check')
+oldruns<-c('sl_w2b3_run','sl_w2c3_run','sl_w2d3_run','sl_w2e4_run','sl_w2f4_run')
+cat('W2G4 FIVE PROFILE PERSISTENT REPORTS AND INDEPENDENT REFERENCES\n');flush.console()
 for(i in seq_along(programs)){
     s<-sl_read(file.path(root,'wave2',paste0(programs[[i]],'.study.siml')))
     check(identical(sha(s),reg$sha256[reg$program==programs[[i]]&reg$kind=='study']))
-    txt<-rawToChar(s);Encoding(txt)<-'UTF-8';s<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',txt,fixed=TRUE)))
-    m<-if(i==1L)metadata(s)else NULL;p<-compile(s,m);c0<-context(p,s,m)
-    a<-execute(p,s,0:3,m);ref<-reference(i)
-    for(j in seq_along(a)){
-        k0<-as.integer(j-1L);z<-a[[j]]$record;e<-z$evidence;t<-project(p,k0);q<-native(p,c0,s,k0);v<-ref[[j]]
-        check(identical(a[[j]]$sha256,hash(z))&&identical(z$task_id,t$task_id)&&identical(z$plan_id,p$plan_id)&&identical(z$slot,k0))
-        check(identical(a[[j]],compact(p,c0,t,q))&&identical(z$native_receipt_sha256,q$receipt_sha256))
-        check(identical(z$unit$scenario,t$identity$selector$scenario)&&identical(z$unit$replicate,t$identity$selector$replicate)&&!z$ideal_law_exactness&&!z$dispatch_authorized)
-        check(length(z$streams)==if(i==2L)2L else 1L)
-        samples<-if(i==2L)list(q$receipt$observed,q$receipt$future)else list(q$receipt$sample)
-        for(l in seq_along(samples)){
-            b<-samples[[l]];st<-z$streams[[l]]
-            check(identical(st$sample_sha256,hash(b))&&identical(st$primitive_steps,t$identity$streams[[l]]$record$request$budget))
-            check(identical(st$slot,t$identity$streams[[l]]$record$slot)&&st$status=='Available')
-            check(close(vapply(b$payload$items,function(x)decode(x$bits),numeric(1)),if(l==1L)v$x else v$y))
+    txt<-rawToChar(s);Encoding(txt)<-'UTF-8'
+    s<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',txt,fixed=TRUE)))
+    m<-if(i==1L)metadata(s)else NULL;p<-compile(s,m);path<-tempfile('w2g4-')
+    start(path,p,s,profile,'wave2','r1',m)
+    report<-function()snapshot(path,p,s,profile,'wave2','r1',m)
+    a<-report();check(a$recorded==0L&&a$declared==12L&&a$status=='RosterIncomplete')
+    check(all(vapply(a$rows,function(r)r$recorded==0L&&r$pending==2L,logical(1))))
+    z<-run(path,p,s,profile,'wave2','r1',1L,metadata=m)
+    if(z$status[2]!='Recorded')stop('first slot not recorded')
+    b<-report();r<-b$rows[[1]]
+    check(r$recorded==1L&&r$pending==1L&&b$recorded==1L)
+    if(i==1L)check(all(vapply(r$point,function(e)e$status %in% c('Withheld','EmptyEligibleCohort'),logical(1))))
+    else if(i==5L)check(r$point$results[[1]]$status=='Withheld'&&r$point$results[[5]]$status=='CompletionBoundsAvailable'&&r$paired$status=='Withheld')
+    else check(r$point$status=='Withheld')
+    z<-run(path,p,s,profile,'wave2','r1',c(0L,2L),metadata=m)
+    check(all(z$status[1:3]=='Recorded'))
+    # Trace sampler with a hard failure while reporting: no hidden reruns.
+    trace('sl_5b_draw_local',tracer=quote(stop('report unexpectedly samples')),where=asNamespace('SimLang'),print=FALSE)
+    a<-tryCatch({x<-report();check(verify(x,path,p,s,profile,'wave2','r1',m));x},
+        finally=untrace('sl_5b_draw_local',where=asNamespace('SimLang')))
+    check(a$recorded==3L&&a$attempts==3L&&a$status=='RosterIncomplete'&&identical(a$operational_tip,z$tip))
+    check(identical(a,report())&&identical(a$snapshot_id,hash(a$identity))&&!a$ideal_law_exactness&&!a$dispatch_authorized)
+    check(identical(a$evidence_assurance,'structural_restore_not_independent_scientific_replay'))
+    check(identical(a$ordered_compact_evidence[[1]],vapply(z$terminal[1:2],function(q)q$sha256,character(1))))
+    check(a$rows[[1]]$recorded==2L&&a$rows[[2]]$recorded==1L&&a$rows[[3]]$recorded==0L)
+    bad<-a;bad$rows[[1]]$recorded<-0L;err(verify(bad,path,p,s,profile,'wave2','r1',m))
+    # Qualified independent in-call route, same exact source/slots; no use by production report.
+    old<-if(i==1L)fn(oldruns[[i]])(p$native,s,profile,'wave2','r1',m,0:2)else fn(oldruns[[i]])(p$native,s,profile,'wave2','r1',0:2)
+    for(sid in names(a$rows)){
+        r<-a$rows[[sid]]
+        if(i<=3L)check(identical(r$point,old$rows[[sid]]))
+        else{
+            check(identical(r$point,old$performance$rows[[sid]]))
+            q<-if(i==4L)r$uncertainty else r$paired
+            o<-old$rows[[sid]]
+            check(identical(q,o[names(q)]))
         }
-        if(i==1L){
-            check(e$kind=='test_decisions'&&identical(e$hypothesis_truth,v$mu==0)&&length(e$decisions)==2L)
-            for(l in 1:2){
-                d<-e$decisions[[l]]
-                check(d$status=='RegisteredAdmitted'&&close(decode(d$statistic_bits),abs(v$stat[l]))&&close(decode(d$critical_bits),v$crit[l]))
-                check(identical(d$decision,abs(v$stat[l])>v$crit[l]))
-            }
-        }else if(i==2L){
-            check(e$kind=='prediction_loss'&&e$status=='RegisteredAdmitted'&&close(decode(e$prediction_bits),v$m)&&close(decode(e$future_bits),v$y))
-            check(close(decode(e$squared_error_bits),(v$m-v$y)^2)&&close(decode(e$error_bits),v$m-v$y))
-        }else if(i==3L){
-            check(e$kind=='composed_coverage'&&e$status=='RegisteredAdmitted'&&close(vapply(e$interval_bits,decode,numeric(1)),v$ci))
-            check(decode(e$truth_bits)==v$mu&&identical(e$membership,v$covered)&&nzchar(e$operation_sha256))
-        }else if(i==4L){
-            check(e$kind=='metric_squared_error'&&e$status=='Available'&&close(decode(e$estimate_bits),v$m)&&decode(e$truth_bits)==v$mu)
-            check(close(decode(e$error_bits),v$m-v$mu)&&close(decode(e$squared_error_bits),(v$m-v$mu)^2))
-        }else{
-            check(e$kind=='failure_memberships'&&e$regular$status=='Valid'&&identical(e$regular$membership,v$covered))
-            check(close(vapply(e$regular$interval_bits,decode,numeric(1)),v$ci)&&decode(e$truth_bits)==v$mu)
-            check(close(decode(e$restricted$guard$spread_bits),v$sd))
-            check(if(v$sd>=2)e$restricted$status=='Valid'&&identical(e$restricted$membership,v$covered) else e$restricted$status=='TerminalScientificFailure'&&is.null(e$restricted$membership)&&is.null(e$restricted$interval_bits))
-        }
-        cb<-as.numeric(object.size(a[[j]]));nb<-as.numeric(object.size(q));compact_bytes<-compact_bytes+cb;native_bytes<-native_bytes+nb
-        check(cb<nb)
     }
-    check(identical(execute(p,s,c(3L,0L),m),a[c(4L,1L)]))
-    srcs[[i]]<-s;plans[[i]]<-p;mds[i]<-list(m);results[[i]]<-a
-    cat('W2G2 COMMON PROFILE:',programs[[i]],'4 units;',sum(vapply(a,function(q)length(q$record$streams),integer(1))),'streams\n');flush.console()
+    ref<-reference(i);r<-a$rows[[1]]
+    if(i==1L){
+        for(e in r$point){
+            if(e$status!='Available')next
+            ports<-lapply(z$terminal[[1]]$record$evidence$decisions,function(d)d$port)
+            if(e$contract$operation %in% c('rejection_rate','size','power')){
+                j<-which(vapply(ports,function(q)identical(q,e$contract$ports[[1]]),logical(1)))
+                check(length(j)==1L&&close(e$value,mean(vapply(ref[1:2],function(v)as.double(abs(v$stat[j])>v$crit[j]),numeric(1)))))
+            }
+        }
+    }else if(i==2L)check(close(r$point$value,mean(vapply(ref[1:2],function(v)(v$m-v$y)^2,numeric(1)))))
+    else if(i==3L)check(close(r$point$value,mean(vapply(ref[1:2],function(v)v$covered,integer(1)))))
+    else if(i==4L){
+        v<-vapply(ref[1:2],function(v)(v$m-v$mu)^2,numeric(1));check(close(r$point$value,sqrt(mean(v))))
+        check(close(r$uncertainty$mcse,sd(v)/(2*sqrt(2*mean(v)))))
+    }else{
+        good<-vapply(ref[1:2],function(v)v$sd>=2,logical(1));cover<-vapply(ref[1:2],function(v)v$covered,integer(1))
+        check(r$point$terminal_failure==sum(!good)&&r$point$covered==sum(cover[good]))
+        check(r$paired$jointly_available==sum(good))
+        if(any(good))check(r$paired$value==0)else check(r$paired$status=='UndefinedEmptyCohort')
+        check(close(r$point$results[[5]]$value$lower,sum(cover[good])/2))
+    }
+    check(identical(prior,seed())&&identical(kind,RNGkind()))
+    unlink(path,recursive=TRUE)
+    cat('W2G4 PROFILE:',programs[[i]],'3 recorded units; partial and complete scenario parity\n');flush.console()
 }
-cat('W2G2 COMPACT OBJECT BYTES:',compact_bytes,'NATIVE OBJECT BYTES:',native_bytes,'\n')
-cat('W2G2 STRICT REPLAY AND WITHHELD OPERANDS\n');flush.console()
-p<-plans[[5]];s<-srcs[[5]];a<-results[[5]]
-check(fn('sl_w2g2_check')(a[1],p,s,profile,'wave2','r1',0L))
-bad<-a[1];bad[[1]]$record$evidence$restricted$membership<-1L;bad[[1]]$sha256<-hash(bad[[1]]$record)
-err(fn('sl_w2g2_check')(bad,p,s,profile,'wave2','r1',0L))
-bad<-p;bad$identity$native_plan_id<-'bad';err(execute(bad,s,0L))
-err(execute(p,s,c(0L,0L)));err(execute(p,s,12L));err(execute(p,s,0))
+# Nonexact reference produces missing contribution, never an available-case RMSE.
 for(i in c(4L,5L)){
-    txt<-rawToChar(srcs[[i]]);Encoding(txt)<-'UTF-8'
-    s<-charToRaw(enc2utf8(sub('[0, 1]','[0, 0.1]',txt,fixed=TRUE)))
-    p<-compile(s);a<-execute(p,s,2L)[[1]]$record$evidence
-    if(i==4L)check(a$status=='Withheld'&&a$reason=='ReferenceUnavailable'&&is.null(a$squared_error_bits)&&!is.null(a$estimate_bits))
-    else check(a$regular$status=='Valid'&&is.null(a$regular$membership)&&is.null(a$truth_bits)&&is.null(a$restricted$membership))
+    s<-sl_read(file.path(root,'wave2',paste0(programs[[i]],'.study.siml')))
+    txt<-rawToChar(s);Encoding(txt)<-'UTF-8'
+    s<-charToRaw(enc2utf8(sub('[0, 1]','[0, 0.1]',sub('replicates = 2000','replicates = 2',txt,fixed=TRUE),fixed=TRUE)))
+    p<-compile(s);path<-tempfile('w2g4-ref-');start(path,p,s,profile,'wave2','r1')
+    z<-run(path,p,s,profile,'wave2','r1',2:3);check(all(z$status[3:4]=='Recorded'))
+    a<-snapshot(path,p,s,profile,'wave2','r1');r<-a$rows[[2]]
+    if(i==4L)check(r$point$recorded==2L&&r$point$available==0L&&r$point$status=='Withheld'&&is.null(r$uncertainty$mcse))
+    else check(r$point$available==0L&&r$paired$status=='UndefinedEmptyCohort'&&r$point$valid_reference_unavailable+r$point$terminal_failure==2L)
+    unlink(path,recursive=TRUE)
 }
-# Custody mutation at the local adapter is not an external admission test.
-p<-plans[[2]];s<-srcs[[2]];c0<-context(p,s);q<-native(p,c0,s,0L)
-q$receipt$future$start$record<-q$receipt$observed$start$record;q$receipt_sha256<-hash(q$receipt)
-err(compact(p,c0,project(p,0L),q))
+# Full prospective roster on empty ledger: no campaign, no false completeness.
+s<-sl_read(file.path(root,'wave2','FuturePrediction.study.siml'));p<-compile(s);path<-tempfile('w2g4-full-')
+start(path,p,s,profile,'wave2','r1');a<-snapshot(path,p,s,profile,'wave2','r1')
+check(a$declared==12000L&&a$recorded==0L&&length(a$rows)==6L)
+check(all(vapply(a$rows,function(r)r$declared==2000L&&r$point$status=='Withheld'&&is.null(r$point$denominator),logical(1))))
+unlink(path,recursive=TRUE)
 check(identical(prior,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W2G2 SCOPED NATIVE COMMON TASK AND COMPACT EVIDENCE PASS; %d assertions; twenty selected scientific units across five profiles, independent Normal and physical operand references, native receipt and stream parity, compact projection, missing reference and strict replay; no durable ledger or full campaign\n',k))
+cat(sprintf('W2G4 SCOPED NATIVE PERSISTENT SCIENTIFIC REPORTING PASS; %d assertions; five profiles, nineteen recorded reduced units, qualified in-call parity, independent references, partial/full scenario cohorts, missing reference, no hidden sampling, 12000-unit prospective empty ledger; no production campaign\n',k))

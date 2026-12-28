@@ -1,3 +1,11 @@
+# SimLang 0.0.0.9048
+
+- W2G.4 source-bound trusted persistent scientific reporting across five profiles; qualified reducers and explicit cohort semantics; native pending.
+
+# SimLang 0.0.0.9047
+
+- W2G.3 shared trusted local single-writer checkpoint state machine, five-profile compact evidence validation, explicit recovery and selected replay; native pending.
+
 # SimLang 0.0.0.9046
 
 - W2G.2 common selected task realization and compact scientific evidence; native pending.

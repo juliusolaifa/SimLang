@@ -117,7 +117,7 @@ sl_w1g3_base <- function(header) {
          dispatch_authorized=FALSE)
 }
 # Replay structural state only; does not silently rerun completed science.
-sl_w1g3_apply_local <- function(s,plan,event) {
+sl_w1g3_apply_local <- function(s,plan,event,validate=sl_w1g3_compact_check_local) {
     need <- sl_w1b_need
     sl_5a_fields(event,c('record','sha256')); e <- event$record
     sl_5a_fields(e,c('sequence','previous_sha256','plan_id','kind','slot','attempt','detail'))
@@ -142,7 +142,7 @@ sl_w1g3_apply_local <- function(s,plan,event) {
             sl_5a_fields(e$detail,'reason');sl_i3_id(e$detail$reason)
             s$status[i] <- 'Interrupted'
         } else if(identical(e$kind,'finish')) {
-            sl_w1g3_compact_check_local(e$detail,plan,e$slot)
+            validate(e$detail,plan,e$slot)
             need(is.null(s$terminal[[i]]),'LEDGER_TERMINAL','immutable terminal receipt required')
             s$terminal[i] <- list(e$detail); s$status[i] <- 'Recorded'
         } else need(FALSE,'LEDGER_EVENT','unknown event')
@@ -151,10 +151,9 @@ sl_w1g3_apply_local <- function(s,plan,event) {
     s$sequence <- e$sequence; s$tip <- event$sha256
     s
 }
-sl_w1g3_scan_local <- function(path,plan) {
+sl_w1g3_scan_local <- function(path,plan,header=sl_w1g3_header(plan),validate=sl_w1g3_compact_check_local) {
     need <- sl_w1b_need
     need(dir.exists(path),'LEDGER_PATH','existing trusted checkpoint directory required')
-    header <- sl_w1g3_header(plan)
     need(identical(sl_w1g3_read(file.path(path,'header.rds')),header),
          'LEDGER_HEADER','complete plan or numerical environment differs')
     files <- list.files(path,all.files=TRUE,no..=TRUE)
@@ -165,14 +164,14 @@ sl_w1g3_scan_local <- function(path,plan) {
          identical(events,sprintf('e-%06d.rds',seq_along(events))),
          'LEDGER_FILES','missing or unexpected checkpoint files')
     s <- sl_w1g3_base(header);s$orphans <- orphans
-    for(f in events)s <- sl_w1g3_apply_local(s,plan,sl_w1g3_read(file.path(path,f)))
+    for(f in events)s <- sl_w1g3_apply_local(s,plan,sl_w1g3_read(file.path(path,f)),validate)
     s
 }
-sl_w1g3_append_local <- function(path,plan,s,kind,slot,attempt,detail) {
+sl_w1g3_append_local <- function(path,plan,s,kind,slot,attempt,detail,validate=sl_w1g3_compact_check_local) {
     e <- list(sequence=s$sequence+1L,previous_sha256=s$tip,plan_id=plan$plan_id,
               kind=kind,slot=slot,attempt=attempt,detail=detail)
     event <- list(record=e,sha256=sl_w1e4_hash(e))
-    z <- sl_w1g3_apply_local(s,plan,event)
+    z <- sl_w1g3_apply_local(s,plan,event,validate)
     sl_w1g3_publish(file.path(path,sprintf('e-%06d.rds',e$sequence)),event)
     z
 }
