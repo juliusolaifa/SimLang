@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9022 (W1G.3 candidate)
+
+- Trusted local single-writer append-only checkpoint ledger with compact replayable scientific evidence, explicit interruption and same-unit retry, and selected independent audit. No replacement draws, full-study execution, crash durability or general dispatch. Native pending.
+
 # SimLang 0.0.0.9021 (W1G.2 candidate)
 
 - Realize selected scientific units from the immutable complete plan via shared locally validated sampler and receipt assembly. Preserve legacy validation and algorithms; exact archived-source regression required. No full execution, persistence or aggregation. Native qualification pending.
