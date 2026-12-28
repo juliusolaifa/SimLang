@@ -1,6 +1,11 @@
-# W1D1 procedure contracts v0.1.1
-Parent W1C4 v0.1.0 (operator-reported 300 assertions PASS). New candidate SimLang 0.0.0.9008.
-Explicit source SHA256 and exact study revision bind a separate internal metadata register to each declared confidence output port. Book II chapters 2, 3, 11, 13 require nominal level in the procedure contract, distinct from target identity and actual coverage. NormalMean fixture uses the documented nominal 0.95, not inference from the quantile expression. The basis field is a declared premise, not proof of calibration or authentication. Different declared levels remain distinguishable; evaluation interpretation is deferred. Role candidates use the inherited registry and target instances; mathematical realization, admission, execution and full scientific IR integration remain separate. No source syntax or public API change. Book I full source was not available for fresh inspection. This is an interim internal metadata interface, not a new language grammar. Native R not available in preparation environment. Run python3 run_native.py on Mac. Preserve parent and reported evidence.
+# W1D2 — Method realization v0.1.0
 
-## Qualification-only correction
-Operator-reported native v0.1.0 assertion 10 compared a canonical named-list level against an uncanonicalized constructor result. Source inspection shows recursive field sorting in sl_i3_canonical and the original sign/digits/exponent order in sl_d_level. Corrected comparison canonicalizes the expected exact record; an independent literal record assertion checks its exact fields. All original assertions retained; one added. No package source, fixture, nominal level, or scientific acceptance criterion changed. Failed parent ZIP SHA256: 4adf979c30b90cea9f1b394d210c64ec26cd040b767bd28daab90a394a9cb2c1. Original native evidence: W1D1_native_v92cwjq6 (operator Mac; not copied here). Native replay pending.
+Parent: W1D1 v0.1.1 (operator-reported 97 native assertions). SimLang 0.0.0.9009 candidate.
+
+`python3 run_native.py --verify-only` verifies manifests; `python3 run_native.py` builds, installs in isolated library, and executes only the new tests.
+
+The method layer reconstructs the source-bound procedure contracts, checks the scenario and replicate selector and accepts a finite plain binary64 sample with the registered extent. Public factors are realized from exact design literals. Each method receives the same immutable base session, with no truth or generator-private slots. Outputs retain role, unit, port, expression and complete mathematical result. Diagnostic local bindings block subsequent statements in that method only. Unavailable mathematical local results propagate under W1C rules.
+
+Caller-supplied samples are not authenticated generated observations. No RNG, outcome admission, target membership, performance or execution authorization. The selector labels an intended scientific unit, not proof of its data custody. Scope remains limited to W1B and W1C profiles; no general qualified-field expression support, general nested new operations or external method callbacks. Replay is not authentication.
+
+Reuse W1C4's exact binary64 interval fixtures; no new statistical experiment. Native R qualification pending.

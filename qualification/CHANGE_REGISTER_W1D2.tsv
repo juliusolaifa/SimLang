@@ -1,0 +1,4 @@
+path	change
+R/w1d-methods.R	new scoped realization layer
+DESCRIPTION, NEWS.md, inst/provenance	version and provenance
+verify_native.R	new scoped assertions
