@@ -10,9 +10,13 @@ sl_w1d3_membership <- function(lower_bits,upper_bits,truth_bits) {
     as.integer(a<=t && t<=b)
 }
 sl_w1d3_admit <- function(candidate,source,profile,namespace,revision,metadata,scenario,replicate,sample) {
-    need <- sl_w1b_need
     sl_w1d2_check(candidate,source,profile,namespace,revision,metadata,scenario,replicate,sample)
     p <- sl_w1d1_contracts(source,profile,namespace,revision,metadata)
+    sl_w1d3_admit_validated(candidate,p,scenario)
+}
+# Internal only: candidate is a fresh local realization or has passed external replay.
+sl_w1d3_admit_validated <- function(candidate,p,scenario) {
+    need <- sl_w1b_need
     r <- p$static$ir$rho
     ix <- which(vapply(p$scenarios,function(s)identical(s$id,scenario),logical(1)))
     need(length(ix)==1L,'FIXTURE_SCENARIO','unique scenario required')

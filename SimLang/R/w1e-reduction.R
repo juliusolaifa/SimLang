@@ -4,6 +4,8 @@ sl_w1e2_reduce <- function(plan,source,profile,namespace,revision,metadata,selec
     need <- sl_w1b_need
     c0 <- sl_w1e1_contracts(plan,source,profile,namespace,revision,metadata,selectors)
     need(is.list(receipts)&&is.null(attributes(receipts)), 'RECEIPT_LIST','plain receipt list required')
+    # Compile once per reduction; never import or persist a caller-supplied context.
+    p <- sl_w1d1_contracts(source,profile,namespace,revision,metadata)
     verified <- vector('list',length(plan$selectors))
     for(r in receipts) {
         s <- sl_5e_selector(r$unit$scenario,r$unit$replicate)
@@ -11,7 +13,7 @@ sl_w1e2_reduce <- function(plan,source,profile,namespace,revision,metadata,selec
         need(length(i)==1L,'RECEIPT_UNIT','registered unit required')
         need(is.null(verified[[i]]),'RECEIPT_DUPLICATE','duplicate or disputed unit receipt')
         # Plan already reconstructed by W1E1. Replay each submitted receipt once.
-        need(identical(r,sl_w1d4_core(plan,source,profile,namespace,revision,metadata,s)), 'RECEIPT_REPLAY','receipt differs from registered replay')
+        need(identical(r,sl_w1d4_core_validated(plan,p,source,profile,s)), 'RECEIPT_REPLAY','receipt differs from registered replay')
         verified[i] <- list(r)
     }
     operand <- function(r,e,s) {

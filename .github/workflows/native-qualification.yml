@@ -1,4 +1,4 @@
-name: SimLang CI.1 diagnostic profile
+name: SimLang CI.1 replay equivalence and native qualification
 
 on:
   push:
@@ -17,7 +17,7 @@ concurrency:
 jobs:
   focused-native:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
@@ -42,9 +42,21 @@ jobs:
         run: |
           Rscript --vanilla -e 'stopifnot(as.character(getRversion()) == "4.5.2"); install.packages("digest", repos="https://cloud.r-project.org"); stopifnot(requireNamespace("digest", quietly=TRUE)); print(sessionInfo()); print(packageVersion("digest"))'
 
-      - name: Bounded diagnostic profile (not qualification)
-        timeout-minutes: 7
+      - name: Verify frozen reference and unchanged W1E4 suite
+        run: |
+          echo 'd6395fcdc9085acd6168b0dcd55ec3f98d7e70f49fa91290eaee3409c5bfb32e  qualification/ci1-reference/w1d-admission.R' | sha256sum -c -
+          echo 'bf089cdcbd26781fe4a76279262eb8860b2886c2ea840cd24ee05f6c6d2f1b2f  qualification/ci1-reference/w1d-methods.R' | sha256sum -c -
+          echo '28def4dcc2df83bc801b68c9593131fe256166d69250236281dc931a8c8ccdb2  qualification/ci1-reference/w1d-registered.R' | sha256sum -c -
+          echo 'ae9df8d12ca62aa07f104e04bd115fb4056ae40f298122af8bf13adae3f10c61  qualification/profile_native.R' | sha256sum -c -
+          test "$(git hash-object qualification/verify_native.R)" = 7a28d80fb02410a815f571988cd173f4a2158b53
+
+      - name: Compare exact receipts and bounded timing
+        timeout-minutes: 4
         run: python3 tools/run_qualification.py --profile-only --evidence-dir "$RUNNER_TEMP/simlang-evidence"
+
+      - name: Run unchanged full W1E4 native suite
+        timeout-minutes: 10
+        run: python3 tools/run_qualification.py --evidence-dir "$RUNNER_TEMP/simlang-evidence"
 
       - name: Retain scoped qualification evidence
         if: always()

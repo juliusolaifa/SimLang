@@ -48,7 +48,14 @@ sl_w1d4_plan_check <- function(plan,source,profile,namespace,revision,metadata,s
 }
 # Internal core only: callers must pass the separately reconstructed roster.
 sl_w1d4_core <- function(plan,source,profile,namespace,revision,metadata,selector) {
+    p <- sl_w1d1_contracts(source,profile,namespace,revision,metadata)
+    sl_w1d4_core_validated(plan,p,source,profile,selector)
+}
+# Internal only: plan and p belong to the same locally validated source context.
+sl_w1d4_core_validated <- function(plan,p,source,profile,selector) {
     need <- sl_w1b_need
+    need(identical(p$source_sha256,plan$source_sha256)&&identical(p$study,plan$study),
+         'GENERATOR_CONTEXT','procedure contracts and roster must share source and study')
     selector <- sl_5e_selector_check(selector)
     i <- which(vapply(plan$tasks,function(t)identical(t$selector,selector),logical(1)))
     need(length(i)==1L,'UNREGISTERED_UNIT','selector not in qualification roster')
@@ -68,8 +75,10 @@ sl_w1d4_core <- function(plan,source,profile,namespace,revision,metadata,selecto
     # W1D2 treats supplied binary64 inputs as exact *represented operands*.
     # Do not promote the stochastic transform to exact ideal-law evidence.
     # Preserve the original sampler receipt and explicit represented-only scope.
-    methods <- sl_w1d2_realize(source,profile,namespace,revision,metadata,selector$scenario,selector$replicate,x)
-    fixture <- sl_w1d3_admit(methods,source,profile,namespace,revision,metadata,selector$scenario,selector$replicate,x)
+    methods <- sl_w1d2_realize_validated(p,source,profile,selector$scenario,selector$replicate,x)
+    # This freshly constructed local candidate has not crossed an evidence boundary.
+    # External receipts still undergo full deterministic reconstruction.
+    fixture <- sl_w1d3_admit_validated(methods,p,selector$scenario)
     need(identical(unit,methods$unit)&&identical(unit,fixture$unit)&&identical(methods$observation$bits,as.list(vapply(sample$payload$items,function(a)a$bits,character(1),USE.NAMES=FALSE))),'GENERATOR_CUSTODY','observation or scientific unit mismatch')
     rows <- lapply(fixture$rows,function(m)lapply(m,function(r){
         list(unit=r$unit,port=r$port,role=r$role,status=if(r$status=='FixtureAdmitted')'RegisteredAdmitted'else r$status,membership=r$membership,representation=r$representation,scope='represented_observation_procedure',custody='source_roster_sampler_reconstructed',ideal_law_exactness=FALSE)

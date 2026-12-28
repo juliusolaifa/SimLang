@@ -18,27 +18,52 @@ roster<-unlist(lapply(scs,function(s)lapply(1:2,function(r)sel(s$id,r))),recursi
 text<-rawToChar(source);Encoding(text)<-'UTF-8'
 src<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',text,fixed=TRUE)))
 md<-metadata;md$source_sha256<-digest::digest(src,algo='sha256',serialize=FALSE)
-# Diagnostic only: same registered W1E4 plan, two sampled core replays.
-# No scientific qualification or assertion count is claimed.
-timed <- function(label, expr) {
-    cat("PROFILE START", label, format(Sys.time(), tz="UTC"), "\n"); flush.console()
-    file <- paste0("profile-",label,".out")
-    Rprof(file, interval=0.02)
-    t <- system.time(value <- tryCatch(force(expr), finally=Rprof(NULL)))
-    cat("PROFILE END",label,"elapsed_seconds",unname(t[["elapsed"]]),"cpu_seconds",unname(t[["user.self"]]+t[["sys.self"]]),"\n")
-    p <- summaryRprof(file)
-    print(head(p$by.total,20L)); print(head(p$by.self,20L))
-    flush.console()
-    value
+# Source-independent timing is not claimed: compare the frozen pre-refactor code
+# and candidate on the same runner and exact same represented receipts.
+ref <- new.env(parent=asNamespace('SimLang'))
+for(n in c('w1d-methods.R','w1d-admission.R','w1d-registered.R')) {
+    f <- file.path(root,'ci1-reference',n)
+    stopifnot(file.exists(f))
+    sys.source(f,envir=ref)
 }
-pl <- timed("plan",planfun(src,profile,'wave1','r1',md,roster))
-core <- fn("sl_w1d4_core")
-# Same allocation and sample sizes as the qualified suite.
+timed <- function(label,expr) {
+    cat('BENCH START',label,'\n'); flush.console()
+    t <- system.time(value <- force(expr))
+    cat('BENCH END',label,'elapsed_seconds',unname(t[['elapsed']]),'\n'); flush.console()
+    list(value=value,elapsed=unname(t[['elapsed']]))
+}
+pl <- planfun(src,profile,'wave1','r1',md,roster)
+core <- fn('sl_w1d4_core'); ctx <- fn('sl_w1d1_contracts')(src,profile,'wave1','r1',md)
+fast <- fn('sl_w1d4_core_validated')
+check(identical(pl,ref$sl_w1d4_plan(src,profile,'wave1','r1',md,roster)))
 sizes <- vapply(pl$selectors,function(s)pl$laws[[s$scenario]]$count,integer(1))
-for(i in unique(c(which.min(sizes),which.max(sizes)))) {
-    s <- pl$selectors[[i]]
-    r <- timed(paste0("core-n",sizes[[i]]),core(pl,src,profile,'wave1','r1',md,s))
-    stopifnot(identical(r$unit$scenario,s$scenario),identical(r$unit$replicate,s$replicate))
-    cat("PROFILE RECEIPT",r$status,"n",sizes[[i]],"\n");flush.console()
+a <- b <- numeric()
+for(i in match(sort(unique(sizes)),sizes)) {
+    s <- pl$selectors[[i]]; n <- sizes[[i]]
+    old <- timed(paste0('original-n',n),ref$sl_w1d4_core(pl,src,profile,'wave1','r1',md,s))
+    new <- timed(paste0('candidate-n',n),core(pl,src,profile,'wave1','r1',md,s))
+    batch <- timed(paste0('context-n',n),fast(pl,ctx,src,profile,s))
+    check(identical(old$value,new$value));check(identical(old$value,batch$value))
+    check(identical(new$value$status,'RegisteredAdmitted'))
+    a <- c(a,old$elapsed);b <- c(b,new$elapsed)
 }
-cat("DIAGNOSTIC COMPLETE; no native qualification claimed\n")
+# Preserve the external receipt boundary and fixture admission replay.
+s <- pl$selectors[[1L]]; r <- fast(pl,ctx,src,profile,s)
+check(isTRUE(fn('sl_w1d4_check')(r,pl,src,profile,'wave1','r1',md,roster,s)))
+q <- r;q$rows$Student$C$membership <- 1L-q$rows$Student$C$membership
+checkerr(fn('sl_w1d4_check')(q,pl,src,profile,'wave1','r1',md,roster,s))
+x <- vapply(r$sample$payload$items,function(a)fn('sl_a4_unhex')(a$bits),numeric(1),USE.NAMES=FALSE)
+q <- r$methods;q$observation$bits[[1L]] <- 'forged'
+checkerr(fn('sl_w1d3_admit')(q,src,profile,'wave1','r1',md,s$scenario,s$replicate,x))
+# Source-defined method failure, with no caller-supplied admission shortcut.
+failed <- sub('s = sd(X)','s = sd(1)',sub('replicates = 2000','replicates = 1',text,fixed=TRUE),fixed=TRUE)
+fs <- charToRaw(enc2utf8(failed));fm <- metadata;fm$source_sha256 <- digest::digest(fs,algo='sha256',serialize=FALSE)
+fp <- planfun(fs,profile,'wave1','r1',fm,list(s))
+old <- ref$sl_w1d4_core(fp,fs,profile,'wave1','r1',fm,s)
+new <- core(fp,fs,profile,'wave1','r1',fm,s)
+check(identical(old,new));check(new$status=='PartiallyWithheld')
+check(identical(before,seed()))
+cat('BENCH TOTAL original_seconds',sum(a),'candidate_seconds',sum(b),'speedup',sum(a)/sum(b),'\n')
+# A modest pilot budget gate, not a statistical performance guarantee.
+check(sum(b)<0.8*sum(a))
+cat('CI1 REPLAY EQUIVALENCE AND TIMING PASS;',k,'assertions; no full qualification claimed\n')

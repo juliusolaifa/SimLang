@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9015.1 (CI.1 candidate)
+
+- Reuse locally validated procedure contracts during receipt reconstruction; avoid duplicate method realization before internal admission. External replay and scientific record schemas remain unchanged. Native qualification pending.
+
 # SimLang 0.0.0.9015
 
 - Internal bounded replay-verified scientific point performance snapshot; MCSE pending.

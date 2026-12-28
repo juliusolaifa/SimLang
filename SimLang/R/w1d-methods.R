@@ -1,7 +1,11 @@
 # W1D2: source-driven realization of supplied observations, not generator custody.
 sl_w1d2_realize <- function(source,profile,namespace,revision,metadata,scenario,replicate,sample) {
-    need <- sl_w1b_need
     p <- sl_w1d1_contracts(source,profile,namespace,revision,metadata)
+    sl_w1d2_realize_validated(p,source,profile,scenario,replicate,sample)
+}
+# Internal only: p must be constructed in the current trusted call.
+sl_w1d2_realize_validated <- function(p,source,profile,scenario,replicate,sample) {
+    need <- sl_w1b_need
     sem <- p$static$semantic; structure <- sem$structure
     ix <- which(vapply(sem$scenarios,function(s)identical(s$id,scenario),logical(1)))
     need(length(ix)==1L,'METHOD_SCENARIO','registered scenario required')
