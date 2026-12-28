@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9011 (development candidate)
+
+- Bounded registered qualification roster and replay-bound represented-observation admission.
+
 # SimLang 0.0.0.9010 (development candidate)
 
 - Replay-bound fixture admission and represented interval membership; no stochastic admission.

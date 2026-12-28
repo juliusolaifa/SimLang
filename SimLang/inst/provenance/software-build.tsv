@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9010
-profile	W1D3 scoped fixture admission candidate
+version	0.0.0.9011
+profile	W1D4 scoped registered procedure candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -12,3 +12,4 @@ parent_w1c2_sha256	1fe41c111a5231072a2eb0cc2d1c35b98ace954b4290c9d2bac562fc9001c
 parent_w1c3_sha256	4ebeed62b73cc3992f77946f5f1fdb1dafc59966b5734ab7e2b8c9330ca11ec9
 parent_w1d1_sha256	bf7b1644f1719f83aeb1e0e73e150a8fd454080e9ab92be3ebacfa69a9ca55c9
 parent_w1d2_sha256	4079cf8ad303dbbbdcf2ee4017ad4933296e6f39cda1e3972e17f0fd47504bee
+parent_w1d3_sha256	52e99951eae3226fd9b6a8cf7b6437e8d332f6187419901487ea13b71f7d3fd4

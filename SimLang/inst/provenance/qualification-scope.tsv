@@ -13,4 +13,5 @@ W1C3	Operator-reported native PASS, 594 assertions, 96 references
 W1C4	Operator-reported native PASS, 300 assertions, 12 interval references
 W1D1	Operator-reported native PASS, 97 assertions; corrected v0.1.1
 W1D2	Operator-reported native PASS, 198 assertions, 12 reused interval references
-W1D3	Scoped fixture admission candidate; native pending
+W1D3	Operator-reported native PASS, 222 assertions; fixture only
+W1D4	Bounded registered procedure candidate; native pending

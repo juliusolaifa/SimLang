@@ -1,0 +1,4 @@
+path	change
+R/w1d-registered.R	new bounded roster and registered represented-observation admission
+DESCRIPTION, NEWS.md, inst/provenance	version and provenance
+verify_native.R	new focused qualification

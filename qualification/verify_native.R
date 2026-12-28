@@ -11,44 +11,73 @@ check<-function(ok){if(!isTRUE(ok))stop(sprintf('Assertion %d failed: %s',k+1L,p
 seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
 before<-seed(); p<-fn('sl_w1d1_contracts')(source,profile,'wave1','r1',metadata)
 scs<-p$static$semantic$scenarios
-f<-fn('sl_w1d2_realize'); verify<-fn('sl_w1d2_check')
-run<-function(x,sid,rep=1L,src=source,md=metadata)f(src,profile,'wave1','r1',md,sid,rep,x)
 checkerr<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
-decode<-function(h){z<-fn('sl_a4_unhex')(h);stopifnot(is.finite(z),identical(fn('sl_a4_hex')(z),h));z}
-val<-function(o)decode(o$result$outcome$payload$items[[1L]]$bits)
-ends<-function(o)c(decode(o$result$outcome$payload$lower_bits),decode(o$result$outcome$payload$upper_bits))
-close<-function(x,y)all(abs(x-y)<=5e-11*pmax(1,abs(y)))
-tab<-read.delim(file.path(root,'INTERVAL_REFERENCES.tsv'),colClasses='character',na.strings=NULL)
-check(nrow(tab)==12L&&!anyDuplicated(tab$id))
-admit<-fn('sl_w1d3_admit'); validate<-fn('sl_w1d3_check')
-view<-function(r,x,sid,rep=1L,src=source,md=metadata)admit(r,src,profile,'wave1','r1',md,sid,rep,x)
-for(i in which(tab$law=='StudentT')) {
- j<-match(sub('StudentT$','Normal',tab$id[i]),tab$id)
- x<-vapply(strsplit(tab$x_bits[i],',',fixed=TRUE)[[1L]],decode,numeric(1),USE.NAMES=FALSE)
- for(sc in Filter(function(s)s$draw$count==length(x),scs)) {
-  sid<-sc$id;r<-run(x,sid);a<-view(r,x,sid)
-  check(a$scope=='caller_supplied_fixture_only'&&!a$registered_stochastic_admission&&!a$aggregation_authorized&&!a$dispatch_authorized)
-  check(a$reference$status=='FixtureExactReference'); truth<-decode(a$reference$outcome$payload$items[[1L]]$bits)
-  check(truth %in% c(0,1));check(identical(a$observation,r$observation))
-  for(m in c('Student','NormalApprox')) {
-   h<-if(m=='Student')i else j; ci<-a$rows[[m]]$C;est<-a$rows[[m]][[1L]]
-   check(ci$status=='FixtureAdmitted'&&est$status=='FixtureAdmitted')
-   check(identical(ci$membership,as.integer(decode(tab$lower_bits[h])<=truth&&truth<=decode(tab$upper_bits[h]))))
-   check(ci$representation=='represented_binary64_only');check(is.null(est$membership))
-   check(identical(ci$role$identity,a$reference$role$identity));check(identical(ci$evidence,r$methods[[m]]$outputs$C))
-  }
-  check(!identical(a$rows$Student$C$port,a$rows$NormalApprox$C$port))
- }
+sel<-fn('sl_5e_selector'); planfun<-fn('sl_w1d4_plan'); exec<-fn('sl_w1d4_execute'); verify<-fn('sl_w1d4_check')
+roster<-unlist(lapply(scs,function(s)lapply(1:2,function(r)sel(s$id,r))),recursive=FALSE,use.names=FALSE)
+plan<-planfun(source,profile,'wave1','r1',metadata,roster)
+check(length(plan$tasks)==12L);check(length(plan$registry$records)==12L)
+check(identical(plan,planfun(source,profile,'wave1','r1',metadata,rev(roster))))
+checkerr(planfun(source,profile,'wave1','r1',metadata,c(roster,list(roster[[1L]]))))
+checkerr(planfun(source,profile,'wave1','r1',metadata,list(sel(scs[[1L]]$id,2001L))))
+run<-function(s,pl=plan)exec(pl,source,profile,'wave1','r1',metadata,roster,s)
+valid<-function(r,s,pl=plan)verify(r,pl,source,profile,'wave1','r1',metadata,roster,s)
+# Independent R RNG stream reference; isolate host state in a local scope.
+ref<-(function(){
+    kind<-RNGkind(); old<-seed(); had<-exists('.Random.seed',.GlobalEnv,inherits=FALSE)
+    on.exit({do.call(RNGkind,as.list(kind));if(had)assign('.Random.seed',old,.GlobalEnv)else if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))rm('.Random.seed',envir=.GlobalEnv)})
+    RNGkind("L'Ecuyer-CMRG");set.seed(2026L); stream<-get('.Random.seed',.GlobalEnv)
+    lapply(plan$tasks,function(t){
+        assign('.Random.seed',stream,.GlobalEnv)
+        stream<<-parallel::nextRNGStream(stream)
+        sc<-scs[[match(t$selector$scenario,vapply(scs,function(s)s$id,character(1)))]]
+        n<-sc$draw$count; u<-runif(2L*n); j<-seq.int(1L,2L*n,by=2L)
+        # Independent base R Normal transform and statistical references.
+        mu<-as.double(sc$design[['μ']]$literal); sigma<-as.double(sc$design[['σ']]$literal)
+        x<-mu+sigma*sqrt(-2*log(u[j]))*cos(2*pi*u[j+1L])
+        list(x=x,mu=mu,n=n)
+    })
+})()
+check(identical(before,seed()))
+hex<-fn('sl_a4_unhex'); close<-function(x,y)all(abs(x-y)<=5e-11*pmax(1,abs(y)))
+receipts<-vector('list',length(roster))
+for(i in seq_along(roster)){
+    cat('REGISTERED UNIT:',i,'of',length(roster),'\n')
+    r<-run(roster[[i]]);receipts[[i]]<-r; f<-ref[[i]]
+    check(r$status=='RegisteredAdmitted'&&!r$aggregation_authorized&&!r$dispatch_authorized)
+    check(r$sample$evidence=='binary64_transform_unbounded');check(r$sample$primitive_steps==2L*f$n)
+    x<-vapply(r$sample$payload$items,function(a)hex(a$bits),numeric(1));check(close(x,f$x))
+    check(identical(r$methods$observation$bits,r$fixture$observation$bits))
+    for(m in c('Student','NormalApprox')){
+        rr<-r$rows[[m]]; o<-r$methods$methods[[m]]$outputs
+        check(length(rr)==2L&&all(vapply(rr,function(a)a$status=='RegisteredAdmitted'&&!a$ideal_law_exactness,logical(1))))
+        est<-o[[which(vapply(o,function(a)a$role$role=='Estimate',logical(1)))]]
+        check(close(hex(est$result$outcome$payload$items[[1L]]$bits),mean(f$x)))
+        c0<-if(m=='Student')qt(.975,f$n-1)else qnorm(.975)
+        ci<-mean(f$x)+c(-1,1)*c0*sd(f$x)/sqrt(f$n)
+        z<-o$C$result$outcome$payload
+        check(close(c(hex(z$lower_bits),hex(z$upper_bits)),ci))
+        check(rr$C$membership==as.integer(ci[1]<=f$mu&&f$mu<=ci[2]))
+        check(identical(rr$C$unit,r$unit))
+    }
 }
-check(isTRUE(validate(a,r,source,profile,'wave1','r1',metadata,sid,1L,x)))
-q<-a;q$rows$Student$C$membership<-1L-q$rows$Student$C$membership;checkerr(validate(q,r,source,profile,'wave1','r1',metadata,sid,1L,x))
-q<-r;q$methods$Student$outputs$C<-q$methods$NormalApprox$outputs$C;checkerr(view(q,x,sid))
-q<-r;q$observation$custody<-'generator_verified';checkerr(view(q,x,sid))
-checkerr(view(r,x,sid,2L));checkerr(view(r,x,scs[[1L]]$id));checkerr(view(r,replace(x,1L,x[1L]+1),sid))
-mem<-fn('sl_w1d3_membership');hex<-fn('sl_a4_hex'); test<-function(a,b,t)mem(hex(a),hex(b),hex(t))
-check(test(0,1,0)==1L);check(test(0,1,1)==1L);check(test(0,0,0)==1L);check(test(0,0,2^-1074)==0L);check(test(0,1,1+2^-52)==0L);check(test(0,1,-2^-1074)==0L);checkerr(test(1,0,0))
+check(isTRUE(valid(receipts[[1L]],roster[[1L]])))
+check(identical(receipts[[12L]],run(roster[[12L]])))
+check(identical(receipts[[1L]],run(roster[[1L]])))
+checkerr(valid(receipts[[1L]],roster[[2L]]))
+q<-receipts[[1L]];q$sample$payload$items[[1L]]$bits<-fn('sl_a4_hex')(0);checkerr(valid(q,roster[[1L]]))
+q<-receipts[[1L]];q$rows$Student$C$membership<-1L-q$rows$Student$C$membership;checkerr(valid(q,roster[[1L]]))
+q<-plan;q$registry$records[[1L]]$slot<-1L;checkerr(run(roster[[1L]],q))
+checkerr(run(sel(scs[[1L]]$id,3L)))
+# A failed method must not be counted as noncoverage or invalidate its peer.
 text<-rawToChar(source);Encoding(text)<-'UTF-8'
-src<-charToRaw(enc2utf8(sub('s = sd(X)','s = sd(1)',text,fixed=TRUE)));md<-metadata;md$source_sha256<-digest::digest(src,algo='sha256',serialize=FALSE)
-q<-run(x,sid,src=src,md=md);b<-view(q,x,sid,src=src,md=md)
-check(b$rows$Student$C$status=='Blocked'&&is.null(b$rows$Student$C$membership));check(b$rows$NormalApprox$C$status=='FixtureAdmitted')
-check(identical(before,seed()));cat('W1D3 SCOPED NATIVE FIXTURE ADMISSION PASS;',k,'assertions; 12 reused interval references across both target values; no stochastic admission or execution\n')
+src<-charToRaw(enc2utf8(sub('s = sd(X)','s = sd(1)',text,fixed=TRUE)))
+md<-metadata;md$source_sha256<-digest::digest(src,algo='sha256',serialize=FALSE)
+small<-list(roster[[1L]])
+failplan<-planfun(src,profile,'wave1','r1',md,small)
+failreceipt<-exec(failplan,src,profile,'wave1','r1',md,small,small[[1L]])
+check(failreceipt$status=='PartiallyWithheld')
+check(failreceipt$rows$Student$C$status=='Blocked'&&is.null(failreceipt$rows$Student$C$membership))
+check(failreceipt$rows$NormalApprox$C$status=='RegisteredAdmitted')
+checkerr(exec(plan,src,profile,'wave1','r1',md,roster,roster[[1L]]))
+check(identical(before,seed()))
+cat('W1D4 SCOPED NATIVE REGISTERED PROCEDURE PASS;',k,'assertions; 12 registered units; no aggregation or full study execution\n')
