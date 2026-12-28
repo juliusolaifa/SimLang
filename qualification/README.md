@@ -1,11 +1,2 @@
-# W1D2 — Method realization v0.1.0
-
-Parent: W1D1 v0.1.1 (operator-reported 97 native assertions). SimLang 0.0.0.9009 candidate.
-
-`python3 run_native.py --verify-only` verifies manifests; `python3 run_native.py` builds, installs in isolated library, and executes only the new tests.
-
-The method layer reconstructs the source-bound procedure contracts, checks the scenario and replicate selector and accepts a finite plain binary64 sample with the registered extent. Public factors are realized from exact design literals. Each method receives the same immutable base session, with no truth or generator-private slots. Outputs retain role, unit, port, expression and complete mathematical result. Diagnostic local bindings block subsequent statements in that method only. Unavailable mathematical local results propagate under W1C rules.
-
-Caller-supplied samples are not authenticated generated observations. No RNG, outcome admission, target membership, performance or execution authorization. The selector labels an intended scientific unit, not proof of its data custody. Scope remains limited to W1B and W1C profiles; no general qualified-field expression support, general nested new operations or external method callbacks. Replay is not authentication.
-
-Reuse W1C4's exact binary64 interval fixtures; no new statistical experiment. Native R qualification pending.
+# W1D3 fixture admission v0.1.0
+Parent W1D2 v0.1.0 (reported native PASS, 198 assertions). New SimLang 0.0.0.9010. Run `python3 run_native.py` on R 4.5.2+ with digest installed. `--verify-only` checks integrity. No native run in preparation environment. All inherited R files unchanged. The new internal view reconstructs method evidence from separately supplied source, scenario, replicate and sample, derives exact scalar truth from the source factor, checks registered roles and relations, and computes membership on represented closed intervals without tolerance. Fixture admission is not generator custody, registered stochastic admission, exact ideal interval membership, coverage estimation, or dispatch. Tests reuse the 12 interval references across both target values; include endpoint, singleton, adjacent double, mutation, cross-unit and failed-method controls. No new scientific campaign. Book III chapter 6 admission principles and inherited role contracts guide this increment; full Books I/II not freshly audited. Next W1D4 must address generator custody before any registered study admission.

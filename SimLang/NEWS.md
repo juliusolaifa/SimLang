@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9010 (development candidate)
+
+- Replay-bound fixture admission and represented interval membership; no stochastic admission.
+
 # SimLang 0.0.0.9009 (development candidate)
 
 - Scoped source-driven realization of caller-supplied observations; no generator custody or admission.

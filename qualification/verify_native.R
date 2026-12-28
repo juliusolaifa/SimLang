@@ -20,43 +20,35 @@ ends<-function(o)c(decode(o$result$outcome$payload$lower_bits),decode(o$result$o
 close<-function(x,y)all(abs(x-y)<=5e-11*pmax(1,abs(y)))
 tab<-read.delim(file.path(root,'INTERVAL_REFERENCES.tsv'),colClasses='character',na.strings=NULL)
 check(nrow(tab)==12L&&!anyDuplicated(tab$id))
-for(i in which(tab$law=='StudentT')){
- j<-match(sub('StudentT$','Normal',tab$id[i]),tab$id);check(!is.na(j)&&identical(tab$x_bits[i],tab$x_bits[j]))
+admit<-fn('sl_w1d3_admit'); validate<-fn('sl_w1d3_check')
+view<-function(r,x,sid,rep=1L,src=source,md=metadata)admit(r,src,profile,'wave1','r1',md,sid,rep,x)
+for(i in which(tab$law=='StudentT')) {
+ j<-match(sub('StudentT$','Normal',tab$id[i]),tab$id)
  x<-vapply(strsplit(tab$x_bits[i],',',fixed=TRUE)[[1L]],decode,numeric(1),USE.NAMES=FALSE)
- sid<-scs[[which(vapply(scs,function(s)s$draw$count==length(x),logical(1)))[1L]]]$id
- cat('REFERENCE:',tab$id[i],tab$id[j],'\n');r<-run(x,sid)
- check(!r$runnable&&!r$dispatch_authorized&&r$admission=='not_established');check(r$observation$custody=='caller_supplied_not_generator_verified')
- check(identical(r$observation$bits,as.list(vapply(x,fn('sl_a4_hex'),character(1),USE.NAMES=FALSE))))
- check(identical(r$methods$Student$session$base,r$methods$NormalApprox$session$base))
- check(setequal(names(r$methods$Student$session$base$env),c('X','n')))
- for(m in c('Student','NormalApprox')){
-  o<-r$methods[[m]]$outputs; h<-if(m=='Student')i else j
-  check(length(o)==2L&&all(vapply(o,function(a)a$status=='Available',logical(1))))
-  est<-o[[1L]];ci<-o$C
-  check(close(val(est),decode(tab$mean_bits[h])));check(close(ends(ci),c(decode(tab$lower_bits[h]),decode(tab$upper_bits[h]))))
-  check(identical(ci$role$qualifiers$port,ci$port));check(identical(ci$unit,r$unit)&&identical(est$unit,r$unit))
-  check(ci$admission=='not_established'&&est$admission=='not_established');check(ci$result$outcome$payload$order_scope=='represented_binary64_only')
-  check(identical(ci$result$element_exactness,list(FALSE,FALSE)))
-  st<-r$methods[[m]]$session$steps
-  check(length(st)==3L);check(close(decode(st[[2L]]$result$outcome$payload$items[[1L]]$bits),decode(tab$sd_bits[h])))
-  check(close(decode(st[[3L]]$result$outcome$payload$items[[1L]]$bits),decode(tab$q_bits[h])))
+ for(sc in Filter(function(s)s$draw$count==length(x),scs)) {
+  sid<-sc$id;r<-run(x,sid);a<-view(r,x,sid)
+  check(a$scope=='caller_supplied_fixture_only'&&!a$registered_stochastic_admission&&!a$aggregation_authorized&&!a$dispatch_authorized)
+  check(a$reference$status=='FixtureExactReference'); truth<-decode(a$reference$outcome$payload$items[[1L]]$bits)
+  check(truth %in% c(0,1));check(identical(a$observation,r$observation))
+  for(m in c('Student','NormalApprox')) {
+   h<-if(m=='Student')i else j; ci<-a$rows[[m]]$C;est<-a$rows[[m]][[1L]]
+   check(ci$status=='FixtureAdmitted'&&est$status=='FixtureAdmitted')
+   check(identical(ci$membership,as.integer(decode(tab$lower_bits[h])<=truth&&truth<=decode(tab$upper_bits[h]))))
+   check(ci$representation=='represented_binary64_only');check(is.null(est$membership))
+   check(identical(ci$role$identity,a$reference$role$identity));check(identical(ci$evidence,r$methods[[m]]$outputs$C))
+  }
+  check(!identical(a$rows$Student$C$port,a$rows$NormalApprox$C$port))
  }
- check(!identical(r$methods$Student$outputs$C$port,r$methods$NormalApprox$outputs$C$port))
- check(isTRUE(verify(r,source,profile,'wave1','r1',metadata,sid,1L,x)))
 }
-# Reuse last sample/scenario for focused negative controls.
-checkerr(run(x[-1L],sid));checkerr(run(replace(x,1L,Inf),sid));checkerr(run(x,'unknown'));checkerr(run(x,sid,0L));checkerr(run(x,sid,2001L))
-q<-r;q$methods$Student$outputs$C$admission<-'admitted';checkerr(verify(q,source,profile,'wave1','r1',metadata,sid,1L,x))
-checkerr(verify(r,source,profile,'wave1','r1',metadata,sid,2L,x));checkerr(verify(r,source,profile,'wave1','r1',metadata,sid,1L,replace(x,1L,x[1L]+1)))
+check(isTRUE(validate(a,r,source,profile,'wave1','r1',metadata,sid,1L,x)))
+q<-a;q$rows$Student$C$membership<-1L-q$rows$Student$C$membership;checkerr(validate(q,r,source,profile,'wave1','r1',metadata,sid,1L,x))
+q<-r;q$methods$Student$outputs$C<-q$methods$NormalApprox$outputs$C;checkerr(view(q,x,sid))
+q<-r;q$observation$custody<-'generator_verified';checkerr(view(q,x,sid))
+checkerr(view(r,x,sid,2L));checkerr(view(r,x,scs[[1L]]$id));checkerr(view(r,replace(x,1L,x[1L]+1),sid))
+mem<-fn('sl_w1d3_membership');hex<-fn('sl_a4_hex'); test<-function(a,b,t)mem(hex(a),hex(b),hex(t))
+check(test(0,1,0)==1L);check(test(0,1,1)==1L);check(test(0,0,0)==1L);check(test(0,0,2^-1074)==0L);check(test(0,1,1+2^-52)==0L);check(test(0,1,-2^-1074)==0L);checkerr(test(1,0,0))
 text<-rawToChar(source);Encoding(text)<-'UTF-8'
-change<-function(t){s<-charToRaw(enc2utf8(t));md<-metadata;md$source_sha256<-digest::digest(s,algo='sha256',serialize=FALSE);list(src=s,md=md)}
-a<-change(sub('s = sd(X)','s = sd(1)',text,fixed=TRUE));q<-run(x,sid,src=a$src,md=a$md)
-check(q$methods$Student$outputs$C$status=='Blocked');check(q$methods$NormalApprox$outputs$C$status=='Available')
-a<-change(sub('m = mean(X)','m = μ',text,fixed=TRUE));checkerr(run(x,sid,src=a$src,md=a$md))
-# Reverse complete method declarations, preserving all other source statements.
-start<-regexpr('    method Student {',text,fixed=TRUE)[1L];mid<-regexpr('    method NormalApprox {',text,fixed=TRUE)[1L];end<-regexpr('    evaluate {',text,fixed=TRUE)[1L]
-check(start>0L&&mid>start&&end>mid)
-a<-change(paste0(substr(text,1L,start-1L),substr(text,mid,end-1L),substr(text,start,mid-1L),substr(text,end,nchar(text))))
-q<-run(x,sid,src=a$src,md=a$md)
-for(m in names(r$methods)){check(identical(ends(q$methods[[m]]$outputs$C),ends(r$methods[[m]]$outputs$C)));check(identical(val(q$methods[[m]]$outputs[[1L]]),val(r$methods[[m]]$outputs[[1L]])))}
-check(identical(before,seed()));cat('W1D2 SCOPED NATIVE METHOD REALIZATION PASS;',k,'assertions; 12 reused interval reference cases; no admission or scientific execution\n')
+src<-charToRaw(enc2utf8(sub('s = sd(X)','s = sd(1)',text,fixed=TRUE)));md<-metadata;md$source_sha256<-digest::digest(src,algo='sha256',serialize=FALSE)
+q<-run(x,sid,src=src,md=md);b<-view(q,x,sid,src=src,md=md)
+check(b$rows$Student$C$status=='Blocked'&&is.null(b$rows$Student$C$membership));check(b$rows$NormalApprox$C$status=='FixtureAdmitted')
+check(identical(before,seed()));cat('W1D3 SCOPED NATIVE FIXTURE ADMISSION PASS;',k,'assertions; 12 reused interval references across both target values; no stochastic admission or execution\n')

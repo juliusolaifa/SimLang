@@ -1,0 +1,4 @@
+path	change
+R/w1d-admission.R	new replay-bound fixture admission
+DESCRIPTION, NEWS.md, inst/provenance	version and provenance
+verify_native.R	new scoped qualification
