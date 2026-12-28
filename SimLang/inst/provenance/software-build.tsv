@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9026
-profile	W2B1 static hypothesis and decision contracts candidate
+version	0.0.0.9026.1
+profile	W2B1 targeted canonical port correction candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -28,3 +28,4 @@ parent_w1g3_git_commit	ae052fef016c6ab8f45d7e3b23737d3d24baf6cb
 parent_w1g4_git_commit	c14b14503d420584472fa8521647022248b2cd6a
 parent_w1h_git_commit	20e5c2517afeeb249e41b4cda9bd6492c334a033
 parent_w2a_git_commit	784f195dd29afd42e78b2806581508401c80ff00
+parent_w2b1_failed_git_commit	17c3aac62c5a2c4a3e970ac798cf60eeaf7708c0

@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9026.1 (W2B.1 targeted correction)
+
+- Canonicalize exact scientific output port maps at hypothesis evaluation binding. Preserve the unique-match gate and all scientific contracts; regression tests cover field-order invariance and different producer identities. Requalification pending.
+
 # SimLang 0.0.0.9026 (W2B.1 candidate)
 
 - Opt-in hypothesis declaration and static TestDecision contracts, exact scenario null truth and source-bound nominal metadata, distinct null/alternative eligible populations. No numerical testing, calibration, admission or execution. Native pending.

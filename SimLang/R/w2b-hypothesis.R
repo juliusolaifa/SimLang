@@ -85,8 +85,10 @@ sl_w2b1_contracts <- function(source,profile,namespace,revision,metadata) {
                      identical(x$target,id),logical(1))),'TEST_PAIR','aligned eligible rejection operands required')
                 ports <- c(ds[[1L]]$ports,ds[[2L]]$ports);roles <- c(ds[[1L]]$roles,ds[[2L]]$roles)
             } else {
-                ports <- e$operands
-                for(m in role_records)for(a in m)if(identical(a$qualifiers$port,ports[[1L]]))roles[[length(roles)+1L]] <- a
+                # Structural port maps and canonical role maps have the same
+                # identity but may differ in named-field order.
+                ports <- lapply(e$operands,sl_i3_canonical)
+                for(m in role_records)for(a in m)if(identical(sl_i3_canonical(a$qualifiers$port),ports[[1L]]))roles[[length(roles)+1L]] <- a
                 need(length(roles)==1L,'TEST_PORT','unique declared test decision required')
             }
             evs[[n]] <- list(key=e$key,operation=e$operation,dependencies=e$operands,

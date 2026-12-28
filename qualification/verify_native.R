@@ -64,6 +64,12 @@ for(i in seq_along(z$scenarios)) {
     check(ev$S$status==if(truth)'PendingAdmission'else'EmptyEligibleCohort')
     check(ev$P$status==if(truth)'EmptyEligibleCohort'else'PendingAdmission')
     check(all(vapply(ev,function(x)is.null(x$value)&&is.null(x$denominator),logical(1))))
+    # Structural key field order is not part of scientific identity.
+    canon<-fn('sl_i3_canonical')
+    rawport<-z$static$semantic$evaluations$R$operands[[1L]]
+    check(!identical(rawport,rev(rawport))&&identical(canon(rawport),canon(rev(rawport))))
+    check(identical(ev$R$ports[[1L]],canon(rawport))&&identical(ev$R$ports[[1L]],ev$R$roles[[1L]]$qualifiers$port))
+    check(identical(ev$Q$ports[[1L]],ev$Q$roles[[1L]]$qualifiers$port)&&!identical(ev$R$ports[[1L]],ev$Q$ports[[1L]]))
     check(identical(ev[['Δ']]$ports,c(ev$R$ports,ev$Q$ports))&&identical(ev[['Δ']]$roles,c(ev$R$roles,ev$Q$roles)))
     check(identical(ev[['Δ']]$dependencies,list(ev$R$key,ev$Q$key))&&ev[['Δ']]$eligible)
 }
