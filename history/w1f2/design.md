@@ -1,0 +1,3 @@
+# W1F.2 candidate
+
+Base d26b7a99ba50baa7f1717448a8b786dc461f74e0, W1F.1 qualified. Book I ch6 and Book II ch11 joint empirical moments. Binary joint table arithmetic: B=sum counts, a=n10+n11, b=n01+n11; sample covariance diagonal a(B-a), b(B-b), cross n00*n11-n01*n10, divided by B(B-1). Products exact in bounded B<=24 profile, divisions binary64. Kernel alone does not admit evidence. Source-bound entry reconstructs W1F1, checks snapshot and ordered pairs, recomputes joint counts, withholds on incomplete/insufficient evidence. No MCSE, no general covariance or streaming merge claim. All inherited R sources unchanged. Independent base R covariance references exhaust tables B=2..12 plus cap cases, and source-bound replay/mutation tests. Native pending.

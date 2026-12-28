@@ -36,54 +36,66 @@ make <- function(a,rr=a$receipts,ss=a$selectors,procedure=k0$id)
     contract(a$plan,a$src,profile,'wave1','r1',a$metadata,ss,rr,procedure)
 verify <- function(z,a)
     audit(z,a$plan,a$src,profile,'wave1','r1',a$metadata,a$selectors,a$receipts)
-a <- setup(base,2L,2L); cat('W1F1 FIXTURE complete two-unit scenario\n');flush.console()
-z <- make(a); u <- z$groups[[a$sid]]$U; sn <- z$snapshot
-e <- sn$performance$results[[a$sid]]
-check(identical(z$schema,'SimLang-W1F1-uncertainty-contracts-v0.1')&&identical(z$procedure,k0))
-check(!z$numerical_mcse_realized&&!z$dispatch_authorized&&!z$uncertainty_authorized)
-check(identical(z$replication$policy,'fixed')&&identical(z$replication$scope,'per_scenario'))
-check(identical(u$applicability,'ApplicableUnderRegisteredModelAssumption'))
-check(identical(u$status,'ReadyForMoments')&&u$moments_ready&&!u$uncertainty_admitted&&is.null(u$mcse))
-check(identical(u$denominator,2L)&&u$paired_available==2L&&u$registered==2L&&u$declared==2L)
-check(identical(u$evaluation,e$U$contract$key)&&identical(u$point_evaluation,e[['Δ']]$contract$key))
-check(identical(u$ordered_operands,list(e[['C₁']]$contract$key,e[['C₂']]$contract$key)))
-check(identical(u$ports,e[['Δ']]$contract$ports)&&identical(u$roles,e[['Δ']]$contract$roles)&&identical(u$target,e[['Δ']]$contract$identity))
-check(identical(u$cohort,e[['Δ']]$contract$cohort)&&identical(u$snapshot_id,sn$snapshot_id))
-check(identical(u$contribution_sha256,fn('sl_w1e4_hash')(e[['Δ']]$contributions)))
-av <- vapply(a$receipts,function(r)r$rows$Student$C$membership,integer(1))
-bv <- vapply(a$receipts,function(r)r$rows$NormalApprox$C$membership,integer(1))
-check(identical(u$point,mean(av-bv)))
-check(identical(vapply(e[['Δ']]$contributions,function(r)r$value,integer(1)),av-bv))
-check(identical(sn$rows[[a$sid]]$U$status,'UncertaintyPending')&&is.null(sn$rows[[a$sid]]$U$value))
-check(identical(z,make(a,rev(a$receipts),rev(a$selectors))))
-check(isTRUE(verify(z,a)))
-cat('W1F1 FIXTURE missing paired evidence and mutation controls\n');flush.console()
-missing <- make(a,a$receipts[-1L]);m <- missing$groups[[a$sid]]$U
-check(identical(m$applicability,u$applicability)&&identical(m$status,'Withheld')&&!m$moments_ready)
-check(m$paired_available==1L&&is.null(m$mcse)&&is.null(m$denominator)&&is.null(m$point))
-check(!identical(m$snapshot_id,u$snapshot_id))
-q <- z;q$groups[[a$sid]]$U$mcse<-0;checkerr(verify(q,a))
-q <- z;q$groups[[a$sid]]$U$ordered_operands<-rev(u$ordered_operands);checkerr(verify(q,a))
-q <- a$receipts;q[[1L]]$rows$Student$C$membership<-1L-q[[1L]]$rows$Student$C$membership;checkerr(make(a,q))
-checkerr(make(a,c(a$receipts,a$receipts[1L])))
-checkerr(make(a,procedure='unregistered'))
-cat('W1F1 FIXTURE insufficient and partial populations\n');flush.console()
-b <- setup(base,1L,1L); v <- make(b)$groups[[b$sid]]$U
-check(identical(v$point_status,'Available')&&identical(v$status,'InsufficientReplications'))
-check(!v$moments_ready&&is.null(v$denominator)&&is.null(v$mcse)&&v$paired_available==1L)
-c <- setup(base,3L,1L); v <- make(c)$groups[[c$sid]]$U
-check(identical(v$status,'Withheld')&&identical(v$reason,'incomplete_declared_roster'))
-check(v$declared==3L&&v$registered==1L&&is.null(v$denominator)&&is.null(v$mcse))
-# Reverse the contrast and rename its MCSE evaluation. Identity is source-derived.
-reversed <- sub('paired_difference(C₁, C₂)','paired_difference(C₂, C₁)',base,fixed=TRUE)
-reversed <- sub('U = mcse(Δ)','Precision = mcse(Δ)',reversed,fixed=TRUE)
-d <- setup(reversed,2L,2L);zz <- make(d);v <- zz$groups[[d$sid]]$Precision
-ee <- zz$snapshot$performance$results[[d$sid]]
-check(identical(names(zz$groups[[d$sid]]),'Precision')&&identical(v$ordered_operands,list(ee[['C₂']]$contract$key,ee[['C₁']]$contract$key)))
-check(identical(v$point,-u$point)&&v$moments_ready&&is.null(v$mcse))
-# Statically valid source-defined method failure does not convert failure to zero.
-failed <- sub('s = sd(X)','s = sd(1)',base,fixed=TRUE)
-f <- setup(failed,2L,2L);v <- make(f)$groups[[f$sid]]$U
-check(identical(v$status,'Withheld')&&v$paired_available==0L&&is.null(v$mcse)&&!v$moments_ready)
+kernel <- fn('sl_w1f2_binary_moments'); moment <- fn('sl_w1f2_moments'); audit2 <- fn('sl_w1f2_check')
+labels <- c('n00','n01','n10','n11')
+counts <- function(v)as.list(setNames(as.integer(v),labels))
+close <- function(a,b) isTRUE(all.equal(unname(a),unname(b),tolerance=1e-13,check.attributes=FALSE))
+# Independent base R centered covariance references for every joint table
+# of sizes 2 through 12, plus boundary cases at the registered cap.
+cases <- 0L
+for(B in 2:12)for(i in 0:B)for(j in 0:(B-i))for(l in 0:(B-i-j)) {
+    v <- c(i,j,l,B-i-j-l); q <- kernel(counts(v))
+    H <- cbind(rep(c(0,0,1,1),v),rep(c(0,1,0,1),v))
+    check(close(q$mean,colMeans(H)))
+    check(close(q$sample_covariance,stats::cov(H)))
+    check(identical(q$joint_counts,counts(v))&&identical(q$n,as.integer(B)))
+    cases <- cases+1L
+}
+for(v in list(c(24,0,0,0),c(0,24,0,0),c(0,0,24,0),c(0,0,0,24),c(12,0,0,12),c(0,12,12,0),c(21,1,1,1))) {
+    q <- kernel(counts(v));H<-cbind(rep(c(0,0,1,1),v),rep(c(0,1,0,1),v))
+    check(close(q$sample_covariance,stats::cov(H)))
+    check(identical(unname(q$observed_zero_variation),apply(H,2,function(x)length(unique(x))==1L)))
+    check(!q$population_zero_variance_established)
+    cases <- cases+1L
+}
+q <- kernel(counts(c(1,2,3,4)));r <- kernel(counts(c(1,3,2,4)))
+check(close(q$mean,rev(r$mean))&&close(q$sample_covariance,r$sample_covariance[2:1,2:1]))
+check(kernel(counts(c(1,0,0,1)))$sample_covariance[1,2]>0)
+check(kernel(counts(c(0,1,1,0)))$sample_covariance[1,2]<0)
+check(kernel(counts(rep(1,4)))$sample_covariance[1,2]==0)
+for(q in list(NULL,list(n00=2L),counts(c(1,0,0,0)),counts(c(25,0,0,0)),
+              counts(c(-1,2,1,0)),list(n00=0.5,n01=1,n10=1,n11=0),
+              list(n00=Inf,n01=1,n10=1,n11=0),list(n00=NA,n01=1,n10=1,n11=0),
+              list(n00='2',n01=1,n10=1,n11=0),rev(counts(rep(1,4)))))
+    checkerr(kernel(q))
+cat('W1F2 INDEPENDENT TABLE REFERENCES PASS;',cases,'tables\n');flush.console()
+make2 <- function(a,rr=a$receipts,ss=a$selectors)
+    moment(a$plan,a$src,profile,'wave1','r1',a$metadata,ss,rr)
+verify2 <- function(z,a)audit2(z,a$plan,a$src,profile,'wave1','r1',a$metadata,a$selectors,a$receipts)
+a <- setup(base,2L,2L);z<-make2(a);u<-z$groups[[a$sid]]$U
+H<-cbind(vapply(a$receipts,function(r)r$rows$Student$C$membership,integer(1)),
+         vapply(a$receipts,function(r)r$rows$NormalApprox$C$membership,integer(1)))
+check(identical(z$schema,'SimLang-W1F2-joint-moments-v0.1')&&identical(u$status,'MomentsAvailable'))
+check(identical(u$contract,z$contracts$groups[[a$sid]]$U))
+check(close(u$moments$mean,colMeans(H))&&close(u$moments$sample_covariance,stats::cov(H)))
+check(is.null(u$mcse)&&!u$uncertainty_admitted&&!z$uncertainty_authorized&&!z$numerical_mcse_realized&&!z$dispatch_authorized)
+check(identical(z,make2(a,rev(a$receipts),rev(a$selectors))))
+check(isTRUE(verify2(z,a)))
+q<-z;q$groups[[a$sid]]$U$moments$sample_covariance[1,2]<-123;checkerr(verify2(q,a))
+q<-z;q$groups[[a$sid]]$U$moments$joint_counts$n00<-99L;checkerr(verify2(q,a))
+q<-z;q$groups[[a$sid]]$U$contract$snapshot_id<-'forged';checkerr(verify2(q,a))
+q<-a$receipts;q[[1L]]$rows$Student$C$membership<-1L-q[[1L]]$rows$Student$C$membership;checkerr(make2(a,q))
+m<-make2(a,a$receipts[-1L])$groups[[a$sid]]$U
+check(identical(m$status,'Withheld')&&is.null(m$moments)&&is.null(m$mcse))
+b<-setup(base,1L,1L);m<-make2(b)$groups[[b$sid]]$U
+check(identical(m$status,'InsufficientReplications')&&is.null(m$moments))
+b<-setup(base,3L,1L);m<-make2(b)$groups[[b$sid]]$U
+check(identical(m$status,'Withheld')&&is.null(m$moments))
+reversed<-sub('paired_difference(C₁, C₂)','paired_difference(C₂, C₁)',base,fixed=TRUE)
+b<-setup(reversed,2L,2L);m<-make2(b)$groups[[b$sid]]$U
+check(close(m$moments$mean,rev(u$moments$mean))&&close(m$moments$sample_covariance,u$moments$sample_covariance[2:1,2:1]))
+failed<-sub('s = sd(X)','s = sd(1)',base,fixed=TRUE)
+b<-setup(failed,2L,2L);m<-make2(b)$groups[[b$sid]]$U
+check(identical(m$status,'Withheld')&&is.null(m$moments)&&is.null(m$mcse))
 check(identical(before,seed()))
-cat('W1F1 SCOPED NATIVE UNCERTAINTY CONTRACT PASS;',k,'assertions; no moments, MCSE or full study execution\n')
+cat('W1F2 SCOPED NATIVE JOINT MOMENTS PASS;',k,'assertions;',cases,'independent table references; no MCSE or full study execution\n')

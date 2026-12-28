@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9017 (W1F.2 candidate)
+
+- Realize bounded paired binary joint empirical means and sample covariance from replay-verified complete cohorts; numerical MCSE remains pending. Native qualification pending.
+
 # SimLang 0.0.0.9016 (W1F.1 candidate)
 
 - Add source-bound, model-scoped paired coverage uncertainty contracts; no MCSE numerical realization or dispatch. Native qualification pending.
