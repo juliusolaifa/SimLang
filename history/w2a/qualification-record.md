@@ -1,0 +1,3 @@
+# W2A qualification and integration
+
+2026-12-28. Linux R 4.5.2 scoped native PASS, candidate d9fdb3460df45f2c55134e5938570b7646e28f16, package 0.0.0.9025, manifest SHA256 08935d607b46722acf5112976e1a53fa6ced67090f90350d093507e92da407f3. 76 source hashes, 55 R files; build/install and 114 assertions; 15 exact source blocks, five programs, original W1 refusal codes preserved. No new elaboration or execution. Run https://github.com/juliusolaifa/SimLang/actions/runs/52321832205; artifact 18061132484 SHA256 0e2f46e87b5df0c791a6735b9096b1bb82e2fc4cbf3e2cbb01e39de99b2238c1, expires 2027-01-11. Adjacent log selected native-step excerpt; no package bytes changed for integration, no redundant rerun.
