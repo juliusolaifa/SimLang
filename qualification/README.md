@@ -1,3 +1,3 @@
-# W4D.1 — common prospective execution envelope
+# W4D.2 — compact scientific receipts
 
-Fixed outer nested bootstrap and sequential precision have distinct replication contracts. Preserve native task and stream identity, original maximum adaptive roster, exact monitoring looks and scientific targets. Boundary, renaming, source mutation, no fallback and inherited common task projection regression. Native pending. No actual execution.
+Retain exact represented endpoints, aligned truth, coverage state, native task/stream identities and replay digests; bootstrap inner counts and index/mean fingerprints, no bulky arrays. Three actual units per profile, native operand parity, structural mutation tests, selected replay and measured serialized sizes. No persistence, external authentication or adaptive dispatch. Native pending.

@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9078
+
+- W4D.2 compact replayable local bootstrap and precision receipts with strict structural operand checks; native pending.
+
 # SimLang 0.0.0.9077
 
 - W4D.1 shared prospective execution envelopes for nested fixed and sequential precision profiles; native pending.
