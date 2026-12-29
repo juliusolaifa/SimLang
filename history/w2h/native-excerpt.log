@@ -1,0 +1,21 @@
+2026-12-28T23:54:24.9781205Z STATIC PASS: 97 package source hashes; 76 R files; commit 7480b7598bd5151015716bbb145532f74e9fbf6f
+2026-12-28T23:55:01.1627295Z STATIC PASS: 97 package source hashes; 76 R files; commit 7480b7598bd5151015716bbb145532f74e9fbf6f
+2026-12-28T23:55:09.2595313Z W2H SOURCE AUTHORITY AND COMPLETE PROSPECTIVE ROSTERS
+2026-12-28T23:55:17.9034499Z W2H PROSPECTIVE: 60000 units; 72000 streams; execute/report parse only
+2026-12-28T23:55:17.9043496Z W2H COMPLETE REDUCED FIVE-PROFILE INTEGRATION
+2026-12-28T23:56:19.7011644Z W2H PROFILE: MeanTests 12 recorded units; six scenario references; full reduced roster
+2026-12-28T23:56:34.5799813Z W2H PROFILE: FuturePrediction 12 recorded units; six scenario references; full reduced roster
+2026-12-28T23:56:53.0550002Z W2H PROFILE: ComposedMean 12 recorded units; six scenario references; full reduced roster
+2026-12-28T23:57:05.8368159Z W2H PROFILE: CustomMetric 12 recorded units; six scenario references; full reduced roster
+2026-12-28T23:57:40.7287513Z W2H PROFILE: FailureAware 12 recorded units; six scenario references; full reduced roster
+2026-12-28T23:57:40.7291768Z W2H INHERITED W1G3 REGRESSION
+2026-12-28T23:57:42.3270011Z W1G3 CHECKPOINT START AND FIRST UNIT
+2026-12-28T23:57:56.8526922Z W1G3 SIMULATED STOP BETWEEN BEGIN AND FINISH
+2026-12-28T23:58:14.8846683Z W1G3 INDEPENDENT TASK REPLAY AND COMPACT SIZE
+2026-12-28T23:58:26.2880613Z W1G3 RETENTION: checkpoint bytes 15166 versus three serialized full receipts 873453 ; four attempts, three scientific units
+2026-12-28T23:58:26.2882251Z W1G3 CHAIN, ORPHAN AND SCIENTIFIC MUTATION CONTROLS
+2026-12-28T23:58:42.3233291Z W1G3 SOURCE-DEFINED FAILURE RETENTION
+2026-12-28T23:58:49.4963297Z W1G3 SCOPED NATIVE CHECKPOINT RECOVERY PASS; 59 assertions; three unique units, four attempts, one source-defined failure; no full study execution
+2026-12-28T23:58:49.5054504Z W2H SCOPED NATIVE WAVE 2 INTEGRATION PASS; 179 assertions; 60 actual reduced units, 30 scenarios, 90 evaluation references; 60000 prospective units and 72000 streams, fifteen source blocks, inherited W1G3 regression; no production campaign or general public dispatch
+2026-12-28T23:58:50.2155905Z SHA256 digest of uploaded artifact zip is 6201dd65ddb5dc0f46c5029bea3af9e506eeb75a60221066034d4462d1e895cc
+2026-12-28T23:58:50.5533751Z Artifact download URL: https://github.com/juliusolaifa/SimLang/actions/runs/52412226760/artifacts/18099980690
