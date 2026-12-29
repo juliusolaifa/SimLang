@@ -1,0 +1,3 @@
+# W4C scoped closure
+
+Exact bc79356f177a341a3bc488c50869a70c44ab9d46, v0.0.0.9076, Linux R 4.5.2 native PASS 140 assertions, 120 source hashes, 99 R files; run 52443800258 job 162233083142 artifact 18111543251 SHA256 fa46cbaba1eb5c345a60c171c9b6f5a0a8097f99c74a01ef977f7ac9af8e0a07. Twelve actual Student units, six scenarios, 600000 prospective original slots. All matched independent references, all covered; each prefix AwaitingLook at two, first look 1000. C1–4 6944 new assertions. Deterministic C3 paths are not actual adaptive execution. No actual monitoring look, durable execution or unconditional inference qualification.

@@ -106,7 +106,13 @@ sl_w2g1_task_local <- function(plan,slot)sl_fixed_common_task_local(plan,slot,'S
 sl_fixed_common_task_local <- function(plan,slot,schema){
     need<-sl_w1b_need;h<-plan$identity
     need(length(slot)==1L,'W2_TASK_SLOT','one scientific unit slot required')
-    loc<-sl_w1g1_locations(plan,slot);b<-h$blocks[[loc$scenario_index]]
+    loc<-sl_w1g1_locations(plan,slot)
+    sl_common_task_at_local(plan,slot,schema,loc)
+}
+# Shared envelope projection from an explicitly validated roster location.
+sl_common_task_at_local <- function(plan,slot,schema,loc){
+    need<-sl_w1b_need;h<-plan$identity
+    b<-h$blocks[[loc$scenario_index]]
     selector<-sl_5e_selector(b$scenario,loc$replication)
     records<-lapply(seq_along(b$streams),function(i){
         s<-b$streams[[i]];a<-s$request_template$address;a$replicate<-loc$replication

@@ -1,3 +1,3 @@
-# W4C.4 — actual Student prefix integration
+# W4D.1 — common prospective execution envelope
 
-Original maximum 600000-slot roster, reuse qualified scalar Normal and Student realization, two actual units per scenario, independent base R original-roster streams and Student endpoints, source-bound ordered prefix controller, selected replay and mutations. No schedule reduction, actual monitoring look, full adaptive campaign or scientific admission. Native pending.
+Fixed outer nested bootstrap and sequential precision have distinct replication contracts. Preserve native task and stream identity, original maximum adaptive roster, exact monitoring looks and scientific targets. Boundary, renaming, source mutation, no fallback and inherited common task projection regression. Native pending. No actual execution.

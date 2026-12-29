@@ -85,4 +85,5 @@ W4B4	Linux scoped native PASS, 143 assertions; 12 outer units, 11988 inner; run 
 W4C1	Linux scoped native PASS, 123 new and 118 inherited W2F1; run 52438416486
 W4C2	Linux scoped native PASS, 5788 assertions, 1100 root references; run 52439560724; conditional finite-look guarantee; fixture-only correction
 W4C3	Linux scoped native PASS, 893 assertions; six deterministic paths; run 52440248441
-W4C4	Actual bounded Student prefix integration candidate; native pending; no actual monitoring look or adaptive stopping claim
+W4C4	Linux scoped native PASS, 140 assertions; 12 actual units, run 52443800258; no actual monitoring look reached
+W4D1	Common prospective plan and task envelope candidate; native pending; capacity not execution permission

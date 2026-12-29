@@ -5,70 +5,73 @@ k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf('Assertion %d failed: %s',
 err<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
 seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
 before<-seed();kind<-RNGkind()
-s<-sl_read(file.path(root,'wave4','PrecisionStudy.study.siml'))
+compile<-function(s)fn('sl_w4d1_compile')(s,profile,'wave4','r1')
+project<-fn('sl_w4d1_task_local');hash<-fn('sl_w1e4_hash')
+names0<-c('BootstrapMean','PrecisionStudy')
+src<-lapply(names0,function(n)sl_read(file.path(root,'wave4',paste0(n,'.study.siml'))))
+plans<-lapply(src,compile)
 sr<-read.delim(file.path(root,'wave4','SOURCE_REGISTER.tsv'),colClasses='character',check.names=FALSE)
-sha<-function(x)digest::digest(x,algo='sha256',serialize=FALSE)
-check(identical(sha(s),sr$sha256[sr$program=='PrecisionStudy'&sr$kind=='study']))
-compile<-function(s)fn('sl_w4c4_plan')(s,profile,'wave4','r1')
-p<-compile(s);h<-p$identity;hash<-fn('sl_w1e4_hash');decode<-fn('sl_a4_unhex')
-static<-fn('sl_w4c1_contracts')(s,profile,'wave4','r1')
-check(h$declared_minimum==6000L&&h$declared_maximum==600000L&&h$declared_streams==600000L)
-check(h$minimum==1000L&&h$maximum==100000L&&h$monitor_every==1000L)
-check(identical(p$plan_id,hash(h))&&identical(h$generation_plan_id,p$generation$plan_id)&&identical(h$sequence_contract_id,p$sequence$contract_id))
-check(p$generation$identity$config$capacity==600000L&&!p$scientific_admission&&!p$stopping_authorized&&!p$dispatch_authorized)
-grid<-expand.grid(mu=c(0,1),n=c(20L,50L,100L),KEEP.OUT.ATTRS=FALSE)
-close<-function(a,b)isTRUE(all.equal(a,b,tolerance=2e-10,check.attributes=FALSE))
-cat('W4C4 INDEPENDENT ORIGINAL-ROSTER STUDENT REFERENCES\n');flush.console()
-# Independent base R stream traversal, no sample generation for unselected slots.
-reference<-function(){
-    prior<-seed();kind<-RNGkind()
-    on.exit({do.call(RNGkind,as.list(kind));if(is.null(prior)){if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))rm('.Random.seed',envir=.GlobalEnv)}else assign('.Random.seed',prior,.GlobalEnv)},add=TRUE)
-    RNGkind("L'Ecuyer-CMRG");set.seed(2026L);state<-get('.Random.seed',.GlobalEnv)
-    out<-list()
-    for(i in 1:6){
-        for(j in 1:2){
-            n<-grid$n[i];mu<-grid$mu[i];assign('.Random.seed',state,.GlobalEnv);u<-runif(2L*n)
-            x<-mu+2*sqrt(-2*log(u[seq.int(1L,2L*n,2L)]))*cos(2*pi*u[seq.int(2L,2L*n,2L)])
-            m<-mean(x);sd0<-sd(x);c0<-qt(.975,n-1L);ep<-m+c(-1,1)*c0*sd0/sqrt(n)
-            out[[length(out)+1L]]<-list(x=x,m=m,sd=sd0,critical=c0,ep=ep,membership=as.integer(ep[1]<=mu&&mu<=ep[2]))
-            state<-parallel::nextRNGStream(state)
-        }
-        if(i<6L)for(k0 in seq_len(99998L))state<-parallel::nextRNGStream(state)
-    };out
-}
-ref<-reference();check(identical(before,seed())&&identical(kind,RNGkind()))
-run<-function(sid,limit=2L,plan=p)fn('sl_w4c4_run')(plan,s,profile,'wave4','r1',sid,limit)
-disp<-fn('sl_w4c4_disposition_local');results<-list()
-cat('W4C4 BOUNDED ACTUAL SCIENTIFIC PREFIXES\n');flush.console()
-for(i in 1:6){
-    sid<-h$scenario_order[[i]];a<-run(sid);results[[i]]<-a;v<-a$controller
-    check(identical(a$prefix_id,hash(a$identity))&&identical(a$identity$controller_state_id,v$state_id))
-    check(a$identity$recorded==2L&&v$identity$recorded==2L&&v$identity$resolved_prefix==2L&&v$identity$next_look==1000L)
-    check(v$identity$status=='AwaitingLook'&&length(v$history)==0L&&is.null(v$last_qualified_look)&&!v$precision_achieved&&!v$cap_reached)
-    check(v$point$status=='Withheld'&&v$mcse$status=='Withheld'&&!a$scientific_admission&&!a$stopping_authorized)
-    for(j in 1:2){
-        q<-a$units[[j]];r<-q$receipt;w<-ref[[2L*(i-1L)+j]];slot<-as.integer((i-1L)*100000L+j-1L)
-        check(q$slot==slot&&identical(q$receipt_sha256,hash(r))&&identical(a$identity$unit_hashes[[j]],q$receipt_sha256))
-        check(r$sample$start$record$slot==slot&&r$sample$cursor$used==2L*grid$n[i]&&r$method$status=='Valid'&&r$method$estimate$status=='Available')
-        x<-vapply(r$sample$payload$items,function(z)decode(z$bits),numeric(1),USE.NAMES=FALSE)
-        check(close(x,w$x)&&close(decode(r$method$estimate$outcome$payload$items[[1L]]$bits),w$m))
-        local<-function(k)decode(r$method$locals[[k]]$outcome$payload$items[[1L]]$bits)
-        check(close(c(local('m'),local('s'),local('c')),c(w$m,w$sd,w$critical)))
-        ep<-r$method$interval$outcome$payload
-        check(close(c(decode(ep$lower_bits),decode(ep$upper_bits)),w$ep))
-        check(r$membership$membership==w$membership&&decode(r$reference$outcome$payload$items[[1L]]$bits)==grid$mu[i])
-        check(r$method$access$status=='authorized'&&!r$method$access$oracle&&r$reference$access$status=='authorized'&&!r$reference$access$oracle)
-        check(identical(disp(p,static,q,sid,j),if(w$membership==1L)'Covered'else'Uncovered'))
+cat('W4D1 FIXED NESTED AND ADAPTIVE PROSPECTIVE ROSTERS\n');flush.console()
+for(i in 1:2){
+    p<-plans[[i]];h<-p$identity;s<-src[[i]];B<-h$roster_per_scenario;mult<-h$streams_per_unit
+    check(identical(h$source_sha256,sr$sha256[sr$program==names0[i]&sr$kind=='study'])&&identical(p$plan_id,hash(h)))
+    check(length(h$blocks)==6L&&length(h$scenario_order)==6L&&h$declared_units==6L*B&&h$config$capacity==h$declared_units*mult)
+    check(!p$registered_state_realized&&!p$scientific_admission&&!p$dispatch_authorized)
+    if(i==1L){
+        check(h$capability=='nested_bootstrap'&&h$replication$policy=='fixed_outer_nested_inner'&&B==2000L&&mult==2L)
+        check(h$declared_minimum==12000L&&h$declared_units==12000L&&h$declared_streams==24000L&&h$declared_inner==11988000L)
+        check(h$replication$inner_replicates==999L&&is.null(h$sequence_contract_id))
+    }else{
+        check(h$capability=='sequential_precision'&&h$replication$policy=='sequential_precision'&&B==100000L&&mult==1L)
+        check(h$declared_minimum==6000L&&h$declared_units==600000L&&h$declared_streams==600000L&&is.null(h$declared_inner))
+        check(is.null(h$replication$replicates)&&h$replication$minimum==1000L&&h$replication$maximum==100000L&&identical(h$replication$looks,as.list(seq.int(1000L,100000L,1000L))))
+        check(identical(h$sequence_contract_id,p$native$sequence$contract_id))
     }
-    K<-sum(vapply(ref[(2L*i-1L):(2L*i)],function(w)w$membership,integer(1)))
-    check(v$identity$covered==K&&identical(v,fn('sl_w4c3_restore_local')(p$sequence,sid,v$blocks)))
-    cat('W4C4 SCENARIO:',grid$n[i],grid$mu[i],'actual prefix',2L,'covered',K,'next look',1000L,'status',v$identity$status,'\n');flush.console()
+    for(j in 1:6){
+        b<-h$blocks[[j]];first<-as.integer((j-1L)*B);last<-as.integer(j*B-1L)
+        check(b$first_slot==first&&b$last_slot==last&&b$roster_capacity==B)
+        for(k0 in unique(c(first,first+1L,first+998L,first+999L,last))){
+            t<-project(p,k0);u<-t$identity;r<-lapply(u$streams,function(z)z$record)
+            rep0<-k0-first+1L
+            check(identical(t$task_id,hash(u))&&u$selector$replicate==rep0&&identical(u$selector$scenario,b$scenario))
+            check(identical(vapply(r,function(z)z$slot,integer(1)),as.integer(k0*mult+seq_len(mult)-1L)))
+            check(all(vapply(r,function(z)z$request$address$replicate==rep0&&identical(z$request$address$scenario,b$scenario),logical(1))))
+            check(identical(u$target,b$target)&&identical(u$port,b$port)&&!t$state_realized&&!t$dispatch_authorized)
+            if(i==1L){
+                native<-fn('sl_w4b2_task_local')(p$native,k0)
+                check(identical(r,native$identity$streams)&&identical(u$native_generation_task_id,native$task_id))
+                check(identical(u$streams[[2]]$shape,list(999L,b$procedure$count))&&r[[2]]$request$budget==999L*b$procedure$count*4L)
+                check(is.null(u$monitoring_look))
+            }else{
+                l<-p$native$generation$identity$laws[[j]]
+                a<-fn('sl_5a_address')('wave4',b$scenario,rep0,'data',fn('sl_i3_path')(fn('sl_key_token')(h$study),b$streams[[1]]$component))
+                q<-fn('sl_5a_record')(fn('sl_5a_request')(a,l$law$contract,as.integer(2L*l$count)),k0)
+                check(identical(r[[1]],q)&&identical(u$monitoring_look,rep0%%1000L==0L)&&identical(u$sequence_contract_id,h$sequence_contract_id))
+            }
+        }
+    }
+    select<-function(slots,plan=p)fn('sl_w4d1_select')(plan,s,profile,'wave4','r1',slots)
+    slots<-c(h$declared_units-1L,0L,999L);t<-select(slots)
+    check(identical(t,lapply(slots,function(k)project(p,k)))&&fn('sl_w4d1_task_check')(t,p,s,profile,'wave4','r1',slots))
+    bad<-p;bad$identity$roster_per_scenario<-2L;bad$plan_id<-hash(bad$identity);err(select(0L,bad))
+    bad<-t;bad[[1]]$identity$streams[[1]]$record$slot<-0L;bad[[1]]$task_id<-hash(bad[[1]]$identity)
+    err(fn('sl_w4d1_task_check')(bad,p,s,profile,'wave4','r1',slots))
+    err(select(c(0L,0L)));err(select(h$declared_units));err(select(0))
+    txt<-rawToChar(s);Encoding(txt)<-'UTF-8'
+    z<-compile(charToRaw(enc2utf8(sub(paste('study',names0[i]),paste('study',paste0('Renamed',i)),txt,fixed=TRUE))))
+    check(!identical(z$identity$study,h$study)&&identical(z$identity$replication,h$replication)&&identical(z$identity$capability,h$capability))
+    if(i==1L){
+        z<-compile(charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',txt,fixed=TRUE))))
+        check(z$identity$declared_units==12L&&z$identity$declared_inner==11988L&&z$identity$replication$inner_replicates==999L)
+    }else err(compile(charToRaw(enc2utf8(sub('maximum = 100000','maximum = 24',txt,fixed=TRUE)))))
+    cat('W4D1 PROFILE:',names0[i],'minimum',h$declared_minimum,'capacity',h$declared_units,'streams',h$declared_streams,'\n')
 }
-a<-results[[1L]];sid<-h$scenario_order[[1L]]
-check(fn('sl_w4c4_check')(a,p,s,profile,'wave4','r1',sid,2L))
-bad<-a$units[[1L]];bad$receipt$state<-if(bad$receipt$state=='Covered')'Uncovered'else'Covered';bad$receipt_sha256<-hash(bad$receipt)
-err(disp(p,static,bad,sid,1L));err(disp(p,static,a$units[[1L]],sid,2L));err(disp(p,static,a$units[[1L]],h$scenario_order[[2L]],1L))
-bad<-p;bad$identity$maximum<-24L;bad$plan_id<-hash(bad$identity);err(run(sid,2L,bad))
-err(run(sid,25L));err(run('unknown'))
+check(sum(vapply(plans,function(p)p$identity$declared_units,integer(1)))==612000L)
+check(sum(vapply(plans,function(p)p$identity$declared_streams,integer(1)))==624000L)
+err(compile(sl_read(file.path(root,'NormalMean.study.siml'))))
+err(compile(sl_read(file.path(root,'wave3','QuadraticOptimization.study.siml'))))
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W4C4 SCOPED NATIVE ACTUAL STUDENT PREFIX PASS; %d assertions; 12 actual units, 6 scenarios, original 600000-slot roster, independent base R stream and Student references, ordered prefixes and selected replay; no actual monitoring look reached or adaptive stopping claim\n',k))
+cat('W4D1 INHERITED COMMON TASK PROJECTION REGRESSION\n');flush.console()
+status<-system2(file.path(R.home('bin'),'Rscript'),c('--vanilla',shQuote(file.path(root,'w3e1-verify_native.R')),shQuote(root),shQuote(normalizePath(args[2]))))
+check(identical(status,0L)||identical(status,0));check(identical(before,seed())&&identical(kind,RNGkind()))
+cat(sprintf('W4D1 SCOPED NATIVE COMMON PROSPECTIVE PLAN PASS; %d assertions; two capabilities, 12 scenarios, 18000 minimum and 612000 maximum prospective units, 624000 prospective streams, exact native allocation and original monitoring schedule, inherited W3E1/W2G1; no scientific execution\n',k))
