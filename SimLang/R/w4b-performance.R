@@ -130,3 +130,59 @@ sl_w4b3_check <- function(candidate,plan,source,profile,namespace,revision,slots
         'BOOT_INTERVAL_REPLAY','contribution differs from registered stream and interval reconstruction')
     invisible(TRUE)
 }
+
+# W4B4: reduce only locally produced, aligned outer contributions.
+# The caller-facing internal run reconstructs the plan and all requested units.
+sl_w4b4_rows_local <- function(plan,p,units){
+    need<-sl_w1b_need;h<-plan$identity;B<-h$replicates
+    states<-lapply(h$scenario_order,function(s)rep('Pending',B));names(states)<-h$scenario_order
+    for(q in units){
+        k<-sl_5a_int(q$slot,0L,h$declared_units-1L);i<-k%/%B+1L;j<-k%%B+1L
+        sc<-p$scenarios[[i]];a<-q$contribution;t<-sl_w4b2_task_local(plan,k)$identity
+        need(identical(q$schema,'SimLang-W4B3-unit-v0.1')&&identical(q$plan_id,plan$plan_id)&&
+            identical(q$contribution_sha256,sl_w1e4_hash(a))&&identical(q$generation$receipt_sha256,sl_w1e4_hash(q$generation$receipt))&&
+            identical(a$generation_sha256,q$generation$receipt_sha256)&&identical(a$unit,t$unit)&&
+            identical(a$target,sc$truth$identity)&&identical(a$port,sc$role$qualifiers$port)&&
+            identical(a$role,sc$role)&&identical(states[[i]][[j]],'Pending')&&
+            a$state %in% c('Covered','Uncovered','Unresolved','TerminalScientificFailure','ValidReferenceUnavailable'),
+            'BOOT_COHORT','unique aligned local contribution required')
+        if(a$state %in% c('Covered','Uncovered')){
+            need(identical(a$interval$status,'Available')&&identical(a$reference$status,'ExactRepresentedReference')&&
+                identical(a$membership,sl_w1d3_membership(a$interval$lower_bits,a$interval$upper_bits,a$reference$bits))&&
+                identical(a$state,if(a$membership==1L)'Covered'else'Uncovered'),
+                'BOOT_COHORT_MEMBERSHIP','aligned represented membership required')
+        }else need(is.null(a$membership),'BOOT_COHORT_MEMBERSHIP','unresolved membership must remain absent')
+        states[[i]][[j]]<-a$state
+    }
+    rows<-lapply(seq_along(states),function(i){
+        sc<-p$scenarios[[i]];r<-sl_w4b3_reduce_local(states[[i]],B)
+        names(r$results)<-names(sc$evaluations)
+        for(j in 1:3)r$results[[j]]$contract<-sc$evaluations[[j]]
+        r$scenario<-sc$id;r$target<-sc$truth$identity;r$confidence_port<-sc$role$qualifiers$port
+        r$states<-states[[i]];r$nominal_level<-sc$role$qualifiers$level
+        r$nominal_scope<-'procedure_nominal_level_not_exact_coverage_reference';r
+    });names(rows)<-h$scenario_order;rows
+}
+sl_w4b4_run <- function(plan,source,profile,namespace,revision,slots){
+    need<-sl_w1b_need
+    need(is.integer(slots)&&is.null(attributes(slots))&&length(slots)>=1L&&length(slots)<=24L&&!anyNA(slots)&&!anyDuplicated(slots),
+        'BOOT_BATCH','one to 24 distinct slots required')
+    sl_w4b2_plan_check(plan,source,profile,namespace,revision)
+    h<-plan$identity;need(all(slots>=0L&slots<h$declared_units),'BOOT_SLOT','declared slots required')
+    p<-sl_w4b1_contracts(source,profile,namespace,revision)
+    ordered<-sort(slots);slots<-integer(length(ordered));for(j in seq_along(ordered))slots[[j]]<-ordered[[j]]
+    units<-lapply(slots,function(k)sl_w4b3_unit_local(plan,p,k))
+    rows<-sl_w4b4_rows_local(plan,p,units)
+    id<-list(schema='SimLang-W4B4-snapshot-v0.1',plan_id=plan$plan_id,slots=slots,
+        contribution_hashes=lapply(units,function(q)q$contribution_sha256),rows_sha256=sl_w1e4_hash(rows))
+    list(schema=id$schema,snapshot_id=sl_w1e4_hash(id),identity=id,units=units,rows=rows,
+        status=if(length(units)==h$declared_units)'RosterRecorded'else'RosterIncomplete',
+        declared=h$declared_units,recorded=as.integer(length(units)),
+        scope='bounded_registered_finite_bootstrap_represented_evaluation',scientific_mcse_authorized=FALSE,
+        ideal_law_exactness=FALSE,dispatch_authorized=FALSE)
+}
+sl_w4b4_check <- function(candidate,plan,source,profile,namespace,revision,slots){
+    sl_w1b_need(identical(candidate,sl_w4b4_run(plan,source,profile,namespace,revision,slots)),
+        'BOOT_SNAPSHOT_REPLAY','snapshot differs from registered outer and inner reconstruction')
+    invisible(TRUE)
+}

@@ -15,79 +15,69 @@ plan<-function(s)fn('sl_w4b2_plan')(s,profile,'wave4','r1')
 p<-plan(s);full<-plan(original);h<-p$identity
 static<-fn('sl_w4b1_contracts')(s,profile,'wave4','r1')
 task<-fn('sl_w4b2_task_local');hash<-fn('sl_w1e4_hash');decode<-fn('sl_a4_unhex')
-run<-function(slots,plan0=p)fn('sl_w4b2_execute')(plan0,s,profile,'wave4','r1',slots)
-verify<-function(a,slots)fn('sl_w4b2_check')(a,p,s,profile,'wave4','r1',slots)
-interval<-fn('sl_w4b3_interval_local');proc<-fn('sl_w4b1_procedure');reduce<-fn('sl_w4b3_reduce_local')
-hex<-fn('sl_a4_hex');close<-function(a,b)isTRUE(all.equal(a,b,tolerance=2e-12,check.attributes=FALSE))
-cat('W4B3 EXACT MEAN AND EMPIRICAL QUANTILE REFERENCES\n');flush.console()
-# Integer data give exact rational means before rounding, including ties.
-for(n in c(2L,3L,20L,50L,100L)){
-    pr<-proc(n);x<-as.double(seq_len(n)^2-3L*n)
-    ix<-as.integer(1L+(seq_len(999L*n)*7L+rep(seq_len(999L),each=n))%%n)
-    a<-interval(x,ix,pr);M<-matrix(ix,nrow=999L,byrow=TRUE)
-    ref<-rowSums(matrix(x[M],nrow=999L))/n
-    check(a$status=='Available'&&identical(a$inner$means,ref)&&a$inner$completed==999L)
-    q<-as.double(stats::quantile(ref,c(.025,.975),type=1,names=FALSE))
-    check(identical(c(decode(a$lower_bits),decode(a$upper_bits)),q))
-    check(identical(a$ranks,list(25L,975L))&&!a$scientific_admission)
-    for(j in c(1L,25L,499L,999L)){
-        exact<-fn('sl_w3b2_sum')(x[M[j,]])
-        z<-fn('sl_w3b2_round')(exact,mean(x[M[j,]]))
-        check(identical(a$inner$means[j],z$value))
-    }
+close<-function(a,b)isTRUE(all.equal(a,b,tolerance=2e-12,check.attributes=FALSE))
+check(full$identity$declared_units==12000L&&full$identity$declared_streams==24000L&&full$identity$declared_inner==11988000L)
+check(h$declared_units==12L&&h$declared_inner==11988L&&h$declared_streams==24L)
+grid<-expand.grid(mu=c(0,1),n=c(20L,50L,100L),KEEP.OUT.ATTRS=FALSE)
+reference<-function(){
+    prior<-seed();kind<-RNGkind()
+    on.exit({do.call(RNGkind,as.list(kind));if(is.null(prior)){if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))rm('.Random.seed',envir=.GlobalEnv)}else assign('.Random.seed',prior,.GlobalEnv)},add=TRUE)
+    RNGkind("L'Ecuyer-CMRG");set.seed(2026L);state<-get('.Random.seed',.GlobalEnv)
+    lapply(0:11,function(k0){
+        j<-k0%/%2L+1L;n<-grid$n[j];mu<-grid$mu[j]
+        assign('.Random.seed',state,.GlobalEnv);u<-runif(2L*n)
+        x<-mu+2*sqrt(-2*log(u[seq.int(1L,2L*n,2L)]))*cos(2*pi*u[seq.int(2L,2L*n,2L)])
+        inner<-parallel::nextRNGStream(state);assign('.Random.seed',inner,.GlobalEnv)
+        a<-matrix(round(runif(999L*n*4L)*4294967088),ncol=4L,byrow=TRUE)
+        cut<-floor(4294967087/n)*n;ok<-rowSums(a<=cut)>0L
+        if(!all(ok))stop('independent reference index exhaustion; preserve disposition')
+        j0<-max.col(a<=cut,ties.method='first')
+        ix<-as.integer(1+(a[cbind(seq_len(nrow(a)),j0)]-1)%%n)
+        m<-apply(matrix(ix,nrow=999L,byrow=TRUE),1,function(v)mean(x[v]))
+        ep<-as.double(stats::quantile(m,c(.025,.975),type=1,names=FALSE))
+        state<<-parallel::nextRNGStream(inner)
+        list(x=x,indices=ix,means=m,endpoints=ep,membership=as.integer(ep[1]<=mu&&mu<=ep[2]),mu=mu,n=n)
+    })
 }
-a<-interval(rep(7.0,3),rep(1L,2997L),proc(3L))
-check(a$status=='Available'&&decode(a$lower_bits)==7&&identical(a$lower_bits,a$upper_bits))
-a<-interval(c(.Machine$double.xmax,-.Machine$double.xmax),rep(c(1L,2L),999L),proc(2L))
-check(a$status=='Available'&&decode(a$lower_bits)==0&&identical(a$lower_bits,a$upper_bits))
-a<-interval(c(2^-1074,0),rep(c(1L,2L),999L),proc(2L))
-check(a$status=='Unresolved'&&a$code=='NONZERO_MEAN_UNDERFLOW'&&is.null(a$inner$means)&&is.null(a$lower_bits))
-err(interval(c(1,2),rep(1L,1997),proc(2L)));err(interval(c(1,2),rep(3L,1998),proc(2L)))
-cat('W4B3 OUTER COVERAGE FAILURE AND MCSE REFERENCES\n');flush.console()
-labels<-c('Pending','Unresolved','TerminalScientificFailure','ValidReferenceUnavailable','Covered','Uncovered')
-G<-expand.grid(rep(list(labels),3),KEEP.OUT.ATTRS=FALSE,stringsAsFactors=FALSE)
-for(i in seq_len(nrow(G))){
-    st<-unname(as.character(unlist(G[i,],use.names=FALSE)));z<-reduce(st,3L);v<-z$results
-    check(z$recorded==sum(st!='Pending')&&z$inner_replicates==999L&&!z$scientific_mcse_authorized)
-    if(all(st %in% c('Covered','Uncovered'))){
-        a<-as.double(st=='Covered')
-        check(v$R$status=='Available'&&v$R$value==mean(a)&&v$R$denominator==3L)
-        check(v$U$status=='NumericalMCSEAvailable'&&close(v$U$value,sd(a)/sqrt(3))&&v$U$denominator==3L&&!v$U$uncertainty_admitted)
-    }else check(v$R$status=='Withheld'&&v$U$status=='Withheld'&&is.null(v$R$value)&&is.null(v$U$value))
-    if(any(st %in% c('Pending','Unresolved')))check(v$F$status=='Withheld'&&is.null(v$F$value))
-    else check(v$F$status=='Available'&&v$F$value==mean(st=='TerminalScientificFailure')&&v$F$denominator==3L)
+cat('W4B4 INDEPENDENT COMPLETE REDUCED REFERENCE\n');flush.console()
+ref<-reference();check(identical(before,seed())&&identical(kind,RNGkind()))
+run<-function(slots)fn('sl_w4b4_run')(p,s,profile,'wave4','r1',slots)
+cat('W4B4 EXECUTE TWELVE OUTER UNITS WITH 999 INNER EACH\n');flush.console()
+q<-run(11:0)
+check(q$status=='RosterRecorded'&&q$declared==12L&&q$recorded==12L&&identical(q$identity$slots,0:11))
+check(identical(q$snapshot_id,hash(q$identity))&&identical(q$identity$rows_sha256,hash(q$rows)))
+check(!q$ideal_law_exactness&&!q$scientific_mcse_authorized&&!q$dispatch_authorized)
+for(i in 1:12){
+    a<-q$units[[i]];g<-a$generation$receipt;c0<-a$contribution;v<-ref[[i]]
+    check(a$slot==i-1L&&identical(a$contribution_sha256,hash(c0))&&identical(a$generation$receipt_sha256,hash(g)))
+    check(identical(q$identity$contribution_hashes[[i]],a$contribution_sha256)&&identical(c0$generation_sha256,a$generation$receipt_sha256))
+    check(g$status=='ResamplingAvailable'&&g$resampling$primitive_steps==999L*v$n*4L&&identical(g$resampling$indices,v$indices))
+    check(g$sample$start$record$slot==2L*(i-1L)&&g$resampling$start$record$slot==2L*(i-1L)+1L)
+    x<-vapply(g$sample$payload$items,function(z)decode(z$bits),numeric(1),USE.NAMES=FALSE)
+    check(close(x,v$x)&&close(c0$interval$inner$means,v$means)&&c0$interval$inner$completed==999L)
+    check(close(c(decode(c0$interval$lower_bits),decode(c0$interval$upper_bits)),v$endpoints))
+    check(c0$membership==v$membership&&decode(c0$reference$bits)==v$mu&&c0$state==if(v$membership==1L)'Covered'else'Uncovered')
+    check(identical(c0$role,static$scenarios[[(i-1L)%/%2L+1L]]$role)&&!c0$scientific_admission)
 }
-for(B in 2:24)for(K in 0:B){
-    a<-c(rep(1,K),rep(0,B-K));z<-reduce(ifelse(a==1,'Covered','Uncovered'),as.integer(B))$results$U
-    check(close(z$value,sd(a)/sqrt(B))&&identical(z$observed_zero_variation,K==0||K==B)&&!z$population_zero_variance_established)
+for(i in 1:6){
+    row<-q$rows[[i]];v<-vapply(ref[(2L*i-1L):(2L*i)],function(z)z$membership,integer(1))
+    check(row$declared==2L&&row$recorded==2L&&row$inner_replicates==999L&&identical(names(row$results),c('R','F','U')))
+    check(row$results$R$status=='Available'&&row$results$R$value==mean(v)&&row$results$R$denominator==2L)
+    check(row$results$F$status=='Available'&&row$results$F$value==0&&row$results$F$denominator==2L)
+    check(row$results$U$status=='NumericalMCSEAvailable'&&close(row$results$U$value,sd(v)/sqrt(2))&&row$results$U$denominator==2L&&!row$results$U$uncertainty_admitted)
+    check(identical(row$results$R$contract,static$scenarios[[i]]$evaluations$R)&&identical(row$results$U$contract$operand,static$evaluations$R))
+    cat('W4B4 SCENARIO:',grid$n[i],grid$mu[i],'coverage',row$results$R$value,'failure',row$results$F$value,'numerical MCSE',row$results$U$value,'\n')
 }
-check(reduce('Covered',1L)$results$U$status=='InsufficientReplications')
-cat('W4B3 REGISTERED FINITE INTERVAL REFERENCES\n');flush.console()
-slots<-c(0L,4L,8L);execute<-function(slots)fn('sl_w4b3_execute')(p,s,profile,'wave4','r1',slots)
-a<-execute(slots)
-for(i in seq_along(a)){
-    q<-a[[i]];g<-q$generation$receipt;z<-q$contribution;n<-g$resampling$shape[[2L]]
-    x<-vapply(g$sample$payload$items,function(v)decode(v$bits),numeric(1),USE.NAMES=FALSE)
-    M<-matrix(g$resampling$indices,nrow=999L,byrow=TRUE)
-    ref<-apply(M,1,function(j)mean(x[j]));ep<-as.double(stats::quantile(ref,c(.025,.975),type=1,names=FALSE))
-    check(identical(q$contribution_sha256,hash(z))&&identical(z$generation_sha256,q$generation$receipt_sha256))
-    check(identical(z$observation_sha256,g$observation_sha256)&&identical(z$indices_sha256,g$resampling$indices_sha256))
-    check(z$interval$status=='Available'&&close(z$interval$inner$means,ref)&&z$interval$inner$completed==999L)
-    check(close(c(decode(z$interval$lower_bits),decode(z$interval$upper_bits)),ep))
-    check(z$membership==as.integer(ep[1]<=0&&0<=ep[2])&&z$state==if(z$membership==1L)'Covered'else'Uncovered')
-    check(decode(z$reference$bits)==0&&all(vapply(z$access,function(a)a$status=='authorized'&&!a$oracle,logical(1)))&&!z$scientific_admission)
-    cat('W4B3 UNIT:',slots[i],'n',n,'999 means; endpoints',decode(z$interval$lower_bits),decode(z$interval$upper_bits),'state',z$state,'\n')
-}
-finish<-fn('sl_w4b3_finish_local');g<-a[[1]]$generation
-bad<-g;bad$receipt$resampling$indices[1]<-21L;bad$receipt$resampling$indices_sha256<-hash(bad$receipt$resampling$indices);bad$receipt_sha256<-hash(bad$receipt);err(finish(bad,p,static))
-bad<-g;bad$receipt$resampling$cursor$used<-0L;bad$receipt_sha256<-hash(bad$receipt);err(finish(bad,p,static))
-# Synthetic failure-path receipt tests: not a claim of sampled exhaustion.
-bad<-g;bad$receipt$status<-'ResamplingUnresolved';z<-bad$receipt$resampling;z$status<-'Unresolved';z$code<-'INDEX_REJECTION_EXHAUSTED';z$indices<-NULL;z$indices_sha256<-NULL
-# Preserve named NULL fields for the structural branch.
-z['indices']<-list(NULL);z['indices_sha256']<-list(NULL);z$failed_count<-1L;z$first_failed<-list(inner=1L,index=1L)
-j<-which(z$accepted_attempt_counts>0L)[1];z$accepted_attempt_counts[j]<-z$accepted_attempt_counts[j]-1L
-bad$receipt$resampling<-z;bad$receipt_sha256<-hash(bad$receipt);w<-finish(bad,p,static)
-check(w$state=='Unresolved'&&is.null(w$interval)&&is.null(w$membership))
-check(fn('sl_w4b3_check')(a[1],p,s,profile,'wave4','r1',0L))
-err(execute(c(0L,0L)));err(execute(12L));check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W4B3 SCOPED NATIVE FINITE BOOTSTRAP INTERVAL PASS; %d assertions; three registered units, 2997 inner means, exact dyadic rounding and percentile references, 216 outer state configurations, conditional binary numerical MCSE, strict replay; no full cohort campaign or unconditional uncertainty admission\n',k))
+rows<-fn('sl_w4b4_rows_local')
+check(identical(rows(p,static,rev(q$units)),q$rows))
+partial<-rows(p,static,q$units[c(1L,3L,4L)])
+check(partial[[1]]$recorded==1L&&partial[[1]]$results$R$status=='Withheld'&&partial[[1]]$results$F$status=='Withheld'&&partial[[1]]$results$U$status=='Withheld')
+check(identical(partial[[2]],q$rows[[2]])&&partial[[3]]$recorded==0L)
+err(rows(p,static,q$units[c(1L,1L)]))
+bad<-q$units[1];bad[[1]]$contribution$membership<-1L-bad[[1]]$contribution$membership
+bad[[1]]$contribution_sha256<-hash(bad[[1]]$contribution);err(rows(p,static,bad))
+bad<-q$units[1];bad[[1]]$contribution$port<-NULL;bad[[1]]$contribution_sha256<-hash(bad[[1]]$contribution);err(rows(p,static,bad))
+err(run(c(0L,0L)));err(run(12L))
+check(fn('sl_w4b3_check')(q$units[1],p,s,profile,'wave4','r1',0L))
+check(identical(before,seed())&&identical(kind,RNGkind()))
+cat(sprintf('W4B4 SCOPED NATIVE COMPLETE REDUCED BOOTSTRAP PASS; %d assertions; 12 outer units, 6 scenarios, 11988 inner resamples, 24 streams, 18 evaluation references, independent full reference, complete eligible cohorts and selected replay; conditional numerical MCSE only; no production campaign\n',k))

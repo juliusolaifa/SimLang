@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9072
+
+- W4B.4 bounded complete-roster bootstrap integration and outer aggregation; native pending.
+
 # SimLang 0.0.0.9071
 
 - W4B.3 finite percentile interval realization, exact weighted dyadic mean projection, eligible outer coverage/failure and conditional binary numerical MCSE; native pending.

@@ -1,3 +1,3 @@
-# W4B.3 — finite bootstrap intervals and performance
+# W4B.4 — integrated BootstrapMean
 
-Exact weighted dyadic mean projection reuses W3B2 limbs/rounding, inverse empirical CDF ranks, complete eligible outer coverage and failure reduction reused from W2F3, conditional binary numerical MCSE. Independent integer and direct R percentile references, exhaustive outer states, underflow and exhaustion, three registered units and selected replay. Native pending.
+All six scenarios, B=2 outer and unchanged 999 inner resamples per interval. Independent R stream, index, mean, quantile, membership and outer reduction references; partial cohort, duplicate/mutation controls and selected replay. Native pending. No general persistence or production run.
