@@ -35,3 +35,9 @@ R4 candidate adds 11 law descriptors and 4 additional statistical forms, 10 cont
 R4 commit 0d9df5c239aa27df262b101e65ecb7d0d2a92717, run 52426325970 attempt 1: 92 probability assertions, 11 descriptors, 4 additional forms, 10 controls, 6 sampler batches; inherited 421 assertions; 7 pages, 275 local links. HTML artifact 18105656027 SHA256 14e65206740c5247a4eced377fe090c745055de7ebe478fefebbcb860287a5e7; native artifact 18103339779 SHA256 dab06145898fe218bf7e25a5ea803c39da28c68995ab5bd245bf621c15178976. Both jobs passed. Deployment approval and live verification are separate.
 
 R5 candidate adds six role examples and three exact native study programs. Reuses W2B3 and W2C3 frozen runners, with inherited W1 estimation replay and W2D3 coverage; reduced cohorts only. No software implementation changes. R5 disposition pending actual CI logs.
+
+## R5 evidence and R6 candidate
+
+R5 commit 43c610bc8460b3103001fa711a7a2787f31f3c68, run 52427241846 attempt 1: 192 W2B3 and 113 W2C3 assertions plus inherited 513; 8 pages, 332 links, 6 role examples and 3 exact programs. HTML artifact 18105975976 SHA256 aa09d62f15f22ed65f269129fa7ab016345c26b359e0f69335156a7f5f22b601; native artifact 18106290786 SHA256 f16cf458df53476ef0940e38c7cc1387cffc280130e400df8d9fef3d56e6e05c. Both jobs passed. Deployment not verified here.
+
+R6 candidate documents 14 native examples including explicit eligible/available cohorts, joint success, failure rate, completion bounds, and the registered custom RMSE and spread guard. Reuses R1–R5 runners and adds W2E3/W2F3 plus small deterministic reducer controls. Bias fixture is source-backed and the new check is reducer-only, not a fresh I6 end-to-end run. Paired and MCSE coverage deferred to R7. No implementation changes. Pending actual CI logs.

@@ -12,6 +12,7 @@ website:
       - arrays.qmd
       - probability.qmd
       - inference.qmd
+      - performance.qmd
       - examples.qmd
 format:
   html:

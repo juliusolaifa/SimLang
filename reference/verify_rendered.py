@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as d:
         raise SystemExit("negative link control failed: " + bad)
 
 site = (ROOT / "_site").resolve()
-pages = {name: Page(site / name) for name in ["index.html", "operations.html", "examples.html", "scalar.html", "arrays.html", "probability.html", "inference.html", "qualification-route.html"]}
+pages = {name: Page(site / name) for name in ["index.html", "operations.html", "examples.html", "scalar.html", "arrays.html", "probability.html", "inference.html", "performance.html", "qualification-route.html"]}
 count = sum(check_links(site, site / name, page) for name, page in pages.items())
 with (ROOT / "operation-register.tsv").open(encoding="utf-8", newline="") as f:
     rows = list(csv.DictReader(f, delimiter="\t"))
@@ -126,3 +126,14 @@ for x in programs:
         if line.strip():require(line.strip() in rendered,"rendered program line missing: "+line.strip())
 require(page.math>=6,"inference math missing")
 print(f"INFERENCE HTML PASS: {len(entries)} role examples, {len(programs)} full programs; {page.math} math elements")
+
+with (ROOT / "performance-register.tsv").open(encoding="utf-8",newline="") as f:
+    entries=list(csv.DictReader(f,delimiter="\t"))
+page=pages["performance.html"]; rendered="".join(page.data)
+for x in entries:
+    require(x["anchor"] in page.ids and x["expression"] in rendered,"performance example missing "+x["id"])
+for path in ["SimLang/inst/examples/normal-baseline.sim","qualification/wave2/CustomMetric.study.siml","qualification/wave2/FailureAware.study.siml"]:
+    for line in (ROOT.parent/path).read_text(encoding="utf-8").splitlines():
+        if line.strip():require(line.strip() in rendered,"rendered performance program line missing")
+require(page.math>=14,"performance math missing")
+print(f"PERFORMANCE HTML PASS: {len(entries)} entries, 3 full programs; {page.math} math elements")
