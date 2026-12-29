@@ -1,3 +1,3 @@
-# W4D.3A — persistent ordered execution
+# W4D.3B — persistent monitor reconciliation
 
-Reuse existing single-writer event chain, publication and bounded loop; eight-digit Wave 4 filenames, shared exact look decision and incremental monitor guard. Two actual units per profile, interruption/retry, restore, audit, pure boundary fixtures and inherited regressions. Native pending; no full actual monitoring look or scalability claim.
+Reconstruct C3 block controller and receipt prefix chain from trusted local compact ledger, compare every monitor field, expose reportable conditional point/MCSE/last look and termination. Six complete deterministic paths independently checked at all visited looks; unresolved boundaries; eight actual prefix records across two scenarios and native timing. No synthetic scientific receipts, actual complete monitoring look or production scalability claim. Native pending.

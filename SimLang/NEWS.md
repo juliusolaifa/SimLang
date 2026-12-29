@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9080
+
+- W4D.3B independent block-controller reconciliation of persistent monitor history and reportable conditional state; native pending.
+
 # SimLang 0.0.0.9079
 
 - W4D.3A shared local event persistence and adaptive ordered-prefix guard; native pending.
