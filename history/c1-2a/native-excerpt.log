@@ -1,0 +1,3 @@
+2026-12-29T11:37:04.3520083Z STATIC PASS: 132 package source hashes; 111 R files; commit bea31fa864143fc3d12c68e14d08a110f394d431
+2026-12-29T11:37:57.9060325Z C1.1 SCOPED NATIVE GRAMMAR RECONCILIATION PASS; 305 assertions; 39 exact source blocks, 40 declarations; selected lexical, AST, metamorphic and negative controls; no scientific elaboration, execution or universal Unicode qualification
+2026-12-29T11:38:00.6220362Z C1.2A SCOPED NATIVE DECLARATION COLLECTION PASS; 248 focused assertions plus inherited C1.1; 13 original study groups; seven responsibility collections, ordered owner-bound local syntax, replay and immutable revision controls; no scientific IR, typing, admission or execution

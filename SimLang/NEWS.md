@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9093
+
+- C1.2B conditional scalar local binding contracts using existing I3B/I3C typing; native pending.
+
 # SimLang 0.0.0.9092
 
-- C1.2A source-bound shared declaration collection over I3A; explicitly unelaborated and non-runnable; native pending.
+- C1.2A source-bound shared declaration collection over I3A; explicitly unelaborated and non-runnable; scoped native PASS, 248 focused assertions plus 305 inherited.
 
 # SimLang 0.0.0.9091
 

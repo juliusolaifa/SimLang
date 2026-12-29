@@ -1,0 +1,2 @@
+# C1.2A scoped native qualification
+Commit bea31fa864143fc3d12c68e14d08a110f394d431, run 52512272879, native job 162460730910. Both jobs success. Actual native log inspected: 132 package hashes, 111 R files, 248 focused assertions and 305 inherited C1.1, 13 original study groups, seven responsibility collections, ordered owner-bound local syntax, replay and immutable revision controls. Artifact 18140358057 SHA256 4e99fabe7b12f3bdf63810de753fa95fc6b38ce6733dbb857da37c9ab4b45135. No scientific IR, typing, admission or execution. Scope retained.
