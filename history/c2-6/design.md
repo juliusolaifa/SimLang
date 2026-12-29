@@ -1,0 +1,3 @@
+# C2.6 — foundational statistical operations
+
+Parent 722d6838d74b124e95486e0cf903a35bcbcf0fa6; C2.5 native run 52605644978 attempt 2 PASS; attempt 1 infrastructure dependency failure retained. CG17/ML8. Shared exact signature lookup and evidence/operand failure construction for existing W1C SD, quantile, interval routes; unchanged kernels, endpoints, type and preview schemas. Independent two-point SD, Cauchy quantile and median identities; exact parent outcome replay; inherited W1C independent reference suites. Sample variance registration and general statistical algorithms remain open pending explicit authorization; no nominal interval implies calibration. Native pending.

@@ -133,4 +133,5 @@ C2.1	Linux scoped native PASS; 705 focused assertions plus inherited C1 and W1C;
 C2.2	Linux scoped native PASS; 5351 focused assertions plus inherited C2.1; run 52599365298; structured limits retained
 C2.3	Linux scoped native PASS; 1005 focused assertions plus inherited C2.2; run 52600976173; no new binder realization
 C2.4	Linux scoped native PASS; 438 focused assertions plus inherited C2.3; run 52602337262; no new law algorithms
-C2.5	Internal sampler profile registry and existing contract integration; native pending; no new algorithms
+C2.5	Linux scoped native PASS; 230 focused assertions plus inherited C2.4; run 52605644978 attempt 2; attempt 1 dependency failure; no new algorithms
+C2.6	Shared statistical evidence and signature contracts; native pending; no new algorithms

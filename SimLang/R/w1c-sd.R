@@ -29,7 +29,7 @@ sl_w1c_sd <- function(session,text,profile=sl_e4_profile(),id='sample_sd') {
                       'SD_PROFILE','top-level sd call required')
         st <<- sl_w1c_infer(ast,s$env)
         t <- st$type
-        sig <- sl_c_lookup(sl_w1c_catalog(),'call','sd')
+        sig <- sl_c2_stat_signature('sd')
         gate <- Filter(function(o)o$code=='SD_MINIMUM_COUNT',st$obligations)
         sl_a4_require(length(gate)==1L,'SD_CONTRACT','exact sample count obligation required')
         if(gate[[1L]]$status=='violated') sl_a4_fail('MATHEMATICAL_DOMAIN','sample SD needs at least two observations')
@@ -37,23 +37,16 @@ sl_w1c_sd <- function(session,text,profile=sl_e4_profile(),id='sample_sd') {
         a <- sl_e4_core(text,profile,s$env,s$store,id,ast$arguments[[1L]]$expression)
         if(a$status=='Diagnostic') return(sl_e4_record(a$outcome,st,operands=list(a),backend=backend))
         p <- sl_a4_provenance(id,'sample_sd'); p$backend <- backend
-        finish <- function(o,exact=FALSE) sl_e4_record(o,st,exact,operands=list(a),proof=list(signature=sig,input_scope='represented_binary64',accuracy='uncertified'),backend=backend)
+        finish <- function(o,exact=FALSE) sl_e4_record(o,st,exact,operands=list(a),proof=sl_c2_stat_proof(sig),backend=backend)
         if(a$status!='Available') {
-            o <- sl_a4_unavailable(t,'SD_OPERAND_UNAVAILABLE',p,'required sample unavailable')
-            o$reasons[[1L]]$prior <- a$outcome$reasons
-            return(finish(sl_i3_canonical(o)))
+            return(finish(sl_c2_stat_prior(t,'SD_OPERAND_UNAVAILABLE',p,'required sample unavailable',a)))
         }
         sl_a4_require(a$outcome$type$kind=='array'&&length(a$outcome$type$dimensions)==1L,'SD_SHAPE','vector required')
         x <- sl_c4_values(a$outcome); z <- sl_w1c_sd_kernel(x)
         if(!is.null(z$code)) return(finish(sl_a4_unavailable(t,z$code,p,'SD outside represented finite nonzero range')))
         exact <- isTRUE(z$constant)&&all(unlist(a$element_exactness,use.names=FALSE))
         if(isTRUE(z$constant)&&!exact) return(finish(sl_a4_unavailable(t,'UNRESOLVED_ZERO_SD',p,'rounded operands do not establish a constant mathematical sample')))
-        o <- sl_a4_realize(t,list(z$value),'native',id)
-        if(o$status=='Available') {
-            o$provenance <- p
-            o$payload$items[[1L]]$relation <- if(exact)'exact'else'rounded_unbounded'
-            o <- sl_i3_canonical(o)
-        }
+        o <- sl_c2_stat_scalar_outcome(t,z$value,id,p,exact)
         finish(o,exact)
     })
     if(identical(result$schema,'SimLang-I4A-outcome-v0.1')) sl_e4_record(result,st,backend=backend) else result

@@ -16,7 +16,7 @@ sl_w1c4_core <- function(base,state,text,profile,id,profile_kind='estimation') {
             return(if(op=='sd')sl_w1c_sd(base,text,profile,id)else sl_w1c_quantile(base,text,profile,id))
         }
         if(op=='interval') {
-            t <- st$type; sig <- sl_c_lookup(sl_w1c_catalog(),'call','interval')
+            t <- st$type; sig <- sl_c2_stat_signature('interval')
             a <- sl_d4_args(ast,sig)
             if(any(vapply(st$obligations,function(o)o$status=='violated'&&!length(o$guards),logical(1))))sl_a4_fail('MATHEMATICAL_DOMAIN','violated interval expression obligation')
             rs <- lapply(a,function(x)sl_e4_core(text,profile,state$env,state$store,id,x))
@@ -24,9 +24,7 @@ sl_w1c4_core <- function(base,state,text,profile,id,profile_kind='estimation') {
             finish <- function(o,exact=list(),proof=NULL)sl_e4_record(o,st,exact,operands=rs,proof=proof,backend=backend)
             for(r in rs)if(r$status=='Diagnostic')return(finish(r$outcome))
             for(r in rs)if(r$status!='Available'){
-                o <- sl_a4_unavailable(t,'INTERVAL_OPERAND_UNAVAILABLE',prov,'required endpoint unavailable')
-                o$reasons[[1L]]$prior <- r$outcome$reasons
-                return(finish(sl_i3_canonical(o)))
+                return(finish(sl_c2_stat_prior(t,'INTERVAL_OPERAND_UNAVAILABLE',prov,'required endpoint unavailable',r)))
             }
             for(r in rs)sl_a4_require(sl_c_scalar_numeric(r$outcome$type)&&length(r$element_exactness)==1L,'INTERVAL_TYPE','typed scalar endpoints required')
             lo <- sl_c4_items(rs$a$outcome)[[1L]]; hi <- sl_c4_items(rs$b$outcome)[[1L]]
@@ -41,7 +39,7 @@ sl_w1c4_core <- function(base,state,text,profile,id,profile_kind='estimation') {
             o <- sl_i3_canonical(list(schema='SimLang-W1C4-interval-preview-v0.1',status='Available',type=t,
                 payload=list(kind='closed_interval',lower_bits=sl_a4_hex(lo),upper_bits=sl_a4_hex(hi),
                 endpoint_exactness=as.list(ex),order_scope=if(all(ex))'exact_on_inputs'else'represented_binary64_only'),provenance=prov))
-            return(finish(o,unname(ex),list(signature=sig,accuracy='uncertified',scientific_admission='not_established')))
+            return(finish(o,unname(ex),sl_c2_stat_proof(sig,TRUE)))
         }
         # The old core rejects nested W1C calls; it consumes only reconstructed
         # internal scalar bindings. Retain approximate relations explicitly.

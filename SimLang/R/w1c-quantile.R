@@ -7,18 +7,16 @@ sl_w1c_quantile <- function(session,text,profile=sl_e4_profile(),id='distributio
         ast <- sl_b_ungroup(sl_parse(charToRaw(enc2utf8(text)),profile,'expression')$tree)
         sl_a4_require(ast$tag=='call'&&identical(sl_b_ungroup(ast$callee)$name,'quantile'),'QUANTILE_PROFILE','top-level quantile required')
         st <<- sl_w1c_infer(ast,s$env); t <- st$type
-        sig <- sl_c_lookup(sl_w1c_catalog(),'call','quantile')
+        sig <- sl_c2_stat_signature('quantile')
         args <- sl_d4_args(ast,sig)
         if(any(vapply(st$obligations,function(o)o$status=='violated',logical(1)))) sl_a4_fail('MATHEMATICAL_DOMAIN','violated static domain')
         rs <- lapply(args,function(a)sl_e4_core(text,profile,s$env,s$store,id,a))
         prov <- sl_a4_provenance(id,'distribution_quantile'); prov$backend <- backend
-        finish <- function(o,exact=FALSE) sl_e4_record(o,st,exact,operands=rs,proof=list(signature=sig,input_scope='represented_binary64',accuracy='uncertified'),backend=backend)
+        finish <- function(o,exact=FALSE) sl_e4_record(o,st,exact,operands=rs,proof=sl_c2_stat_proof(sig),backend=backend)
         unavailable <- function(code,detail) finish(sl_a4_unavailable(t,code,prov,detail))
         for(r in rs) if(r$status=='Diagnostic') return(finish(r$outcome))
         for(r in rs) if(r$status!='Available') {
-            o <- sl_a4_unavailable(t,'QUANTILE_OPERAND_UNAVAILABLE',prov,'required operand unavailable')
-            o$reasons[[1L]]$prior <- r$outcome$reasons
-            return(finish(sl_i3_canonical(o)))
+            return(finish(sl_c2_stat_prior(t,'QUANTILE_OPERAND_UNAVAILABLE',prov,'required operand unavailable',r)))
         }
         law <- rs$D$outcome; d <- law$payload; pr <- rs$p
         sl_a4_require(law$type$kind=='distribution'&&law$type$law %in% c('Normal','StudentT')&&identical(d$kind,'law_descriptor')&&sl_d4_exact(rs$D)&&identical(d$sampling_authorized,FALSE),'QUANTILE_LAW','replayed exact-on-inputs law descriptor required')
@@ -38,12 +36,7 @@ sl_w1c_quantile <- function(session,text,profile=sl_e4_profile(),id='distributio
         exact <- sl_d4_exact(pr)&&prob==0.5
         if(exact) z <- if(law$type$law=='Normal')par('mean')else 0
         if(z==0&&!exact) return(unavailable('UNRESOLVED_ZERO_QUANTILE','rounded computation does not establish exact zero'))
-        o <- sl_a4_realize(t,list(z),'native',id)
-        if(o$status=='Available') {
-            o$provenance <- prov
-            o$payload$items[[1L]]$relation <- if(exact)'exact'else'rounded_unbounded'
-            o <- sl_i3_canonical(o)
-        }
+        o <- sl_c2_stat_scalar_outcome(t,z,id,prov,exact)
         finish(o,exact)
     })
     if(identical(result$schema,'SimLang-I4A-outcome-v0.1')) sl_e4_record(result,st,backend=backend) else result

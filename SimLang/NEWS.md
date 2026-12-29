@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9118
+
+- C2.6 common foundational statistical signatures, numerical evidence and operand failure propagation. No change to kernels or interval semantics. Native pending.
+
 # SimLang 0.0.0.9117
 
 - C2.5 internal sampler profile registry and existing contract integration. No new sampling algorithms or stream identity changes. Native pending.
