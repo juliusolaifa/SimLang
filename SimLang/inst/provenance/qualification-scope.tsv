@@ -98,4 +98,5 @@ W5B2	Linux scoped native PASS, 71 assertions; run 52492769457
 W5C1	Linux scoped native PASS, 56 assertions; run 52494175177
 W5C2	Linux scoped native PASS, 33 assertions; run 52495026217
 W5D1	Linux scoped native PASS, 57 assertions; run 52497873152
-W5D2	Trusted-local anchored origin checkpoint and separate-process resume candidate; native pending
+W5D2	Linux scoped native PASS, 25 assertions; run 52499683118
+W5E	Integrated scoped freeze candidate; native pending; full campaign and public execute/report dispatch unqualified

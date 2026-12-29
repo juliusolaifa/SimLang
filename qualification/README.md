@@ -1,3 +1,3 @@
-# W5D.2 — anchored local checkpoint
+# W5E — integrated scoped qualification candidate
 
-Same source pair, installed software, numerical environment, bounded selected origin roster. Trusted producer digest retained separately; bytes verified before deserialization. Fresh R process resumes without origin computation; independent replay audit and fresh execution parity. No untrusted ingestion, general persistence, scientific admission, or dispatch. Native pending.
+Retained exact Book II source blocks and original prospective allocation. Re-run W5A, W5B1, W5C2 on candidate build, exercise complete reduced six-unit destination via anchored cross-process resume, compare independent R streams and all twelve method outputs and test-only cohort reductions, audit origin and reject corruption. No scientific engine changes. Historical W5B2, W5C1, W5D1, W5D2 qualification evidence retained; not claimed rerun in full. Full 9000-unit campaign, general public execute/report semantics, statistical admission, parallel dispatch, cross-build migration and hostile-file support are not qualified. Freeze only after actual native PASS and log inspection.

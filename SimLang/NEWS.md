@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9091
+
+- W5E integrated scoped qualification candidate, no scientific engine source change; native pending.
+
 # SimLang 0.0.0.9090
 
 - W5D.2 bounded trusted-local anchored origin checkpoint and separate-process continuation; native pending.

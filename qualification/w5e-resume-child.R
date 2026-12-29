@@ -1,0 +1,10 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==5L)
+root<-normalizePath(args[1]);library(SimLang,lib.loc=normalizePath(args[2]))
+fn<-function(x)get(x,asNamespace('SimLang'));profile<-fn('sl_installed_profile')()
+src<-lapply(c('ExtensionBase','ExtensionNext'),function(n)sl_read(file.path(root,'wave5',paste0(n,'.study.siml'))))
+reduce<-function(s,a,b){t<-rawToChar(s);Encoding(t)<-'UTF-8';stopifnot(grepl(a,t,fixed=TRUE));charToRaw(enc2utf8(sub(a,b,t,fixed=TRUE)))}
+a<-reduce(src[[1]],'replicates = 2000','replicates = 1')
+b<-reduce(src[[2]],'replicates = 3000','replicates = 2')
+z<-fn('sl_w5d2_resume')(args[3],args[4],a,b,profile,'wave5-integrated','r1','r2',5:0)
+saveRDS(z,args[5],version=2)
+cat('W5E FRESH PROCESS COMPLETE SIX-UNIT REDUCED DESTINATION\n')
