@@ -113,4 +113,5 @@ C1.3E	Native FAIL run 52522581043; empty-schema row token sort(NULL); 1495 inher
 C1.3E-R1	Linux scoped native PASS; 757 focused plus 1495 inherited; run 52523699521; no authorization or execution
 C1.3F1	Linux scoped native PASS; 58 focused plus 2252 inherited; run 52524819156
 C1.3F2	Linux scoped native PASS; 349 focused plus 2310 inherited; 13 designs and 75 assignments; run 52525686762; LC46 open
-C1.4A	Structural template formal/actual matching candidate; native pending; no type admission or execution
+C1.4A	Linux scoped native PASS; 48 focused plus 2659 inherited; run 52526716871; no dependent typing or execution
+C1.4B	Conditional source-bound scalar input and dependent direct-draw shape candidate; native pending; no scientific authorization or execution

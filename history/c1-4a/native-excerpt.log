@@ -1,0 +1,2 @@
+2026-12-29T13:05:00.6557087Z STATIC PASS: 141 package source hashes; 120 R files; commit 7c0c557eb84e29ffb58c9bcf9a3781c40a61b150
+2026-12-29T13:07:24.0103452Z C1.4A SCOPED NATIVE TEMPLATE SLOT MATCHING PASS; 48 focused assertions plus inherited C1.3/C1.2/C1.1; exact source-bound formal/actual association, distinct invocation keys, nominal target identity and refusal controls; dependent typing, source availability, authorization and execution pending

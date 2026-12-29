@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9104
+
+- C1.4B conditional per-scenario template input typing and dependent draw dimensions; native pending.
+
 # SimLang 0.0.0.9103
 
-- C1.4A source-bound structural reusable generator and method formal/actual matching; native pending.
+- C1.4A source-bound structural reusable generator and method formal/actual matching; scoped native PASS, 48 focused plus 2659 inherited.
 
 # SimLang 0.0.0.9102
 

@@ -1,0 +1,2 @@
+# C1.4A scoped native qualification
+Commit 7c0c557eb84e29ffb58c9bcf9a3781c40a61b150, software 0.0.0.9103, run 52526716871 attempt 1, native job 162509547062. Both jobs success. Actual native log: 141 source hashes, 120 R files, 48 focused plus 2659 inherited assertions. Artifact 18145514006 SHA256 bbbe47a2fceef93366de5a50639ea4ec53c5e2a35f41ea0c96b9e6a92425596f. Structural named template actuals, distinct invocation keys, nominal target identity; no dependent typing, authorization or execution.
