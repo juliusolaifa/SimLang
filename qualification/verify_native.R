@@ -11,7 +11,17 @@ os<-c(0L,2000L);ds<-c(0L,1L,2000L,3000L,6000L)
 cat('W5D1 ACTUAL IN-CALL SELECTIVE EXECUTION\n');flush.console()
 z<-run(os,ds)
 check(identical(unname(z$identity$counts),c(2L,2L,2L,6L,2L,2L,1L)))
-check(identical(z$execution_id,hash(z$identity))&&identical(z$identity$origin_sha256,hash(z$origin))&&identical(z$identity$destination_sha256,hash(z$destination)))
+# Independent hash oracle, no invocation of the implementation helper.
+hash2<-function(x)digest::digest(serialize(x,NULL,version=2),algo='sha256',serialize=FALSE)
+fingerprints<-function(x)c(hash2(x$identity),hash2(x$origin),hash2(x$destination))
+stored<-function(x)c(x$execution_id,x$identity$origin_sha256,x$identity$destination_sha256)
+check(identical(stored(z),fingerprints(z)))
+check(identical(z$identity$hash_encoding,'R-serialization-v2-local'))
+# Compare compact/deferred vectors with explicitly realized equal values.
+lazy<-list(seq_len(1000L),as.character(seq_len(1000L)))
+material<-list(vapply(seq_len(1000L),function(i)i,integer(1)),vapply(seq_len(1000L),function(i)as.character(i),character(1)))
+check(identical(lazy,material)&&identical(fn('sl_w5d1_hash')(lazy),hash2(material)))
+
 check(!z$scientific_admission&&!z$aggregation_authorized&&!z$persistence_qualified&&!z$dispatch_authorized)
 check(z$destination[['1']]$status=='Blocked'&&z$destination[['1']]$data_status=='OriginNotRetained'&&is.null(z$destination[['1']]$observation))
 for(i in c('0','3000')){
@@ -47,7 +57,10 @@ for(i in c('0','2000','3000','6000')){
         check(max(abs(c(decode(vv[[2]]$value$lower_bits),decode(vv[[2]]$value$upper_bits))-ref))<1e-12)
     }
 }
+check(identical(stored(z),fingerprints(z)))
 zz<-run(rev(os),rev(ds))
+check(identical(stored(zz),fingerprints(zz)))
+check(identical(stored(z),stored(zz)))
 if(!identical(z,zz)){
     cat('W5D1 ORDER DIAGNOSTIC (original assertion retained)\n')
     report<-function(a,b,path,depth=0L){
@@ -71,6 +84,7 @@ if(!identical(z,zz)){
     flush.console()
 }
 check(identical(z,zz))
+check(identical(stored(zz),fingerprints(zz)))
 err(run(c(0L,0L),ds));err(run(os,9000L));err(run(os,1))
 check(identical(before,seed())&&identical(kind,RNGkind()))
 cat(sprintf('W5D1 SCOPED NATIVE IN-CALL INCREMENTAL EXECUTION PASS; %d assertions; two origin datasets and methods reused without destination replay; two new datasets, six new method calls, one missing-origin refusal; independent recomputation parity; no persistence or admission\n',k))

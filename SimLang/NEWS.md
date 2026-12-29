@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9089
+
+- W5D.1 aggregate identity stabilization: local version-2 serialization; native requalification pending.
+
 # SimLang 0.0.0.9088
 
 - W5D.1 bounded in-call incremental execution with actual data and method reuse; native pending.

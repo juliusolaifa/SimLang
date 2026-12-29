@@ -1,3 +1,7 @@
+# W5D1 aggregate fingerprints use R serialization v2, which serializes
+# ALTREP vectors as ordinary values rather than their lazy representation.
+# Local same-build identity only; not a portable canonical wire format.
+sl_w5d1_hash <- function(x)digest::digest(serialize(x,NULL,version=2),algo='sha256',serialize=FALSE)
 # W5D1: actual incremental execution in one trusted call, bounded selected
 # roster. No caller-supplied receipts are trusted, no persistence or dispatch.
 # Full external replay remains W5C. Counts concern actual local invocations.
@@ -86,9 +90,9 @@ sl_w5d1_execute <- function(old_source,new_source,profile,namespace,old_revision
         r$status<-if(all(vapply(r$methods,function(m)all(vapply(m$projection,function(x)x$status=='Available',logical(1))),logical(1))))'CompletePreview'else'PartiallyWithheld'
         r
     }),as.character(destination_slots))
-    id<-list(schema='SimLang-W5D1-in-call-extension-v0.1',plan_id=plan$plan_id,
+    id<-list(schema='SimLang-W5D1-in-call-extension-v0.2',hash_encoding='R-serialization-v2-local',plan_id=plan$plan_id,
         origin_slots=origin_slots,destination_slots=destination_slots,counts=counts,
-        origin_sha256=sl_w1e4_hash(old),destination_sha256=sl_w1e4_hash(dest))
-    list(identity=id,execution_id=sl_w1e4_hash(id),origin=old,destination=dest,
+        origin_sha256=sl_w5d1_hash(old),destination_sha256=sl_w5d1_hash(dest))
+    list(identity=id,execution_id=sl_w5d1_hash(id),origin=old,destination=dest,
         scientific_admission=FALSE,aggregation_authorized=FALSE,persistence_qualified=FALSE,dispatch_authorized=FALSE)
 }
