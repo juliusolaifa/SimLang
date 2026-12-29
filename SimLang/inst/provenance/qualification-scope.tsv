@@ -138,4 +138,5 @@ C2.6	Linux scoped native PASS; 1789 focused assertions plus inherited C2.5; run 
 C2.7	Linux scoped native PASS; 99 focused assertions plus 421 W3B2 and 177 W3D3 and inherited C2.6; run 52615149266 attempt 2; attempt 1 dependency failure; no new solver
 C2.8	Linux scoped native PASS; 700 focused assertions and inherited suites; run 52619084954; frozen main 3ca0c13147457a5000c10346c5579d3b455f4a03
 C3.0	Inventory only; 45 requirements, 64 authority blobs, 62 source entries
-C3.1	Shared reference vocabulary and exact source literal check; native pending; no new reference admission
+C3.1	Linux scoped native PASS; 249 focused assertions plus C2.8 and W1D3; run 52624186348; no new reference admission
+C3.2	Shared nominal procedure metadata and role discovery; native pending; no new statistical method

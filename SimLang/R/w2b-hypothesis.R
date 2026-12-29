@@ -6,11 +6,7 @@ sl_w2b1_contracts <- function(source,profile,namespace,revision,metadata) {
     z <- sl_w1b_ir(source,profile,namespace,revision,'hypothesis')
     s <- z$semantic; p <- s$structure; reg <- z$ir$rho
     sha <- digest::digest(source,algo='sha256',serialize=FALSE)
-    sl_i3_fields(metadata,c('schema','source_sha256','study','entries'))
-    need(identical(metadata$schema,'SimLang-W2B1-metadata-v0.1')&&
-         identical(metadata$source_sha256,sha)&&identical(sl_key_check(metadata$study),p$study)&&
-         is.list(metadata$entries)&&is.null(names(metadata$entries)),
-         'TEST_METADATA','exact source-bound nominal test metadata required')
+    sl_c3_procedure_metadata(source,p$study,metadata,'hypothesis')
     d <- p$ast$tree$declarations[[1L]]; bs <- d$body
     tags <- vapply(bs,function(x)x$tag,character(1))
     target <- bs[[match('targets',tags)]]$body[[1L]]
@@ -19,7 +15,7 @@ sl_w2b1_contracts <- function(source,profile,namespace,revision,metadata) {
     methods <- bs[tags=='inline_method']; nominal <- list()
     # Nominal levels are supplied premises, not a calibration claim. This
     # first profile only qualifies explicit 0.05, strict abs(stat)>q(.975).
-    token <- function(port)sl_i3_path(sl_key_token(port$producer),port$output)
+    token <- sl_c3_procedure_port_token
     expected <- unlist(lapply(p$methods,function(m)unname(lapply(m$outputs,function(o)o$port))),
                        recursive=FALSE,use.names=FALSE)
     for(e in metadata$entries) {

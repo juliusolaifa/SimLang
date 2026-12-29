@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9122
+
+- C3.2 shared source-bound nominal procedure metadata validation, canonical producer-port token and non-admitting role discovery. Existing confidence and hypothesis contracts unchanged; native pending.
+
 # SimLang 0.0.0.9121
 
 - C3.1 shared reference evidence vocabulary, non-admitting discovery and source literal checks; preserve fixture/registered custody, legacy outcome schemas and unsupported reference forms. Native pending.
