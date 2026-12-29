@@ -32,6 +32,7 @@ jobs:
           python3 reference/verify_scope.py
           python3 tools/run_qualification.py --verify-only
           python3 reference/verify_reference.py
+          python3 reference/verify_scalar.py
       - name: Install pinned Quarto release
         run: |
           set -euo pipefail
@@ -85,15 +86,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/reference-evidence/library"
           ev="$RUNNER_TEMP/reference-evidence"
           printf 'commit=%s\n' "$GITHUB_SHA" > "$ev/source-identity.txt"
-          sha256sum SimLang/inst/provenance/integrated-source.sha256 qualification/w2d3-verify_native.R qualification/wave2/ComposedMean.study.siml >> "$ev/source-identity.txt"
+          sha256sum SimLang/inst/provenance/integrated-source.sha256 qualification/w2d3-verify_native.R qualification/wave2/ComposedMean.study.siml reference/scalar-register.tsv reference/scalar-controls.tsv reference/verify_scalar.R >> "$ev/source-identity.txt"
           (
             cd "$ev"
             R CMD build "$GITHUB_WORKSPACE/SimLang"
             R CMD INSTALL --library="$ev/library" SimLang_0.0.0.9049.tar.gz
             cmp "$GITHUB_WORKSPACE/SimLang/inst/provenance/integrated-source.sha256" "$ev/library/SimLang/provenance/integrated-source.sha256"
             Rscript --vanilla "$GITHUB_WORKSPACE/qualification/w2d3-verify_native.R" "$GITHUB_WORKSPACE/qualification" "$ev/library"
+            Rscript --vanilla "$GITHUB_WORKSPACE/reference/verify_scalar.R" "$GITHUB_WORKSPACE/reference" "$ev/library"
           ) 2>&1 | tee "$ev/native.log"
           grep -F 'W2D3 SCOPED NATIVE REGISTERED COMPOSED COVERAGE PASS;' "$ev/native.log"
+          grep -F 'STL-R2 SCOPED NATIVE SCALAR REFERENCE PASS;' "$ev/native.log"
           printf 'Focused reference example native PASS; not whole-package or production qualification.\n' > "$ev/disposition.txt"
       - name: Retain native reference evidence
         if: always()

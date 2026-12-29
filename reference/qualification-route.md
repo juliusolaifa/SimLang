@@ -11,3 +11,9 @@ The example qualification reuses the existing W2D3 runner unchanged, with its tw
 Local commands (from a clean committed checkout): python3 reference/verify_scope.py; python3 reference/verify_reference.py; quarto render reference; python3 reference/verify_rendered.py.
 
 Native run and rendering status must be taken from actual workflow logs, not inferred from this design record.
+
+## R1 evidence and R2 candidate
+
+R1 commit 84813c6037160f12332c5af2ff7636fdf0252ffb, run 52420291723 attempt 1: both jobs PASS, 159 W2D3 assertions, 12 reduced units, six coverage references, 8 entries, 96 links, 14 math elements and 3 negative link controls. HTML artifact 18101463663 SHA256 da4cd0eeb6af32684b125801adb3db269dbb912a7f0dd39ef1cdcbeaee357b82; native artifact 18101418974 SHA256 73e574b995a94fc0a0505809fc2714b7f1b55e8272ebb6a1d1c1f11a351b4ea6. The actual HTML archive digest was independently verified. Browser access in the review environment was blocked; human visual review remains open. No merge or publication authorized by these technical results.
+
+R2 adds a separate scalar page, 20 registered forms (including the scalar sqrt form already discussed in R1), 18 control expressions, a focused native scalar replay, and HTML checks. The R1 native runner remains unchanged and is replayed in the same installed package. The frozen baseline and native scientific CI remain unchanged. R2 disposition is pending actual job logs.

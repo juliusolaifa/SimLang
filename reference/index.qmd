@@ -10,11 +10,12 @@ This is the official living reference under development, distinct from the acade
 ## Read the reference
 
 - [Initial operation entries](operations.qmd): eight operations demonstrated together in ComposedMean.
+- [Scalar mathematics and logic](scalar.qmd): all 20 registered pure scalar operation forms, with focused expression examples.
 - [Native example and execution scope](examples.qmd): source and reproducible qualification route.
 
 ## Scope
 
-This is the first documentation increment, not an exhaustive standard library reference. Entries document only the represented mathematical and registered scientific scope supported by the cited evidence. A declaration, parsed example, supported numerical operation, admitted scientific contribution and qualified study are distinct capabilities. The current public general execute/report route and production-scale execution are not qualified by W2H.
+This is an incremental documentation reference, not an exhaustive standard library reference. Entries document only the represented mathematical and registered scientific scope supported by the cited evidence. A declaration, parsed example, supported numerical operation, admitted scientific contribution and qualified study are distinct capabilities. The current public general execute/report route and production-scale execution are not qualified by W2H.
 
 ## Maintenance
 

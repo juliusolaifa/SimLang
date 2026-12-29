@@ -8,6 +8,7 @@ website:
     contents:
       - index.qmd
       - operations.qmd
+      - scalar.qmd
       - examples.qmd
 format:
   html:

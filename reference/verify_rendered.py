@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as d:
         raise SystemExit("negative link control failed: " + bad)
 
 site = (ROOT / "_site").resolve()
-pages = {name: Page(site / name) for name in ["index.html", "operations.html", "examples.html"]}
+pages = {name: Page(site / name) for name in ["index.html", "operations.html", "examples.html", "scalar.html", "qualification-route.html"]}
 count = sum(check_links(site, site / name, page) for name, page in pages.items())
 with (ROOT / "operation-register.tsv").open(encoding="utf-8", newline="") as f:
     rows = list(csv.DictReader(f, delimiter="\t"))
@@ -87,3 +87,11 @@ for line in fixture.splitlines():
         require(line.strip() in rendered, "rendered source line missing: " + line.strip())
 require("not a demonstrated production run" in rendered, "scope warning missing from output")
 print(f"REFERENCE HTML PASS: {len(pages)} pages; {count} local links; {len(rows)} operation anchors and examples; {pages['operations.html'].math} math elements; 3 negative link controls")
+
+with (ROOT / "scalar-register.tsv").open(encoding="utf-8", newline="") as f:
+    scalar = list(csv.DictReader(f, delimiter="\t"))
+for row in scalar:
+    require(row["anchor"] in pages["scalar.html"].ids, "scalar anchor missing")
+    require(row["expression"] in "".join(pages["scalar.html"].data), "scalar expression missing")
+require(pages["scalar.html"].math >= 20, "scalar mathematical markup missing")
+print(f"SCALAR HTML PASS: {len(scalar)} operation anchors and examples; {pages['scalar.html'].math} math elements")
