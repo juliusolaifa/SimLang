@@ -22,6 +22,11 @@ cat('W4C2 INDEPENDENT REAL-VALUED INVERSION AND GRID REFERENCES\n');flush.consol
 # Independent unscaled inversion, monotone sign on each side of the sample
 # proportion; root reference is empirical, exact grid checks below govern.
 rootref<-function(N,K){
+    # At a boundary the sample proportion itself is a trivial root.
+    # Use the nontrivial analytic endpoint instead of a root solver
+    # whose bracket starts at that trivial root.
+    if(K==0L)return(c(0,24/(N+18)))
+    if(K==N)return(c(1-24/(N+18),1))
     a<-K/N;f<-function(p)N*(a-p)^2-18*p*(1-p)-6*abs(a-p)
     lo<-if(f(0)<=0)0 else uniroot(f,c(0,a),tol=1e-13)$root
     hi<-if(f(1)<=0)1 else uniroot(f,c(a,1),tol=1e-13)$root
@@ -38,6 +43,15 @@ for(N in seq.int(1000L,100000L,1000L)){
         w<-counts(N,N-K);check(z$lower_tick==D-w$upper_tick&&z$upper_tick==D-w$lower_tick)
         total<-total+1L
     }
+}
+# Independently derived exact rational boundary endpoints at every look.
+# The outward grid point is strictly outside the nontrivial root, even
+# if the root itself is on the grid. Both Bernoulli boundaries tested.
+for(N in seq.int(1000L,100000L,1000L)){
+    last<-240000L %/% (N+18L);upper<-last+1L
+    a<-counts(N,0L);b<-counts(N,N)
+    check(a$lower_tick==0L&&a$last_accepted_tick==last&&a$upper_tick==upper)
+    check(b$upper_tick==10000L&&b$first_accepted_tick==10000L-last&&b$lower_tick==10000L-upper)
 }
 # Full exact-grid reference using original inequality after multiplying
 # denominators and cancelling 1000; the expression below rearranges terms.

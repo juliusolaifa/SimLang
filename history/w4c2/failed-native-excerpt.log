@@ -1,0 +1,8 @@
+2026-12-29T03:12:15.5208726Z STATIC PASS: 118 package source hashes; 97 R files; commit a85143ae27598b52e0b86f90f11e10384f12061f
+2026-12-29T03:13:09.0678475Z STATIC PASS: 118 package source hashes; 97 R files; commit a85143ae27598b52e0b86f90f11e10384f12061f
+2026-12-29T03:13:23.2756665Z W4C2 INDEPENDENT REAL-VALUED INVERSION AND GRID REFERENCES
+2026-12-29T03:13:23.3071180Z ##[error]Error: Assertion 13 failed: v[1] - z$lower_preview <= 1/D + 1e-10 && z$upper_preview - v[2] <=      1/D + 1e-10
+2026-12-29T03:13:23.3192853Z FAIL: native command failed; /home/runner/work/_temp/simlang-evidence/a85143ae2759_3msa2x3j/native.log
+2026-12-29T03:13:23.3255441Z ##[error]Process completed with exit code 1.
+2026-12-29T03:13:23.9057025Z SHA256 digest of uploaded artifact zip is ce72851fd0b50a004f2ec04828fa9a44f1f3b1e0d9ccbd21dba69d925dcab21f
+2026-12-29T03:13:24.2589356Z Artifact download URL: https://github.com/juliusolaifa/SimLang/actions/runs/52439070224/artifacts/18111040797
