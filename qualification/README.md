@@ -1,3 +1,3 @@
-# W3D.5 — registered regression integration
+# W3E.1 — common prospective plan
 
-Reuse D2 generator, D3 external adapters and D4 paired evaluation. Runtime registry bound to plan, exact observed operand linkage, strict local replay, reduced 24-unit independent references and incomplete cohort controls. No production campaign, scientific MCSE authorization or durable ledger. Native pending.
+Three qualified capability profiles, native allocation parity, runtime registry binding, prospective full roster and task projection; independent boundary checks, renamed/reduced source and mutation controls, inherited W2G1 regression. No sampling or fitting. Native pending.

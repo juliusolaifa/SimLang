@@ -1,0 +1,3 @@
+# W3E.1
+
+Parent b1afd5a1c70cdcdd0dd1a32cb65ba644bb6dba4f. W3D scoped closed. Reuse W2G1 pure projection with explicit schema parameter and W1 location arithmetic, native W3B3/W3C2/W3D5 planners unchanged. Structural capability selector refuses ambiguity and does not fall back. Common plan preserves native complete-roster slot mapping, component shapes, visibility and budgets, method/evaluation identities, software manifest and runtime registry (regression). Full 44000 prospective units, 76000 streams, 22 scenarios; no RNG states opened or external fits. W3E2 compact evidence, E3 persistence/recovery, E4 reduction/report, W3F freeze follow. No general public dispatch, portable interchange or full campaign. Native pending.

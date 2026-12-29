@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9063
+
+- W3E.1 common prospective Wave 3 plan and task projection, preserved native streams and runtime registry; native pending.
+
 # SimLang 0.0.0.9062
 
 - W3D.5 registered regression generation, paired external fits and complete eligible evaluation, runtime-bound plan and strict replay; native pending.

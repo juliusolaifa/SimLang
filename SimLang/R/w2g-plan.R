@@ -101,7 +101,9 @@ sl_w2g1_check <- function(plan,source,profile,namespace,revision,metadata=NULL){
     invisible(TRUE)
 }
 # Pure projection of a source-reconstructed local plan. No RNG state is opened.
-sl_w2g1_task_local <- function(plan,slot){
+sl_w2g1_task_local <- function(plan,slot)sl_fixed_common_task_local(plan,slot,'SimLang-W2G1-common-task-v0.1')
+# Shared pure prospective projection. Native stream templates remain authoritative.
+sl_fixed_common_task_local <- function(plan,slot,schema){
     need<-sl_w1b_need;h<-plan$identity
     need(length(slot)==1L,'W2_TASK_SLOT','one scientific unit slot required')
     loc<-sl_w1g1_locations(plan,slot);b<-h$blocks[[loc$scenario_index]]
@@ -114,7 +116,7 @@ sl_w2g1_task_local <- function(plan,slot){
         list(component=s$component,visibility=s$visibility,count=s$count,record=sl_5a_record(q,k))
     })
     identity<-list(plan_id=plan$plan_id,slot=slot,selector=selector,streams=records,methods=h$methods,evaluations=h$evaluations)
-    list(schema='SimLang-W2G1-common-task-v0.1',task_id=sl_w1e4_hash(identity),identity=identity,
+    list(schema=schema,task_id=sl_w1e4_hash(identity),identity=identity,
         study=h$study,capability=h$capability,native_plan_id=h$native_plan_id,state_realized=FALSE,dispatch_authorized=FALSE)
 }
 sl_w2g1_select <- function(plan,source,profile,namespace,revision,slots,metadata=NULL){
