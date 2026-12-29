@@ -1,0 +1,2 @@
+2026-12-29T18:13:13.5687256Z STATIC PASS: 149 package source hashes; 128 R files; commit 2b555c42dd3e6a2338f22965f4307c4af3efd614
+2026-12-29T18:16:12.4773791Z C1.6A SCOPED NATIVE COMMON ELABORATION PASS; 70 focused assertions plus inherited C1 and W2E1; seven-role normalized root, closed selected registry, public opt-in and legacy parity, named actual invariance, denied/empty and replay controls; no general normalization, admission or execution

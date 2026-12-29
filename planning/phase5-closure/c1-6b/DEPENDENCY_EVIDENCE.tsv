@@ -1,0 +1,17 @@
+responsibility	source_files	inspected_calls	logical_boundary	disposition
+C1 front end	c1-declarations.R	sl_c12a_collect -> sl_parse, sl_i3a_index, sl_reg_check	C01/C02 -> C03 integration	Reuse
+Design	c1-dependent-design.R; c1-design-restrictions.R; c1-design-composition.R	sl_c13b_core -> sl_e_refs, sl_c13c_contracts, sl_c13c_select; composition -> sl_c13b_core, sl_c13e_project	C02/C03/L01	Scoped bounded arithmetic and finite set semantics; cooperating helpers, no uncontrolled loop established
+Design laws	c1-design-descriptors.R	sl_c13f_descriptor -> sl_c_lookup, sl_c_catalog, sl_d4_args, sl_f_literal	C02/C03 -> L02 descriptors	Shared descriptor semantics; helper location in mixed realization source requires C2 ownership review
+Template types	c1-template-inputs.R	sl_c14b_resolve -> sl_c14a_bind, sl_c13f_resolve, sl_c12c_resolve; sl_b_dimension, sl_b_membership	C02/C03	Conditional type premise; not realization
+Roles	c1-template-ports.R	sl_c14c_resolve -> sl_c14b_resolve; sl_d_target_contract, sl_d_instance, sl_d_role, sl_d_port	C03	Intermediate semantic projection, target identity replay
+Metric	c1-metric-bindings.R; metric-contracts.R; w2e-metric.R	Both paths -> sl_metric_rmse_template; C1 -> sl_d_reference, sl_d_relation	C03/L03	Shared validator qualified; no metric runtime migration
+Dependencies	c1-scientific-dependencies.R	sl_c15a_resolve -> sl_c14d_resolve, sl_e_graph, sl_e_analyze	C03	No grant from computation edge
+Policy	c1-information-policy.R	sl_c15b_resolve -> sl_c15a_resolve, sl_d_policy, sl_d_grant, sl_d_access	C03	Declared-interface access only; separate observation origin
+Gate	c1-validation.R	sl_c15c_resolve -> sl_c15b_resolve, sl_e_requirement, sl_e_evidence, sl_e_import_expression, sl_e_gate	C03	Blocked readiness; later handlers and admission absent
+Common root	c1-elaboration.R	sl_c16a_elaborate -> sl_c15c_resolve, sl_c_registry, sl_reg_add, sl_reg_check, sl_f_integer	C03 with C02	Selected normalized registry; intermediate source/semantic custody distinct, still requires reconciliation
+Public	package-interface.R	sl_compile -> sl_f_elaborate if study NULL; else sl_c16a_elaborate	U01 -> C03	Explicit selection, no catch/fallback; unchanged default
+W1 legacy	w1b-ir.R; w1b-semantics.R	sl_w1b_ir -> sl_w1b_semantics -> sl_w1b_structure; registry and I3D/I3E contracts	C03	Separate source elaborator remains
+W2 legacy	w2g-plan.R	sl_w2g1_compile -> capability + switch to five profile-specific plans	R02/C03	Separate profile authorities remain; shared envelope not shared semantics
+W3 legacy	w3e-plan.R; w3d-contracts.R	sl_w3e1_compile -> sl_w3b3_plan/sl_w3c2_plan/sl_w3d5_plan; direct external slope contracts	R02/C03/L02	Separate profile authorities remain
+W4 legacy	w4d-plan.R	sl_w4d1_compile -> sl_w4b2_plan or sl_w4c4_plan	R02/C03	Separate nested/adaptive authority remains
+W5 legacy	w5b-contracts.R; w5d-execution.R; w5d-checkpoint.R	sl_w5b1_contracts -> sl_w1b_structure, sl_w1d1_contracts; execution/checkpoint -> W5 plan, core and receipt functions	C03/R02/R03	Separate reuse, trusted-local checkpoint and evidence rules remain

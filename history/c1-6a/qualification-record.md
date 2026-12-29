@@ -1,0 +1,2 @@
+# C1.6A-R3 scoped native qualification
+Exact commit 2b555c42dd3e6a2338f22965f4307c4af3efd614, 0.0.0.9111, run 52583120819 attempt 1, native job 162704929910; both jobs success. 149 source hashes, 128 R files. 70 focused plus 3211 inherited = 3281 assertions. Artifact 18170453161 SHA256 bd1ccbf838b4060894351790801a7af250a096926cc8055c091ffca7c000b9d8. Original failure, R1 and R2 evidence preserved. R3 test-only, all 237 package blobs unchanged from R2. Scoped common static elaboration only, not general normalization, admission or execution. C1.6B audit next, no freeze.
