@@ -1,48 +1,28 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
-ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C3.7 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
-seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
-before<-seed();kind0<-RNGkind()
-run<-function(f)check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f)),shQuote(root),shQuote(lib))),0L))
-# Target only changed adapter path. C3.6 full inherited run already passed.
-run("w3d3-verify_native.R")
-old<-new.env(parent=ns);p0<-file.path(root,"c3-7-reference","w3d-adapters.R")
-check(identical(readLines(file.path(root,"c3-7-reference","SHA256SUMS")),paste(digest::digest(file=p0,algo="sha256",serialize=FALSE),"w3d-adapters.R",sep="  ")))
-sys.source(p0,old)
-err<-function(x)inherits(tryCatch(force(x),error=function(e)e),"error")
-profile<-fn("sl_installed_profile")();source<-sl_read(file.path(root,"wave3","RegressionComparison.study.siml"))
-p<-fn("sl_w3d1_contracts")(source,profile,"wave3","r1")
-reg<-fn("sl_w3d3_registry")();check(identical(reg,old$sl_w3d3_registry()))
-discover<-fn("sl_c3_external_profiles");a<-discover(reg)
-check(length(a)==2L)
-for(i in seq_along(a)){
- e<-reg$identity$entries[[i]]
- check(identical(a[[i]]$entry,e)&&identical(a[[i]]$registry_id,reg$registry_id))
- check(identical(a[[i]]$dependency_fingerprint,fn("sl_w1e4_hash")(e)))
- check(!a[[i]]$arbitrary_host_evaluation&&!a[[i]]$scientific_admission&&!a[[i]]$dispatch_authorized)
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C3.8 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+fn<-function(n)get(n,asNamespace("SimLang"))
+read<-function(p)read.delim(p,colClasses="character",check.names=FALSE,quote="",comment.char="")
+d<-file.path(root,"c3-8");base<-file.path(dirname(root),"planning","phase5-closure","c3-0")
+for(f in c("REQUIREMENTS.tsv","GROUPS.tsv"))check(identical(readLines(file.path(d,f)),readLines(file.path(base,f))))
+q<-read(file.path(d,"REQUIREMENTS.tsv"));g<-read(file.path(d,"GROUPS.tsv"));r<-read(file.path(d,"RECONCILIATION.tsv"));e<-read(file.path(d,"EVIDENCE.tsv"))
+check(nrow(q)==45L&&nrow(r)==45L&&!anyDuplicated(r$id)&&identical(q$id,r$id))
+check(identical(q$original_register,r$original_register)&&identical(q$original_obligation,r$obligation)&&identical(q$original_group,r$group))
+check(nrow(g)==5L&&setequal(g$id,unique(r$group)))
+check(all(r$promotion=="NO_GENERAL_PROMOTION")&&all(nzchar(r$residual_gap))&&all(nzchar(r$qualified_scope_or_static_registration)))
+check(all(r$disposition %in% c("SCOPED_SUPPORTED","REGISTERED_ONLY","DESCRIPTOR_ONLY","GENERAL_GAP_OPEN")))
+check(nrow(e)==7L&&sum(as.integer(e$focused_assertions))==3414L)
+for(i in seq_len(nrow(r))){
+ check(identical(r$native_run_attempt[i],e$run_attempt[match(r$increment[i],e$increment)]))
+ for(f in strsplit(r$source_mapping[i],";",fixed=TRUE)[[1L]])check(file.exists(file.path(dirname(root),"SimLang","R",trimws(f))))
 }
-for(field in c("version","formula","coefficient","options","implementation")){
- bad<-reg;bad$identity$entries[[2L]][[field]]<-"forged";bad$registry_id<-fn("sl_w1e4_hash")(bad$identity)
- check(err(discover(bad)))
-}
-info<-fn("sl_d_derive")(p$policy,lapply(p$observed_tokens,function(t)fn("sl_d_information")(p$policy,t)))
-bind<-fn("sl_c3_external_binding")
-for(sc in p$scenarios){
- n<-sc$count;x<-seq(-2,2,length.out=n);y<-as.double(sc$design[["β"]]$literal)*x+sin(seq_len(n)*1.71)
- a<-fn("sl_w3d3_realize_local")(p,reg,sc$id,1L,x,y)
- b<-old$sl_w3d3_realize_local(p,reg,sc$id,1L,x,y)
- check(identical(a,b)&&!a$record$scientific_admission&&!a$record$dispatch_authorized)
- for(i in 1:2){
-  check(identical(bind(p,reg,sc,i,info),a$record$methods[[i]]$access))
-  bad<-sc;bad$roles[[i]]<-sc$roles[[3L-i]]
-  check(err(bind(p,reg,bad,i,info)))
-  for(field in c("adapter","formula","columns","coefficient")){
-   bad<-p;bad$method_specs[[i]][[field]]<-"forged";check(err(bind(bad,reg,sc,i,info)))
-  }
-  private<-fn("sl_d_information")(p$policy,p$truth_token)
-  check(err(bind(p,reg,sc,i,private)))
- }
-}
-check(identical(before,seed())&&identical(kind0,RNGkind()))
-cat(sprintf("C3.7 SCOPED NATIVE EXTERNAL INTEROPERABILITY PASS; %d focused assertions; exact dependency and parent adapter replay, canonical port, observed-only source authorization, mutated adapter refusal; targeted W3D3 regression; no arbitrary host evaluation or scientific admission\n",k))
+check(all(r$disposition[match(c("LC65","LC66","LC67","ST09","ST10","ST11"),r$id)]=="DESCRIPTOR_ONLY"))
+check(all(r$disposition[match(c("ST15","ST26","ST31","ST33","ST34","OP55"),r$id)]=="GENERAL_GAP_OPEN"))
+check(all(r$disposition[match(c("LC15","LC81","ST18"),r$id)]=="REGISTERED_ONLY"))
+check(length(fn("sl_c3_admission_profiles")())==6L)
+check(length(fn("sl_c3_external_profiles")())==2L)
+check(length(fn("sl_c3_reference_profiles")())==5L)
+check(length(fn("sl_c3_inferential_profiles")())==4L)
+check(length(fn("sl_c3_procedure_profiles")())==2L)
+cat("C3.8 DISPOSITIONS:",paste(names(table(r$disposition)),as.integer(table(r$disposition)),collapse="; "),"\n")
+cat(sprintf("C3.8 SCOPED NATIVE RECONCILIATION PASS; %d focused assertions; 45 exact requirement IDs, five groups, seven prior run receipts, no general promotion; integrated freeze requires all matrix jobs and explicit approval\n",k))

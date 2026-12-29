@@ -16,7 +16,11 @@ concurrency:
 jobs:
   focused-native:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(github.ref_name == 'feature/c3-8' && '["c3-math","c3-contracts","c3-adapters","c3-reconciliation"]' || '["default"]') }}
     env:
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
@@ -42,14 +46,14 @@ jobs:
           Rscript --vanilla tools/install_qualification_dependencies.R
 
       - name: Run current focused native suite
-        timeout-minutes: 23
-        run: python3 tools/run_qualification.py --evidence-dir "$RUNNER_TEMP/simlang-evidence"
+        timeout-minutes: 37
+        run: python3 tools/run_qualification.py --suite "${{ matrix.suite }}" --evidence-dir "$RUNNER_TEMP/simlang-evidence"
 
       - name: Retain scoped qualification evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: simlang-native-${{ github.sha }}-${{ github.run_attempt }}
+          name: simlang-native-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.suite }}
           path: |
             ${{ runner.temp }}/simlang-evidence/*/source-identity.txt
             ${{ runner.temp }}/simlang-evidence/*/native.log
