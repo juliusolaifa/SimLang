@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9123
-profile	C3.3 hypothesis truth candidate
+version	0.0.0.9124
+profile	C3.4 inferential semantics candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -135,3 +135,4 @@ parent_c2_freeze_git_commit	3ca0c13147457a5000c10346c5579d3b455f4a03
 parent_c3_0_git_commit	c6fb06282dde43209962e3ad8f00091d55c0d1c4
 parent_c3_1_git_commit	1f290f62dfc659f1fd5ac7b4568ed4bd07f4f69f
 parent_c3_2_git_commit	b547ac5cbc1dcdfeb9efe9245cbbdd865e3e0797
+parent_c3_3_git_commit	6c87cce1eefc60e9b020018dd5dd96dc68f959d5

@@ -1,10 +1,6 @@
 # W1D3: replay-bound fixture admission only; no generator custody or aggregation.
 sl_w1d3_membership <- function(lower_bits,upper_bits,truth_bits) {
-    decode <- function(h) {
-        x <- sl_a4_unhex(h)
-        sl_w1b_need(is.finite(x)&&identical(sl_a4_hex(x),h),'MEMBERSHIP_BITS','finite canonical binary64 required')
-        x
-    }
+    decode <- function(h) sl_c3_represented_scalar(h,'MEMBERSHIP_BITS','finite canonical binary64 required')
     a <- decode(lower_bits); b <- decode(upper_bits); t <- decode(truth_bits)
     sl_w1b_need(a<=b,'MEMBERSHIP_ORDER','reversed represented interval')
     as.integer(a<=t && t<=b)

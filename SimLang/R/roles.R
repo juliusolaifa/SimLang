@@ -115,7 +115,7 @@ sl_d_test_relation <- function(r,pvalue,decision) {
   if(pvalue$role!='PValue'||decision$role!='TestDecision')sl_d_fail('ROLE_OPERANDS','p-value and test decision required')
   if(!identical(pvalue$identity,decision$identity))sl_d_fail('TARGET_ALIGNMENT','hypothesis identities differ')
   if(!identical(pvalue$qualifiers$test,decision$qualifiers$test))sl_d_fail('TEST_ALIGNMENT','test contracts differ')
-  q<-decision$qualifiers;expected<-switch(q$rule,p_le_alpha='reject_on_equality',p_lt_alpha='retain_on_equality',NULL)
+  q<-decision$qualifiers;expected<-sl_c3_pvalue_boundary(q$rule)
   if(is.null(expected)||!identical(expected,q$boundary))sl_d_fail('DECISION_RULE','explicit compatible p-value comparator and boundary required')
   sl_i3_canonical(list(operation='pvalue_decision_association',identity=pvalue$identity,operands=list(pvalue,decision),obligations=list('test_configuration_admission','realized_port_validity'),status='scientific_relation_candidate',runnable=FALSE))
 }
@@ -151,4 +151,28 @@ sl_c3_reference_literal <- function(carrier,literal,evidence_id){
   o<-sl_a4_realize(carrier,list(literal),'literal',evidence_id)
   list(outcome=o,exact=identical(o$status,'Available')&&length(o$payload$items)==1L&&
        identical(o$payload$items[[1L]]$relation,'exact'))
+}
+
+# C3.4: one represented-scalar check shared by existing inferential routes.
+# Do not convert finite binary64 evidence into exact ideal-statistic evidence.
+sl_c3_represented_scalar <- function(h,code,message){
+  x<-sl_a4_unhex(h)
+  sl_w1b_need(is.finite(x)&&identical(sl_a4_hex(x),h),code,message)
+  x
+}
+# Canonical boundary vocabulary for already supported p-value associations.
+# No p-value computation or new test decision algorithm is authorized.
+sl_c3_pvalue_boundary <- function(rule){
+  switch(rule,p_le_alpha='reject_on_equality',p_lt_alpha='retain_on_equality',NULL)
+}
+sl_c3_inferential_profiles <- function(){
+  list(
+    p_le_alpha=list(role='TestDecision',boundary=sl_c3_pvalue_boundary('p_le_alpha'),
+        scope='association_only',calibration_established=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE),
+    p_lt_alpha=list(role='TestDecision',boundary=sl_c3_pvalue_boundary('p_lt_alpha'),
+        scope='association_only',calibration_established=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE),
+    abs_stat_gt_quantile=list(role='TestDecision',boundary='retain_on_equality',
+        scope='represented_binary64_operands_only',calibration_established=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE),
+    closed_interval=list(role='ConfidenceSet',boundary='include_both_endpoints',
+        scope='represented_binary64_only',calibration_established=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE))
 }

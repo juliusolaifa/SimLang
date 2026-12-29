@@ -45,11 +45,7 @@ sl_w2b2_numeric_local <- function(base,state,text,profile,id,ast,static) {
 # Comparison only of the retained finite binary64 operands. No tolerance,
 # no exact ideal-statistic sign inference and no blanket change to I4B/I4C.
 sl_w2b2_compare_bits <- function(statistic_bits,critical_bits) {
-    decode <- function(h) {
-        x <- sl_a4_unhex(h)
-        sl_w1b_need(is.finite(x)&&identical(sl_a4_hex(x),h),'TEST_COMPARE_BITS','finite canonical represented operand required')
-        x
-    }
+    decode <- function(h) sl_c3_represented_scalar(h,'TEST_COMPARE_BITS','finite canonical represented operand required')
     a <- decode(statistic_bits);b <- decode(critical_bits)
     sl_w1b_need(a>=0&&b>0,'TEST_COMPARE_DOMAIN','absolute statistic and positive critical value required')
     list(decision=a>b,equality=a==b,rule='abs_stat_gt_quantile',
