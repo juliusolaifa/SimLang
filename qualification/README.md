@@ -1,3 +1,3 @@
-# W3C.4 — registered support loss
+# W3D.1 — regression contracts
 
-Reuse C2 generation, C3 screening and evaluation, and W2C3 nonnegative mean kernel. Bind exact registered observed bits, retain failure and withheld cohorts, independent reduced numerical references, exhaustive cohort cases and inherited prediction regression. Native pending.
+Twelve original scenarios, exact distribution factor descriptors, literal formula/data/coef interface, two declared external adapters, common target and eligible paired transformed risk, uncertainty obligations and terminal required-port failure event. Source replay and information denial. No external fits, dependencies installed or sampling. Native pending.
