@@ -1,0 +1,2 @@
+# C1.3D-R2 scoped native qualification
+Commit 89be5259f7f769bc3f1628a024ee9e32ebb52c67, run 52521765513, native job 162492701661; both jobs success. Actual native log inspected: 138 hashes, 117 R files, 192 focused plus 1303 inherited assertions. Artifact 18143658740 SHA256 7eb5a65ffab2a6c460b82a18ef10364a92fbe377fd37bda405db23d7413b794c. Exact typed composition, operand and assignment lineage, conservative public requests and source replay. Original and R1 failures retained. No authorization or execution.

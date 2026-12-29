@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9099
-profile	C1.3D-R2 empty composition correction candidate
+version	0.0.0.9100
+profile	C1.3E finite design set operations candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -109,3 +109,4 @@ parent_c1_3b_git_commit	32cc3ba9fa1d6a8a96e81bf031c3aaaa93976d8d
 parent_c1_3c_git_commit	36683352bed4db1b6a949a60b3be7ae67adcc063
 parent_c1_3d_failed_git_commit	6327a5720476b6fa08ebd1bfb6290f5e8ae117a1
 parent_c1_3d_r1_failed_git_commit	a5aa3d80e0b87df60b5263b36900521ecf07b927
+parent_c1_3d_r2_git_commit	89be5259f7f769bc3f1628a024ee9e32ebb52c67

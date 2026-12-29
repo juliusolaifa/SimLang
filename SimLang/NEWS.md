@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9100
+
+- C1.3E exact common-schema union, intersection, difference and projection, including empty factor schema; native pending.
+
 # SimLang 0.0.0.9099
 
-- C1.3D-R2: handle empty cross/join assignment ordering explicitly; native requalification pending.
+- C1.3D-R2: handle empty cross/join assignment ordering explicitly; scoped native PASS, 192 focused plus 1303 inherited.
 
 # SimLang 0.0.0.9098
 

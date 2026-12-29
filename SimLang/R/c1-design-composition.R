@@ -38,7 +38,7 @@ sl_c13d_combine <- function(op,left,right,max_rows) {
     list(form=op,types=types,assignments=rows[ix],public_requested=as.list(public),
          shared=as.list(shared),operands=list(left,right),lineage=ledger[ix])
 }
-sl_c13d_resolve <- function(source,profile,namespace,revision,name,kind="template",max_rows=256L) {
+sl_c13d_core <- function(source,profile,namespace,revision,name,kind="template",max_rows=256L,set_ops=FALSE) {
     need<-sl_c12a_need
     need(is.integer(max_rows)&&length(max_rows)==1L&&!is.na(max_rows)&&max_rows>0L,
          "DESIGN_RESOURCE","positive integer materialization budget required")
@@ -63,12 +63,19 @@ sl_c13d_resolve <- function(source,profile,namespace,revision,name,kind="templat
         if(a$tag=="name")return(resolve_name(a$name))
         need(a$tag=="call"&&a$callee$tag=="name","DESIGN_OPERATOR","registered direct design operator required")
         op<-a$callee$name
-        need(op %in% c("cross","join")&&!op %in% declared_names,
+        allowed<-c("cross","join",if(isTRUE(set_ops))c("union","intersect","difference","project"))
+        need(op %in% allowed&&!op %in% declared_names,
              "DESIGN_OPERATOR","unknown, unsupported or shadowed design operator")
+        if(op=="project"){
+            need(length(a$arguments)==2L&&is.null(a$arguments[[1L]]$name)&&identical(a$arguments[[2L]]$name,"factors"),
+                 "DESIGN_ARGUMENT","project requires one positional design and named factors")
+            return(sl_c13e_project(expression(a$arguments[[1L]]$expression),a$arguments[[2L]]$expression,max_rows))
+        }
         need(length(a$arguments)==2L&&all(vapply(a$arguments,function(x)is.null(x$name),logical(1))),
              "DESIGN_ARGUMENT","two positional design operands required")
-        sl_c13d_combine(op,expression(a$arguments[[1L]]$expression),
-                      expression(a$arguments[[2L]]$expression),max_rows)
+        combine<-if(op %in% c("cross","join"))sl_c13d_combine else sl_c13e_sets
+        combine(op,expression(a$arguments[[1L]]$expression),
+                expression(a$arguments[[2L]]$expression),max_rows)
     }
     resolve_name<-function(n){
         need(n %in% names(module),"DESIGN_REFERENCE","unresolved or wrong-kind design reference")
@@ -105,12 +112,15 @@ sl_c13d_resolve <- function(source,profile,namespace,revision,name,kind="templat
                    public_requested=z$public_requested,expression=sl_ast_payload(d$expression),operand=z)
         }
     }
-    list(schema="SimLang-C1.3D-composed-design-candidate-v0.1",declaration=q,
+    list(schema=if(isTRUE(set_ops))"SimLang-C1.3E-set-design-candidate-v0.1"else"SimLang-C1.3D-composed-design-candidate-v0.1",declaration=q,
          owner=a$owner,composition=a,types=a$types,assignments=a$assignments,
          public_requested=a$public_requested,materialization_budget=max_rows,
          status=if(length(a$assignments))"finite_assignment_set_candidate"else"empty_assignment_set",
          scientific_ir=FALSE,scientific_admission=FALSE,authorization_granted=FALSE,
          runnable=FALSE,dispatch_authorized=FALSE)
+}
+sl_c13d_resolve <- function(source,profile,namespace,revision,name,kind="template",max_rows=256L) {
+    sl_c13d_core(source,profile,namespace,revision,name,kind,max_rows,FALSE)
 }
 sl_c13d_check <- function(candidate,source,profile,namespace,revision,name,kind="template",max_rows=256L) {
     sl_c12a_need(identical(candidate,sl_c13d_resolve(source,profile,namespace,revision,name,kind,max_rows)),

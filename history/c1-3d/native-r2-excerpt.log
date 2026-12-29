@@ -1,0 +1,2 @@
+2026-12-29T12:35:18.1353804Z STATIC PASS: 138 package source hashes; 117 R files; commit 89be5259f7f769bc3f1628a024ee9e32ebb52c67
+2026-12-29T12:36:50.6007179Z C1.3D SCOPED NATIVE CROSS JOIN PASS; 192 focused assertions plus inherited C1.3C/B/A C1.2 C1.1; exact typed composition, operand and assignment lineage, conservative public requests, source replay; no authorization or execution
