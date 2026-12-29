@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9108
+
+- C1.5B source-bound declared-interface information policy using I3D; native pending.
+
 # SimLang 0.0.0.9107
 
-- C1.5A source-bound common scientific dependency graph using I3E; native pending.
+- C1.5A source-bound common scientific dependency graph using I3E; scoped native PASS, 49 focused plus 3018 inherited.
 
 # SimLang 0.0.0.9106
 
