@@ -1,0 +1,7 @@
+program	contract	inherited_source	status	acceptance
+RP06	finite bootstrap procedure and interval role	roles.R;w2d-composition.R;admission.R	new_scoped_contract	percentile variant; mean; exact 999 inner budget; explicit quantile convention; finite procedure not ideal
+RP06	nested empirical resampling	randomization.R;sampling.R;w3c-sampling.R	new_scoped_sampler	conditional uniform discrete index law and registered nested addresses; no modulo bias or hidden RNG; retry and inner failure
+RP06	coverage failure and MCSE	w2d-performance.R;w2f-performance.R;w1f-mcse.R	partial_reuse	one outer Bernoulli contribution per interval; eligible cohort and reference semantics; conditional inner budget not denominator
+RP09	Student confidence set	w2d-composition.R;w2d-realization.R;w2d-performance.R	reuse_candidate	preserve original formula and target; resolved Bernoulli contribution
+RP09	confidence sequence and stopping	uncertainty.R;w1f-mcse.R	new_scoped_theory_and_runtime	valid at 100 logical looks; justified endpoint accuracy; exact first attainment; cap distinct; per scenario not joint; no fixed-count substitution
+all	compact execution persistence reporting	w3e-plan.R;w3e-task.R;w3e-ledger.R;w3e-report.R	reuse_candidate	retain inner identities and monitoring history; no repeated fits for report; summarize precision; strict replay and explicit scope

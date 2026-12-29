@@ -1,0 +1,6 @@
+report PrecisionStudy {
+    store = "results/09-precision"
+    snapshot = "snapshot-001"
+    table(C, U)
+    summarize(precision)
+}

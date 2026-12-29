@@ -1,3 +1,3 @@
-# W3F — final Wave 3 integration
+# W4A — Wave 4 source recognition
 
-Nine original source blocks, full prospective planning, complete B=2 reduced rosters (44 units, 22 scenarios, 76 streams), independent R stream and numerical references, 70 evaluation/disposition checks, native report tables, structural restore and selected replay. No R implementation changes; previously qualified focused and inherited regression evidence retained rather than rerun. Scientific MCSE withheld for regression; no production campaign. Native pending.
+Six exact original source blocks, adopted Book II and Book I authority, both advanced replication contracts, existing fixed planners refuse unsupported scope. No sampling, fitting, stopping or R source changes. Native pending.

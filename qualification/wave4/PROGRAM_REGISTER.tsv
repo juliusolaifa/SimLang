@@ -1,0 +1,3 @@
+id	program	declared_scenarios	outer_min	outer_max	inner_resamples	gap_ids	evaluations	methods
+RP06	BootstrapMean	6	12000	12000	999	CG09;CG10;CG15;CG16;CG17;CG21;CG24;CG27;CG32	R;F;U	Bootstrap
+RP09	PrecisionStudy	6	6000	600000	0	CG09;CG10;CG21;CG27;CG31;CG32	C;U	Student

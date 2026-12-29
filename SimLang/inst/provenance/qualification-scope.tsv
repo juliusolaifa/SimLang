@@ -76,4 +76,5 @@ W3E1	Linux scoped native PASS, 571 assertions and 453 inherited W2G1; run 524268
 W3E2	Linux scoped native PASS, 168 assertions and 252 inherited W2G2; run 52427687056; measured 5263950 to 57150 bytes
 W3E3	Linux scoped native PASS, 117 assertions and 202 inherited W2G3; run 52428708619
 W3E4	Linux scoped native PASS, 173 assertions; run 52430377080; scientific MCSE withheld
-W3F	Integrated Wave 3 complete reduced-roster qualification candidate; native pending; no production campaign or general dispatch
+W3F	Linux scoped native PASS, 462 assertions; 44 units, 22 scenarios, 76 streams; run 52431404274
+W4A	BootstrapMean and PrecisionStudy original source recognition candidate; native pending; no numerical realization

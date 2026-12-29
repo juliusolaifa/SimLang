@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9068
+
+- W4A source authority and dependency mapping for BootstrapMean and PrecisionStudy; native recognition pending, no R implementation changes.
+
 # SimLang 0.0.0.9067
 
 - W3F integrated Wave 3 qualification candidate; no R implementation changes. Native pending.
