@@ -74,7 +74,7 @@ $$
 J=\begin{pmatrix}1&0\\0&1/(2\sqrt{m_2})\end{pmatrix},
 \qquad \widehat V=J S_H J^\top/B.
 $$
-The marginal MCSEs are the square roots of its diagonal. The off-diagonal is retained; combining dependent performance estimates as independent is incorrect. For large or tiny represented errors, the implementation retains factored normalized moments and covariance even when physical squared units are not representable. At observed zero RMSE, bias uncertainty and nonregular RMSE uncertainty have distinct dispositions. This increment tests the numerical moment kernel on deterministic vectors, not a fresh I6 scientific admission campaign.
+The marginal MCSEs are the square roots of its diagonal. The off-diagonal is retained; combining dependent performance estimates as independent is incorrect. For large or tiny represented errors, the implementation retains factored normalized moments and covariance even when physical squared units are not representable. At observed zero RMSE, bias uncertainty and nonregular RMSE uncertainty have distinct dispositions. The reference qualification tests the numerical moment kernel on deterministic vectors, not a fresh I6 scientific admission campaign.
 
 ## Deterministic worked examples {#uncertainty-worked}
 

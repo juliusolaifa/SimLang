@@ -82,9 +82,9 @@ Student t distribution.
 
 **Usage:** `StudentT(df)`
 
-Student t law with degrees of freedom $\nu>0$. Its lower quantile is used for the Student interval.
+Student t law with degrees of freedom $\nu>0$. The quantile at probability 0.975 is used for the Student interval.
 
-**Supported scope and outcomes.** Positive real degrees of freedom; scalar law descriptor. This entry demonstrates quantile use only, not random Student t sampling.
+**Supported scope and outcomes.** Positive real degrees of freedom; scalar law descriptor. This entry demonstrates quantile use only. See the separate [StudentT(3) regression sampling profile](wave3.qmd#w3-op-student-t3) for the limited sampling extension.
 
 **Native example:**
 

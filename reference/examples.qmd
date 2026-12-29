@@ -46,7 +46,7 @@ study ComposedMean {
 
 ## Reproduce the registered execution
 
-Use the installed-package qualification harness from the repository root, on the qualified R 4.5.2 environment with the required digest package:
+The following commands reproduce the historical Wave 2 suite **only from a clean checkout of the frozen W2H commit** `d3e62000d963caf50487301219d2b985d97f4909`, using R 4.5.2 and the required digest package. The same command on the Wave 3 baseline instead runs the Wave 3 integration suite. The focused current ComposedMean runner is `qualification/w2d3-verify_native.R`; the [integrated reference run](https://github.com/juliusolaifa/SimLang/actions/runs/52435316101) replayed it against 0.0.0.9067.
 
 ```bash
 python3 tools/run_qualification.py --verify-only

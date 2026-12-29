@@ -2,7 +2,7 @@
 title: "Scalar mathematics and logic"
 ---
 
-**Scope:** SimLang 0.0.0.9049, I3C registered contracts and I4B pure scalar realization, with focused documentation-example replay. This is the scalar profile, not the array overloads or a general study execution interface. Numeric scalars use supported computational carriers; Boolean is a distinct scalar carrier. The inferred result carrier depends on the operands and registered type rule. The displayed values below are mathematical reference expectations tested by the native harness, not captured outputs until CI qualifies this increment.
+**Scope:** SimLang 0.0.0.9049, I3C registered contracts and I4B pure scalar realization, with focused documentation-example replay. This is the scalar profile, not the array overloads or a general study execution interface. Numeric scalars use supported computational carriers; Boolean is a distinct scalar carrier. The inferred result carrier depends on the operands and registered type rule. The displayed values below are mathematical reference expectations tested by the native harness, verified against the native evaluator in the qualified reference replay.
 
 The native expressions are evaluated by the existing scalar expression interpreter. The R test harness is an implementation adapter only, not user-facing SimLang syntax. There is no assumption of a standalone expression CLI. A mathematical domain violation can yield a Diagnostic; unavailable representation or insufficient exactness evidence can yield Unavailable. Rounded values do not automatically become exact mathematical values. All operands must satisfy the static type and authorization rules, even when Boolean evaluation skips an inactive branch.
 

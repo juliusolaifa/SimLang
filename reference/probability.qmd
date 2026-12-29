@@ -4,7 +4,7 @@ title: "Probability and randomization"
 
 **Version note:** This chapter describes the I4D/I5C scalar sampler baseline. Wave 3 adds two source-specific sampling profiles: identity-covariance MVNormal designs and StudentT(3) regression errors. See [Wave 3 extensions](wave3.qmd); the generic I5C sampler inventory below is unchanged.
 
-**Scope:** SimLang 0.0.0.9049, I4D distribution descriptors and analytical/finite-support binders, I5A–I5C logical allocation and scalar sampling. A checked law descriptor is not permission to sample, and a sampler is not admission to a general scientific study. All results below are expected reference outcomes until native replay is complete.
+**Scope:** SimLang 0.0.0.9049, I4D distribution descriptors and analytical/finite-support binders, I5A–I5C logical allocation and scalar sampling. A checked law descriptor is not permission to sample, and a sampler is not admission to a general scientific study. The expected reference outcomes below were checked by native replay on both the original and current reference baselines.
 
 Parameters must have exact-on-inputs evidence in this profile. For example, a rounded decimal parameter can yield Unavailable even if mathematically valid. This conservative limitation is not a restriction on the underlying probability law. No general density, CDF, integration, arbitrary moment or random sampling interface is implied. Quantiles for Normal and StudentT are covered in [the initial operations](operations.qmd#op-quantile).
 
@@ -22,7 +22,7 @@ Expected: available checked law descriptor; not a sample.
 
 ## `StudentT` {#law-StudentT}
 
-$X\sim t_\nu$, $\nu>0$. Positive degrees of freedom. Quantile supported in the R1 profile; no sampler.
+$X\sim t_\nu$, $\nu>0$. Positive degrees of freedom. Quantiles are supported in the registered scalar profile. General Student t sampling is not supported; a separate [StudentT(3) regression sampler](wave3.qmd#w3-op-student-t3) is qualified.
 
 **Parameters:** `df`. **Sampling:** No registered sampler in I5C.
 

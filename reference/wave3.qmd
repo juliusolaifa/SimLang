@@ -2,7 +2,7 @@
 title: "Registered optimization, support recovery and regression"
 ---
 
-**Version-specific extension:** SimLang 0.0.0.9067, scoped Wave 3 freeze [736c244fcee3e0ea8fbb6b91f0928578fe1c88a0](https://github.com/juliusolaifa/SimLang/commit/736c244fcee3e0ea8fbb6b91f0928578fe1c88a0). The existing R1–R7 chapters retain their historical Wave 2 evidence and scope; their native compatibility replay on Wave 3 is part of this integration candidate. The new profiles below extend the old sampler and procedure inventory only where explicitly registered.
+**Version-specific extension:** SimLang 0.0.0.9067, scoped Wave 3 freeze [736c244fcee3e0ea8fbb6b91f0928578fe1c88a0](https://github.com/juliusolaifa/SimLang/commit/736c244fcee3e0ea8fbb6b91f0928578fe1c88a0). The existing R1–R7 chapters retain their historical Wave 2 evidence and scope; their native compatibility replay on Wave 3 passed. The new profiles below extend the old sampler and procedure inventory only where explicitly registered.
 
 ## Quadratic minimization {#w3-quadratic}
 
@@ -350,4 +350,4 @@ report RegressionComparison {
 
 The retained W3F record reports 462 final integration assertions, 44 actual reduced units, 22 scenarios, 76 streams and 70 evaluation/disposition references. The prospective 44000 units and 76000 streams were not executed. Both regression laws retained scientific MCSE withholding. No general optimizer, arbitrary covariance sampler, arbitrary R callback, scientific calibration, portable interchange or production campaign is claimed.
 
-[W3F qualification record](https://github.com/juliusolaifa/SimLang/blob/736c244fcee3e0ea8fbb6b91f0928578fe1c88a0/history/w3f/qualification-record.md), [selected native excerpt](https://github.com/juliusolaifa/SimLang/blob/736c244fcee3e0ea8fbb6b91f0928578fe1c88a0/history/w3f/native-excerpt.log), [original qualification run](https://github.com/juliusolaifa/SimLang/actions/runs/52431404274). The R8A workflow additionally replays the exact registered W3F runner and the inherited R1–R7 reference checks on the frozen Wave 3 package. The candidate's own qualification disposition is pending actual logs.
+[W3F qualification record](https://github.com/juliusolaifa/SimLang/blob/736c244fcee3e0ea8fbb6b91f0928578fe1c88a0/history/w3f/qualification-record.md), [selected native excerpt](https://github.com/juliusolaifa/SimLang/blob/736c244fcee3e0ea8fbb6b91f0928578fe1c88a0/history/w3f/native-excerpt.log), [original qualification run](https://github.com/juliusolaifa/SimLang/actions/runs/52431404274). The [integrated reference qualification](https://github.com/juliusolaifa/SimLang/actions/runs/52435316101) replayed the exact registered W3F runner and the inherited reference checks on the frozen Wave 3 package successfully. See [qualification history](qualification-route.md) for exact evidence.

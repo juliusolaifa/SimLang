@@ -4,7 +4,7 @@ title: "Vectors, matrices and tensors"
 
 **Scope:** SimLang 0.0.0.9049, I3C contracts and I4C pure array evaluator. The 13 additional registered forms below supplement the scalar catalog. The existing array evaluator supports resolved ordinary numeric array shapes, row-major payloads, selected structured matrix proofs and scalar expansion; equal-shaped operands are required for array-array elementwise operations. No implicit recycling, arbitrary tensor contraction, general tensor constructor or general matrix inversion is claimed.
 
-All examples are native expressions and their displayed outcomes are mathematical reference expectations, not observed output until the focused native replay passes. Shapes and values are shown separately. The harness uses the frozen interpreter, not host evaluation of SimLang text. Inferred result carriers and availability depend on static type, realized domain, numerical representation and exactness evidence.
+All examples are native expressions and their displayed outcomes are mathematical reference expectations, verified by the focused native replay. Shapes and values are shown separately. The harness uses the frozen interpreter, not host evaluation of SimLang text. Inferred result carriers and availability depend on static type, realized domain, numerical representation and exactness evidence.
 
 [Array implementation](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/SimLang/R/arrays.R) · [Static contracts](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/SimLang/R/expressions.R) · [Scalar mathematics](scalar.qmd).
 

@@ -212,6 +212,6 @@ study FuturePrediction {
 
 ## Evidence and scope
 
-The tests preserve nominal procedure metadata, matched target and unit identity, private truth restrictions, complete versus incomplete cohorts, and explicit failure dispositions. R5 covers only the registered procedures above. Performance measures and Monte Carlo uncertainty are treated separately in subsequent reference increments.
+The tests preserve nominal procedure metadata, matched target and unit identity, private truth restrictions, complete versus incomplete cohorts, and explicit failure dispositions. Only the registered procedures above are covered. See [Performance measures](performance.qmd) and [Monte Carlo uncertainty and comparisons](uncertainty.qmd) for their evaluation contracts.
 
 Source authority: [NormalMean](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/NormalMean.study.siml), [MeanTests](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/MeanTests.study.siml), [FuturePrediction](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/FuturePrediction.study.siml).

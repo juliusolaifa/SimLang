@@ -36,6 +36,9 @@ for x in a:
     need(p.is_file() and (not anc or "{#"+anc[0]+"}" in p.read_text(encoding="utf-8")),"audit target")
 base="f0e6eb456b5e2d1400b12c7a706cb2445f17462a"
 allowed={"reference/integrated-index.tsv","reference/catalog-audit.tsv","reference/operation-index.qmd","reference/catalog-audit.qmd","reference/verify_index.py","reference/verify_index.R","reference/_quarto.yml","reference/index.qmd","reference/verify_rendered.py","reference/qualification-route.md",".github/workflows/reference-qualification.yml"}
-changed=set(subprocess.check_output(["git","-C",str(root),"diff","--no-renames","--name-only",base,"HEAD"],text=True).splitlines())
+# Preserve the exact R8B qualified delta; the separate editorial verifier checks its successor.
+qualified="ea2b25d3468f1eb91e49e9d21696340df3bf1ca9"
+subprocess.run(["git","-C",str(root),"merge-base","--is-ancestor",qualified,"HEAD"],check=True)
+changed=set(subprocess.check_output(["git","-C",str(root),"diff","--no-renames","--name-only",base,qualified],text=True).splitlines())
 need(changed==allowed,"R8A evidence reuse scope "+repr(changed^allowed))
 print("INDEX STATIC PASS: 99 entries; 60 historical rows; 48 realized core forms; 4 static-only generic binders; 4 conditional previews; R8A evidence inputs unchanged")

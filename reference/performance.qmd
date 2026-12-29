@@ -2,13 +2,13 @@
 title: "Performance measures"
 ---
 
-**Scope:** SimLang 0.0.0.9049. Registered I6B bias/RMSE, W1E point performance, W2B hypothesis performance, W2C prediction, W2D composed coverage, W2E custom metric and W2F failure-aware reductions. The formulas below describe empirical population functionals with explicit scientific operands. They do not authorize arbitrary input arrays, caller-chosen denominators or general scientific dispatch. Paired differences and Monte Carlo uncertainty follow in the next increment.
+**Scope:** SimLang 0.0.0.9049. Registered I6B bias/RMSE, W1E point performance, W2B hypothesis performance, W2C prediction, W2D composed coverage, W2E custom metric and W2F failure-aware reductions. The formulas below describe empirical population functionals with explicit scientific operands. They do not authorize arbitrary input arrays, caller-chosen denominators or general scientific dispatch. See [Monte Carlo uncertainty and comparisons](uncertainty.qmd) for paired differences and model-based uncertainty.
 
 An outer scientific unit is a declared scenario and replication with matching source, method, target and reference identities. The fixed eligible roster is established by the study, not retrospectively by which methods returned a result. Distinguish recorded outcomes, admitted contributions, unavailable evidence and terminal scientific failure.
 
 ## `bias` {#performance-bias}
 
-Signed estimation error $e_r=\widehat\theta_r-\theta_r$. For a complete admitted scenario, $\widehat{\mathrm{Bias}}=B^{-1}\sum_{r=1}^B e_r$. Positive bias means overestimation on the declared scale. The I6B profile requires matched estimate and truth identities and a complete eligible cohort. The native expression belongs to the installed InitialNormalMean fixture; this increment tests its reducer on independent deterministic error vectors, not an end-to-end I6 campaign.
+Signed estimation error $e_r=\widehat\theta_r-\theta_r$. For a complete admitted scenario, $\widehat{\mathrm{Bias}}=B^{-1}\sum_{r=1}^B e_r$. Positive bias means overestimation on the declared scale. The I6B profile requires matched estimate and truth identities and a complete eligible cohort. The native expression belongs to the installed InitialNormalMean fixture; the reference qualification checks its reducer on independent deterministic error vectors, not an end-to-end I6 campaign.
 
 ```text
 bias(SampleMean.μ̂)
