@@ -1,65 +1,82 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 fn<-function(n)get(n,asNamespace("SimLang"));profile<-fn("sl_installed_profile")()
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C1.4D assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C1.5A assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 raw<-function(s)charToRaw(enc2utf8(s))
-resolve<-function(s,rev="r1")fn("sl_c14d_resolve")(raw(s),profile,"c14d",rev,"CustomMetric")
+resolve<-function(s,rev="r1")fn("sl_c15a_resolve")(raw(s),profile,"c15a",rev,"CustomMetric")
 err<-function(expr,code){e<-tryCatch(force(expr),error=function(e)e);check(inherits(e,"error")&&identical(e$code,code))}
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
 before<-seed();kind0<-RNGkind()
-for(p in c("c1-4c-r2-verify_native.R","w2e1-verify_native.R")){
-    status<-system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,p)),shQuote(root),shQuote(lib)))
-    check(identical(status,0L))
-}
-src0<-sl_read(file.path(root,"wave2","CustomMetric.study.siml"));txt<-rawToChar(src0);Encoding(txt)<-"UTF-8"
-legacy<-fn("sl_w2e1_contracts")(src0,profile,"c14d","r1")
-# Equivalent reusable form of the exact W2E1 inline method. The original
-# source remains unchanged and is independently replayed above.
+status<-system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,"c1-4d-verify_native.R")),shQuote(root),shQuote(lib)))
+check(identical(status,0L))
+txt<-rawToChar(sl_read(file.path(root,"wave2","CustomMetric.study.siml")));Encoding(txt)<-"UTF-8"
 method0<-paste(c("    method Mean {","        output \u03bc\u0302 : Estimate(center) = mean(X)","    }"),collapse="\n")
 method1<-"    method Mean = MeanTemplate(n=context.n,X=observed.X,T=targets.center)"
-stopifnot(grepl(method0,txt,fixed=TRUE))
 src<-paste(sub(method0,method1,txt,fixed=TRUE),
-    "method MeanTemplate {\n input n : \u2115\u208a\n input X : \u211d(n)\n target T : \u211d\n output \u03bc\u0302 : Estimate(T) = mean(X)\n}",sep="\n")
-q<-resolve(src)
-check(length(q$requests)==2L&&length(q$scenarios)==6L)
-getmetric<-function(z)Filter(function(x)x$form=="metric",z$requests)[[1L]]
-r<-getmetric(q)
-check(identical(fn("sl_i3_canonical")(r$template),fn("sl_i3_canonical")(legacy$template)))
-check(identical(names(q$scenarios),sort(vapply(legacy$scenarios,function(s)s$id,character(1)),method="radix")))
-check(identical(r$population,"eligible")&&identical(r$denominator_policy,"complete_declared_eligible_cohort"))
-check(identical(r$missing_operands,"withhold_point_estimate")&&identical(r$replication_obligation,"pending_replication_contract"))
-check(!q$runnable&&!q$scientific_admission&&!q$aggregation_authorized&&!q$uncertainty_authorized&&!q$dispatch_authorized)
-for(id in names(q$scenarios)){
-    z<-q$scenarios[[id]]
-    e<-z[[fn("sl_key_token")(r$key)]]
-    u<-Filter(function(x)identical(x$form,"uncertainty"),z)[[1L]]
-    check(identical(e$estimate$identity,e$truth$identity)&&identical(e$reference$identity,e$truth$identity))
-    check(identical(e$estimate$identity$scope$scenario,id))
-    check(identical(e$relation$operation,"error")&&identical(e$relation$result_role,"Error"))
-    check(identical(e$reference$admission,"unverified")&&!e$reference_admitted)
-    check(is.null(e$value)&&!e$aggregation_authorized)
-    check(identical(u$operand,r$key)&&identical(u$status,"UncertaintyPending")&&is.null(u$value))
+    "method MeanTemplate {\n input n : \u2115\u208a\n input X : \u211d(n)\n target T : \u211d\n a = mean(X)\n output \u03bc\u0302 : Estimate(T) = a\n}",sep="\n")
+q<-resolve(src);a<-q$analysis;g<-a$graph
+# Independent reference graph from source names and exact registered keys.
+key<-fn("sl_key");path<-fn("sl_i3_path");token<-fn("sl_key_token")
+scope<-path("c15a","study","CustomMetric")
+child<-function(kind,n)key(kind,path(scope,kind,n),"r1")
+mod<-function(kind,n)key(kind,path("c15a","module",n),"r1")
+id<-function(k,...)path(token(k),...)
+dk<-child("design","component");gk<-child("generator","component")
+tk<-child("target",path("name","center"));mk<-child("method","Mean")
+ek<-child("evaluation",path("name","R"));uk<-child("evaluation",path("name","U"))
+td<-mod("method","MeanTemplate");mt<-mod("metric","RootMeanSquaredError")
+N<-id(dk,"factor","n");M<-id(dk,"factor","\u03bc");S<-id(dk,"factor","\u03c3")
+D<-id(dk,"selection");GN<-id(gk,"input","n");GM<-id(gk,"input","\u03bc");GS<-id(gk,"input","\u03c3")
+X<-id(gk,"local","X");O<-id(gk,"observed","X");T<-id(tk,"target")
+MD<-id(td,"definition");IN<-id(mk,"input","n");IX<-id(mk,"input","X")
+L<-id(mk,"local","a");P<-id(mk,"port","\u03bc\u0302")
+MT<-id(mt,"definition");R<-id(ek,"evaluation");F<-id(ek,"reference_request");U<-id(uk,"evaluation")
+expected_nodes<-c(N,M,S,D,GN,GM,GS,X,O,T,MD,IN,IX,L,P,MT,R,F,U)
+expected_edges<-list(c(D,N,"value"),c(D,M,"value"),c(D,S,"value"),
+ c(GN,N,"value"),c(GM,M,"value"),c(GS,S,"value"),
+ c(GN,D,"validation"),c(GM,D,"validation"),c(GS,D,"validation"),
+ c(X,D,"validation"),c(X,GM,"stochastic"),c(X,GS,"stochastic"),c(X,GN,"stochastic"),c(X,GN,"type"),
+ c(O,X,"value"),c(T,D,"validation"),c(T,M,"value"),
+ c(IN,MD,"template"),c(IN,N,"value"),c(IX,MD,"template"),c(IX,O,"value"),c(IX,IN,"type"),
+ c(L,MD,"template"),c(L,IX,"value"),c(P,MD,"template"),c(P,T,"identity"),c(P,L,"value"),
+ c(F,T,"value"),c(R,MT,"template"),c(R,T,"identity"),c(R,P,"value"),c(R,F,"value"),c(U,R,"value"))
+edge_token<-function(e)path(e[1],e[2],e[3])
+check(identical(names(g$nodes),sort(expected_nodes,method="radix")))
+check(identical(names(g$edges),sort(vapply(expected_edges,edge_token,character(1)),method="radix")))
+check(identical(a,fn("sl_e_analyze")(g)))
+order<-unlist(a$order,use.names=FALSE)
+for(e in expected_edges){
+    if(e[3] %in% fn("sl_e_ordering"))check(match(e[2],order)<match(e[1],order))
 }
-check(isTRUE(fn("sl_c14d_check")(q,raw(src),profile,"c14d","r1","CustomMetric")))
-ren<-gsub("RootMeanSquaredError","RenamedMetric",src,fixed=TRUE)
-z<-resolve(ren);check(!identical(getmetric(z)$template_key,r$template_key)&&identical(getmetric(z)$template$functional,r$template$functional))
-z<-resolve(sub("T = targets.center, estimate = Mean.\u03bc\u0302, truth = reference(targets.center)",
-    "truth = reference(targets.center), estimate = Mean.\u03bc\u0302, T = targets.center",src,fixed=TRUE))
-check(identical(getmetric(z)$producer,r$producer)&&identical(getmetric(z)$target,r$target))
-bad<-function(a,b)sub(a,b,src,fixed=TRUE)
-err(resolve(bad("error(estimate, truth)","error(truth, estimate)")),"METRIC_ERROR")
-err(resolve(bad("sqrt(\U0001d53c(contribution))","sqrt(contribution)")),"METRIC_STAGE")
-err(resolve(bad("Truth(T)","Truth(W)")),"METRIC_ROLE")
-err(resolve(bad("truth = reference(targets.center)","truth = Mean.\u03bc\u0302")),"METRIC_REFERENCE")
-err(resolve(bad("estimate = Mean.\u03bc\u0302","estimate = Mean.missing")),"METRIC_PORT")
-err(resolve(bad("T = targets.center, ","")),"METRIC_ARGUMENTS")
-err(resolve(bad("mcse(R)","mcse(U)")),"METRIC_MCSE")
-other<-sub("center : \u211d = \u03bc","center : \u211d = \u03bc\n        other : \u211d = \u03bc",src,fixed=TRUE)
-err(resolve(sub("reference(targets.center)","reference(targets.other)",other,fixed=TRUE)),"METRIC_TARGET_ALIGNMENT")
-err(resolve(sub("T = targets.center","T = targets.other",other,fixed=TRUE)),"METRIC_TARGET_ALIGNMENT")
-z<-resolve(bad("[20, 50, 100]","[]"))
-check(length(z$scenarios)==0L&&length(z$requests)==2L)
-mut<-q;mut$requests[[1L]]$template$functional<-"identity"
-err(fn("sl_c14d_check")(mut,raw(src),profile,"c14d","r1","CustomMetric"),"METRIC_REPLAY")
+check(identical(g$nodes[[X]]$effect,"stochastic"))
+check(all(c(N,M,S,X,O,IX,L) %in% unlist(a$ancestors[[P]],use.names=FALSE)))
+check(!T %in% unlist(a$ancestors[[P]],use.names=FALSE)&&!MD %in% unlist(a$ancestors[[P]],use.names=FALSE))
+check(all(c(T,F,P) %in% unlist(a$ancestors[[R]],use.names=FALSE)))
+check(!MT %in% unlist(a$ancestors[[R]],use.names=FALSE))
+check(all(vapply(a$hoisting,function(x)!x$authorized&&x$status=="withheld",logical(1))))
+check(all(lengths(a$provenance)==0L))
+check(!q$runnable&&!q$authorization_granted&&!q$sharing_authorized&&!q$scientific_admission)
+check(identical(q$information_provenance_status,"not_derived_from_computational_ancestry"))
+check(isTRUE(fn("sl_c15a_check")(q,raw(src),profile,"c15a","r1","CustomMetric")))
+# Empty assignment set retains declaration graph and source checks.
+z<-resolve(sub("[20, 50, 100]","[]",src,fixed=TRUE))
+check(identical(z$analysis$graph,g)&&length(z$elaboration$scenarios)==0L)
+# Explicit dependent factor adds a genuine value edge, not a new identity rule.
+z<-resolve(sub("\u03c3 : \u211d\u208a = 2","\u03c3 : \u211d\u208a = n",src,fixed=TRUE))
+check(path(S,N,"value") %in% names(z$analysis$graph$edges))
+# A generator alias is a distinct pure local, with explicit stochastic uses.
+z<-resolve(sub("X ~ Normal(\u03bc, \u03c3\u00b2) : n","v = \u03c3\u00b2\n        X ~ Normal(\u03bc, v) : n",src,fixed=TRUE))
+V<-id(gk,"local","v")
+check(path(V,GS,"value") %in% names(z$analysis$graph$edges))
+check(path(X,V,"stochastic") %in% names(z$analysis$graph$edges))
+# Inherited I3E cycle/stage checks remain authoritative.
+cycle<-c(unname(g$edges),list(fn("sl_e_edge")(L,P,"value")))
+err(fn("sl_e_analyze")(fn("sl_e_graph")(g$scope,unname(g$nodes),cycle)),"COMPUTATIONAL_CYCLE")
+# N -> U also forms a cycle; test independent stage violation with two nodes.
+gg<-fn("sl_e_graph")(g$scope,unname(g$nodes[c(N,U)]),list(fn("sl_e_edge")(N,U,"value")))
+err(fn("sl_e_analyze")(gg),"STAGE_ORDER")
+bad<-q;bad$analysis$order<-rev(bad$analysis$order)
+err(fn("sl_c15a_check")(bad,raw(src),profile,"c15a","r1","CustomMetric"),"DEPENDENCY_REPLAY")
+err(fn("sl_c15a_check")(q,raw(src),profile,"c15a","r2","CustomMetric"),"DEPENDENCY_REPLAY")
 check(identical(before,seed())&&identical(kind0,RNGkind()))
-cat(sprintf("C1.4D SCOPED NATIVE REUSABLE METRIC BINDING PASS; %d focused assertions plus inherited C1 and W2E1 compatibility; shared template validator, staged functional, exact target/port/reference requests and replay; no admission, aggregation, MCSE or execution\n",k))
+cat(sprintf("C1.5A SCOPED NATIVE SCIENTIFIC DEPENDENCY PASS; %d focused assertions plus inherited C1 and W2E1; exact structural graph, computational ordering, nonordering identity/template links, conservative hoisting and replay; information authorization and execution pending\n",k))

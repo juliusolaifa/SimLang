@@ -1,0 +1,2 @@
+# C1.4D scoped native qualification
+Commit 1709e1055d42a0f2b9bf1ef3d02c77c9249e9a9d, version 0.0.0.9106, run 52533518499 attempt 1, job 162532791337; both jobs success. Actual log: 145 hashes, 124 R files, 59 focused plus 2864 inherited and 95 W2E1 compatibility assertions (3018 total). Artifact 18150141495 SHA256 a01ec8c0866ea9a5d2738ea763bc26c09d2a6faef47654eb323d760c676413e8. Shared template and staged metric binding only; no admission, aggregation, MCSE or execution.

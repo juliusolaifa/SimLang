@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9107
+
+- C1.5A source-bound common scientific dependency graph using I3E; native pending.
+
 # SimLang 0.0.0.9106
 
-- C1.4D shared registered metric template validation and source-bound staged metric binding; native pending.
+- C1.4D shared registered metric template validation and source-bound staged metric binding; scoped native PASS, 59 focused plus 2864 inherited and 95 W2E1 compatibility.
 
 # SimLang 0.0.0.9105
 
