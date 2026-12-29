@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9064
+
+- W3E.2 common compact native-task evidence for Wave 3, shared stream custody projection; native pending.
+
 # SimLang 0.0.0.9063
 
 - W3E.1 common prospective Wave 3 plan and task projection, preserved native streams and runtime registry; native pending.

@@ -46,13 +46,7 @@ sl_w2g2_compact_local <- function(plan,p,task,q){
     samples<-if(cap=='prediction')list(r$observed,r$future)else list(r$sample)
     need(length(samples)==length(u$streams),'W2_COMPACT_STREAMS','exact component inventory required')
     streams<-lapply(seq_along(samples),function(i){
-        a<-samples[[i]];s<-u$streams[[i]];b<-s$record$request$budget
-        need(identical(a$start$record,s$record)&&identical(a$cursor$record,s$record)&&
-             identical(a$start$used,0L)&&identical(a$cursor$used,b)&&identical(a$primitive_steps,b)&&
-             identical(a$count,s$count)&&identical(a$contract,s$record$request$contract)&&
-             a$status %in% c('Available','Unavailable'),'W2_COMPACT_STREAM','actual consumption must match prospective component')
-        list(component=s$component,visibility=s$visibility,slot=s$record$slot,count=s$count,
-             primitive_steps=b,status=a$status,code=a$code,sample_sha256=sl_w1e4_hash(a))
+        sl_fixed_compact_stream_local(samples[[i]],u$streams[[i]])
     })
     unit<-list(study=h$study,scenario=u$selector$scenario,replicate=j)
     if(cap!='prediction')need(identical(r$unit,unit),'W2_COMPACT_UNIT','aligned scientific unit required')
@@ -133,4 +127,15 @@ sl_w2g2_check <- function(candidate,plan,source,profile,namespace,revision,slots
     sl_w1b_need(identical(candidate,sl_w2g2_execute(plan,source,profile,namespace,revision,slots,metadata)),
         'W2_EXEC_REPLAY','compact evidence differs from independent source and stream replay')
     invisible(TRUE)
+}
+
+# Shared actual-consumption receipt projection, no RNG state retained.
+sl_fixed_compact_stream_local <- function(a,s){
+    need<-sl_w1b_need;b<-s$record$request$budget
+        need(identical(a$start$record,s$record)&&identical(a$cursor$record,s$record)&&
+             identical(a$start$used,0L)&&identical(a$cursor$used,b)&&identical(a$primitive_steps,b)&&
+             identical(a$count,s$count)&&identical(a$contract,s$record$request$contract)&&
+             a$status %in% c('Available','Unavailable'),'W2_COMPACT_STREAM','actual consumption must match prospective component')
+        list(component=s$component,visibility=s$visibility,slot=s$record$slot,count=s$count,
+             primitive_steps=b,status=a$status,code=a$code,sample_sha256=sl_w1e4_hash(a))
 }

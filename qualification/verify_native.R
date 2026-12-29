@@ -14,71 +14,69 @@ reg<-read.delim(file.path(root,'wave3','SOURCE_REGISTER.tsv'),colClasses='charac
 compile<-function(s)fn('sl_w3e1_compile')(s,profile,'wave3','r1')
 select<-function(p,s,slots)fn('sl_w3e1_select')(p,s,profile,'wave3','r1',slots)
 project<-fn('sl_w3e1_task_local')
-plans<-srcs<-vector('list',3L);total<-streams<-0L
-cat('W3E1 NATIVE PLAN AND STREAM ALLOCATION REFERENCES\n');flush.console()
+run<-function(p,s,slots)fn('sl_w3e2_execute')(p,s,profile,'wave3','r1',slots)
+verify<-function(q,p,s,slots)fn('sl_w3e2_check')(q,p,s,profile,'wave3','r1',slots)
+ctx<-fn('sl_w3e2_context_local');native<-fn('sl_w3e2_native_local')
+size<-function(x)length(serialize(x,NULL,version=3))
+decode<-fn('sl_w2g2_bits_local')
+close<-function(a,b)isTRUE(all.equal(a,b,tolerance=2e-11,check.attributes=FALSE))
+total<-0L;total_native<-0;total_compact<-0
+cat('W3E2 NATIVE COMPACT EVIDENCE PARITY\n');flush.console()
 for(i in 1:3){
-    s<-sl_read(file.path(root,'wave3',paste0(programs[i],'.study.siml')))
-    check(identical(sha(s),reg$sha256[reg$program==programs[i]&reg$kind=='study']))
-    p<-compile(s);h<-p$identity;n<-fn(native_names[i])(s,profile,'wave3','r1')
-    g<-if(i==3L)n$generation else n
-    check(identical(p$native,n)&&identical(h$native_plan_id,n$plan_id)&&identical(h$generation_plan_id,g$plan_id))
-    check(h$capability==caps[i]&&identical(p$plan_id,hash(h))&&identical(h$source_sha256,sha(s)))
-    check(h$declared_units==units[i]&&length(h$scenario_order)==scenarios[i]&&h$replication$replicates==2000L)
-    check(h$declared_streams==units[i]*multiplicity[i]&&h$streams_per_unit==multiplicity[i]&&identical(h$config,g$identity$config))
-    check(!p$registered_state_realized&&!p$scientific_admission&&!p$dispatch_authorized)
-    check(length(h$methods)==c(1,1,2)[i]&&length(h$evaluations)==c(1,1,5)[i])
-    if(i==3L)check(identical(h$adapter_registry_id,n$registry$registry_id))else check(is.null(h$adapter_registry_id))
-    for(j in seq_len(scenarios[i])){
-        b<-h$blocks[[j]];check(b$first_slot==(j-1L)*2000L&&b$last_slot==j*2000L-1L&&identical(b$scenario,h$scenario_order[[j]]))
-        for(slot in c(b$first_slot,b$last_slot)){
-            t<-project(p,slot);u<-t$identity
-            check(identical(t$task_id,hash(u))&&identical(u$plan_id,p$plan_id)&&identical(u$slot,slot))
-            check(u$selector$replicate==slot-b$first_slot+1L&&identical(u$selector$scenario,b$scenario))
-            check(!t$state_realized&&!t$dispatch_authorized&&length(u$streams)==multiplicity[i])
-            for(k0 in seq_along(u$streams)){
-                st<-u$streams[[k0]];rec<-st$record
-                check(rec$slot==slot*multiplicity[i]+k0-1L&&rec$request$address$replicate==u$selector$replicate&&identical(rec$request$address$scenario,b$scenario))
-                check(!rec$state_realized&&!rec$consumption_qualified)
-                if(i==1L){
-                    l<-g$identity$laws[[j]]
-                    check(rec$request$budget==2L*l$count&&identical(rec$request$contract,l$law$contract)&&identical(st$shape,list(l$count)))
-                    check(identical(rec$request$address,fn('sl_5a_address')('wave3',b$scenario,u$selector$replicate,'data',fn('sl_i3_path')(fn('sl_key_token')(g$identity$study),'X'))))
-                }else{
-                    nt<-fn('sl_fixed_two_component_task_local')(g,slot)
-                    check(identical(rec,nt$identity$streams[[k0]]$record)&&identical(st$shape,nt$identity$streams[[k0]]$law$shape))
-                    check(identical(u$native_generation_task_id,nt$task_id)&&identical(st$algorithm,nt$identity$streams[[k0]]$law$algorithm))
-                    check(st$visibility==c('observed','generator_private')[k0])
-                }
-            }
+    source<-sl_read(file.path(root,'wave3',paste0(programs[i],'.study.siml')))
+    check(identical(sha(source),reg$sha256[reg$program==programs[i]&reg$kind=='study']))
+    txt<-rawToChar(source);Encoding(txt)<-'UTF-8'
+    s<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',txt,fixed=TRUE)))
+    p<-compile(s);h<-p$identity;static<-ctx(p,s,profile,'wave3','r1')
+    slots<-as.integer(c(h$declared_units-1L,0L,1L,2L))
+    a<-run(p,s,slots)
+    for(j in seq_along(slots)){
+        k0<-slots[j];q<-native(p,static,profile,k0);r<-q$receipt;c0<-a[[j]]$record;t<-project(p,k0)
+        check(identical(a[[j]]$sha256,hash(c0))&&identical(c0$plan_id,p$plan_id)&&identical(c0$task_id,t$task_id))
+        check(identical(c0$native_receipt_sha256,q$receipt_sha256)&&identical(c0$unit,r$unit)&&identical(c0$slot,k0)&&identical(c0$status,r$status))
+        check(!c0$ideal_law_exactness&&!c0$scientific_admission&&!c0$dispatch_authorized&&c0$capability==caps[i])
+        check(length(c0$streams)==multiplicity[i]&&size(a[[j]])<size(q))
+        samples<-if(i==1L)list(r$sample)else list(r$generation$receipt$design,r$generation$receipt$error)
+        for(l in seq_along(samples)){
+            st<-c0$streams[[l]];nt<-t$identity$streams[[l]]
+            check(identical(st$sample_sha256,hash(samples[[l]]))&&identical(st$slot,nt$record$slot)&&identical(st$shape,nt$shape))
+            check(st$primitive_steps==nt$record$request$budget&&identical(st$algorithm,nt$algorithm)&&identical(st$visibility,nt$visibility))
         }
+        e<-c0$evidence
+        if(i==1L){
+            check(e$kind=='quadratic_squared_error'&&identical(e$estimate_bits,r$estimate_bits)&&identical(e$squared_error_bits,r$squared_error_bits))
+            check(e$status=='Available'&&e$minimizer$cardinality==1L&&identical(e$minimizer$proof_sha256,r$estimate$result$record$minimizer_sha256))
+            check(close(decode(e$squared_error_bits),(decode(e$estimate_bits)-decode(e$truth_bits))^2))
+        }else if(i==2L){
+            check(e$kind=='support_loss'&&identical(e$loss,r$loss)&&identical(e$selection,r$screening$record$method$selection))
+            sc<-static$scenarios[[k0%/%2L+1L]]
+            check(e$status=='Available'&&e$loss==sum(xor(seq_len(sc$p)%in%unlist(e$estimate_indices),seq_len(sc$p)%in%unlist(e$truth_indices))))
+            check(identical(e$observation_sha256,r$custody$observations_sha256))
+        }else{
+            check(e$kind=='paired_regression_loss'&&identical(e$registry_id,p$native$registry$registry_id)&&identical(e$failure_state,r$contribution$failure_state))
+            check(identical(e$observation_sha256,r$custody$observation_sha256))
+            for(l in 1:2){
+                v<-r$contribution$contributions[[l]];w<-e$methods[[l]]
+                check(identical(w$port,v$port)&&identical(w$method_status,v$method_status)&&identical(w$squared_error_bits,v$squared_error_bits))
+                if(w$status=='Available')check(close(decode(w$squared_error_bits),(decode(w$estimate_bits)-decode(e$truth_bits))^2))
+            }
+            check(identical(e$left_bits,e$methods[[1L]]$squared_error_bits)&&identical(e$right_bits,e$methods[[2L]]$squared_error_bits))
+        }
+        total<-total+1L;total_native<-total_native+size(q);total_compact<-total_compact+size(a[[j]])
+        cat('W3E2 UNIT:',programs[i],k0,'native bytes',size(q),'compact bytes',size(a[[j]]),'\n')
     }
-    slots<-c(units[i]-1L,0L);a<-select(p,s,slots)
-    check(identical(a,lapply(slots,function(k0)project(p,k0))))
-    txt<-rawToChar(s);Encoding(txt)<-'UTF-8'
-    reduced<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',sub(paste('study',programs[i]),paste('study',paste0('Renamed',i)),txt,fixed=TRUE),fixed=TRUE)))
-    z<-compile(reduced)
-    check(z$identity$capability==caps[i]&&z$identity$declared_units==2L*scenarios[i]&&identical(z$identity$scenario_order,h$scenario_order)&&!identical(z$plan_id,p$plan_id))
-    check(project(z,z$identity$declared_units-1L)$identity$selector$replicate==2L)
-    plans[[i]]<-p;srcs[[i]]<-s;total<-total+h$declared_units;streams<-streams+h$declared_streams
-    cat('W3E1 PROFILE:',programs[i],h$declared_units,h$declared_streams,'\n')
+    check(identical(run(p,s,rev(slots[1:2])),rev(a[1:2])))
+    check(verify(a[2],p,s,0L))
+    bad<-a[2];bad[[1]]$record$streams[[1]]$primitive_steps<-1L;bad[[1]]$sha256<-hash(bad[[1]]$record)
+    err(verify(bad,p,s,0L))
+    bad<-a[2];bad[[1]]$record$evidence$target_sha256<-'wrong';bad[[1]]$sha256<-hash(bad[[1]]$record);err(verify(bad,p,s,0L))
+    err(run(p,s,c(0L,0L)));err(run(p,s,h$declared_units));err(run(p,s,0))
 }
-check(total==44000L&&streams==76000L)
-check(!anyDuplicated(vapply(plans,function(p)p$plan_id,character(1))))
-p<-plans[[3]];s<-srcs[[3]]
-check(fn('sl_w3e1_check')(p,s,profile,'wave3','r1'))
-a<-select(p,s,c(0L,23999L));check(fn('sl_w3e1_task_check')(a,p,s,profile,'wave3','r1',c(0L,23999L)))
-bad<-a;bad[[1]]$identity$streams[[1]]$record$slot<-1L;bad[[1]]$task_id<-hash(bad[[1]]$identity)
-err(fn('sl_w3e1_task_check')(bad,p,s,profile,'wave3','r1',c(0L,23999L)))
-bad<-p;bad$identity$adapter_registry_id<-'wrong';bad$plan_id<-hash(bad$identity);err(select(bad,s,0L))
-bad<-p;bad$native$registry$identity$entries[[2]]$version<-'wrong';err(select(bad,s,0L))
-err(select(p,s,c(0L,0L)));err(select(p,s,24000L));err(select(p,s,0))
-err(compile(sl_read(file.path(root,'NormalMean.study.siml'))))
-err(compile(sl_read(file.path(root,'wave2','CustomMetric.study.siml'))))
-txt<-rawToChar(s);Encoding(txt)<-'UTF-8'
-err(compile(charToRaw(enc2utf8(sub('MASS::rlm','stats::glm',txt,fixed=TRUE)))))
+check(total==12L&&total_compact<total_native)
+cat('W3E2 REPRESENTATION TOTAL:',total_native,'native bytes',total_compact,'compact bytes\n')
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat('W3E1 INHERITED W2G1 PLAN REGRESSION\n');flush.console()
-status<-system2(file.path(R.home('bin'),'Rscript'),c('--vanilla',shQuote(file.path(root,'w2g1-verify_native.R')),shQuote(root),shQuote(normalizePath(args[2]))))
+cat('W3E2 INHERITED W2G2 COMPACT STREAM REGRESSION\n');flush.console()
+status<-system2(file.path(R.home('bin'),'Rscript'),c('--vanilla',shQuote(file.path(root,'w2g2-verify_native.R')),shQuote(root),shQuote(normalizePath(args[2]))))
 check(identical(status,0L)||identical(status,0))
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W3E1 SCOPED NATIVE COMMON PLAN PASS; %d assertions; three prospective profiles, 22 scenarios, 44000 units, 76000 streams, native allocation parity, runtime registry binding, inherited W2G1; no sampling or fitting\n',k))
+cat(sprintf('W3E2 SCOPED NATIVE COMPACT TASK PASS; %d assertions; 12 reduced actual units, three profiles, native evidence parity, compact serialization sizes, strict replay and inherited W2G2; no durable ledger or production campaign\n',k))
