@@ -1,0 +1,22 @@
+2026-12-29T09:10:37.6881644Z STATIC PASS: 125 package source hashes; 104 R files; commit 23fe9f23e52bb573fff87b47a7d54ccddca83572
+2026-12-29T09:11:15.6102605Z STATIC PASS: 125 package source hashes; 104 R files; commit 23fe9f23e52bb573fff87b47a7d54ccddca83572
+2026-12-29T09:11:27.5839927Z W4E SIX ORIGINAL SOURCE BLOCKS AND PROSPECTIVE ROSTERS
+2026-12-29T09:11:31.4904513Z W4E PROSPECTIVE: 18000 minimum; 612000 capacity; 624000 streams; 11988000 prospective inner resamples
+2026-12-29T09:11:31.4905703Z W4E END-TO-END FIXED AND ADAPTIVE PREFIX INTEGRATION
+2026-12-29T09:12:19.6892512Z W4E SCENARIO: BootstrapMean 20 0 recorded 2; covered 2 
+2026-12-29T09:12:19.6909591Z W4E SCENARIO: BootstrapMean 20 1 recorded 2; covered 2 
+2026-12-29T09:12:19.6944732Z W4E SCENARIO: BootstrapMean 50 0 recorded 2; covered 2 
+2026-12-29T09:12:19.6979700Z W4E SCENARIO: BootstrapMean 50 1 recorded 2; covered 2 
+2026-12-29T09:12:19.7041759Z W4E SCENARIO: BootstrapMean 100 0 recorded 2; covered 2 
+2026-12-29T09:12:19.7103612Z W4E SCENARIO: BootstrapMean 100 1 recorded 2; covered 2 
+2026-12-29T09:12:25.6629136Z W4E PROFILE: BootstrapMean 12 actual outer units; 6 scenarios; source-bound persistent reporting and selected replay
+2026-12-29T09:13:06.7143983Z W4E SCENARIO: PrecisionStudy 20 0 recorded 2; covered 2 
+2026-12-29T09:13:06.7149461Z W4E SCENARIO: PrecisionStudy 20 1 recorded 2; covered 2 
+2026-12-29T09:13:06.7156097Z W4E SCENARIO: PrecisionStudy 50 0 recorded 2; covered 2 
+2026-12-29T09:13:06.7162415Z W4E SCENARIO: PrecisionStudy 50 1 recorded 2; covered 2 
+2026-12-29T09:13:06.7168915Z W4E SCENARIO: PrecisionStudy 100 0 recorded 2; covered 2 
+2026-12-29T09:13:06.7175247Z W4E SCENARIO: PrecisionStudy 100 1 recorded 2; covered 2 
+2026-12-29T09:13:15.9920414Z W4E PROFILE: PrecisionStudy 12 actual outer units; 6 scenarios; source-bound persistent reporting and selected replay
+2026-12-29T09:13:15.9938444Z W4E SCOPED NATIVE WAVE 4 INTEGRATION PASS; 262 assertions; 24 actual outer units, 12 scenarios, 36 streams, 11988 actual inner resamples, 30 evaluation/disposition references; original 18000 minimum/612000 maximum prospective units and 624000 streams; six source blocks; adaptive first look and production scale remain unqualified
+2026-12-29T09:13:16.5334966Z SHA256 digest of uploaded artifact zip is 1f94e9f4e430ce1b219d52610d4b9d704a145cc180a17127bbe3c9e6de972d59
+2026-12-29T09:13:16.8730329Z Artifact download URL: https://github.com/juliusolaifa/SimLang/actions/runs/52488368032/artifacts/18130409376
