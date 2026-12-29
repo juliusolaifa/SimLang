@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9067
+
+- W3F integrated Wave 3 qualification candidate; no R implementation changes. Native pending.
+
 # SimLang 0.0.0.9066
 
 - W3E.4 trusted local snapshot, fixed-roster reduction and scoped native report table; native pending.

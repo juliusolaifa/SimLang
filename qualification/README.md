@@ -1,3 +1,3 @@
-# W3E.4 — fixed-roster snapshot and report
+# W3F — final Wave 3 integration
 
-Read structurally restored compact evidence; reuse native reducers. Scope literal store and snapshot labels and ordered table evaluation identities, explicit trusted path (no arbitrary source path evaluation). Nine recorded reduced units, native row parity, independent arithmetic, incomplete cohorts and mutation controls. Native pending.
+Nine original source blocks, full prospective planning, complete B=2 reduced rosters (44 units, 22 scenarios, 76 streams), independent R stream and numerical references, 70 evaluation/disposition checks, native report tables, structural restore and selected replay. No R implementation changes; previously qualified focused and inherited regression evidence retained rather than rerun. Scientific MCSE withheld for regression; no production campaign. Native pending.
