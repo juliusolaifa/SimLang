@@ -1,0 +1,5 @@
+report SupportRecovery {
+    store = "results/04-highdim"
+    snapshot = "snapshot-001"
+    table(R)
+}

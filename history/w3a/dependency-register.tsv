@@ -1,0 +1,12 @@
+program	contract	inherited_source	status	acceptance
+RP07	argmin binder	operations.R;statistical_composition.R	registered_not_realized	validate exact quadratic objective and domain; n positive; singleton proof; refuse unsupported binders
+RP07	select_unique and squared error objective	w1c-composition.R;w1d-methods.R	new_scoped_contract	separate minimizer set from scalar carrier; exact mathematical identity versus represented computation
+RP07	fixed Normal and scalar RMSE	sampling.R;w1g-plan.R;w1g-task.R;performance.R;w2e-performance.R	reuse_candidate	independent mean and RMSE references; no general optimizer
+RP04	matrix carriers and transpose/product	arrays.R;array_composition.R;types.R	scoped_existing	shape, represented arithmetic, orientation and p>=n
+RP04	MVNormal descriptor versus sampling	operations.R;statistical_composition.R;sampling.R	descriptor_only_for_sampling	identity covariance scoped vector draws, exact stream budgets and independent component reference
+RP04	sparse vector and set target	roles.R;references.R;admission.R	new_scoped_contract	target and output finite integer sets; positive index universe; exact support reference
+RP04	top indices and structured loss	array_composition.R;performance.R	new_scoped_contract	adopt deterministic tie rule before implementation; symmetric difference cardinality; no truth access in method
+RP02	distribution factor and mixed generator	w1b-structure.R;sampling.R;w2c-realization.R	new_scoped_contract	Normal and StudentT(3); independent x and error; same observed data for both methods
+RP02	external fit and extraction	package-interface.R;w1d-methods.R;DESCRIPTION	new_scoped_adapter	registered stats::lm and MASS::rlm; pin dependency and convergence; explicit formula and data policy; no arbitrary R evaluation
+RP02	paired transformed risk and failure	w1g-reduction.R;w2e-uncertainty.R;w2f-performance.R	partial_reuse	paired squared-error moments; positive risks; retain failure and refuse unsupported MCSE
+all	common plan and checkpoint	w2g-plan.R;w2g-task.R;w2g-ledger.R;w2g-report.R	reuse_candidate	no name-based dispatch, retain fixed roster and immutable evidence; no public dispatch claim

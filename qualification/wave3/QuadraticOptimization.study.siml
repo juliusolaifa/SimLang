@@ -1,0 +1,29 @@
+study QuadraticOptimization {
+    aims {
+        "Describe a least-squares estimator through mathematical minimization."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method LeastSquares {
+        A = argmin(sum_squared_error(X, t), over = t, domain = ℝ)
+        output μ̂ : Estimate(center) = select_unique(A)
+    }
+    evaluate {
+        R = rmse(LeastSquares.μ̂)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}

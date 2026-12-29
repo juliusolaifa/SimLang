@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9050
+
+- W3A Wave 3 exact source registration and dependency mapping; no R implementation changes; native pending.
+
 # SimLang 0.0.0.9049
 
 - W2H scoped Wave 2 integration and freeze candidate; no R implementation changes from W2G4; native pending.

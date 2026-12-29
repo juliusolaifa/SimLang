@@ -1,0 +1,4 @@
+id	program	declared_scenarios	declared_units	gap_ids	evaluations	methods	draws
+RP07	QuadraticOptimization	6	12000	CG08;CG10;CG14;CG18;CG20	R	LeastSquares	1
+RP04	SupportRecovery	4	8000	CG06;CG10;CG13;CG16;CG22	R	MarginalScreen	2
+RP02	RegressionComparison	12	24000	CG02;CG06;CG08;CG10;CG11;CG16;CG20;CG24;CG28;CG29	R;S;Δ;U;F	OLS;Robust	2

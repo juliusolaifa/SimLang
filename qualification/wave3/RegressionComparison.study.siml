@@ -1,0 +1,38 @@
+study RegressionComparison {
+    aims {
+        "Compare OLS and robust slope estimation under normal and heavy-tailed errors."
+    }
+    design {
+        n : ℕ₊ = [50, 100]
+        β : ℝ = [0, 0.5, 1]
+        D : Distribution = [Normal(0, 1), StudentT(3)]
+    }
+    generate {
+        x ~ Normal(0, 1) : n
+        ε ~ D : n
+        y = β × x + ε
+        observe(x, y)
+    }
+    targets {
+        slope : ℝ = β
+    }
+    method OLS {
+        fit = stats::lm(RFormula("y ~ x"), data = data(x, y))
+        output β̂ : Estimate(slope) = coef(fit)["x"]
+    }
+    method Robust {
+        fit = MASS::rlm(RFormula("y ~ x"), data = data(x, y))
+        output β̂ : Estimate(slope) = coef(fit)["x"]
+    }
+    evaluate {
+        R = rmse(OLS.β̂)
+        S = rmse(Robust.β̂)
+        Δ = paired_difference(R, S)
+        U = mcse(Δ)
+        F = failure_rate(Robust.β̂)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}

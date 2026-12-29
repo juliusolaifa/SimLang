@@ -1,0 +1,5 @@
+report QuadraticOptimization {
+    store = "results/07-optimization"
+    snapshot = "snapshot-001"
+    table(R)
+}

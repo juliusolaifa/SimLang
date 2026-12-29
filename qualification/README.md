@@ -1,3 +1,3 @@
-# W2H — Wave 2 integrated qualification
+# W3A — Wave 3 source authority and recognition
 
-Fifteen exact source blocks, five original prospective plans, complete separately declared two-replication studies across all thirty scenarios, independent Normal/decision/loss/coverage/RMSE/delta/failure-aware references, persistence and report replay; inherited W1G3 regression. No general public dispatch or production campaign. Native pending.
+Nine original source blocks, three programs, exact source hashes, structural recognition and prior W2 refusal; no new scientific realization. Dependency register in history/w3a. Native pending.

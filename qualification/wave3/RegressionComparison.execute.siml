@@ -1,0 +1,3 @@
+execute RegressionComparison {
+    store = "results/02-regression"
+}

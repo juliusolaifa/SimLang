@@ -1,0 +1,30 @@
+study SupportRecovery {
+    aims {
+        "Assess structured support recovery, including p ≥ n."
+    }
+    design {
+        n : ℕ₊ = [50, 100]
+        p : ℕ₊ = [20, 100]
+        public(n, p)
+    }
+    generate {
+        β = sparse_vector(p, indices = [1, 2], values = [1, -1])
+        X ~ MVNormal(zero(p), identity(p)) : n
+        ε ~ Normal(0, 1) : n
+        y = X @ β + ε
+        observe(X, y)
+    }
+    targets {
+        support : Set(ℕ₊) = nonzero_indices(β)
+    }
+    method MarginalScreen {
+        output S : Estimate(support) = top_indices(abs(transpose(X) @ y), count = 2)
+    }
+    evaluate {
+        R = support_loss(MarginalScreen.S)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}

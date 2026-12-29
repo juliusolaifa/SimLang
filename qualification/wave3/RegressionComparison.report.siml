@@ -1,0 +1,5 @@
+report RegressionComparison {
+    store = "results/02-regression"
+    snapshot = "snapshot-001"
+    table(R, S, Δ, U, F)
+}

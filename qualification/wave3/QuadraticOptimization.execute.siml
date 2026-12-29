@@ -1,0 +1,3 @@
+execute QuadraticOptimization {
+    store = "results/07-optimization"
+}
