@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9095
+
+- C1.3A finite typed literal design assignments and exact duplicate collapse; native pending.
+
 # SimLang 0.0.0.9094
 
-- C1.2C static generator aliases, draw contracts and declared observation projection; native pending.
+- C1.2C static generator aliases, draw contracts and declared observation projection; scoped native PASS, 102 focused plus 672 inherited.
 
 # SimLang 0.0.0.9093
 
