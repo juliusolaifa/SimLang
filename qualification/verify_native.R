@@ -1,49 +1,52 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-nassert<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C2.7 assertion %d failed: %s",nassert+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);nassert<<-nassert+1L}
-err<-function(x,code)check(identical(tryCatch(force(x),error=function(e)e$code),code))
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C2.8 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
 before<-seed();kind0<-RNGkind()
 run<-function(f)check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f)),shQuote(root),shQuote(lib))),0L))
-run("c2-6-verify_native.R")
-old<-new.env(parent=ns)
-hashes<-c("w3b-contracts.R"="9092373059e37e7aa92d50af4c9cbe9e14d62d39a87f3e20f15aa0a17990a012","w3b-realization.R"="b638ab6fd8f5b3494acfbed001871e71e26e45b0e78285f2d69446dca74d67bf","w3d-adapters.R"="10b6df7a690048485c7d0cad03b0fd9d57459d3b4919b8b6caccf5195d70bb9f")
-for(p in names(hashes)){f<-file.path(root,"c2-7-reference",p);check(identical(digest::digest(file=f,algo="sha256",serialize=FALSE),unname(hashes[[p]])));sys.source(f,envir=old)}
-reg<-fn("sl_c2_algorithm_registry");lookup<-fn("sl_c2_algorithm_profile");evidence<-fn("sl_c2_algorithm_evidence")
-r<-reg();check(identical(names(r),c("quadratic","ols","robust")))
-for(id in names(r)){
- p<-lookup(id);e<-evidence(id);check(identical(p,r[[id]]));check(!p$dispatch_authorized&&!p$scientific_admission)
- check(identical(e,list(profile=p$id,evidence=p$evidence,globality=p$globality,dispatch_authorized=FALSE,scientific_admission=FALSE)))
- err(lookup(id,"r2"),"ALGORITHM_PROFILE")
+run("c2-7-verify_native.R")
+d<-file.path(root,"c2-8")
+hashes<-c("RECONCILIATION.tsv"="85dc7aaaa7e1ac9454e9b950d6891d586832bb72ce9430dd7bd7d59de6288226","SIGNATURES.tsv"="acbe9999351976c4a761804254a52aed6ff943bbe0022fcc4e1484d85de40576","SAMPLERS.tsv"="aa66b581f7bd220c3d3373eaf753394082908bc1aec75e861cfbfafd430b6717","REQUIREMENTS.tsv"="ba3ce1ad0c775976d6bca4cd9593b947945fcc22053549d7f7569fa5d05d14ba","EVIDENCE.tsv"="4178709fb0ea3e83d951e9092f199b847cd60692ccb3c2ab2611e0805a80efdb")
+for(p in names(hashes))check(identical(digest::digest(file=file.path(d,p),algo="sha256",serialize=FALSE),unname(hashes[[p]])))
+rd<-function(p)read.delim(file.path(d,p),colClasses="character",check.names=FALSE,quote="",comment.char="",na.strings=NULL)
+req<-rd("REQUIREMENTS.tsv");rec<-rd("RECONCILIATION.tsv");s<-rd("SIGNATURES.tsv");sam<-rd("SAMPLERS.tsv");ev<-rd("EVIDENCE.tsv")
+check(nrow(req)==84L&&nrow(rec)==84L&&!anyDuplicated(rec$id)&&identical(req$id,rec$id))
+check(identical(req$original_register,rec$original_register)&&identical(req$original_obligation,rec$obligation)&&identical(req$original_group,rec$group))
+check(all(nzchar(rec$qualified_scope_or_static_registration)&nzchar(rec$residual_gap)&nzchar(rec$source_mapping)&nzchar(rec$native_run_attempt)))
+check(all(rec$promotion=="NO_GENERAL_PROMOTION"))
+check(all(rec$disposition %in% c("SCOPED_SUPPORTED","REGISTERED_ONLY","DESCRIPTOR_ONLY","GENERAL_GAP_OPEN")))
+check(identical(rec$id[rec$disposition=="REGISTERED_ONLY"],c("OP49","OP50","OP52")))
+check(identical(rec$id[rec$disposition=="GENERAL_GAP_OPEN"],c("LC51","LC56")))
+check(identical(ev$increment,paste0("C2.",1:7))&&sum(as.integer(ev$new_assertions))==9617L)
+for(i in seq_len(nrow(rec))){
+ idx<-match(strsplit(rec$increment[i],";",fixed=TRUE)[[1]],ev$increment);check(!anyNA(idx))
+ check(identical(rec$native_run_attempt[i],paste(paste(ev$run[idx],ev$attempt[idx],sep="/"),collapse=";")))
+ for(p in strsplit(rec$source_mapping[i],";",fixed=TRUE)[[1]])check(file.exists(file.path(root,"..","SimLang","R",p)))
 }
-for(id in c("integrate","argmax","general_argmin","optim","arbitrary_R"))err(lookup(id),"ALGORITHM_PROFILE")
-check(lookup("quadratic")$globality=="mathematical_singleton_only")
-check(all(vapply(r[c("ols","robust")],function(p)p$globality=="not_certified_by_adapter",logical(1))))
-profile<-fn("sl_installed_profile")()
-s<-sl_read(file.path(root,"wave3","QuadraticOptimization.study.siml"))
-p<-fn("sl_w3b1_contracts")(s,profile,"wave3","r1");check(identical(p,old$sl_w3b1_contracts(s,profile,"wave3","r1")))
-for(i in seq_along(p$scenarios)){
- sc<-p$scenarios[[i]];n<-sc$count
- for(j in 1:3){
-  x<-as.double((seq_len(n)*7L+j*11L)%%31L-15L)/8
-  a<-fn("sl_w3b2_realize_local")(p,sc$id,as.integer(j),x)
-  check(identical(a,old$sl_w3b2_realize_local(p,sc$id,as.integer(j),x)))
-  check(a$record$minimizer$cardinality==1L&&!a$record$scientific_admission&&!a$record$dispatch_authorized)
-  check(identical(a$record$selection$bits,fn("sl_a4_hex")(sum(x)/n)))
- }
+check(nrow(s)==55L&&nrow(sam)==12L)
+cat0<-fn("sl_c2_catalog")("canonical");dis<-fn("sl_c2_discover")("canonical")
+check(length(cat0)==55L&&length(dis$entries)==55L&&!dis$dispatch_authorized&&!dis$scientific_admission&&!dis$realization_authorized)
+for(i in seq_len(nrow(s))){
+ q<-fn("sl_c2_lookup")(s$form[i],s$id[i],s$revision[i],"canonical")
+ check(identical(q$rule,s$rule[i])&&identical(q$id,s$id[i]))
 }
-bad<-p;bad$minimizer$theorem<-"unregistered";err(fn("sl_w3b2_realize_local")(bad,p$scenarios[[1]]$id,1L,rep(0,p$scenarios[[1]]$count)),"QUAD_THEOREM")
-registry<-fn("sl_w3d3_registry")();check(identical(registry,old$sl_w3d3_registry()))
-for(e in registry$identity$entries){
- for(n in c(10L,20L,50L)){
-  x<-seq(-2,2,length.out=n);y<-2*x+sin(seq_len(n)*1.71)+.15*cos(seq_len(n)*.23)
-  a<-fn("sl_w3d3_fit_local")(e,x,y);check(identical(a,old$sl_w3d3_fit_local(e,x,y)))
-  check(!a$dispatch_authorized&&!a$scientific_admission)
-  if(e$id=="stats::lm")check(isTRUE(all.equal(fn("sl_a4_unhex")(a$estimate_bits),sum((x-mean(x))*(y-mean(y)))/sum((x-mean(x))^2),tolerance=1e-10)))
- }
+for(e in dis$entries)check(!e$dispatch_authorized&&!e$scientific_admission&&!e$realization_authorized)
+laws<-s$id[s$rule=="distribution"];check(length(laws)==11L)
+for(law in laws){
+ q<-fn("sl_c2_law_capabilities")(law);check(q$descriptor=="exact_parameter_evidence_required"&&!q$sampling_authorized&&!q$scientific_admission&&!q$dispatch_authorized)
+ check(q$density_mass=="not_realized"&&q$cdf=="not_realized")
+ check(identical(q$quantile,if(law %in% c("Normal","StudentT"))"W1C_finite_real_interior_probability"else"not_realized"))
 }
-# Replay existing independent and source-bound specialized qualification suites.
-run("w3b2-verify_native.R");run("w3d3-verify_native.R")
+r<-fn("sl_c2_sampler_registry")();check(length(r)==7L)
+check(identical(names(r),c("scalar_normal","scalar_bernoulli","scalar_point_mass","standard_normal","identity_mvnormal","student_t3","empirical_indices")))
+for(q in r)check(!q$dispatch_authorized&&!q$scientific_admission)
+for(id in c("Binomial","Poisson","Uniform","Gamma","Exponential","IndependentPoisson"))check(identical(tryCatch(fn("sl_c2_scalar_sampler")(id),error=function(e)e$code),"UNSUPPORTED_LAW"))
+check(identical(tryCatch(fn("sl_c2_stat_signature")("variance"),error=function(e)e$code),"STATISTICAL_PROFILE"))
+a<-fn("sl_c2_algorithm_registry")();check(length(a)==3L)
+for(q in a)check(!q$dispatch_authorized&&!q$scientific_admission)
+check(a$quadratic$globality=="mathematical_singleton_only"&&a$robust$globality=="not_certified_by_adapter")
+# Recheck affected historical stochastic specialization suites, not full campaigns.
+run("w3d2-verify_native.R");run("w4b2-verify_native.R")
 check(identical(before,seed())&&identical(kind0,RNGkind()))
-cat(sprintf("C2.7 SCOPED NATIVE NUMERICAL ALGORITHMS AND ADAPTERS PASS; %d focused assertions plus C2.6, W3B2 and W3D3 inherited; exact parent contract and fit replay, algorithm scope refusal, separate mathematical singleton and iterative convergence evidence; no generic optimizer, integration, or admission\n",nassert))
+cat(sprintf("C2.8 SCOPED NATIVE INTEGRATED MATHEMATICAL LIBRARY PASS; %d focused assertions; 84 requirement IDs, 55 signatures, 12 sampler/family records; C2.1-C2.7 and affected historical compatibility suites; residual gaps explicit; no general numerical promotion or scientific admission\n",k))

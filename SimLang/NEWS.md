@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9120
+
+- C2.8 integrated mathematical-library reconciliation candidate; all 84 requirement IDs, 55 signatures, 12 sampler/family records, explicit residual gaps. No numerical or type source change. Native pending.
+
 # SimLang 0.0.0.9119
 
 - C2.7 common numerical algorithm profile discovery and evidence categories for exact quadratic and fixed external fitting adapters. No new solver or globality claim. Native pending.

@@ -1,0 +1,56 @@
+form	id	revision	origin	rule	group	signature_file	inherited_scoped_realization_or_gap	planned_increment
+binary	+	r1	I3C	elementwise	CG13	operations.R	I4B/I4C/I4E finite scalar/array; represented input and exactness witnesses	C2.2
+binary	-	r1	I3C	elementwise	CG13	operations.R	I4B/I4C/I4E finite scalar/array; represented input and exactness witnesses	C2.2
+binary	*	r1	I3C	elementwise	CG13	operations.R	I4B/I4C/I4E finite scalar/array; represented input and exactness witnesses	C2.2
+binary	/	r1	I3C	elementwise	CG13	operations.R	I4B/I4C/I4E finite scalar/array; represented input and exactness witnesses	C2.2
+binary	^	r1	I3C	elementwise	CG13	operations.R	I4B/I4C/I4E finite scalar/array; represented input and exactness witnesses	C2.2
+binary	@	r1	I3C	matmul	CG13	operations.R	I4C/I4E bounded matrix multiplication	C2.2
+postfix	index	r1	I3C	index	CG13	operations.R	I4C/I4E bounded index and shape checks	C2.2
+binary	<	r1	I3C	comparison	CG13	operations.R	I4B/I4C/I4E exact comparison premises	C2.2
+binary	<=	r1	I3C	comparison	CG13	operations.R	I4B/I4C/I4E exact comparison premises	C2.2
+binary	>	r1	I3C	comparison	CG13	operations.R	I4B/I4C/I4E exact comparison premises	C2.2
+binary	>=	r1	I3C	comparison	CG13	operations.R	I4B/I4C/I4E exact comparison premises	C2.2
+binary	==	r1	I3C	comparison	CG13	operations.R	I4B/I4C/I4E exact comparison premises	C2.2
+binary	!=	r1	I3C	comparison	CG13	operations.R	I4B/I4C/I4E exact comparison premises	C2.2
+binary	and	r1	I3C	short_circuit	CG13	operations.R	I4B/I4E scoped guard/short circuit; no eager unsafe branch	C2.2
+binary	or	r1	I3C	short_circuit	CG13	operations.R	I4B/I4E scoped guard/short circuit; no eager unsafe branch	C2.2
+unary	+	r1	I3C	sign	CG13	operations.R	I4B/I4C/I4E represented arithmetic	C2.2
+unary	-	r1	I3C	sign	CG13	operations.R	I4B/I4C/I4E represented arithmetic	C2.2
+unary	not	r1	I3C	boolean	CG13	operations.R	I4B/I4C/I4E Boolean profile	C2.2
+call	sqrt	r1	I3C	unary_numeric	CG13	operations.R	I4B/I4C/I4E finite and domain checks	C2.2
+call	log	r1	I3C	unary_numeric	CG13	operations.R	I4B/I4C/I4E finite and domain checks	C2.2
+call	exp	r1	I3C	unary_numeric	CG13	operations.R	I4B/I4C/I4E finite and domain checks	C2.2
+call	abs	r1	I3C	unary_numeric	CG13	operations.R	I4B/I4C/I4E finite and domain checks	C2.2
+call	sum	r1	I3C	reduction	CG14	operations.R	I4C/I4E scoped finite array reductions	C2.3
+call	product	r1	I3C	reduction	CG14	operations.R	I4C/I4E scoped finite array reductions	C2.3
+call	mean	r1	I3C	reduction	CG14	operations.R	I4C/I4E scoped finite array reductions	C2.3
+call	transpose	r1	I3C	transpose	CG13	operations.R	I4C/I4E bounded array profile; not arbitrary tensor or general accuracy	C2.2
+call	trace	r1	I3C	trace	CG13	operations.R	I4C/I4E bounded array profile; not arbitrary tensor or general accuracy	C2.2
+call	det	r1	I3C	det	CG13	operations.R	I4C/I4E bounded array profile; not arbitrary tensor or general accuracy	C2.2
+call	inverse	r1	I3C	inverse	CG13	operations.R	I4C/I4E bounded array profile; not arbitrary tensor or general accuracy	C2.2
+call	norm	r1	I3C	norm	CG13	operations.R	I4C/I4E bounded array profile; not arbitrary tensor or general accuracy	C2.2
+call	indices	r1	I3C	indices	CG14	operations.R	I4D finite vector indices; bound 10000	C2.3
+call	vector	r1	I3C	vector	CG13	operations.R	I4C/I4E bounded array profile; not arbitrary tensor or general accuracy	C2.2
+call	matrix	r1	I3C	matrix	CG13	operations.R	I4C/I4E bounded array profile; not arbitrary tensor or general accuracy	C2.2
+call	zero	r1	I3C	zero	CG13	operations.R	I4C/I4E bounded array profile; not arbitrary tensor or general accuracy	C2.2
+call	Normal	r1	I3C	distribution	CG15/CG16	operations.R	I4D/I4E law descriptor with exact-on-represented-parameter checks; separate sampler inventory	C2.4/C2.5
+call	StudentT	r1	I3C	distribution	CG15/CG16	operations.R	I4D/I4E law descriptor with exact-on-represented-parameter checks; separate sampler inventory	C2.4/C2.5
+call	Bernoulli	r1	I3C	distribution	CG15/CG16	operations.R	I4D/I4E law descriptor with exact-on-represented-parameter checks; separate sampler inventory	C2.4/C2.5
+call	Binomial	r1	I3C	distribution	CG15/CG16	operations.R	I4D/I4E law descriptor with exact-on-represented-parameter checks; separate sampler inventory	C2.4/C2.5
+call	Poisson	r1	I3C	distribution	CG15/CG16	operations.R	I4D/I4E law descriptor with exact-on-represented-parameter checks; separate sampler inventory	C2.4/C2.5
+call	Uniform	r1	I3C	distribution	CG15/CG16	operations.R	I4D/I4E law descriptor with exact-on-represented-parameter checks; separate sampler inventory	C2.4/C2.5
+call	Gamma	r1	I3C	distribution	CG15/CG16	operations.R	I4D/I4E law descriptor with exact-on-represented-parameter checks; separate sampler inventory	C2.4/C2.5
+call	Exponential	r1	I3C	distribution	CG15/CG16	operations.R	I4D/I4E law descriptor with exact-on-represented-parameter checks; separate sampler inventory	C2.4/C2.5
+call	MVNormal	r1	I3C	distribution	CG15/CG16	operations.R	I4D/I4E law descriptor with exact-on-represented-parameter checks; separate sampler inventory	C2.4/C2.5
+call	IndependentPoisson	r1	I3C	distribution	CG15/CG16	operations.R	I4D/I4E law descriptor with exact-on-represented-parameter checks; separate sampler inventory	C2.4/C2.5
+call	PointMass	r1	I3C	distribution	CG15/CG16	operations.R	I4D/I4E law descriptor with exact-on-represented-parameter checks; separate sampler inventory	C2.4/C2.5
+binder	sum	r1	I3C	binder	CG14/CG15	operations.R	I4D vector indices, nonnested	C2.3/C2.4
+binder	product	r1	I3C	binder	CG14/CG15	operations.R	static signature; general numerical realization unqualified	C2.3/C2.4
+binder	expectation	r1	I3C	binder	CG14/CG15	operations.R	I4D selected finite-support and analytical Normal bodies only	C2.3/C2.4
+binder	probability	r1	I3C	binder	CG14/CG15	operations.R	I4D selected finite-support and analytical Normal bodies only	C2.3/C2.4
+binder	integrate	r1	I3C	binder	CG14/CG18	operations.R	static signature; general numerical realization unqualified	C2.3/C2.7
+binder	argmin	r1	I3C	binder	CG14/CG18	operations.R	W3B exact quadratic singleton only; not generic binder dispatch	C2.3/C2.7
+binder	argmax	r1	I3C	binder	CG14/CG18	operations.R	static signature; general numerical realization unqualified	C2.3/C2.7
+call	sd	r1	W1C1	w1c_sample_sd	CG17	w1c-contracts.R	W1C scaled top-level sample SD n>=2, represented accuracy uncertified	C2.6
+call	quantile	r1	W1C1	w1c_quantile	CG17	w1c-contracts.R	W1C top-level Normal/StudentT interior quantile, qnorm/qt, represented accuracy uncertified	C2.6
+call	interval	r1	W1C1	w1c_interval	CG17	w1c-contracts.R	W1C static closed interval order; scientific admission separate	C2.6
