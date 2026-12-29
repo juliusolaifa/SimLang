@@ -1,0 +1,3 @@
+# C2.8-R1 infrastructure-only correction
+
+Parent 204b5261c01b5a9bddf061e7d07a359d43c4d534; run 52617556029 attempts 1 and 2 failed at CRAN downloads (HTTP 404); no scientific tests executed. Pin digest 0.6.39 and MASS 7.3-66 from C2.7 run 52615149266 attempt 2. Use HTTPS CRAN mirror and exact archive fallback; verify source DESCRIPTION before installation, installed version after installation, retain downloaded source and installed tree SHA256 fingerprints. No change to 129 R implementation files, package provenance manifests, reconciliation or scientific qualification runner. Native pending. Main remains C1 freeze.

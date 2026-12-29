@@ -39,7 +39,7 @@ jobs:
 
       - name: Install and record required dependency
         run: |
-          Rscript --vanilla -e 'stopifnot(as.character(getRversion()) == "4.5.2"); install.packages(c("digest","MASS"), repos="https://cloud.r-project.org"); stopifnot(requireNamespace("digest", quietly=TRUE), requireNamespace("MASS", quietly=TRUE)); print(sessionInfo()); print(packageVersion("digest"))'
+          Rscript --vanilla tools/install_qualification_dependencies.R
 
       - name: Run current focused native suite
         timeout-minutes: 13
@@ -54,6 +54,7 @@ jobs:
             ${{ runner.temp }}/simlang-evidence/*/source-identity.txt
             ${{ runner.temp }}/simlang-evidence/*/native.log
             ${{ runner.temp }}/simlang-evidence/*/disposition.txt
+            ${{ runner.temp }}/simlang-dependencies.tsv
           retention-days: 14
           if-no-files-found: warn
 
