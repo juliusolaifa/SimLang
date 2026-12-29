@@ -1,0 +1,114 @@
+---
+title: "Monte Carlo uncertainty and comparisons"
+---
+
+**Scope:** SimLang 0.0.0.9049. Registered W1F complete-cohort paired coverage uncertainty, W2B3 paired rejection point performance, W2E4 custom root-expectation delta MCSE, W2F4 jointly available coverage point performance, and the inherited opt-in I6C bias/RMSE uncertainty profile. All numerical uncertainty is model-based and conditional on the registered applicability and evidence contracts. Fixed logical streams make replay possible; they do not by themselves prove independent ideal-law outer units.
+
+A performance estimate varies because a finite simulation uses finitely many outer units. Its Monte Carlo standard error describes that variation under a stated replication model; it is not the standard error of a fitted parameter, the sampling SD of an observed dataset, a confidence bound, or a certification of floating-point accuracy.
+
+## `paired_difference` — paired coverage {#uncertainty-paired-coverage}
+
+For two confidence procedures evaluated on the same complete eligible roster, let $L_r$ and $R_r$ denote their resolved binary memberships. The ordered difference is $\widehat\Delta=B^{-1}\sum_r(L_r-R_r)=(n_{10}-n_{01})/B$, where $n_{ij}$ counts pairs $(i,j)$. Target identity, unit identities, operand order and cohort must agree. Reversing the operands negates the estimate. This is a paired comparison, not a difference of independently estimated rates from unrelated cohorts.
+
+```text
+paired_difference(C₁, C₂)
+```
+
+[Exact registered study](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/NormalMean.study.siml).
+
+## `paired_difference` — paired rejection {#uncertainty-paired-rejection}
+
+In MeanTests, $R$ and $Q$ are the Student and known-variance rejection rates. The contrast uses the same observed sample and same source-declared hypothesis and unit on each side. The complete eligible contribution is the ordered difference of binary test decisions. The registered W2B3 route supplies point performance only; this is not an assertion of a qualified MCSE for this contrast.
+
+```text
+paired_difference(R, Q)
+```
+
+[Exact registered study](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/MeanTests.study.siml).
+
+## `paired_difference` — jointly available {#uncertainty-jointly-available}
+
+Let $\mathcal J$ be the units for which both memberships are resolved and $A_J=|\mathcal J|$. The registered FailureAware contrast uses $A_J^{-1}\sum_{r\in\mathcal J}(L_r-R_r)$, not the difference of two separately conditioned marginal rates. Unknown joint availability withholds the result; a classified empty joint cohort is UndefinedEmptyCohort. One known unavailable operand suffices to exclude a unit even when the other is unresolved. This is a distinct conditional population requiring positive population joint availability for interpretation. No MCSE is qualified here.
+
+```text
+paired_difference(coverage(Regular.C), C, cohort = available)
+```
+
+[Exact registered study](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/FailureAware.study.siml).
+
+## `mcse` — paired mcse {#uncertainty-paired-mcse}
+
+For the registered complete eligible paired-coverage profile under the fixed independent outer-unit model, put $D_r=L_r-R_r$. For $B\ge2$,
+$$
+\widehat{\mathrm{MCSE}}(\widehat\Delta)
+=\sqrt{\frac{\sum_r(D_r-\bar D)^2}{B(B-1)}}.
+$$
+Equivalently, if $S$ is the sample covariance matrix of $(L,R)$, the estimated variance is $(S_{11}+S_{22}-2S_{12})/B$. With $d=n_{10}-n_{01}$ and $k=n_{10}+n_{01}$, the bounded W1F count kernel uses variance $(Bk-d^2)/(B^2(B-1))$. Its registered count scope is $2\le B\le24$; this reference does not promote the original prospective 2000-replicate source to a full qualified execution. Insufficient replication or incomplete admitted operands withholds uncertainty; observed zero variation is not proof of zero population variance.
+
+```text
+mcse(Δ)
+```
+
+[Exact registered study](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/NormalMean.study.siml).
+
+## `mcse` — root mcse {#uncertainty-root-mcse}
+
+For the registered custom RMSE, write $V_r=(\widehat\theta_r-\theta_r)^2$, $\bar V=B^{-1}\sum V_r$ and $s_V^2=\sum(V_r-\bar V)^2/(B-1)$. Under the fixed independent Normal-mean model, positive population risk, finite second moment of $V$ and positive represented $\bar V$, the first-order delta estimate is
+$$
+\widehat{\mathrm{MCSE}}(\sqrt{\bar V})=\frac{s_V}{2\sqrt{B\bar V}}.
+$$
+The implementation scales contributions rather than forming unscaled fourth powers. A zero observed mean squared error gives NonregularZeroRisk, not a zero MCSE; a positive constant contribution vector can yield zero observed variation. Both are distinct from a population variance claim. The point and uncertainty calculations must share exactly the same admitted contributions. The ideal Normal asymptotic delta reference $\sigma/\sqrt{2nB}$ is not a finite-$B$ exact MCSE.
+
+```text
+mcse(R)
+```
+
+[Exact registered study](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/CustomMetric.study.siml).
+
+## Joint uncertainty of bias and RMSE {#uncertainty-joint-bias-rmse}
+
+The inherited I6C opt-in procedure `fixed_iid_normal_mean_delta_v1` is distinct from general native `mcse` dispatch. It is available in the registered scalar Normal-mean profile with the exact fixed reference and complete admitted roster; do not infer a general public syntax for it. Its point declarations are shown in [InitialNormalMean](performance.qmd#performance-baseline).
+
+With $H_r=(e_r,e_r^2)^\top$, sample covariance $S_H$ (divisor $B-1$) and $m_2=\overline{e^2}>0$, the delta Jacobian and joint estimated Monte Carlo covariance are
+$$
+J=\begin{pmatrix}1&0\\0&1/(2\sqrt{m_2})\end{pmatrix},
+\qquad \widehat V=J S_H J^\top/B.
+$$
+The marginal MCSEs are the square roots of its diagonal. The off-diagonal is retained; combining dependent performance estimates as independent is incorrect. For large or tiny represented errors, the implementation retains factored normalized moments and covariance even when physical squared units are not representable. At observed zero RMSE, bias uncertainty and nonregular RMSE uncertainty have distinct dispositions. This increment tests the numerical moment kernel on deterministic vectors, not a fresh I6 scientific admission campaign.
+
+## Deterministic worked examples {#uncertainty-worked}
+
+The following small, independently computed examples exercise the numerical kernels rather than simulate a population.
+
+### Paired binary outcomes
+
+| Unit | Left | Right | Difference |
+|---:|---:|---:|---:|
+| 1 | 0 | 0 | 0 |
+| 2 | 0 | 1 | -1 |
+| 3 | 1 | 0 | 1 |
+| 4 | 1 | 0 | 1 |
+
+Here $B=4$, $(n_{00},n_{01},n_{10},n_{11})=(1,1,2,0)$, and $\widehat\Delta=1/4$. The sample variance of the paired differences is $11/12$; estimated mean variance is $11/48$ and MCSE is $\sqrt{11/48}$. The reference test compares the count kernel and covariance formula against the directly constructed difference vector. Reversal preserves MCSE and negates the point contrast.
+
+### Root-expectation and joint moments
+
+For error contributions $(-2,0,4)$, bias is $2/3$, RMSE is $\sqrt{20/3}$ and the squared-error contributions are $(4,0,16)$. The delta MCSE is $\operatorname{sd}(4,0,16)/(2\sqrt{20})$. The numerical test independently constructs $S_H$, $J$ and $J S_H J^\top/3$, compares all covariance entries, and checks missing, insufficient, constant and zero-risk boundary cases.
+
+### Joint availability
+
+If the left states are Covered, Uncovered, Covered, and the right states are Uncovered, TerminalScientificFailure, ValidReferenceUnavailable, only the first pair is jointly available. The contrast is 1 with denominator 1, not the difference between the two separately conditioned coverage rates. This point contrast is not an uncertainty estimate.
+
+## Applicability and reporting
+
+| Profile | Point | Uncertainty |
+|---|---|---|
+| NormalMean paired coverage | Complete eligible difference | Bounded fixed-iid paired binary MCSE |
+| MeanTests paired rejection | Complete eligible difference | Not qualified here |
+| CustomMetric root expectation | Complete eligible RMSE | Model-based delta MCSE at positive risk |
+| FailureAware | Jointly available coverage contrast | Not qualified here |
+| InitialNormalMean | Bias and RMSE | Explicit I6C opt-in joint delta procedure |
+
+Point availability does not imply uncertainty availability. No automatic substitution of a different cohort, procedure, independence assumption or zero MCSE is permitted. No bootstrap, sequential stopping, arbitrary dependent-replication uncertainty, general covariance dispatch or nominal confidence calibration is qualified here.
+
+The native evidence reuses the R1–R6 suite plus the registered W1F4, W2E4 and W2F4 reduced-study runners and a deterministic kernel check. The complete study source is shown in [Estimation, testing and prediction](inference.qmd) and [Performance measures](performance.qmd). No full production campaign is run.

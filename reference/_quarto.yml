@@ -13,6 +13,7 @@ website:
       - probability.qmd
       - inference.qmd
       - performance.qmd
+      - uncertainty.qmd
       - examples.qmd
 format:
   html:

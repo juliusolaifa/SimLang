@@ -15,6 +15,7 @@ This is the official living reference under development, distinct from the acade
 - [Probability and randomization](probability.qmd): distribution descriptors, analytical binders and bounded sampling.
 - [Estimation, testing and prediction](inference.qmd): six typed role examples and three exact registered studies.
 - [Performance measures](performance.qmd): 14 registered examples, custom metric and explicit cohort accounting.
+- [Monte Carlo uncertainty and comparisons](uncertainty.qmd): paired contrasts, model-based MCSE and joint covariance.
 - [Native example and execution scope](examples.qmd): source and reproducible qualification route.
 
 ## Scope

@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as d:
         raise SystemExit("negative link control failed: " + bad)
 
 site = (ROOT / "_site").resolve()
-pages = {name: Page(site / name) for name in ["index.html", "operations.html", "examples.html", "scalar.html", "arrays.html", "probability.html", "inference.html", "performance.html", "qualification-route.html"]}
+pages = {name: Page(site / name) for name in ["index.html", "operations.html", "examples.html", "scalar.html", "arrays.html", "probability.html", "inference.html", "performance.html", "uncertainty.html", "qualification-route.html"]}
 count = sum(check_links(site, site / name, page) for name, page in pages.items())
 with (ROOT / "operation-register.tsv").open(encoding="utf-8", newline="") as f:
     rows = list(csv.DictReader(f, delimiter="\t"))
@@ -137,3 +137,13 @@ for path in ["SimLang/inst/examples/normal-baseline.sim","qualification/wave2/Cu
         if line.strip():require(line.strip() in rendered,"rendered performance program line missing")
 require(page.math>=14,"performance math missing")
 print(f"PERFORMANCE HTML PASS: {len(entries)} entries, 3 full programs; {page.math} math elements")
+
+with (ROOT / "uncertainty-register.tsv").open(encoding="utf-8",newline="") as f:
+    entries=list(csv.DictReader(f,delimiter="\t"))
+page=pages["uncertainty.html"]; rendered="".join(page.data)
+for x in entries:
+    require(x["anchor"] in page.ids and x["expression"] in rendered,"uncertainty example missing "+x["id"])
+for a in ("uncertainty-joint-bias-rmse","uncertainty-worked"):
+    require(a in page.ids,"uncertainty section missing")
+require(page.math>=15,"uncertainty math missing")
+print(f"UNCERTAINTY HTML PASS: {len(entries)} examples, 2 worked-example sections; {page.math} math elements")
