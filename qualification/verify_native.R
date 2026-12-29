@@ -38,7 +38,16 @@ for(id in names(q$scenarios)){
     altered<-row$mu$exact;altered$digits<-if(altered$digits=="0")"1"else"0"
     check(!identical(x$identity$context$mu$exact,fn("sl_i3_canonical")(altered)))
     check(identical(x$identity$context,y$identity$context)&&!identical(x$identity,y$identity))
-    check(identical(x$qualifiers$port$producer,a$owner)&&identical(y$qualifiers$port$producer,b$owner))
+    # Registry keys and canonical role maps differ in field order only.
+    check(identical(fn("sl_key_check")(x$qualifiers$port$producer),a$owner)&&
+          identical(fn("sl_key_check")(y$qualifiers$port$producer),b$owner))
+    check(identical(names(x$qualifiers$port$producer),c("id","kind","revision"))&&
+          identical(names(a$owner),c("kind","id","revision")))
+    check(all(vapply(c("kind","id","revision"),function(n)
+          identical(x$qualifiers$port$producer[[n]],a$owner[[n]])&&
+          identical(y$qualifiers$port$producer[[n]],b$owner[[n]]),logical(1))))
+    check(!identical(fn("sl_key_check")(x$qualifiers$port$producer),b$owner))
+    check(identical(fn("sl_key_token")(x$qualifiers$port$producer),fn("sl_key_token")(a$owner)))
     check(!identical(x$qualifiers$port,y$qualifiers$port)&&identical(a$definition,b$definition))
     check(identical(x$carrier,fn("sl_c_type")("Real"))&&isTRUE(fn("sl_d_role_check")(reg,x)))
     check(isTRUE(fn("sl_d_role_check")(reg,y)))
