@@ -31,6 +31,18 @@ tk<-child("target",path("name","center"));mk<-child("method","Mean")
 ek<-child("evaluation",path("name","R"));uk<-child("evaluation",path("name","U"))
 rk<-child("replication","component")
 d<-getrec(dk);g<-getrec(gk);m<-getrec(mk);r<-getrec(rk)
+# Registry dependencies are unnamed sequences, not named formal-slot maps.
+deps<-fn("sl_reg_get")(reg,mk)$dependencies
+check(is.null(names(deps))&&length(deps)==4L)
+md<-key("method",path("c16a","module","MeanTemplate"),"r1")
+edge<-fn("sl_edge")
+want<-list(edge("template",md),edge("data",dk),edge("data",gk),edge("descriptive",tk))
+edgeid<-function(e)path(e$relation,token(e$key))
+check(identical(vapply(deps,edgeid,character(1)),sort(vapply(want,edgeid,character(1)),method="radix")))
+check(all(vapply(reg$records,function(x)is.null(names(x$dependencies)),logical(1))))
+err(fn("sl_record")(mk,m,setNames(want,c("a","b","c","T"))),"EDGE")
+check(identical(fn("sl_record")(mk,m,want),fn("sl_reg_get")(reg,mk)))
+
 check(length(d$assignments)==6L&&identical(names(d$assignments),names(q$scenarios)))
 check(identical(g$observation_names,list("X"))&&identical(g$draws$X$realization,"pending"))
 check(identical(fn("sl_key_token")(m$ports[["\u03bc\u0302"]]$target),token(tk)))

@@ -1,0 +1,4 @@
+2026-12-29T17:12:56.6945683Z STATIC PASS: 149 package source hashes; 128 R files; commit 6da39cf51e56d7e0826caca84a8d24c300ca3f89
+2026-12-29T17:16:18.4481099Z C1.5C SCOPED NATIVE SCIENTIFIC VALIDATION PASS; 87 focused assertions plus inherited C1 and W2E1; source-bound I3E requirements, scoped mechanical receipts, retained unadmitted expression obligations, blocked readiness and replay; no execution or scientific admission
+2026-12-29T17:16:20.1982600Z ##[error]Error: dependencies must be a sequence
+2026-12-29T17:16:20.1989681Z Execution halted

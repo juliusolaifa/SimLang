@@ -62,7 +62,8 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
         tk<-lapply(v$targets,function(t)t$key)
         if(length(tk)){
             tk<-tk[!duplicated(vapply(tk,sl_key_token,character(1)))]
-            edges<-c(edges,lapply(tk,function(t)sl_edge("descriptive",t)))
+            # Target slots are a named map; registry dependencies are a sequence.
+            edges<-c(edges,lapply(unname(tk),function(t)sl_edge("descriptive",t)))
         }
         put(k,list(definition=v$definition,inputs=v$inputs,targets=v$targets,
             locals=v$locals,local_order=as.list(names(v$locals)),ports=v$ports,

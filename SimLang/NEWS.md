@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9111
+
+- C1.6A-R1 correct named target-slot dependency assembly at the registry boundary; native pending. No scientific contract or registry rule change.
+
 # SimLang 0.0.0.9110
 
 - C1.6A common scoped normalized scientific root and explicit selected-study compile path; native pending. Legacy default unchanged.
