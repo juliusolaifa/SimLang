@@ -160,18 +160,20 @@ sl_w2g3_run <- function(path,plan,source,profile,namespace,revision,slots,retry=
     sl_fixed_ledger_run_local(path,plan,s,slots,retry,sl_w2g3_validator(p),function(slot)sl_w2g2_core_local(plan,p,source,profile,slot))
 }
 # Shared single-writer event loop, profile-specific validation and execution.
-sl_fixed_ledger_run_local <- function(path,plan,s,slots,retry,validate,execute){
+sl_fixed_ledger_run_local <- function(path,plan,s,slots,retry,validate,execute,
+                                     apply=sl_w1g3_apply_local,continue_after=function(s,slot)TRUE){
     need<-sl_w1b_need
     need(is.null(s$active)&&all(s$status[slots+1L]==if(retry)'Interrupted'else'Pending')&&all(s$attempts[slots+1L]<s$header$max_attempts),
         'LEDGER_SELECTION','resolve active attempts; no implicit retry or replacement')
     for(slot in slots){
-        a<-s$attempts[slot+1L]+1L;s<-sl_w1g3_append_local(path,plan,s,'begin',slot,a,list(retry=retry),validate)
+        a<-s$attempts[slot+1L]+1L;s<-sl_w1g3_append_local(path,plan,s,'begin',slot,a,list(retry=retry),validate,apply)
         q<-tryCatch({v<-execute(slot);validate(v,plan,slot);v},error=function(e)e)
         if(inherits(q,'error')){
             reason<-if(is.character(q$code)&&length(q$code)==1L&&!is.na(q$code))q$code else 'HOST_ERROR'
-            s<-sl_w1g3_append_local(path,plan,s,'interrupt',slot,a,list(reason=paste0('executor_error:',reason)),validate);break
+            s<-sl_w1g3_append_local(path,plan,s,'interrupt',slot,a,list(reason=paste0('executor_error:',reason)),validate,apply);break
         }
-        s<-sl_w1g3_append_local(path,plan,s,'finish',slot,a,q,validate)
+        s<-sl_w1g3_append_local(path,plan,s,'finish',slot,a,q,validate,apply)
+        if(!continue_after(s,slot))break
     }
     s
 }

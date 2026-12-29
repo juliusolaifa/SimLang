@@ -87,4 +87,5 @@ W4C2	Linux scoped native PASS, 5788 assertions, 1100 root references; run 524395
 W4C3	Linux scoped native PASS, 893 assertions; six deterministic paths; run 52440248441
 W4C4	Linux scoped native PASS, 140 assertions; 12 actual units, run 52443800258; no actual monitoring look reached
 W4D1	Linux scoped native PASS, 408 new and 1024 inherited assertions; run 52444979867
-W4D2	Compact local scientific receipt candidate; native pending; no persistence or adaptive dispatch
+W4D2	Linux scoped native PASS, 84 assertions; run 52446249133; fixture-only correction; six actual units
+W4D3A	Trusted local persistent ordered ledger candidate; native pending; no full actual monitoring look

@@ -1,7 +1,7 @@
 Package: SimLang
 Type: Package
 Title: Scientific Simulation Language and Reference Interpreter
-Version: 0.0.0.9078
+Version: 0.0.0.9079
 Authors@R: person("Julius", "Olaifa", email = "julius.olaifa@okstate.edu", role = c("aut", "cre"))
 Description: Development reference interpreter for the native SimLang scientific
     simulation language. Implements a bounded scientific workflow and associated
@@ -113,3 +113,4 @@ Collate:
     'w4c-integrated.R'
     'w4d-plan.R'
     'w4d-task.R'
+    'w4d-ledger.R'

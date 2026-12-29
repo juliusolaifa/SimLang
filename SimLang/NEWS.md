@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9079
+
+- W4D.3A shared local event persistence and adaptive ordered-prefix guard; native pending.
+
 # SimLang 0.0.0.9078
 
 - W4D.2 compact replayable local bootstrap and precision receipts with strict structural operand checks; native pending.

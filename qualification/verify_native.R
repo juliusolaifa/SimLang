@@ -6,50 +6,75 @@ err<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
 seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
 before<-seed();kind<-RNGkind()
 compile<-function(s)fn('sl_w4d1_compile')(s,profile,'wave4','r1')
-hash<-fn('sl_w1e4_hash');bytes<-function(x)length(serialize(x,NULL,version=3L))
-validate<-fn('sl_w4d2_validate_local');compact<-fn('sl_w4d2_compact_local');task<-fn('sl_w4d1_task_local');native<-fn('sl_w4d2_native_local')
-total_native<-total_compact<-0
-cat('W4D2 COMPACT LOCAL RECEIPTS AND INDEPENDENT OPERAND REFERENCES\n');flush.console()
+hash<-fn('sl_w1e4_hash');start<-fn('sl_w4d3_start');restore<-fn('sl_w4d3_restore');run<-fn('sl_w4d3_run')
+recover<-fn('sl_w4d3_recover');append0<-fn('sl_w4d3_append_local');audit<-fn('sl_w4d3_audit');eventname<-fn('sl_w1g3_event_name_local')
+cat('W4D3A TRUSTED LOCAL PERSISTENCE AND ORDERED EXECUTION\n');flush.console()
 for(i in 1:2){
     s<-sl_read(file.path(root,'wave4',paste0(c('BootstrapMean','PrecisionStudy')[i],'.study.siml')))
     if(i==1L){txt<-rawToChar(s);Encoding(txt)<-'UTF-8';s<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',txt,fixed=TRUE)))}
     p<-compile(s);h<-p$identity;ctx<-fn('sl_w4d2_context_local')(p,s,profile,'wave4','r1')
-    slots<-as.integer(c(0,2*h$roster_per_scenario,4*h$roster_per_scenario))
-    rr<-list();full_bytes<-small_bytes<-0
-    for(k0 in slots){
-        q<-native(p,ctx,profile,k0);t<-task(p,k0);a<-compact(p,ctx,t,q);rr[[length(rr)+1L]]<-a
-        z<-a$record;e<-z$evidence
-        check(validate(a,p,k0,ctx)&&identical(z$native_receipt_sha256,hash(q))&&identical(a$sha256,hash(z)))
-        check(z$slot==k0&&identical(z$task_id,t$task_id)&&!z$scientific_admission&&!z$dispatch_authorized)
-        check(e$state %in% c('Covered','Uncovered')&&e$membership %in% 0:1)
-        sc<-ctx$scenarios[[k0%/%h$roster_per_scenario+1L]]
-        check(identical(e$target_sha256,hash(sc$truth$identity))&&identical(e$role_sha256,hash(sc$role)))
-        if(i==1L){
-            r<-q$contribution;g<-q$generation$receipt
-            check(identical(e$lower_bits,r$interval$lower_bits)&&identical(e$upper_bits,r$interval$upper_bits)&&identical(e$truth_bits,r$reference$bits))
-            check(identical(e$membership,r$membership)&&identical(e$inner$indices_sha256,hash(g$resampling$indices))&&identical(e$inner$means_sha256,hash(r$interval$inner$means)))
-            check(e$inner$completed_means==999L&&e$inner$declared_means==999L&&e$inner$primitive_steps==999L*sc$count*4L)
-            check(length(z$streams)==2L&&!any(c('indices','means') %in% names(e$inner))&&is.null(e$inner[['indices',exact=TRUE]])&&is.null(e$inner[['means',exact=TRUE]]))
-        }else{
-            r<-q$receipt;ep<-r$method$interval$outcome$payload
-            check(identical(e$lower_bits,ep$lower_bits)&&identical(e$upper_bits,ep$upper_bits)&&identical(e$truth_bits,r$reference$outcome$payload$items[[1L]]$bits))
-            check(identical(e$membership,r$membership$membership)&&identical(e$method_sha256,hash(r$method))&&is.null(e$inner)&&length(z$streams)==1L)
-        }
-        check(identical(e$membership,fn('sl_w1d3_membership')(e$lower_bits,e$upper_bits,e$truth_bits)))
-        check(bytes(a)<bytes(q)&&bytes(a)<65536L)
-        full_bytes<-full_bytes+bytes(q);small_bytes<-small_bytes+bytes(a)
-        bad<-a;bad$record$evidence$membership<-1L-e$membership;bad$sha256<-hash(bad$record);err(validate(bad,p,k0,ctx))
-        bad<-a;bad$record$evidence$truth_bits<-fn('sl_a4_hex')(123.0);bad$sha256<-hash(bad$record);err(validate(bad,p,k0,ctx))
-        bad<-a;bad$record$streams[[1L]]$primitive_steps<-0L;bad$sha256<-hash(bad$record);err(validate(bad,p,k0,ctx))
-        if(i==1L){bad<-a;bad$record$evidence$inner$completed_means<-998L;bad$sha256<-hash(bad$record);err(validate(bad,p,k0,ctx))}
+    path<-tempfile('w4d3-');z<-start(path,p,s,profile,'wave4','r1')
+    readstate<-function()restore(path,p,s,profile,'wave4','r1')
+    do_run<-function(slots,retry=FALSE)run(path,p,s,profile,'wave4','r1',slots,retry)
+    do_audit<-function(slots)audit(path,p,s,profile,'wave4','r1',slots)
+    check(z$sequence==0L&&all(z$status=='Pending')&&identical(z,readstate()))
+    check(identical(eventname(z$header,c(1L,999999L,1000000L,9600000L)),c('e-00000001.rds','e-00999999.rds','e-01000000.rds','e-09600000.rds')))
+    check(identical(eventname(fn('sl_w1g3_header')(p),1L),'e-000001.rds'))
+    err(start(path,p,s,profile,'wave4','r1'));err(do_run(c(0L,0L)));err(do_run(h$declared_units))
+    if(i==2L){err(do_run(1L));err(do_run(c(0L,2L)));err(do_run(c(0L,100000L)));check(identical(z,readstate()))}
+    slot<-if(i==1L)1L else 0L
+    z<-append0(path,p,ctx,z,'begin',slot,1L,list(retry=FALSE))
+    check(identical(z,readstate())&&identical(z$active,list(slot=slot,attempt=1L)))
+    err(do_run(0L));z<-recover(path,p,s,profile,'wave4','r1','fixture_interruption')
+    check(z$status[slot+1L]=='Interrupted'&&z$attempts[slot+1L]==1L&&is.null(z$active))
+    err(do_run(slot));z<-do_run(slot,TRUE)
+    if(z$status[slot+1L]!='Recorded')stop('retry interrupted: ',readRDS(file.path(path,eventname(z$header,z$sequence)))$record$detail$reason)
+    other<-1L-slot;z<-do_run(other)
+    if(z$status[other+1L]!='Recorded')stop('execution interrupted: ',readRDS(file.path(path,eventname(z$header,z$sequence)))$record$detail$reason)
+    check(z$sequence==6L&&identical(z$status[1:2],rep('Recorded',2))&&identical(z,readstate()))
+    check(z$attempts[slot+1L]==2L&&z$attempts[other+1L]==1L)
+    err(do_run(0L));err(do_audit(2L));check(do_audit(0L))
+    if(i==2L){
+        m<-z$monitors[[1L]]
+        check(m$recorded==2L&&m$resolved_prefix==2L&&m$next_look==1000L&&m$status=='AwaitingLook'&&length(m$history)==0L)
+        check(m$covered==sum(vapply(z$terminal[1:2],function(q)q$record$evidence$membership,integer(1))))
+        check(z$monitors[[2L]]$recorded==0L)
+        err(do_run(3L));check(identical(z,readstate()))
+    }else check(length(z$monitors)==0L)
+    f<-file.path(path,eventname(z$header,6L));ev<-readRDS(f);bad<-ev
+    bad$record$detail$record$evidence$membership<-1L-bad$record$detail$record$evidence$membership
+    bad$record$detail$sha256<-hash(bad$record$detail$record);bad$sha256<-hash(bad$record)
+    saveRDS(bad,f,version=3,compress=FALSE);err(readstate());saveRDS(ev,f,version=3,compress=FALSE)
+    f2<-file.path(path,eventname(z$header,2L));old2<-readRDS(f2);unlink(f2);err(readstate());saveRDS(old2,f2,version=3,compress=FALSE)
+    orphan<-file.path(path,'.simlang-w1g3-fixture');writeLines('partial',orphan)
+    check(identical(readstate()$orphans,basename(orphan)));unlink(orphan);check(identical(z,readstate()))
+    if(i==2L){
+        f1<-file.path(path,eventname(z$header,1L));old1<-readRDS(f1);bad<-old1;bad$record$slot<-1L;bad$sha256<-hash(bad$record)
+        saveRDS(bad,f1,version=3,compress=FALSE);err(readstate());saveRDS(old1,f1,version=3,compress=FALSE)
+        check(identical(z,readstate()))
     }
-    check(fn('sl_w4d2_check')(rr[1],p,s,profile,'wave4','r1',slots[1]))
-    err(validate(rr[[1]],p,slots[2],ctx))
-    err(fn('sl_w4d2_execute')(p,s,profile,'wave4','r1',c(0L,0L)))
-    err(fn('sl_w4d2_execute')(p,s,profile,'wave4','r1',h$declared_units))
-    total_native<-total_native+full_bytes;total_compact<-total_compact+small_bytes
-    cat('W4D2 PROFILE:',h$capability,'units',length(slots),'native serialized bytes',full_bytes,'compact serialized bytes',small_bytes,'\n');flush.console()
+    cat('W4D3A PROFILE:',h$capability,'2 recorded units; 3 attempts; events',z$sequence,'\n');flush.console()
+    unlink(path,recursive=TRUE)
+}
+cat('W4D3A PURE MONITOR BOUNDARIES (NOT SCIENTIFIC RECEIPTS)\n');flush.console()
+advance<-fn('sl_w4d3_monitor_advance_local');m0<-fn('sl_w4d3_monitor_initial_local')(p,h$scenario_order[[1L]])
+d<-paste(rep('a',64),collapse='');m<-advance(m0,1L,'Covered',d)
+check(m$recorded==1L&&m$covered==1L&&m$resolved_prefix==1L)
+err(advance(m,3L,'Covered',d));err(advance(m,1L,'Covered',d))
+u<-advance(m,2L,'Unresolved',d);check(u$status=='UncertaintyUnavailable'&&is.null(u$covered)&&u$resolved_prefix==1L&&is.null(u$next_look))
+err(advance(u,3L,'Covered',d))
+for(v in list(c(3000L,3000L),c(30000L,28760L),c(100000L,50000L),c(100000L,100000L))){
+    N<-v[1];K<-v[2];m<-m0;m$recorded<-m$resolved_prefix<-N-1L;m$covered<-K-1L;m$next_look<-N
+    a<-advance(m,N,'Covered',d);ref<-fn('sl_w4c2_counts_local')(N,K)
+    check(identical(a$last_qualified_look,ref)&&a$covered==K&&a$recorded==N)
+    check(a$status==if(ref$attained)'PrecisionAchieved'else'BudgetExhausted')
+    check(is.null(a$next_look));err(advance(a,N+1L,'Covered',d))
 }
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat('W4D2 TOTAL BYTES:',total_native,total_compact,'\n')
-cat(sprintf('W4D2 SCOPED NATIVE COMPACT RECEIPT PASS; %d assertions; six actual units, three per capability, exact retained operands and fingerprints, structural mutations and selected scientific replay; no persistence or adaptive dispatch\n',k))
+cat('W4D3A INHERITED W3E3/W2G3 AND W4C3 REGRESSIONS\n');flush.console()
+for(runner in c('w3e3-verify_native.R','w4c3-verify_native.R')){
+    status<-system2(file.path(R.home('bin'),'Rscript'),c('--vanilla',shQuote(file.path(root,runner)),shQuote(root),shQuote(normalizePath(args[2]))))
+    check(identical(status,0L)||identical(status,0))
+}
+check(identical(before,seed())&&identical(kind,RNGkind()))
+cat(sprintf('W4D3A SCOPED NATIVE PERSISTENT ORDERED LEDGER PASS; %d assertions; four actual recorded units, six attempts, recovery and audit, filename capacity, adaptive prefix guards and pure boundary controls; inherited ledger/controller regression; no actual full monitoring look or scalable production claim\n',k))

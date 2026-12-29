@@ -1,3 +1,3 @@
-# W4D.2 — compact scientific receipts
+# W4D.3A — persistent ordered execution
 
-Retain exact represented endpoints, aligned truth, coverage state, native task/stream identities and replay digests; bootstrap inner counts and index/mean fingerprints, no bulky arrays. Three actual units per profile, native operand parity, structural mutation tests, selected replay and measured serialized sizes. No persistence, external authentication or adaptive dispatch. Native pending.
+Reuse existing single-writer event chain, publication and bounded loop; eight-digit Wave 4 filenames, shared exact look decision and incremental monitor guard. Two actual units per profile, interruption/retry, restore, audit, pure boundary fixtures and inherited regressions. Native pending; no full actual monitoring look or scalability claim.

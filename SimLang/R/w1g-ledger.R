@@ -151,28 +151,40 @@ sl_w1g3_apply_local <- function(s,plan,event,validate=sl_w1g3_compact_check_loca
     s$sequence <- e$sequence; s$tip <- event$sha256
     s
 }
-sl_w1g3_scan_local <- function(path,plan,header=sl_w1g3_header(plan),validate=sl_w1g3_compact_check_local) {
-    need <- sl_w1b_need
+# Old headers retain six digits; larger rosters bind a new filename policy.
+sl_w1g3_event_digits_local <- function(header){
+    d<-header[['event_digits',exact=TRUE]]
+    if(is.null(d))d<-6L
+    sl_w1b_need(identical(d,6L)||identical(d,8L),'LEDGER_EVENT_WIDTH','supported filename policy required')
+    d
+}
+sl_w1g3_event_name_local <- function(header,sequence){
+    d<-sl_w1g3_event_digits_local(header)
+    sl_w1b_need(is.integer(sequence)&&!anyNA(sequence)&&all(sequence>=1L&sequence<10^d),
+        'LEDGER_EVENT_SEQUENCE','sequence fits filename policy')
+    sprintf(paste0('e-%0',d,'d.rds'),sequence)
+}
+sl_w1g3_scan_local <- function(path,plan,header=sl_w1g3_header(plan),validate=sl_w1g3_compact_check_local,
+                              apply=sl_w1g3_apply_local,initial=sl_w1g3_base) {
+    need<-sl_w1b_need
     need(dir.exists(path),'LEDGER_PATH','existing trusted checkpoint directory required')
-    need(identical(sl_w1g3_read(file.path(path,'header.rds')),header),
-         'LEDGER_HEADER','complete plan or numerical environment differs')
-    files <- list.files(path,all.files=TRUE,no..=TRUE)
-    events <- sort(grep('^e-[0-9]{6}[.]rds$',files,value=TRUE),method='radix')
-    orphans <- grep('^[.]simlang-w1g3-',files,value=TRUE)
-    need(all(files %in% c('header.rds',events,orphans))&&
-         length(events)<=2L*header$max_attempts*header$declared_units&&
-         identical(events,sprintf('e-%06d.rds',seq_along(events))),
-         'LEDGER_FILES','missing or unexpected checkpoint files')
-    s <- sl_w1g3_base(header);s$orphans <- orphans
-    for(f in events)s <- sl_w1g3_apply_local(s,plan,sl_w1g3_read(file.path(path,f)),validate)
+    need(identical(sl_w1g3_read(file.path(path,'header.rds')),header),'LEDGER_HEADER','complete plan or numerical environment differs')
+    files<-list.files(path,all.files=TRUE,no..=TRUE)
+    d<-sl_w1g3_event_digits_local(header)
+    events<-sort(grep(paste0('^e-[0-9]{',d,'}[.]rds$'),files,value=TRUE),method='radix')
+    orphans<-grep('^[.]simlang-w1g3-',files,value=TRUE)
+    need(all(files %in% c('header.rds',events,orphans))&&length(events)<=2L*header$max_attempts*header$declared_units&&
+        identical(events,sl_w1g3_event_name_local(header,seq_along(events))),
+        'LEDGER_FILES','missing or unexpected checkpoint files')
+    s<-initial(header);s$orphans<-orphans
+    for(f in events)s<-apply(s,plan,sl_w1g3_read(file.path(path,f)),validate)
     s
 }
-sl_w1g3_append_local <- function(path,plan,s,kind,slot,attempt,detail,validate=sl_w1g3_compact_check_local) {
-    e <- list(sequence=s$sequence+1L,previous_sha256=s$tip,plan_id=plan$plan_id,
-              kind=kind,slot=slot,attempt=attempt,detail=detail)
-    event <- list(record=e,sha256=sl_w1e4_hash(e))
-    z <- sl_w1g3_apply_local(s,plan,event,validate)
-    sl_w1g3_publish(file.path(path,sprintf('e-%06d.rds',e$sequence)),event)
+sl_w1g3_append_local <- function(path,plan,s,kind,slot,attempt,detail,validate=sl_w1g3_compact_check_local,apply=sl_w1g3_apply_local) {
+    e<-list(sequence=s$sequence+1L,previous_sha256=s$tip,plan_id=plan$plan_id,kind=kind,slot=slot,attempt=attempt,detail=detail)
+    event<-list(record=e,sha256=sl_w1e4_hash(e))
+    z<-apply(s,plan,event,validate)
+    sl_w1g3_publish(file.path(path,sl_w1g3_event_name_local(s$header,e$sequence)),event)
     z
 }
 sl_w1g3_start <- function(path,plan,source,profile,namespace,revision,metadata) {

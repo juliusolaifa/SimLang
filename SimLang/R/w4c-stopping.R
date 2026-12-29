@@ -40,10 +40,9 @@ sl_w4c3_restore_local <- function(contract,scenario,blocks){
         }else{
             resolved<-N
             if(N==next_look){
-                z<-sl_w4c2_counts_local(N,K);last_set<-z
-                status<-if(z$attained)'PrecisionAchieved'else if(N==100000L)'BudgetExhausted'else'AwaitingLook'
+                d<-sl_w4c3_decision_local(N,K);z<-d$set;last_set<-z;status<-d$status
                 history[[length(history)+1L]]<-list(N=N,K=K,set=z,disposition=status,prefix_tip=tip)
-                next_look<-if(status=='AwaitingLook')N+1000L else NULL
+                next_look<-d$next_look
             }
         }
     }
@@ -82,4 +81,11 @@ sl_w4c3_check <- function(candidate,contract,source,profile,namespace,revision,s
         identical(candidate,sl_w4c3_restore_local(contract,scenario,candidate$blocks)),
         'PREC_CONTROLLER_REPLAY','source and ordered-prefix reconstruction must agree')
     invisible(TRUE)
+}
+
+# Shared exact look disposition; no scientific evidence admitted here.
+sl_w4c3_decision_local <- function(N,K){
+    z<-sl_w4c2_counts_local(N,K)
+    status<-if(z$attained)'PrecisionAchieved'else if(N==100000L)'BudgetExhausted'else'AwaitingLook'
+    list(set=z,status=status,next_look=if(status=='AwaitingLook')N+1000L else NULL)
 }
