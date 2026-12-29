@@ -1,0 +1,8 @@
+2026-12-29T04:03:50.3486116Z STATIC PASS: 122 package source hashes; 101 R files; commit 23a70390bee0c5268773989c8c5603d877461d48
+2026-12-29T04:04:44.5772876Z STATIC PASS: 122 package source hashes; 101 R files; commit 23a70390bee0c5268773989c8c5603d877461d48
+2026-12-29T04:04:58.0889678Z W4D2 COMPACT LOCAL RECEIPTS AND INDEPENDENT OPERAND REFERENCES
+2026-12-29T04:05:02.6353872Z ##[error]Error: Assertion 8 failed: length(z$streams) == 2L && is.null(e$inner$indices) && is.null(e$inner$means)
+2026-12-29T04:05:02.6522909Z FAIL: native command failed; /home/runner/work/_temp/simlang-evidence/23a70390bee0_42bnl6_d/native.log
+2026-12-29T04:05:02.6595787Z ##[error]Process completed with exit code 1.
+2026-12-29T04:05:03.4305000Z SHA256 digest of uploaded artifact zip is 631881e1efa5738544122827acf115bc1dd1b0db4f533f19ab5c831594abc88d
+2026-12-29T04:05:03.7677594Z Artifact download URL: https://github.com/juliusolaifa/SimLang/actions/runs/52445758828/artifacts/18112529285

@@ -29,7 +29,7 @@ for(i in 1:2){
             check(identical(e$lower_bits,r$interval$lower_bits)&&identical(e$upper_bits,r$interval$upper_bits)&&identical(e$truth_bits,r$reference$bits))
             check(identical(e$membership,r$membership)&&identical(e$inner$indices_sha256,hash(g$resampling$indices))&&identical(e$inner$means_sha256,hash(r$interval$inner$means)))
             check(e$inner$completed_means==999L&&e$inner$declared_means==999L&&e$inner$primitive_steps==999L*sc$count*4L)
-            check(length(z$streams)==2L&&is.null(e$inner$indices)&&is.null(e$inner$means))
+            check(length(z$streams)==2L&&!any(c('indices','means') %in% names(e$inner))&&is.null(e$inner[['indices',exact=TRUE]])&&is.null(e$inner[['means',exact=TRUE]]))
         }else{
             r<-q$receipt;ep<-r$method$interval$outcome$payload
             check(identical(e$lower_bits,ep$lower_bits)&&identical(e$upper_bits,ep$upper_bits)&&identical(e$truth_bits,r$reference$outcome$payload$items[[1L]]$bits))
