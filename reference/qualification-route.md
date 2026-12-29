@@ -29,3 +29,9 @@ R3 candidate adds the 13 additional I4C catalog forms, 17 focused controls inclu
 R3 commit 22cb01d19b2f8a266a9b29e960f21e7dbe3b19c3, run 52422701682 attempt 1: 135 array assertions, 13 forms, 17 controls; inherited 127 scalar and 159 W2D3 assertions; 6 pages, 221 local links. HTML artifact 18104310496 SHA256 12f3d3ba52ba8bec091a15803f8b7070d8c58ada9f21122f6f67172dbf76fac2; native artifact 18102303641 SHA256 90e651caea9209d266c1392f130d95464f0ad5b337f6b7d38af8c641d23977b8. Both jobs passed. Operator reported private deployment of R3; signed-in verification was pending in the reported update.
 
 R4 candidate adds 11 law descriptors and 4 additional statistical forms, 10 control expressions and 6 bounded sampler batches. Native sampler and scientific qualification scope remain unchanged. No deployment until exact candidate is qualified and approved.
+
+## R4 evidence and R5 candidate
+
+R4 commit 0d9df5c239aa27df262b101e65ecb7d0d2a92717, run 52426325970 attempt 1: 92 probability assertions, 11 descriptors, 4 additional forms, 10 controls, 6 sampler batches; inherited 421 assertions; 7 pages, 275 local links. HTML artifact 18105656027 SHA256 14e65206740c5247a4eced377fe090c745055de7ebe478fefebbcb860287a5e7; native artifact 18103339779 SHA256 dab06145898fe218bf7e25a5ea803c39da28c68995ab5bd245bf621c15178976. Both jobs passed. Deployment approval and live verification are separate.
+
+R5 candidate adds six role examples and three exact native study programs. Reuses W2B3 and W2C3 frozen runners, with inherited W1 estimation replay and W2D3 coverage; reduced cohorts only. No software implementation changes. R5 disposition pending actual CI logs.

@@ -11,6 +11,7 @@ website:
       - scalar.qmd
       - arrays.qmd
       - probability.qmd
+      - inference.qmd
       - examples.qmd
 format:
   html:

@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as d:
         raise SystemExit("negative link control failed: " + bad)
 
 site = (ROOT / "_site").resolve()
-pages = {name: Page(site / name) for name in ["index.html", "operations.html", "examples.html", "scalar.html", "arrays.html", "probability.html", "qualification-route.html"]}
+pages = {name: Page(site / name) for name in ["index.html", "operations.html", "examples.html", "scalar.html", "arrays.html", "probability.html", "inference.html", "qualification-route.html"]}
 count = sum(check_links(site, site / name, page) for name, page in pages.items())
 with (ROOT / "operation-register.tsv").open(encoding="utf-8", newline="") as f:
     rows = list(csv.DictReader(f, delimiter="\t"))
@@ -112,3 +112,17 @@ for file, key, prefix in [("law-register.tsv","law","law-"),("probability-regist
         require(row["expression"] in "".join(pages["probability.html"].data),"probability expression missing")
 require(pages["probability.html"].math>=15,"probability math missing")
 print(f"PROBABILITY HTML PASS: 15 operation anchors and examples; {pages['probability.html'].math} math elements")
+
+with (ROOT / "inference-register.tsv").open(encoding="utf-8",newline="") as f:
+    entries=list(csv.DictReader(f,delimiter="\t"))
+with (ROOT / "inference-programs.tsv").open(encoding="utf-8",newline="") as f:
+    programs=list(csv.DictReader(f,delimiter="\t"))
+page=pages["inference.html"]; rendered="".join(page.data)
+for x in entries:
+    require(x["anchor"] in page.ids and x["expression"] in rendered,"inference example missing")
+for x in programs:
+    require(x["anchor"] in page.ids,"program anchor missing")
+    for line in (ROOT.parent/x["fixture"]).read_text(encoding="utf-8").splitlines():
+        if line.strip():require(line.strip() in rendered,"rendered program line missing: "+line.strip())
+require(page.math>=6,"inference math missing")
+print(f"INFERENCE HTML PASS: {len(entries)} role examples, {len(programs)} full programs; {page.math} math elements")

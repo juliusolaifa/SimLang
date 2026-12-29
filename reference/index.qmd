@@ -13,6 +13,7 @@ This is the official living reference under development, distinct from the acade
 - [Scalar mathematics and logic](scalar.qmd): all 20 registered pure scalar operation forms, with focused expression examples.
 - [Vectors, matrices and tensors](arrays.qmd): 13 additional registered array forms and bounded tensor examples.
 - [Probability and randomization](probability.qmd): distribution descriptors, analytical binders and bounded sampling.
+- [Estimation, testing and prediction](inference.qmd): six typed role examples and three exact registered studies.
 - [Native example and execution scope](examples.qmd): source and reproducible qualification route.
 
 ## Scope
