@@ -1,0 +1,2 @@
+2026-12-29T12:01:59.0128563Z STATIC PASS: 136 package source hashes; 115 R files; commit 32cc3ba9fa1d6a8a96e81bf031c3aaaa93976d8d
+2026-12-29T12:02:57.8532361Z C1.3B SCOPED NATIVE DEPENDENT DESIGN PASS; 127 focused assertions plus inherited C1.3A/C1.2/C1.1; exact finite scalar and outer sequence dependencies, canonical topological schedule, rational intermediates, decimal identity and refusal controls; no where, general carriers, authorization or execution

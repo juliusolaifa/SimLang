@@ -68,7 +68,7 @@ sl_c13b_value <- function(a,row,t) {
     sl_c13a_value(if(v$kind=="boolean")list(tag="boolean",value=v$value)
                   else list(tag="number",value=v$literal),t)
 }
-sl_c13b_resolve <- function(source,profile,namespace,revision,name,kind="template",max_rows=256L) {
+sl_c13b_core <- function(source,profile,namespace,revision,name,kind="template",max_rows=256L,restrictions=FALSE) {
     need<-sl_c12a_need
     need(is.integer(max_rows)&&length(max_rows)==1L&&!is.na(max_rows)&&max_rows>0L,
          "DESIGN_RESOURCE","positive integer materialization budget required")
@@ -91,9 +91,10 @@ sl_c13b_resolve <- function(source,profile,namespace,revision,name,kind="templat
     }
     rec<-sl_reg_get(q$index$registry,key,"design")
     need(identical(rec$payload,sl_i3_canonical(sl_ast_payload(d))),"DESIGN_SOURCE","source and registry mismatch")
-    types<-list();items<-list();syntax<-list();public<-character()
+    types<-list();items<-list();syntax<-list();public<-character();predicates<-list()
     for(x in d$body){
         if(x$tag=="public"){public<-c(public,unlist(x$names,use.names=FALSE));next}
+        if(isTRUE(restrictions)&&x$tag=="where"){predicates[[length(predicates)+1L]]<-x$expression;next}
         need(x$tag=="binding"&&!is.null(x$type),"DESIGN_PROFILE","typed scalar factors required; restrictions separate")
         n<-x$name;need(!n %in% names(types),"DUPLICATE_FACTOR","duplicate factor")
         t<-sl_b_type(x$type);need(sl_c12b_scalar(t),"DESIGN_PROFILE","scalar factor carrier required")
@@ -113,6 +114,8 @@ sl_c13b_resolve <- function(source,profile,namespace,revision,name,kind="templat
         need(all(vapply(rr,function(r)!length(r$issues),logical(1))),"DESIGN_REFERENCE","unresolved factor reference")
         sort(unique(as.character(unlist(lapply(rr,function(r)vapply(r$references,function(z)z$path[[1L]],character(1))),use.names=FALSE))),method="radix")
     }),nn)
+    # C1.3C preflight checks all predicates before any materialization.
+    restriction_contracts<-if(isTRUE(restrictions))sl_c13c_contracts(predicates,types,bindings)else NULL
     # Canonical tie-breaking, with no dependence on source order.
     schedule<-character();remaining<-sort(nn,method="radix")
     while(length(remaining)){
@@ -137,12 +140,16 @@ sl_c13b_resolve <- function(source,profile,namespace,revision,name,kind="templat
     ids<-vapply(rows,sl_c13a_row_token,character(1),types=types)
     need(!anyDuplicated(ids),"DESIGN_IDENTITY","duplicate assignment after exact collapse")
     names(rows)<-ids
-    list(schema="SimLang-C1.3B-dependent-design-candidate-v0.1",declaration=q,owner=key,
+    out<-list(schema="SimLang-C1.3B-dependent-design-candidate-v0.1",declaration=q,owner=key,
          types=types[sort(nn,method="radix")],syntax=syntax,dependencies=deps[sort(nn,method="radix")],
          schedule=as.list(schedule),custody=custody,assignments=rows[order(ids,method="radix")],
          public_requested=as.list(sort(public,method="radix")),
          materialization_budget=max_rows,status=if(length(rows))"finite_assignment_set_candidate"else"empty_assignment_set",
          scientific_ir=FALSE,scientific_admission=FALSE,authorization_granted=FALSE,runnable=FALSE,dispatch_authorized=FALSE)
+    if(isTRUE(restrictions))sl_c13c_select(out,predicates,restriction_contracts)else out
+}
+sl_c13b_resolve <- function(source,profile,namespace,revision,name,kind="template",max_rows=256L) {
+    sl_c13b_core(source,profile,namespace,revision,name,kind,max_rows,FALSE)
 }
 sl_c13b_check <- function(candidate,source,profile,namespace,revision,name,kind="template",max_rows=256L) {
     sl_c12a_need(identical(candidate,sl_c13b_resolve(source,profile,namespace,revision,name,kind,max_rows)),

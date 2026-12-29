@@ -1,0 +1,2 @@
+# C1.3B scoped native qualification
+Commit 32cc3ba9fa1d6a8a96e81bf031c3aaaa93976d8d, run 52516223850, native job 162473986702, both jobs success. Actual native log inspected: 136 hashes, 115 R files, 127 focused plus 976 inherited assertions. Artifact 18142531865 SHA256 525a10987038ffe3f55788b48d764d2b40b80b680d85fe057a38c440414fa831. Exact finite scalar and outer sequence dependencies, canonical topological schedule, rational intermediates, decimal identity and refusal controls; no where, general carriers, authorization or execution.

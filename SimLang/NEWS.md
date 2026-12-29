@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9097
+
+- C1.3C pure exact Boolean design restrictions with complete selection ledger; native pending.
+
 # SimLang 0.0.0.9096
 
-- C1.3B dependent scalar and sequence selection using exact bounded rational arithmetic; native pending.
+- C1.3B dependent scalar and sequence selection using exact bounded rational arithmetic; scoped native PASS, 127 focused plus 976 inherited.
 
 # SimLang 0.0.0.9095
 
