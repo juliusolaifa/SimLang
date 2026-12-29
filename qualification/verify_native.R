@@ -61,6 +61,37 @@ for(a in 1:6)for(b in 1:6){
     check(length(v$assignments)==length(nn)*4L)
     check(length(v$composition$operand$lineage)==length(v$assignments))
 }
+# R2 focused regressions: empty cross/join on either/both operands,
+# nonmatching nonempty operands, restriction-created emptiness and nesting.
+for(op in c("cross","join"))for(side in c("left","right","both")){
+    shared<-op=="join"
+    l<-design("A",c(paste0("n : Natural = ",if(side %in% c("left","both"))"[]"else"[1,2]"),"public(n)"))
+    rn<-if(shared)"n"else"x"
+    r<-design("B",c(paste0(rn," : Natural = ",if(side %in% c("right","both"))"[]"else"[1,2]"),paste0("public(",rn,")")))
+    ss<-module(l,r,paste0("design D = ",op,"(A,B)"))
+    e<-resolve(ss)
+    check(identical(e$assignments,list())&&identical(e$composition$operand$lineage,list()))
+    check(identical(e$status,"empty_assignment_set")&&!e$runnable&&!e$authorization_granted)
+    check(identical(names(e$types),if(shared)"n"else c("n","x")))
+    check(identical(e$public_requested,if(shared)list("n")else list("n","x")))
+    check(length(e$composition$operand$operands)==2L)
+    check(isTRUE(fn("sl_c13d_check")(e,raw(ss),profile,"c13d","r1","D")))
+}
+ss<-module(design("A",c("n : Natural = 1","public(n)")),
+    design("B","n : Natural = 2"),"design D = join(A,B)")
+e<-resolve(ss)
+check(identical(e$assignments,list())&&identical(e$composition$operand$lineage,list()))
+check(identical(e$public_requested,list())&&identical(names(e$types),"n"))
+check(all(vapply(e$composition$operand$operands,function(x)length(x$assignments)==1L,logical(1))))
+check(isTRUE(fn("sl_c13d_check")(e,raw(ss),profile,"c13d","r1","D")))
+ss<-module(design("A",c("n : Natural = [1,2]","where false","public(n)")),
+    design("B","x : Real = 1"),design("C","y : Real = 2"),
+    "design D = cross(cross(A,B),C)")
+e<-resolve(ss)
+check(identical(e$assignments,list())&&identical(e$composition$operand$lineage,list()))
+check(identical(names(e$types),c("n","x","y"))&&identical(e$public_requested,list("n")))
+check(length(e$composition$operand$operands[[1L]]$operands[[1L]]$source_contract$unrestricted_assignments)==2L)
+check(isTRUE(fn("sl_c13d_check")(e,raw(ss),profile,"c13d","r1","D")))
 # Multi-key and exact decimal equality, including near binary64 ties.
 v<-resolve(module(design("A",c("n : Natural = [1,2]","x : Real = [1,1.00000000000000000000001]","flag : Boolean = [true,false]")),
     design("B",c("x : Real = 1.0","flag : Boolean = true","y : Real = 5")),"design D = join(A,B)"))

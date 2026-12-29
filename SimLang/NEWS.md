@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9099
+
+- C1.3D-R2: handle empty cross/join assignment ordering explicitly; native requalification pending.
+
 # SimLang 0.0.0.9098
 
-- C1.3D reusable finite scalar design cross and join; exact typed shared keys and conservative public-request lineage; native pending.
+- C1.3D reusable finite scalar design cross and join; exact typed shared keys and conservative public-request lineage; native FAIL (fixture newline, then empty-result ordering); evidence retained.
 
 # SimLang 0.0.0.9097
 

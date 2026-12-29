@@ -33,7 +33,8 @@ sl_c13d_combine <- function(op,left,right,max_rows) {
             ledger[[id]]<-list(left=names(la)[i],right=names(ra)[j])
         }
     }
-    ix<-order(names(rows),method="radix")
+    # Empty assignment sets have NULL names; preserve their schema and ledger.
+    ix<-if(length(rows))order(names(rows),method="radix")else integer(0)
     list(form=op,types=types,assignments=rows[ix],public_requested=as.list(public),
          shared=as.list(shared),operands=list(left,right),lineage=ledger[ix])
 }
