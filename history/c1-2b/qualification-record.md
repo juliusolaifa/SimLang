@@ -1,0 +1,2 @@
+# C1.2B scoped native qualification
+Commit 71996b0fdfea60e477815fefb158f26eea4ba294, run 52513031488, native job 162463283258, both jobs success. Actual native log inspected: 133 hashes, 112 R files, 119 focused plus 553 inherited assertions; conditional scalar premises, exact literal membership, retained unresolved and guarded obligations, immutable lexical scope and source replay. Artifact 18140004356 SHA256 ee9b4dc58ded70125b1e1b54e8660806513b6c06d9d9abb12e518ad34292a757. No scientific IR, realized values, admission or execution.

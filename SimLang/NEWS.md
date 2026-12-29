@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9094
+
+- C1.2C static generator aliases, draw contracts and declared observation projection; native pending.
+
 # SimLang 0.0.0.9093
 
-- C1.2B conditional scalar local binding contracts using existing I3B/I3C typing; native pending.
+- C1.2B conditional scalar local binding contracts using existing I3B/I3C typing; scoped native PASS, 119 focused plus 553 inherited.
 
 # SimLang 0.0.0.9092
 
