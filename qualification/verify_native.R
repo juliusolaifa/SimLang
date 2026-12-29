@@ -1,73 +1,82 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 fn<-function(n)get(n,asNamespace("SimLang"));profile<-fn("sl_installed_profile")()
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C1.3F1 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
-raw<-function(s)charToRaw(enc2utf8(s))
-design<-function(n,lines)paste(c(paste("design",n,"{"),lines,"}"),collapse="\n")
-module<-function(...)paste(...,sep="\n")
-resolve<-function(s,name="D",kind="template",rev="r1",max_rows=256L)fn("sl_c13f_resolve")(raw(s),profile,"c13f",rev,name,kind,max_rows)
-err<-function(expr,code){e<-tryCatch(force(expr),error=function(e)e);check(inherits(e,"error")&&identical(e$code,code))}
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C1.3F2 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
 before<-seed();kind0<-RNGkind()
-status<-system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,"c1-3e-r1-verify_native.R")),shQuote(root),shQuote(lib)))
+status<-system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,"c1-3f1-verify_native.R")),shQuote(root),shQuote(lib)))
 check(identical(status,0L))
-# Original RP02 source and W3D exact scenario identity, not a new fit.
-z0<-sl_read(file.path(root,"c1-1","book-13-source.qmd"));ll<-strsplit(rawToChar(z0),"\n",fixed=TRUE)[[1L]]
-fence<-strrep(intToUtf8(96L),3L);i<-which(ll==paste0(fence,"simlang")&c(ll[-1L],"")=="study RegressionComparison {")[1L]
-j<-which(seq_along(ll)>i&ll==fence)[1L];src<-paste(ll[seq.int(i+1L,j-1L)],collapse="\n")
-q<-resolve(src,"RegressionComparison","inline")
-old<-fn("sl_w3d1_contracts")(raw(src),profile,"c13f","r1")
-check(length(q$assignments)==12L)
-check(identical(names(q$assignments),sort(vapply(old$scenarios,function(x)x$id,character(1)),method="radix")))
-check(all(vapply(q$assignments,function(x)identical(x$D$sampling_authorized,FALSE),logical(1))))
-check(identical(q$types$D$domain,"Distribution"))
-check(!q$runnable&&!q$scientific_admission&&!q$authorization_granted&&!q$dispatch_authorized)
-check(isTRUE(fn("sl_c13f_check")(q,raw(src),profile,"c13f","r1","RegressionComparison","inline")))
-A<-design("A",c("n : \u2115\u208a = [2,4]","Dlaw : Distribution = [Normal(0,1),StudentT(3),Normal(variance=1.0,mean=-0)]","p : \u2115\u208a = n+1","where p < 5","public(n)"))
-B<-design("B","Dlaw : Distribution = StudentT(df=3.0)")
-a<-resolve(A,"A")
-check(length(a$assignments)==2L)
-check(identical(sort(vapply(a$assignments,function(r)r$Dlaw$kind,character(1),USE.NAMES=FALSE)),c("Normal","StudentT3")))
-check(all(vapply(a$assignments,function(r)as.numeric(r$n$literal)==2&&as.numeric(r$p$literal)==3,logical(1))))
-check(all(vapply(a$assignments,function(r)identical(r$Dlaw$revision,"r1"),logical(1))))
-ss<-module(A,B,"design D = join(A,B)")
-z<-resolve(ss)
-check(length(z$assignments)==1L&&identical(z$assignments[[1L]]$Dlaw$kind,"StudentT3"))
-check(identical(z$public_requested,list("n")))
-check(isTRUE(fn("sl_c13f_check")(z,raw(ss),profile,"c13f","r1","D")))
-C<-design("C","Dlaw : Distribution = [Normal(mean=0.0,variance=1),StudentT(3)]")
-for(op in c("union","intersect","difference")){
-    ss1<-module(A,C,B,'design P = project(A,factors=["Dlaw"])',paste0("design D = ",op,"(P,B)"))
-    e<-resolve(ss1)
-    ex<-switch(op,union=c("Normal","StudentT3"),intersect="StudentT3",difference="Normal")
-    check(identical(sort(vapply(e$assignments,function(r)r$Dlaw$kind,character(1),USE.NAMES=FALSE)),ex))
-    check(identical(e$types$Dlaw$domain,"Distribution")&&!e$runnable)
+raw<-function(s)charToRaw(enc2utf8(s))
+mu<-intToUtf8(956L);sigma<-intToUtf8(963L);beta<-intToUtf8(946L)
+# Independent reference axes, with exact decimal components specified
+# explicitly. No use of interpreter token construction or normalization.
+dec<-list("0"=c("0","0","0"),"1"=c("1","1","0"),"2"=c("1","2","0"),
+          "20"=c("1","2","1"),"50"=c("1","5","1"),"100"=c("1","1","2"),
+          "0.2"=c("1","2","-1"),"0.5"=c("1","5","-1"))
+axis<-function(domain,values)list(domain=domain,values=as.character(values))
+normal<-function(n=c(20,50,100),m=c(0,1))setNames(list(axis("PositiveInteger",n),axis("Real",m),axis("PositiveReal",2)),c("n",mu,sigma))
+references<-list(
+ NormalMean=normal(),
+ RegressionComparison=setNames(list(axis("PositiveInteger",c(50,100)),axis("Real",c(0,0.5,1)),axis("Distribution",c("Normal","StudentT3"))),c("n",beta,"D")),
+ MeanTests=setNames(list(axis("PositiveInteger",c(20,100)),axis("Real",c(0,0.2,0.5))),c("n",mu)),
+ SupportRecovery=list(n=axis("PositiveInteger",c(50,100)),p=axis("PositiveInteger",c(20,100))),
+ FuturePrediction=normal(),BootstrapMean=normal(),QuadraticOptimization=normal(),
+ FailureAware=normal(),PrecisionStudy=normal(),ExtensionBase=normal(c(20,50),0),
+ ExtensionNext=normal(c(20,50,100),0),ComposedMean=normal(),CustomMetric=normal())
+counts<-c(6L,12L,6L,4L,6L,6L,6L,6L,6L,2L,3L,6L,6L)
+public<-setNames(rep(list(list("n")),length(references)),names(references))
+public$RegressionComparison<-list();public$SupportRecovery<-list("n","p")
+encode<-function(parts)paste0(vapply(parts,function(x)paste0(nchar(enc2utf8(x),type="bytes"),":",x),character(1)),collapse="")
+key<-function(values,axes){
+    parts<-"scenario"
+    for(n in sort(names(axes),method="radix")){
+        d<-axes[[n]]$domain;v<-values[[n]]
+        parts<-c(parts,n,d,if(d=="Distribution")v else dec[[v]])
+    }
+    encode(parts)
 }
-e<-resolve(module(A,'design D = project(A,factors=[])'))
-check(identical(e$assignments,setNames(list(list()),"8:scenario")))
-e<-resolve(module(A,design("C","z : \u211d = [0,1]"),"design D = cross(A,C)"))
-check(length(e$assignments)==4L)
-for(n in 1:8){
-    ss1<-module(design("A",c(paste0("n : \u2115\u208a = [",paste(seq_len(n),collapse=","),"]"),
-        "Dlaw : Distribution = [Normal(0,1),StudentT(3),StudentT(3.00)]")),
-        'design D = project(A,factors=["Dlaw"])')
-    e<-resolve(ss1)
-    check(length(e$assignments)==2L)
-    check(all(lengths(e$composition$operand$lineage)==n))
-    check(all(vapply(e$assignments,function(r)!r$Dlaw$sampling_authorized,logical(1))))
+z<-sl_read(file.path(root,"c1-1","book-13-source.qmd"))
+ll<-strsplit(rawToChar(z),"\n",fixed=TRUE)[[1L]]
+fence<-strrep(intToUtf8(96L),3L);beg<-which(ll==paste0(fence,"simlang"))
+blocks<-lapply(beg,function(i){j<-which(seq_along(ll)>i&ll==fence)[1L];paste(ll[seq.int(i+1L,j-1L)],collapse="\n")})
+total<-0L
+for(i in seq_along(references)){
+    study<-names(references)[i];axes<-references[[study]]
+    hits<-Filter(function(s)grepl(paste0("(?m)^study ",study," \\{"),s,perl=TRUE),blocks)
+    check(length(hits)==1L)
+    src<-raw(hits[[1L]])
+    q<-fn("sl_c13f_resolve")(src,profile,"c13f2","r1",study,"inline",256L)
+    grid<-expand.grid(lapply(axes,function(x)x$values),KEEP.OUT.ATTRS=FALSE,stringsAsFactors=FALSE)
+    expected<-vapply(seq_len(nrow(grid)),function(j)key(as.list(grid[j,,drop=FALSE]),axes),character(1))
+    check(nrow(grid)==counts[i]&&length(q$assignments)==counts[i])
+    check(identical(names(q$assignments),sort(expected,method="radix")))
+    check(identical(names(q$types),sort(names(axes),method="radix")))
+    check(all(vapply(names(axes),function(n)identical(q$types[[n]]$domain,axes[[n]]$domain),logical(1))))
+    check(identical(q$public_requested,public[[study]]))
+    check(identical(q$owner,q$declaration$roots[[1L]]$B$D[[1L]]))
+    check(identical(q$declaration$source_sha256,digest::digest(src,algo="sha256",serialize=FALSE)))
+    check(!q$scientific_ir&&!q$scientific_admission&&!q$runnable&&!q$dispatch_authorized&&!q$authorization_granted)
+    check(isTRUE(fn("sl_c13f_check")(q,src,profile,"c13f2","r1",study,"inline",256L)))
+    # Compare every coordinate payload against the independent grid,
+    # not only the interpreter-generated assignment identifier.
+    for(j in seq_len(nrow(grid))){
+        r<-q$assignments[[expected[j]]]
+        for(n in names(axes)){
+            v<-grid[[n]][j]
+            if(axes[[n]]$domain=="Distribution"){
+                check(identical(r[[n]]$kind,v)&&identical(r[[n]]$sampling_authorized,FALSE))
+            }else{
+                d<-r[[n]]$exact
+                check(identical(c(as.character(d$sign),d$digits,as.character(d$exponent)),dec[[v]]))
+            }
+        }
+    }
+    if(study=="SupportRecovery"){
+        check(sum(vapply(q$assignments,function(r)as.numeric(r$p$literal)>=as.numeric(r$n$literal),logical(1)))==2L)
+    }
+    total<-total+length(q$assignments)
+    cat(sprintf("C1.3F2 DESIGN REFERENCE PASS: %s; %d assignments\n",study,length(q$assignments)))
 }
-e<-resolve(design("D","Dlaw : Distribution = []"))
-check(length(e$assignments)==0L&&identical(e$status,"empty_assignment_set"))
-err(resolve(design("D","Dlaw : Distribution = Normal(0,0)")),"DESIGN_DESCRIPTOR_DOMAIN")
-err(resolve(design("D","Dlaw : Distribution = Normal(1,1)")),"DESIGN_DESCRIPTOR_PROFILE")
-err(resolve(design("D","Dlaw : Distribution = StudentT(4)")),"DESIGN_DESCRIPTOR_PROFILE")
-err(resolve(design("D","Dlaw : Distribution = Poisson(1)")),"DESIGN_DESCRIPTOR_PROFILE")
-err(resolve(design("D",c("n : \u2115 = []","Dlaw : Distribution = Normal(n,1)"))),"DESIGN_DESCRIPTOR_PROFILE")
-err(resolve(design("D",c("Dlaw : Distribution = Normal(0,1)","n : \u211d = Dlaw"))),"DESIGN_DESCRIPTOR_REFERENCE")
-err(resolve(design("D",c("Dlaw : Distribution = []","where Dlaw == Dlaw"))),"DESIGN_DESCRIPTOR_REFERENCE")
-err(resolve(design("D",c("Normal : \u211d = 0","Dlaw : Distribution = Normal(0,1)"))),"DESIGN_REFERENCE")
-err(resolve(module(design("A","Dlaw : Distribution = Normal(0,1)"),design("B","Dlaw : \u211d = 0"),"design D = union(A,B)")),"DESIGN_SCHEMA")
-bad<-z;bad$assignments[[1L]]$Dlaw$kind<-"Normal"
-err(fn("sl_c13f_check")(bad,raw(ss),profile,"c13f","r1","D"),"DESIGN_REPLAY")
+check(total==75L)
 check(identical(before,seed())&&identical(kind0,RNGkind()))
-cat(sprintf("C1.3F1 SCOPED NATIVE DESCRIPTOR DESIGN PASS; %d focused assertions plus inherited C1.3E/D/C/B/A C1.2 C1.1; W3D exact scenario-key parity, literal Normal/StudentT3 choices, composition/projection and refusal controls; no general descriptor equality, authorization or execution\n",k))
+cat(sprintf("C1.3F2 SCOPED NATIVE INTEGRATED FINITE DESIGN PASS; %d focused assertions plus inherited C1.3F1/E/D/C/B/A C1.2 C1.1; 13 original designs, 75 independently specified assignments, exact types, keys, payloads and public requests; LC46 remains open; no authorization or execution\n",k))

@@ -1,0 +1,2 @@
+# C1.3F1 scoped native qualification
+Commit 7a6914f48c2ab06a48be45a5bf976869f14151bc, software 0.0.0.9102, run 52524819156 attempt 1, native job 162503106970. Both jobs success. Actual native log inspected: 140 hashes, 119 R files, 58 focused plus 2252 inherited assertions. Artifact 18146113431 SHA256 04f53f06ab48026a0a2fe5814532a758637856c97d0ee6077387b89268ab8c4b. Exact W3D scenario-key parity and scoped literal Normal/StudentT3 choices, composition/projection and refusal controls. No general descriptor equality, authorization or execution.
