@@ -63,4 +63,5 @@ W3A	Linux scoped native PASS, 60 assertions; nine source blocks, 22 scenarios, 4
 W3B1	Linux scoped native PASS, 85 assertions; six scenarios, static singleton obligation; run 52416096493
 W3B2	Linux scoped native PASS, 421 assertions; 84 rational and 12 extreme references, 12 supplied samples; run 52416702827
 W3B3	Linux scoped native PASS, 137 assertions and 105 inherited W2E3; run 52417389103
-W3C1	Finite positive-index set roles and support recovery contracts candidate; native pending; no sampling or screening realization
+W3C1	Linux scoped native PASS, 91 assertions and 85 inherited W3B1; run 52418138136
+W3C2	Identity MVNormal and registered matrix/error observation candidate; native pending; no screening or arbitrary covariance

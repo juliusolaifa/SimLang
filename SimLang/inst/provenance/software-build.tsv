@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9054
-profile	W3C1 structured support contracts candidate
+version	0.0.0.9055
+profile	W3C2 registered matrix observations candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -62,3 +62,4 @@ parent_w3a_git_commit	638bd56750a176effd31cb8f5f2a216b245a035b
 parent_w3b1_git_commit	9365e81387589cdb242480899be7e44f8986b704
 parent_w3b2_git_commit	85a951712829be3905235eac01a403a33aff9e8a
 parent_w3b3_git_commit	1e1e84b172a51087339b1e9c7538a36e685ab60c
+parent_w3c1_git_commit	1a5c90ea3e2243bde9997745c0af8533d787bd9f

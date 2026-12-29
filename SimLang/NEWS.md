@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9055
+
+- W3C.2 scoped identity-covariance multivariate Normal sampling, registered separate matrix and error streams and atomic represented sparse response; native pending.
+
 # SimLang 0.0.0.9054
 
 - W3C.1 scoped finite index-set scientific roles and static support recovery contracts; native pending.
