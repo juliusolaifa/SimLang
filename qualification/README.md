@@ -1,3 +1,3 @@
-# W3D.4 — paired regression performance
+# W3D.5 — registered regression integration
 
-Complete eligible transformed risk contrast, numerical covariance-preserving delta preview separate from withheld scientific MCSE, shared terminal failure reducer, independent supplied cohorts and inherited W2F3 regression. Native pending.
+Reuse D2 generator, D3 external adapters and D4 paired evaluation. Runtime registry bound to plan, exact observed operand linkage, strict local replay, reduced 24-unit independent references and incomplete cohort controls. No production campaign, scientific MCSE authorization or durable ledger. Native pending.

@@ -10,96 +10,100 @@ sr<-read.delim(file.path(root,'wave3','SOURCE_REGISTER.tsv'),colClasses='charact
 sha<-function(x)digest::digest(x,algo='sha256',serialize=FALSE)
 check(identical(sha(s),sr$sha256[sr$program=='RegressionComparison'&sr$kind=='study']))
 original<-s;txt<-rawToChar(s);Encoding(txt)<-'UTF-8'
-s<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 3',txt,fixed=TRUE)))
-p<-fn('sl_w3d1_contracts')(s,profile,'wave3','r1')
-registry<-fn('sl_w3d3_registry')();hash<-fn('sl_w1e4_hash');decode<-fn('sl_a4_unhex')
-reduce<-fn('sl_w3d4_reduce_local');delta<-fn('sl_w3d4_delta_local')
-close<-function(a,b)isTRUE(all.equal(a,b,tolerance=2e-11,check.attributes=FALSE))
-cat('W3D4 INDEPENDENT JOINT DELTA REFERENCES\n');flush.console()
-for(i in 1:64){
-    l<-as.double((seq_len(5)*7L+i*3L)%%19L+1L)/4
-    r<-as.double((seq_len(5)*11L+i*5L)%%23L+1L)/3
-    M<-cbind(l,r);g<-c(1/(2*sqrt(mean(l))),-1/(2*sqrt(mean(r))))
-    expected<-sqrt(max(0,drop(t(g)%*%stats::cov(M)%*%g)/5))
-    z<-reduce(l,r,rep('Available',5),5L,if(i%%2L)'Normal'else'StudentT3')
-    check(close(z$results$R$value,sqrt(mean(l)))&&close(z$results$S$value,sqrt(mean(r))))
-    check(close(z$results$D$value,sqrt(mean(l))-sqrt(mean(r)))&&z$paired_available==5L)
-    check(z$results$U$status=='Withheld'&&is.null(z$results$U$value)&&!z$scientific_mcse_authorized)
-    check(z$results$U$numerical_preview$status=='NumericalPreviewAvailable'&&close(z$results$U$numerical_preview$value,expected))
-    check(z$results$F$status=='Available'&&z$results$F$value==0)
-}
-z<-delta(c(1,2,3),c(1,2,3),3L,3L)
-check(z$status=='NumericalPreviewAvailable'&&z$value==0&&z$observed_zero_variation&&!z$population_zero_variance_established)
-check(delta(c(0,0),c(1,2),2L,2L)$status=='NonregularZeroRisk')
-check(delta(1.0,2.0,1L,1L)$status=='InsufficientReplications')
-check(delta(c(1,NA_real_),c(1,2),2L,2L)$status=='Withheld')
-for(scale in c(1e300,1e-300)){
-    z<-delta(scale*c(1,2,3),scale*c(2,4,1),3L,3L)
-    check(z$status=='NumericalPreviewAvailable'&&is.finite(z$value)&&z$value>0)
-}
-cat('W3D4 EXHAUSTIVE FAILURE AND REFERENCE CONTROLS\n');flush.console()
-states0<-c('Pending','Unresolved','TerminalScientificFailure','Available')
-gr<-expand.grid(rep(list(states0),4),KEEP.OUT.ATTRS=FALSE,stringsAsFactors=FALSE)
-for(i in seq_len(nrow(gr))){
-    st<-unname(as.character(unlist(gr[i,],use.names=FALSE)))
-    l<-ifelse(st=='Pending',NA_real_,1.0);r<-ifelse(st=='Available',2.0,NA_real_)
-    for(absent in c(FALSE,TRUE)){
-        rr<-if(absent)rep(NA_real_,4)else r
-        z<-reduce(l,rr,st,4L,'Normal');F<-z$results$F
-        check(z$recorded==sum(st!='Pending')&&z$counts$TerminalScientificFailure==sum(st=='TerminalScientificFailure'))
-        if(any(st %in% c('Pending','Unresolved')))check(F$status=='Withheld'&&is.null(F$value))
-        else check(F$status=='Available'&&F$denominator==4L&&F$value==sum(st=='TerminalScientificFailure')/4)
-        if(all(st=='Available')&&!absent)check(z$results$D$status=='Available'&&close(z$results$D$value,1-sqrt(2)))
-        else check(z$results$D$status=='Withheld'&&is.null(z$results$D$value))
+s<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',txt,fixed=TRUE)))
+make<-function(s)fn('sl_w3d5_plan')(s,profile,'wave3','r1')
+run<-function(p,slots,s0=s)fn('sl_w3d5_run')(p,s0,profile,'wave3','r1',slots)
+verify<-function(q,p,slots,s0=s)fn('sl_w3d5_check')(q,p,s0,profile,'wave3','r1',slots)
+hash<-fn('sl_w1e4_hash');decode<-fn('sl_a4_unhex');hex<-fn('sl_a4_hex')
+close<-function(a,b)isTRUE(all.equal(a,b,tolerance=3e-12,check.attributes=FALSE))
+p<-make(s);full<-make(original)
+check(full$identity$declared_units==24000L&&full$identity$declared_streams==48000L&&full$generation$identity$config$capacity==48000L&&!full$generation$registered_state_realized)
+check(p$identity$declared_units==24L&&p$identity$declared_streams==48L&&p$generation$identity$config$capacity==48L&&p$generation$identity$shared_observations)
+last<-fn('sl_fixed_two_component_task_local')(full$generation,23999L)
+check(last$identity$unit$replicate==2000L&&identical(vapply(last$identity$streams,function(a)a$record$slot,integer(1)),c(47998L,47999L)))
+grid<-expand.grid(law=c('Normal','StudentT3'),beta=c(0,.5,1),n=c(50L,100L),KEEP.OUT.ATTRS=FALSE,stringsAsFactors=FALSE)
+reference<-function(){
+    kind<-RNGkind();prior<-seed()
+    on.exit({do.call(RNGkind,as.list(kind));if(is.null(prior)){if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))rm('.Random.seed',envir=.GlobalEnv)}else assign('.Random.seed',prior,.GlobalEnv)},add=TRUE)
+    RNGkind("L'Ecuyer-CMRG");set.seed(2026L);state<-get('.Random.seed',.GlobalEnv)
+    draw<-function(n){
+        assign('.Random.seed',state,.GlobalEnv);u<-runif(2L*n)
+        state<<-parallel::nextRNGStream(state)
+        sqrt(-2*log(u[seq.int(1L,2L*n,2L)]))*cos(2*pi*u[seq.int(2L,2L*n,2L)])
     }
+    lapply(seq_len(24L),function(k){
+        i<-(k-1L)%/%2L+1L
+        n<-grid$n[i];x<-draw(n)
+        if(grid$law[i]=='Normal')e<-draw(n) else{
+            z<-matrix(draw(4L*n),nrow=n,ncol=4L,byrow=TRUE)
+            e<-z[,1L]/sqrt(rowSums(z[,2:4,drop=FALSE]^2)/3)
+        }
+        list(x=x,e=e,y=grid$beta[i]*x+e)
+    })
 }
-err(reduce(c(1,1),c(1,1),c('Pending','Available'),2L,'Normal'))
-err(reduce(c(1,1),c(1,1),c('TerminalScientificFailure','Available'),2L,'Normal'))
-err(reduce(c(1,NaN),c(1,1),rep('Available',2),2L,'Normal'))
-cat('W3D4 SOURCE-BOUND SUPPLIED COHORTS\n');flush.console()
-make<-function(i,j){
-    n<-p$scenarios[[i]]$count;x<-seq(-2,2,length.out=n);b<-as.double(p$scenarios[[i]]$design[['β']]$literal)
-    e<-sin(seq_len(n)*(1.2+.11*j))+.1*cos(seq_len(n)*.3)
-    if(p$scenarios[[i]]$error_law$kind=='StudentT3')e[c(2L,n-1L)]<-c(5+j,-4)
-    list(x=x,y=b*x+e)
+ref<-reference();check(identical(before,seed())&&identical(kind,RNGkind()))
+cat('W3D5 REGISTERED PAIRED REGRESSION REFERENCES\n');flush.console()
+static<-fn('sl_w3d1_contracts')(s,profile,'wave3','r1')
+a<-run(p,23:0)
+check(a$status=='RosterRecorded'&&a$declared==24L&&a$recorded==24L&&!a$scientific_mcse_authorized&&!a$dispatch_authorized)
+check(identical(a$identity$slots,0:23)&&identical(a$snapshot_id,hash(a$identity)))
+check(identical(p$identity$adapter_registry_id,p$registry$registry_id))
+L<-matrix(NA_real_,24,2);states<-character(24)
+for(i in seq_len(24L)){
+    q<-a$receipts[[i]];r<-q$receipt;g<-r$generation$receipt;m<-r$method$record;op<-a$operands[[i]];v<-ref[[i]]
+    j<-(i-1L)%/%2L+1L;n<-grid$n[j];b<-grid$beta[j]
+    check(identical(q$receipt_sha256,hash(r))&&identical(r$generation$receipt_sha256,hash(g))&&r$status=='RecordedMethodOutcomes')
+    check(identical(r$method$sha256,hash(m))&&identical(r$contribution_sha256,hash(r$contribution))&&identical(r$custody$registry_id,p$registry$registry_id))
+    check(close(fn('sl_w3c2_decode')(g$design,list(n)),v$x)&&close(fn('sl_w3c2_decode')(g$error,list(n)),v$e)&&close(fn('sl_w3c2_decode')(g$response,list(n)),v$y))
+    x<-fn('sl_w3c2_decode')(g$design,list(n));y<-fn('sl_w3c2_decode')(g$response,list(n))
+    check(identical(m$observation$x_bits,as.list(vapply(g$design$payload$items,function(a)a$bits,character(1),USE.NAMES=FALSE)))&&
+        identical(m$observation$y_bits,as.list(vapply(g$response$payload$items,function(a)a$bits,character(1),USE.NAMES=FALSE))))
+    check(identical(r$unit,m$unit)&&identical(r$unit,op$unit)&&identical(r$custody$observation_sha256,m$observation_sha256))
+    check(g$design$start$record$slot==2L*(i-1L)&&g$error$start$record$slot==2L*(i-1L)+1L)
+    d<-data.frame(x=x,y=y)
+    f<-stats::lm(y~x,data=d)
+    warn<-character();rob<-withCallingHandlers(MASS::rlm(y~x,data=d),warning=function(w){warn<<-c(warn,conditionMessage(w));invokeRestart('muffleWarning')})
+    ols<-sum((x-mean(x))*(y-mean(y)))/sum((x-mean(x))^2)
+    left<-m$methods[[1L]]$fit;right<-m$methods[[2L]]$fit
+    check(left$status=='Available'&&close(decode(left$estimate_bits),ols)&&close(decode(left$estimate_bits),unname(coef(f)['x'])))
+    L[i,1]<-(coef(f)[['x']]-b)^2
+    states[i]<-if(!isTRUE(rob$converged))'TerminalScientificFailure'else if(length(warn)||!is.finite(rob$s)||rob$s<=0)'Unresolved'else'Available'
+    check(identical(right$status,states[i])&&identical(op$failure_state,states[i]))
+    if(states[i]=='Available'){
+        check(close(decode(right$estimate_bits),unname(coef(rob)['x']))&&close(decode(right$diagnostics$scale_bits),rob$s))
+        L[i,2]<-(coef(rob)[['x']]-b)^2;check(close(decode(op$right_bits),L[i,2]))
+    }else check(is.null(op$right_bits)&&is.null(right$estimate_bits))
+    check(close(decode(op$left_bits),L[i,1])&&decode(r$contribution$reference$bits)==b)
+    check(all(vapply(m$methods,function(z)identical(z$observation_sha256,m$observation_sha256)&&z$access$status=='authorized'&&!z$access$oracle,logical(1))))
+    check(identical(op$target,static$scenarios[[j]]$truth$identity)&&!r$scientific_admission)
 }
-run<-function(i,slots,obs,src=s)fn('sl_w3d4_supplied')(src,profile,'wave3','r1',registry,
-    fn('sl_w3d1_contracts')(src,profile,'wave3','r1')$scenarios[[i]]$id,slots,obs)
-for(i in c(1L,2L,7L,8L)){
-    obs<-lapply(1:3,function(j)make(i,j));q<-run(i,3:1,rev(obs));z<-q$row
-    b<-as.double(p$scenarios[[i]]$design[['β']]$literal)
-    L<-t(vapply(obs,function(a){
-        d<-data.frame(x=a$x,y=a$y);f<-stats::lm(y~x,data=d);r<-MASS::rlm(y~x,data=d)
-        stopifnot(isTRUE(r$converged));c((coef(f)[['x']]-b)^2,(coef(r)[['x']]-b)^2)
-    },numeric(2)))
-    g<-c(1/(2*sqrt(mean(L[,1]))),-1/(2*sqrt(mean(L[,2]))))
-    expected<-sqrt(max(0,drop(t(g)%*%stats::cov(L)%*%g)/3))
-    check(identical(q$identity$replicates,1:3)&&identical(q$snapshot_id,hash(q$identity))&&!q$scientific_admission)
-    check(close(z$results[[1]]$value,sqrt(mean(L[,1])))&&close(z$results[[2]]$value,sqrt(mean(L[,2]))))
-    check(close(z$results[[3]]$value,sqrt(mean(L[,1]))-sqrt(mean(L[,2])))&&z$results[[5]]$value==0)
-    check(is.null(z$results[[4]]$value)&&close(z$results[[4]]$numerical_preview$value,expected))
-    for(j in 1:3){
-        a<-q$receipts[[j]];c0<-a$contribution
-        check(identical(a$contribution_sha256,hash(c0))&&identical(c0$method_sha256,hash(a$method$record))&&c0$paired)
-        check(identical(c0$observation_sha256,a$method$record$observation_sha256)&&identical(c0$unit$replicate,as.integer(j)))
-        check(close(vapply(c0$contributions,function(v)decode(v$squared_error_bits),numeric(1)),L[j,]))
-    }
-    cat('W3D4 SCENARIO:',i,'RMSE',z$results[[1]]$value,z$results[[2]]$value,'difference',z$results[[3]]$value,'numerical preview',z$results[[4]]$numerical_preview$value,'scientific MCSE withheld\n')
-    if(i==1L){
-        audit<-function(a)fn('sl_w3d4_check')(a,s,profile,'wave3','r1',registry,p$scenarios[[i]]$id,1:3,obs)
-        check(audit(q));bad<-q;bad$row$results[[4]]$value<-0;err(audit(bad))
-        partial<-run(i,1:2,obs[1:2]);check(partial$row$recorded==2L&&partial$row$results[[3]]$status=='Withheld'&&partial$row$results[[5]]$status=='Withheld')
-        badobs<-obs;badobs[[1]]$x[]<-1;f<-run(i,1:3,badobs)
-        check(f$row$results[[5]]$status=='Available'&&close(f$row$results[[5]]$value,1/3)&&f$row$results[[3]]$status=='Withheld')
-        err(run(i,c(1L,1L),obs[1:2]))
-        nx<-charToRaw(enc2utf8(sub('[0, 0.5, 1]','[0.1, 0.5, 1]',rawToChar(s),fixed=TRUE)))
-        nr<-run(i,1:3,obs,nx)
-        check(nr$row$results[[5]]$value==0&&nr$row$results[[3]]$status=='Withheld'&&all(vapply(nr$receipts,function(a)a$contribution$reference$status=='ReferenceUnavailable',logical(1))))
-    }
+for(j in seq_len(12L)){
+    row<-a$rows[[j]];ix<-(2L*j-1L):(2L*j);res<-row$results
+    check(row$recorded==2L&&row$declared==2L&&close(res[[1L]]$value,sqrt(mean(L[ix,1]))))
+    if(all(states[ix]=='Available')){
+        check(res[[2L]]$status=='Available'&&close(res[[2L]]$value,sqrt(mean(L[ix,2]))))
+        check(res[[3L]]$status=='Available'&&close(res[[3L]]$value,sqrt(mean(L[ix,1]))-sqrt(mean(L[ix,2]))))
+        if(all(colMeans(L[ix,,drop=FALSE])>0)){
+            g<-c(1,-1)/(2*sqrt(colMeans(L[ix,,drop=FALSE])))
+            v<-sd(as.vector(L[ix,,drop=FALSE]%*%g))/sqrt(2)
+            check(res[[4L]]$numerical_preview$status=='NumericalPreviewAvailable'&&close(res[[4L]]$numerical_preview$value,v))
+        }
+    }else check(res[[2L]]$status=='Withheld'&&res[[3L]]$status=='Withheld')
+    check(res[[4L]]$status=='Withheld'&&is.null(res[[4L]]$value)&&!row$scientific_mcse_authorized)
+    if(any(states[ix]=='Unresolved'))check(res[[5L]]$status=='Withheld')
+    else check(res[[5L]]$status=='Available'&&res[[5L]]$value==mean(states[ix]=='TerminalScientificFailure'))
+    cat('W3D5 SCENARIO:',j,'law',grid$law[j],'n',grid$n[j],'slope',grid$beta[j],'robust states',paste(states[ix],collapse=','),'paired',row$paired_available,'scientific MCSE withheld\n')
 }
+cat('W3D5 OBSERVATION, COHORT AND REPLAY CONTROLS\n');flush.console()
+z<-run(p,c(2L,0L,1L))
+check(z$status=='RosterIncomplete'&&z$recorded==3L&&z$rows[[2L]]$results[[3L]]$status=='Withheld'&&z$rows[[2L]]$results[[5L]]$status=='Withheld')
+check(identical(z$receipts,a$receipts[1:3])&&identical(z$operands,a$operands[1:3]))
+check(verify(z,p,0:2));bad<-z;bad$rows[[1L]]$results[[4L]]$value<-0;err(verify(bad,p,0:2))
+op<-fn('sl_w3d5_operand_local')
+q<-a$receipts[[1L]];q$receipt$method<-a$receipts[[2L]]$receipt$method;q$receipt_sha256<-hash(q$receipt);err(op(q,p,static))
+q<-a$receipts[[1L]];q$receipt$generation$receipt$error$cursor$used<-0L;q$receipt$generation$receipt_sha256<-hash(q$receipt$generation$receipt);q$receipt_sha256<-hash(q$receipt);err(op(q,p,static))
+q<-a$receipts[[1L]];q$receipt$contribution$contributions[[1L]]$squared_error_bits<-hex(99);q$receipt$contribution_sha256<-hash(q$receipt$contribution);q$receipt_sha256<-hash(q$receipt);err(op(q,p,static))
+bad<-p;bad$registry$identity$entries[[2L]]$version<-'wrong';bad$registry$registry_id<-hash(bad$registry$identity);err(run(bad,0L))
+err(run(p,c(0L,0L)));err(run(p,24L));err(run(p,0))
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat('W3D4 INHERITED W2F3 FAILURE REGRESSION\n');flush.console()
-status<-system2(file.path(R.home('bin'),'Rscript'),c('--vanilla',shQuote(file.path(root,'w2f3-verify_native.R')),shQuote(root),shQuote(normalizePath(args[2]))))
-check(identical(status,0L)||identical(status,0))
-check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W3D4 SCOPED NATIVE PAIRED REGRESSION PERFORMANCE PASS; %d assertions; 64 joint covariance references, 512 failure/reference configurations, twelve supplied paired datasets, four cohort references, strict replay and inherited W2F3; scientific MCSE withheld; no registered fitting or production campaign\n',k))
+cat(sprintf('W3D5 SCOPED NATIVE REGISTERED REGRESSION PASS; %d assertions; 24 actual reduced units, 48 registered streams, 48 primary external fits, twelve independent scenario references, %d robust available, %d terminal failures, %d unresolved; scientific MCSE withheld; no full campaign or durable ledger\n',k,sum(states=='Available'),sum(states=='TerminalScientificFailure'),sum(states=='Unresolved')))

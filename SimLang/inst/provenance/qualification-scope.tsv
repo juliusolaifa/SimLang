@@ -70,4 +70,5 @@ W3C4	Linux scoped native PASS, 1154 assertions and 113 inherited W2C3; run 52421
 W3D1	Linux scoped native PASS, 278 assertions; twelve scenarios, two adapters; run 52422150874
 W3D2	Linux scoped native PASS, 211 assertions and 139 inherited W3C2; run 52422931647
 W3D3	Linux scoped native PASS, 177 assertions, 24 supplied fits; stats 4.5.2, MASS 7.3.65; run 52423839998
-W3D4	Paired supplied-observation RMSE, joint delta preview and failure candidate; native pending; scientific MCSE withheld
+W3D4	Linux scoped native PASS, 1927 assertions and 1157 inherited W2F3; run 52424897249; scientific MCSE withheld
+W3D5	Registered mixed-law regression and paired evaluation candidate; native pending; scientific MCSE withheld; no durable ledger

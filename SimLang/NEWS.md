@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9062
+
+- W3D.5 registered regression generation, paired external fits and complete eligible evaluation, runtime-bound plan and strict replay; native pending.
+
 # SimLang 0.0.0.9061
 
 - W3D.4 paired regression risks, numerical joint delta preview and terminal failure reduction; scientific MCSE withheld pending applicability; native pending.
