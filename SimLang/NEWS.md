@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9076
+
+- W4C.4 original-roster actual Student prefix integration with conditional stopping controller; native pending.
+
 # SimLang 0.0.0.9075
 
 - W4C.3 ordered-prefix conditional stopping controller with exact look, first-attainment, cap and unresolved dispositions; native pending.

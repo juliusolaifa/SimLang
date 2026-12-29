@@ -9,75 +9,66 @@ s<-sl_read(file.path(root,'wave4','PrecisionStudy.study.siml'))
 sr<-read.delim(file.path(root,'wave4','SOURCE_REGISTER.tsv'),colClasses='character',check.names=FALSE)
 sha<-function(x)digest::digest(x,algo='sha256',serialize=FALSE)
 check(identical(sha(s),sr$sha256[sr$program=='PrecisionStudy'&sr$kind=='study']))
-compile<-function(s)fn('sl_w4c2_contract')(s,profile,'wave4','r1')
-p<-compile(s);pr<-fn('sl_w4c2_procedure')();hash<-fn('sl_w1e4_hash')
-counts<-fn('sl_w4c2_counts_local')
-open<-fn('sl_w4c3_open');append0<-fn('sl_w4c3_append_local');restore<-fn('sl_w4c3_restore_local');verify<-fn('sl_w4c3_check')
-sid<-p$identity$rows[[1L]]$scenario
-initial<-open(p,s,profile,'wave4','r1',sid)
-check(initial$identity$status=='AwaitingLook'&&initial$identity$recorded==0L&&initial$identity$next_look==1000L&&length(initial$history)==0L)
-check(identical(initial$state_id,hash(initial$identity))&&!initial$stopping_authorized&&!initial$scientific_admission&&!initial$dispatch_authorized)
-add<-function(a,states,first=a$identity$recorded+1L,scenario=sid)append0(a,p,scenario,first,states)
-# Independent whole-grid arithmetic for each declared look, no candidate solver.
-ref<-function(N,K){
-    j<-as.double(0:10000);m<-N/1000;d<-10*as.double(K)-m*j
-    v<-j[1000*(d*d-60*abs(d))<=18*m*j*(10000-j)]
-    c(max(0,min(v)-1),min(10000,max(v)+1))
+compile<-function(s)fn('sl_w4c4_plan')(s,profile,'wave4','r1')
+p<-compile(s);h<-p$identity;hash<-fn('sl_w1e4_hash');decode<-fn('sl_a4_unhex')
+static<-fn('sl_w4c1_contracts')(s,profile,'wave4','r1')
+check(h$declared_minimum==6000L&&h$declared_maximum==600000L&&h$declared_streams==600000L)
+check(h$minimum==1000L&&h$maximum==100000L&&h$monitor_every==1000L)
+check(identical(p$plan_id,hash(h))&&identical(h$generation_plan_id,p$generation$plan_id)&&identical(h$sequence_contract_id,p$sequence$contract_id))
+check(p$generation$identity$config$capacity==600000L&&!p$scientific_admission&&!p$stopping_authorized&&!p$dispatch_authorized)
+grid<-expand.grid(mu=c(0,1),n=c(20L,50L,100L),KEEP.OUT.ATTRS=FALSE)
+close<-function(a,b)isTRUE(all.equal(a,b,tolerance=2e-10,check.attributes=FALSE))
+cat('W4C4 INDEPENDENT ORIGINAL-ROSTER STUDENT REFERENCES\n');flush.console()
+# Independent base R stream traversal, no sample generation for unselected slots.
+reference<-function(){
+    prior<-seed();kind<-RNGkind()
+    on.exit({do.call(RNGkind,as.list(kind));if(is.null(prior)){if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))rm('.Random.seed',envir=.GlobalEnv)}else assign('.Random.seed',prior,.GlobalEnv)},add=TRUE)
+    RNGkind("L'Ecuyer-CMRG");set.seed(2026L);state<-get('.Random.seed',.GlobalEnv)
+    out<-list()
+    for(i in 1:6){
+        for(j in 1:2){
+            n<-grid$n[i];mu<-grid$mu[i];assign('.Random.seed',state,.GlobalEnv);u<-runif(2L*n)
+            x<-mu+2*sqrt(-2*log(u[seq.int(1L,2L*n,2L)]))*cos(2*pi*u[seq.int(2L,2L*n,2L)])
+            m<-mean(x);sd0<-sd(x);c0<-qt(.975,n-1L);ep<-m+c(-1,1)*c0*sd0/sqrt(n)
+            out[[length(out)+1L]]<-list(x=x,m=m,sd=sd0,critical=c0,ep=ep,membership=as.integer(ep[1]<=mu&&mu<=ep[2]))
+            state<-parallel::nextRNGStream(state)
+        }
+        if(i<6L)for(k0 in seq_len(99998L))state<-parallel::nextRNGStream(state)
+    };out
 }
-cat('W4C3 ORDERED PREFIX, EXACT LOOKS AND RESTART CONTROLS\n');flush.console()
-a<-add(initial,rep('Covered',400L))
-check(a$identity$recorded==400L&&a$identity$next_look==1000L&&length(a$history)==0L&&is.null(a$last_qualified_look))
-err(add(a,rep('Covered',601L)));err(add(a,'Covered',400L));err(add(a,'Covered',402L));err(add(a,'Pending'));err(add(a,NA_character_))
-a<-add(a,rep('Covered',600L))
-check(a$identity$recorded==1000L&&a$identity$next_look==2000L&&length(a$history)==1L&&a$history[[1L]]$K==1000L)
-check(identical(a,restore(p,sid,a$blocks))&&verify(a,p,s,profile,'wave4','r1',sid))
-# In-memory serialization/reconstruction is not a disk durability test.
-a<-unserialize(serialize(a,NULL,version=3L));check(identical(a,restore(p,sid,a$blocks)))
-a<-add(a,rep('Covered',1000L));check(a$identity$status=='AwaitingLook'&&a$identity$next_look==3000L)
-a<-add(a,rep('Covered',1000L));check(a$identity$status=='PrecisionAchieved'&&a$identity$recorded==3000L&&a$precision_achieved&&!a$cap_reached)
-check(a$point$value==1&&a$point$denominator==3000L&&a$mcse$status=='Withheld'&&is.null(a$mcse$value))
-err(add(a,'Covered'));check(verify(a,p,s,profile,'wave4','r1',sid))
-for(st in c('Unresolved','TerminalScientificFailure','ValidReferenceUnavailable')){
-    a<-add(initial,c(rep('Covered',999L),st))
-    check(a$identity$status=='UncertaintyUnavailable'&&a$identity$recorded==1000L&&a$identity$resolved_prefix==999L&&is.null(a$identity$covered))
-    check(a$identity$first_unresolved$replicate==1000L&&a$identity$first_unresolved$state==st&&is.null(a$history[[1L]]$set)&&is.null(a$point$value))
-    check(is.null(a$identity$next_look)&&!a$precision_achieved&&!a$cap_reached&&a$mcse$status=='Withheld')
-    err(add(a,'Covered'));check(identical(a,restore(p,sid,a$blocks)))
-}
-a<-add(initial,c('Covered','Unresolved','Uncovered'));check(a$identity$status=='UncertaintyUnavailable'&&a$identity$resolved_prefix==1L&&length(a$history)==0L)
-cat('W4C3 DETERMINISTIC WHOLE-SCHEDULE DECISION REFERENCES\n');flush.console()
-paths<-c(0,.05,.5,.95,1,28760/30000)
-for(i in seq_along(paths)){
-    prob<-paths[i];scenario<-p$identity$rows[[i]]$scenario
-    a<-open(p,s,profile,'wave4','r1',scenario);Kprev<-0L
-    for(N in seq.int(1000L,100000L,1000L)){
-        K<-as.integer(floor(prob*N+1e-9));inc<-K-Kprev
-        st<-c(rep('Covered',inc),rep('Uncovered',1000L-inc))
-        a<-append0(a,p,scenario,N-999L,st)
-        v<-ref(N,K);w<-v[2]-v[1];expected<-if(w<=100)'PrecisionAchieved'else if(N==100000L)'BudgetExhausted'else'AwaitingLook'
-        last<-tail(a$history,1)[[1L]]
-        check(a$identity$recorded==N&&a$identity$covered==K&&a$identity$resolved_prefix==N)
-        check(last$N==N&&last$K==K&&last$set$lower_tick==v[1]&&last$set$upper_tick==v[2]&&last$set$width_ticks==w)
-        check(a$identity$status==expected&&last$disposition==expected&&identical(a$precision_achieved,w<=100))
-        check(identical(a$state_id,hash(a$identity))&&identical(a$identity$history_sha256,hash(a$history)))
-        Kprev<-K
-        if(expected!='AwaitingLook')break
+ref<-reference();check(identical(before,seed())&&identical(kind,RNGkind()))
+run<-function(sid,limit=2L,plan=p)fn('sl_w4c4_run')(plan,s,profile,'wave4','r1',sid,limit)
+disp<-fn('sl_w4c4_disposition_local');results<-list()
+cat('W4C4 BOUNDED ACTUAL SCIENTIFIC PREFIXES\n');flush.console()
+for(i in 1:6){
+    sid<-h$scenario_order[[i]];a<-run(sid);results[[i]]<-a;v<-a$controller
+    check(identical(a$prefix_id,hash(a$identity))&&identical(a$identity$controller_state_id,v$state_id))
+    check(a$identity$recorded==2L&&v$identity$recorded==2L&&v$identity$resolved_prefix==2L&&v$identity$next_look==1000L)
+    check(v$identity$status=='AwaitingLook'&&length(v$history)==0L&&is.null(v$last_qualified_look)&&!v$precision_achieved&&!v$cap_reached)
+    check(v$point$status=='Withheld'&&v$mcse$status=='Withheld'&&!a$scientific_admission&&!a$stopping_authorized)
+    for(j in 1:2){
+        q<-a$units[[j]];r<-q$receipt;w<-ref[[2L*(i-1L)+j]];slot<-as.integer((i-1L)*100000L+j-1L)
+        check(q$slot==slot&&identical(q$receipt_sha256,hash(r))&&identical(a$identity$unit_hashes[[j]],q$receipt_sha256))
+        check(r$sample$start$record$slot==slot&&r$sample$cursor$used==2L*grid$n[i]&&r$method$status=='Valid'&&r$method$estimate$status=='Available')
+        x<-vapply(r$sample$payload$items,function(z)decode(z$bits),numeric(1),USE.NAMES=FALSE)
+        check(close(x,w$x)&&close(decode(r$method$estimate$outcome$payload$items[[1L]]$bits),w$m))
+        local<-function(k)decode(r$method$locals[[k]]$outcome$payload$items[[1L]]$bits)
+        check(close(c(local('m'),local('s'),local('c')),c(w$m,w$sd,w$critical)))
+        ep<-r$method$interval$outcome$payload
+        check(close(c(decode(ep$lower_bits),decode(ep$upper_bits)),w$ep))
+        check(r$membership$membership==w$membership&&decode(r$reference$outcome$payload$items[[1L]]$bits)==grid$mu[i])
+        check(r$method$access$status=='authorized'&&!r$method$access$oracle&&r$reference$access$status=='authorized'&&!r$reference$access$oracle)
+        check(identical(disp(p,static,q,sid,j),if(w$membership==1L)'Covered'else'Uncovered'))
     }
-    check(a$point$denominator==N&&a$point$value==K/N&&a$mcse$status=='Withheld'&&!a$point$unbiasedness_established)
-    check(identical(a,restore(p,scenario,a$blocks))&&verify(a,p,s,profile,'wave4','r1',scenario))
-    if(i==3L)check(N==100000L&&a$cap_reached&&!a$precision_achieved&&a$unmet_goal)
-    if(i==6L)check(N==30000L&&K==28760L&&a$last_qualified_look$width_ticks==100L&&a$precision_achieved)
-    err(append0(a,p,scenario,N+1L,'Covered'))
-    cat('W4C3 PATH:',prob,'N',N,'K',K,'width ticks',w,'disposition',a$identity$status,'\n');flush.console()
+    K<-sum(vapply(ref[(2L*i-1L):(2L*i)],function(w)w$membership,integer(1)))
+    check(v$identity$covered==K&&identical(v,fn('sl_w4c3_restore_local')(p$sequence,sid,v$blocks)))
+    cat('W4C4 SCENARIO:',grid$n[i],grid$mu[i],'actual prefix',2L,'covered',K,'next look',1000L,'status',v$identity$status,'\n');flush.console()
 }
-# Explicit mutations: no implicit admission, rehashed gap or cross-scenario reuse.
-b<-add(initial,rep('Covered',1000L));bad<-b;bad$identity$covered<-0L
-err(add(bad,'Covered'));err(verify(bad,p,s,profile,'wave4','r1',sid))
-bad<-b$blocks;bad[[1L]]$record$first<-2L;bad[[1L]]$sha256<-hash(bad[[1L]]$record);err(restore(p,sid,bad))
-bad<-b$blocks;bad[[1L]]$record$states[1]<-'Uncovered';err(restore(p,sid,bad))
-err(restore(p,p$identity$rows[[2L]]$scenario,b$blocks))
-err(restore(p,sid,c(b$blocks,b$blocks)))
-bad<-p;bad$identity$rows[[1L]]$procedure$width_goal_ticks<-200L;bad$contract_id<-hash(bad$identity)
-err(open(bad,s,profile,'wave4','r1',sid))
+a<-results[[1L]];sid<-h$scenario_order[[1L]]
+check(fn('sl_w4c4_check')(a,p,s,profile,'wave4','r1',sid,2L))
+bad<-a$units[[1L]];bad$receipt$state<-if(bad$receipt$state=='Covered')'Uncovered'else'Covered';bad$receipt_sha256<-hash(bad$receipt)
+err(disp(p,static,bad,sid,1L));err(disp(p,static,a$units[[1L]],sid,2L));err(disp(p,static,a$units[[1L]],h$scenario_order[[2L]],1L))
+bad<-p;bad$identity$maximum<-24L;bad$plan_id<-hash(bad$identity);err(run(sid,2L,bad))
+err(run(sid,25L));err(run('unknown'))
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W4C3 SCOPED NATIVE ORDERED PREFIX CONTROLLER PASS; %d assertions; six deterministic paths, first attainment, exact equality, cap exhaustion, blocked dispositions, split look and restart replay, no admitted scientific evidence or adaptive execution\n',k))
+cat(sprintf('W4C4 SCOPED NATIVE ACTUAL STUDENT PREFIX PASS; %d assertions; 12 actual units, 6 scenarios, original 600000-slot roster, independent base R stream and Student references, ordered prefixes and selected replay; no actual monitoring look reached or adaptive stopping claim\n',k))

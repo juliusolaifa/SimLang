@@ -1,3 +1,3 @@
-# W4C.3 — ordered prefix and conditional termination
+# W4C.4 — actual Student prefix integration
 
-Preserve the original 100-look schedule and qualified W4C2 rational grid decisions. Source-bound controller, contiguous scenario-specific blocks, prefix replay, conditional first attainment/cap/blocked dispositions, withheld adaptive MCSE. Six deterministic paths, independent full-grid references, partial look and mutation/restart controls. No actual simulation, scientific admission or durable persistence. Native pending.
+Original maximum 600000-slot roster, reuse qualified scalar Normal and Student realization, two actual units per scenario, independent base R original-roster streams and Student endpoints, source-bound ordered prefix controller, selected replay and mutations. No schedule reduction, actual monitoring look, full adaptive campaign or scientific admission. Native pending.
