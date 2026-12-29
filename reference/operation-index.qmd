@@ -1,0 +1,109 @@
+---
+title: "Operation and scientific role index"
+---
+
+This index links every entry in the nine reference registers. Names recur because mathematical operations, distribution descriptors, scientific roles and source-specific procedures are distinct. Notation aliases are included for search. Read the linked entry for its type, domain and scientific limits.
+
+**99 registered reference entries**, not 99 distinct functions. Inherited entries retain their historical scope; their compatibility replay passed on 0.0.0.9067 in R8A. Wave 3 entries document the newer profile. See [catalog coverage](catalog-audit.qmd) for static-only forms and conditional previews.
+
+| Name or notation | Form / scope | Example | Reference |
+|---|---|---|---|
+| `+` | binary | `2 + 3` | [Scalar expression](scalar.qmd#scalar-add) |
+| `+` | unary | `+3` | [Scalar expression](scalar.qmd#scalar-plus) |
+| `-` | unary | `-3` | [Scalar expression](scalar.qmd#scalar-minus) |
+| `-` | binary | `5 - 3` | [Scalar expression](scalar.qmd#scalar-subtract) |
+| `/` | binary | `6 / 2` | [Scalar expression](scalar.qmd#scalar-divide) |
+| `<` | binary | `2 < 3` | [Scalar expression](scalar.qmd#scalar-lt) |
+| `==` | binary | `2 == 2` | [Scalar expression](scalar.qmd#scalar-eq) |
+| `>` | binary | `3 > 2` | [Scalar expression](scalar.qmd#scalar-gt) |
+| `@` | binary | `matrix([[1, 2], [3, 4]]) @ vector([1, 2])` | [Array expression](arrays.qmd#array-matmul) |
+| `^` | binary | `2^3` | [Scalar expression](scalar.qmd#scalar-power) |
+| `abs` | call | `abs(-3)` | [Scalar expression](scalar.qmd#scalar-abs) |
+| `and` | binary | `true and false` | [Scalar expression](scalar.qmd#scalar-and) |
+| `argmin` | Wave 3 profile | `argmin(sum_squared_error(X, t), over = t, domain = ℝ)` | [Wave 3 profile](wave3.qmd#w3-op-argmin) |
+| `Bernoulli` | Distribution descriptor | `Bernoulli(0.25)` | [Distribution descriptor](probability.qmd#law-Bernoulli) |
+| `bias` | Performance contract | `bias(SampleMean.μ̂)` | [Performance contract](performance.qmd#performance-bias) |
+| `Binomial` | Distribution descriptor | `Binomial(4, 0.5)` | [Distribution descriptor](probability.qmd#law-Binomial) |
+| `coef` | Wave 3 profile | `coef(fit)["x"]` | [Wave 3 profile](wave3.qmd#w3-op-coef) |
+| `completion_bounds` | Performance contract | `completion_bounds(C)` | [Performance contract](performance.qmd#performance-completion-bounds) |
+| `ConfidenceSet` | Scientific role | `output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))` | [Scientific role](inference.qmd#inference-confidence) |
+| `coverage` | Registered statistical operation | `coverage(Student.C)` | [Registered statistical operation](operations.qmd#op-coverage) |
+| `coverage` | Performance contract | `coverage(Restricted.C, cohort = available)` | [Performance contract](performance.qmd#performance-available-coverage) |
+| `coverage` | Performance contract | `coverage(Student.C)` | [Performance contract](performance.qmd#performance-coverage) |
+| `coverage` | Performance contract | `coverage(Restricted.C)` | [Performance contract](performance.qmd#performance-eligible-coverage) |
+| `data` | Wave 3 profile | `data(x, y)` | [Wave 3 profile](wave3.qmd#w3-op-data) |
+| `det` | call | `det(matrix([[1, 2], [3, 4]]))` | [Array expression](arrays.qmd#array-det) |
+| `Estimate` | Scientific role | `output μ̂ : Estimate(center) = m` | [Scientific role](inference.qmd#inference-estimate) |
+| `exp` | call | `exp(0)` | [Scalar expression](scalar.qmd#scalar-exp) |
+| `Exponential` | Distribution descriptor | `Exponential(2)` | [Distribution descriptor](probability.qmd#law-Exponential) |
+| `failure_rate` | Performance contract | `failure_rate(Restricted.C)` | [Performance contract](performance.qmd#performance-failure-rate) |
+| `failure_rate` | Wave 3 profile | `failure_rate(Robust.β̂)` | [Wave 3 profile](wave3.qmd#w3-op-robust-failure) |
+| `Gamma` | Distribution descriptor | `Gamma(2, 3)` | [Distribution descriptor](probability.qmd#law-Gamma) |
+| `Hypothesis` | Scientific role | `H₀ : Hypothesis = (μ == 0)` | [Scientific role](inference.qmd#inference-hypothesis) |
+| `identity` | Wave 3 profile | `identity(p)` | [Wave 3 profile](wave3.qmd#w3-op-identity) |
+| `IndependentPoisson` | Distribution descriptor | `IndependentPoisson(vector([1, 2]))` | [Distribution descriptor](probability.qmd#law-IndependentPoisson) |
+| `index` | postfix | `vector([1, 2, 3])[2]` | [Array expression](arrays.qmd#array-index) |
+| `indices` | call | `indices(vector([1, 2, 3]))` | [Probability/index expression](probability.qmd#prob-indices) |
+| `interval` | Registered statistical operation | `interval(m - c × s / sqrt(n), m + c × s / sqrt(n))` | [Registered statistical operation](operations.qmd#op-interval) |
+| `inverse` | call | `inverse(matrix([[2, 0], [0, 4]]))` | [Array expression](arrays.qmd#array-inverse) |
+| `joint_success_coverage` | Performance contract | `joint_success_coverage(Restricted.C)` | [Performance contract](performance.qmd#performance-joint-success) |
+| `log` | call | `log(1)` | [Scalar expression](scalar.qmd#scalar-log) |
+| `MASS::rlm` | Wave 3 profile | `MASS::rlm(RFormula("y ~ x"), data = data(x, y))` | [Wave 3 profile](wave3.qmd#w3-op-rlm) |
+| `matrix` | call | `matrix([[1, 2], [3, 4]])` | [Array expression](arrays.qmd#array-matrix) |
+| `mcse` | Comparison/uncertainty | `mcse(Δ)` | [Comparison/uncertainty](uncertainty.qmd#uncertainty-paired-mcse) |
+| `mcse` | Comparison/uncertainty | `mcse(R)` | [Comparison/uncertainty](uncertainty.qmd#uncertainty-root-mcse) |
+| `mcse` | Numerical preview; scientific MCSE withheld | `mcse(Δ)` | [Wave 3 profile](wave3.qmd#w3-op-regression-mcse) |
+| `mean` | call | `mean(vector([1, 2, 3]))` | [Array expression](arrays.qmd#array-mean) |
+| `mean` | Registered statistical operation | `mean(X)` | [Registered statistical operation](operations.qmd#op-mean) |
+| `MVNormal` | Distribution descriptor | `MVNormal(vector([0, 1]), matrix([[1, 1], [1, 1]]))` | [Distribution descriptor](probability.qmd#law-MVNormal) |
+| `MVNormal` | Wave 3 profile | `MVNormal(zero(p), identity(p))` | [Wave 3 profile](wave3.qmd#w3-op-mvnormal-identity) |
+| `nonzero_indices` | Wave 3 profile | `nonzero_indices(β)` | [Wave 3 profile](wave3.qmd#w3-op-nonzero_indices) |
+| `norm` | call | `norm(vector([3, 4]))` | [Array expression](arrays.qmd#array-norm) |
+| `Normal` | Registered statistical operation | `Normal(μ, σ²)` | [Registered statistical operation](operations.qmd#op-Normal) |
+| `Normal` | Distribution descriptor | `Normal(2, 4)` | [Distribution descriptor](probability.qmd#law-Normal) |
+| `not` | unary | `not true` | [Scalar expression](scalar.qmd#scalar-not) |
+| `or` | binary | `false or true` | [Scalar expression](scalar.qmd#scalar-or) |
+| `paired_difference` | Comparison/uncertainty | `paired_difference(coverage(Regular.C), C, cohort = available)` | [Comparison/uncertainty](uncertainty.qmd#uncertainty-jointly-available) |
+| `paired_difference` | Comparison/uncertainty | `paired_difference(C₁, C₂)` | [Comparison/uncertainty](uncertainty.qmd#uncertainty-paired-coverage) |
+| `paired_difference` | Comparison/uncertainty | `paired_difference(R, Q)` | [Comparison/uncertainty](uncertainty.qmd#uncertainty-paired-rejection) |
+| `paired_difference` | Wave 3 profile | `paired_difference(R, S)` | [Wave 3 profile](wave3.qmd#w3-op-rmse-difference) |
+| `PointMass` | Distribution descriptor | `PointMass(3)` | [Distribution descriptor](probability.qmd#law-PointMass) |
+| `Poisson` | Distribution descriptor | `Poisson(2)` | [Distribution descriptor](probability.qmd#law-Poisson) |
+| `power` | Performance contract | `power(Student.δ)` | [Performance contract](performance.qmd#performance-power) |
+| `Prediction` | Scientific role | `output Ŷ : Prediction(future) = mean(X)` | [Scientific role](inference.qmd#inference-prediction) |
+| `prediction_mse` | Performance contract | `prediction_mse(MeanPredictor.Ŷ)` | [Performance contract](performance.qmd#performance-prediction-mse) |
+| `product` | call | `product(vector([2, 3, 4]))` | [Array expression](arrays.qmd#array-product) |
+| `quantile` | Registered statistical operation | `quantile(StudentT(n - 1), 0.975)` | [Registered statistical operation](operations.qmd#op-quantile) |
+| `rejection_rate` | Performance contract | `rejection_rate(Student.δ)` | [Performance contract](performance.qmd#performance-rejection) |
+| `require_spread` | Performance contract | `require_spread(interval(m - c × s / sqrt(n), m + c × s / sqrt(n)), spread = s, minimum = 2)` | [Performance contract](performance.qmd#performance-spread-guard) |
+| `RFormula` | Wave 3 profile | `RFormula("y ~ x")` | [Wave 3 profile](wave3.qmd#w3-op-rformula) |
+| `rmse` | Performance contract | `rmse(Student.μ̂)` | [Performance contract](performance.qmd#performance-rmse) |
+| `RootMeanSquaredError` | Performance contract | `RootMeanSquaredError(T = targets.center, estimate = Mean.μ̂, truth = reference(targets.center))` | [Performance contract](performance.qmd#performance-custom-rmse) |
+| `sd` | Registered statistical operation | `sd(X)` | [Registered statistical operation](operations.qmd#op-sd) |
+| `select_unique` | Wave 3 profile | `select_unique(A)` | [Wave 3 profile](wave3.qmd#w3-op-select_unique) |
+| `size` | Performance contract | `size(Student.δ)` | [Performance contract](performance.qmd#performance-size) |
+| `sparse_vector` | Wave 3 profile | `sparse_vector(p, indices = [1, 2], values = [1, -1])` | [Wave 3 profile](wave3.qmd#w3-op-sparse_vector) |
+| `sqrt` | Registered statistical operation | `sqrt(n)` | [Registered statistical operation](operations.qmd#op-sqrt) |
+| `sqrt` | call | `sqrt(9)` | [Scalar expression](scalar.qmd#scalar-sqrt) |
+| `stats::lm` | Wave 3 profile | `stats::lm(RFormula("y ~ x"), data = data(x, y))` | [Wave 3 profile](wave3.qmd#w3-op-lm) |
+| `StudentT` | Registered statistical operation | `StudentT(n - 1)` | [Registered statistical operation](operations.qmd#op-StudentT) |
+| `StudentT` | Distribution descriptor | `StudentT(5)` | [Distribution descriptor](probability.qmd#law-StudentT) |
+| `StudentT` | Wave 3 profile | `StudentT(3)` | [Wave 3 profile](wave3.qmd#w3-op-student-t3) |
+| `sum` | call | `sum(vector([1, 2, 3]))` | [Array expression](arrays.qmd#array-sum) |
+| `sum` | binder | `sum(i^2, over = i, domain = indices(vector([1, 2, 3])))` | [Probability/index expression](probability.qmd#prob-sum) |
+| `sum_squared_error` | Wave 3 profile | `sum_squared_error(X, t)` | [Wave 3 profile](wave3.qmd#w3-op-sum_squared_error) |
+| `support_loss` | Wave 3 profile | `support_loss(MarginalScreen.S)` | [Wave 3 profile](wave3.qmd#w3-op-support_loss) |
+| `TestDecision` | Scientific role | `output δ : TestDecision(H₀) = abs(z) > quantile(Normal(0, 1), 0.975)` | [Scientific role](inference.qmd#inference-known-decision) |
+| `TestDecision` | Scientific role | `output δ : TestDecision(H₀) = abs(t) > quantile(StudentT(n - 1), 0.975)` | [Scientific role](inference.qmd#inference-student-decision) |
+| `top_indices` | Wave 3 profile | `top_indices(abs(transpose(X) @ y), count = 2)` | [Wave 3 profile](wave3.qmd#w3-op-top_indices) |
+| `trace` | call | `trace(matrix([[1, 2], [3, 4]]))` | [Array expression](arrays.qmd#array-trace) |
+| `transpose` | call | `transpose(matrix([[1, 2, 3], [4, 5, 6]]))` | [Array expression](arrays.qmd#array-transpose) |
+| `Uniform` | Distribution descriptor | `Uniform(0, 2)` | [Distribution descriptor](probability.qmd#law-Uniform) |
+| `vector` | call | `vector([1, 2, 3])` | [Array expression](arrays.qmd#array-vector) |
+| `zero` | call | `zero(3)` | [Array expression](arrays.qmd#array-zero) |
+| `× / *` | binary | `2 × 3` | [Scalar expression](scalar.qmd#scalar-multiply) |
+| `ℙ / probability` | binder | `ℙ(X == 1, over = X, law = Bernoulli(0.25))` | [Probability/index expression](probability.qmd#prob-probability) |
+| `≠ / !=` | binary | `2 ≠ 3` | [Scalar expression](scalar.qmd#scalar-ne) |
+| `≤ / <=` | binary | `2 ≤ 2` | [Scalar expression](scalar.qmd#scalar-le) |
+| `≥ / >=` | binary | `3 ≥ 3` | [Scalar expression](scalar.qmd#scalar-ge) |
+| `𝔼 / expectation` | binder | `𝔼(X, over = X, law = Normal(2, 4))` | [Probability/index expression](probability.qmd#prob-expectation) |

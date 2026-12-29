@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as d:
         raise SystemExit("negative link control failed: " + bad)
 
 site = (ROOT / "_site").resolve()
-pages = {name: Page(site / name) for name in ["index.html", "operations.html", "examples.html", "scalar.html", "arrays.html", "probability.html", "inference.html", "performance.html", "uncertainty.html", "wave3.html", "qualification-route.html"]}
+pages = {name: Page(site / name) for name in ["index.html", "operations.html", "examples.html", "scalar.html", "arrays.html", "probability.html", "inference.html", "performance.html", "uncertainty.html", "wave3.html", "operation-index.html", "catalog-audit.html", "qualification-route.html"]}
 count = sum(check_links(site, site / name, page) for name, page in pages.items())
 with (ROOT / "operation-register.tsv").open(encoding="utf-8", newline="") as f:
     rows = list(csv.DictReader(f, delimiter="\t"))
@@ -161,3 +161,16 @@ for x in programs:
         if line.strip():require(line.strip() in rendered,"Wave 3 source line missing "+line.strip())
 require(page.math>=10,"Wave 3 math missing")
 print(f"WAVE3 HTML PASS: {len(entries)} examples, {len(programs)} full source blocks; {page.math} math elements")
+
+with (ROOT / "integrated-index.tsv").open(encoding="utf-8",newline="") as f:
+    ix=list(csv.DictReader(f,delimiter="\t"))
+p=pages["operation-index.html"]; rendered="".join(p.data)
+for x in ix:
+    require(x["link"].replace(".qmd#", ".html#") in p.links,"index link missing "+x["link"])
+    require(x["expression"] in rendered,"index expression missing "+x["name"])
+with (ROOT / "catalog-audit.tsv").open(encoding="utf-8",newline="") as f:
+    au=list(csv.DictReader(f,delimiter="\t"))
+p=pages["catalog-audit.html"]; rendered="".join(p.data)
+for x in au:
+    require(x["id"] in rendered and x["status"] in rendered,"audit row missing "+x["id"])
+print("INDEX HTML PASS: 99 reference links and 60 historical audit rows")

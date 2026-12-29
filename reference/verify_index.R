@@ -1,0 +1,21 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==2L)
+root<-normalizePath(args[1]);library(SimLang,lib.loc=normalizePath(args[2]))
+fn<-function(x)get(x,asNamespace("SimLang"))
+read<-function(n)read.delim(file.path(root,n),colClasses="character",check.names=FALSE,quote="",comment.char="",na.strings=NULL,fileEncoding="UTF-8")
+a<-read("catalog-audit.tsv");i<-read("integrated-index.tsv");k<-0L
+check<-function(ok,label){if(!isTRUE(ok))stop(sprintf("Index assertion %d: %s",k+1L,label),call.=FALSE);k<<-k+1L}
+core<-a[seq_len(52),];core$form[core$form=="distribution"]<-"call"
+key<-paste(core$form,core$operation,sep=":")
+c<-fn("sl_c_catalog")();ck<-vapply(c,function(x)paste(x$form,x$id,sep=":"),character(1),USE.NAMES=FALSE)
+d<-fn("sl_d4_catalog")();dk<-vapply(d,function(x)paste(x$signature$form,x$signature$id,sep=":"),character(1),USE.NAMES=FALSE)
+check(as.character(packageVersion("SimLang"))=="0.0.0.9067","installed version")
+check(length(ck)==52L&&!anyDuplicated(ck)&&setequal(ck,key),"all registered signatures")
+check(length(dk)==48L&&!anyDuplicated(dk)&&setequal(dk,key[core$status %in% c("RealizedCore","Descriptor")]),"all realized signatures")
+check(setequal(setdiff(ck,dk),paste("binder",c("product","integrate","argmin","argmax"),sep=":")),"static-only generic forms")
+check(setequal(a$operation[a$status=="Descriptor"],fn("sl_d4_laws")),"all descriptors")
+check(setequal(names(fn("sl_5c_algorithms")),c("Normal","Bernoulli","PointMass")),"inherited scalar samplers")
+check(nrow(i)==99L&&!anyDuplicated(i$link),"indexed entries")
+check(sum(i$version=="0.0.0.9067")==18L&&sum(i$version=="0.0.0.9049")==81L,"version inventory")
+check(sum(a$status=="ConditionalPreview")==3L&&sum(a$status=="ConditionalPreviewAndProfile")==1L,"preview distinctions")
+check(a$status[a$id=="OP51"]=="RegisteredProfileOnly","argmin distinction")
+cat(sprintf("STL-R8B SCOPED NATIVE CATALOG AUDIT PASS; %d assertions; 52 registered signatures, 48 realized, 4 generic static-only, 99 indexed entries; no new study execution\n",k))

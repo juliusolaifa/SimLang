@@ -39,6 +39,7 @@ jobs:
           python3 reference/verify_performance.py
           python3 reference/verify_uncertainty.py
           python3 reference/verify_wave3.py
+          python3 reference/verify_index.py
       - name: Install pinned Quarto release
         run: |
           set -euo pipefail
@@ -86,6 +87,7 @@ jobs:
         run: |
           Rscript --vanilla -e 'stopifnot(as.character(getRversion()) == "4.5.2"); install.packages("digest", repos="https://cloud.r-project.org"); stopifnot(requireNamespace("digest", quietly=TRUE)); print(sessionInfo()); print(packageVersion("digest")); stopifnot(requireNamespace("MASS", quietly=TRUE)); print(packageVersion("MASS"))'
       - name: Build and install exact package; replay registered ComposedMean evidence
+        if: github.ref_name != 'docs/stdlib-reference-r8b'
         shell: bash
         run: |
           set -euo pipefail
@@ -128,6 +130,25 @@ jobs:
           grep -F 'W2F4 SCOPED NATIVE JOINTLY AVAILABLE PAIRED PERFORMANCE PASS;' "$ev/native.log"
           grep -F 'W3F SCOPED NATIVE WAVE 3 INTEGRATION PASS;' "$ev/native.log"
           printf 'Focused reference example native PASS; not whole-package or production qualification.\n' > "$ev/disposition.txt"
+      - name: Build exact package and audit catalog with R8A evidence reuse
+        if: github.ref_name == 'docs/stdlib-reference-r8b'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 reference/verify_index.py
+          mkdir -p "$RUNNER_TEMP/reference-evidence/library"
+          ev="$RUNNER_TEMP/reference-evidence"
+          printf 'commit=%s\ninherited_commit=f0e6eb456b5e2d1400b12c7a706cb2445f17462a\ninherited_run=52435316101\ninherited_attempt=1\ninherited_native_artifact=18107974361\ninherited_native_sha256=7e97d0fa8c0a24ed698c55ce850899f37c167fa685f6cc59322ac8f30576b33f\n' "$GITHUB_SHA" > "$ev/source-identity.txt"
+          sha256sum SimLang/inst/provenance/integrated-source.sha256 reference/integrated-index.tsv reference/catalog-audit.tsv reference/verify_index.py reference/verify_index.R >> "$ev/source-identity.txt"
+          (
+            cd "$ev"
+            R CMD build "$GITHUB_WORKSPACE/SimLang"
+            R CMD INSTALL --library="$ev/library" SimLang_0.0.0.9067.tar.gz
+            cmp "$GITHUB_WORKSPACE/SimLang/inst/provenance/integrated-source.sha256" "$ev/library/SimLang/provenance/integrated-source.sha256"
+            Rscript --vanilla "$GITHUB_WORKSPACE/reference/verify_index.R" "$GITHUB_WORKSPACE/reference" "$ev/library"
+          ) 2>&1 | tee "$ev/native.log"
+          grep -F 'STL-R8B SCOPED NATIVE CATALOG AUDIT PASS;' "$ev/native.log"
+          printf 'Focused index qualification PASS; prior 4376 assertions inherited by exact evidence-input preservation, not re-executed.\n' > "$ev/disposition.txt"
       - name: Retain native reference evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

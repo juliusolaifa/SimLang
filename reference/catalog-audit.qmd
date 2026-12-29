@@ -1,0 +1,99 @@
+---
+title: "Catalog coverage and capability boundaries"
+---
+
+This audit reconciles the historical S0D register of 60 rows with the frozen Wave 3 implementation and versioned reference. The historical register is not an exhaustive contemporary API. Indexing an entry does not broaden its qualified scope.
+
+## Inventory reconciliation
+
+- 52 registered I3C mathematical signatures; 48 scoped realized forms, including 11 checked distribution descriptors.
+- All 48 are documented in the scalar, array and probability registers.
+- Four generic static-only binder signatures; argmin has a separate registered Wave 3 quadratic realization.
+- Four historical scientific role operations have conditional previews, not generic public realization.
+- Four historical rows describe registered performance, uncertainty and randomization profiles.
+- The Wave 3 extension has 18 source-backed examples and nine source blocks. The nine reference registers together contain 99 entries.
+- This reconciles the stated inventories, not every possible language expression or all adopted semantics.
+
+## Generic static-only binders {#static-binders}
+
+The I3C catalog registers binder product, integrate, argmin and argmax. The generic evaluator does not realize them. Array product is distinct from binder product. The [Wave 3 quadratic minimizer](wave3.qmd#w3-op-argmin) is not a generic optimizer. No executable generic examples are claimed for static-only forms.
+
+## Conditional scientific role previews {#role-previews}
+
+I4D's internal preview interface checks explicit role descriptors and exact-reference candidates; it does not establish public native dispatch or scientific admission.
+
+- `error`: matched estimate and truth; see the registered [custom metric](performance.qmd#performance-custom-rmse).
+- `covers`: matched confidence set and truth; distinct from [coverage](performance.qmd#performance-coverage).
+- `se_association`: matched estimator and standard-error association; producer and estimator identity must agree.
+- `decision`: restricted p-value/decision contract, matching hypothesis, test, level, rule and boundary; distinct from [direct test decisions](inference.qmd#inference-student-decision).
+
+No generic executable native example is claimed for conditional-only previews. Add one if public native realization is qualified.
+
+## Historical inventory
+
+| ID | Form | Operation | Disposition | Reference and limit |
+|---|---|---|---|---|
+| OP01 | binary | `+` | RealizedCore | [Scope](scalar.qmd#scalar-add): Scoped realization; domain and evidence gates apply. |
+| OP02 | binary | `-` | RealizedCore | [Scope](scalar.qmd#scalar-subtract): Scoped realization; domain and evidence gates apply. |
+| OP03 | binary | `*` | RealizedCore | [Scope](scalar.qmd#scalar-multiply): Scoped realization; domain and evidence gates apply. |
+| OP04 | binary | `/` | RealizedCore | [Scope](scalar.qmd#scalar-divide): Scoped realization; domain and evidence gates apply. |
+| OP05 | binary | `^` | RealizedCore | [Scope](scalar.qmd#scalar-power): Scoped realization; domain and evidence gates apply. |
+| OP06 | binary | `@` | RealizedCore | [Scope](arrays.qmd#array-matmul): Scoped realization; domain and evidence gates apply. |
+| OP07 | postfix | `index` | RealizedCore | [Scope](arrays.qmd#array-index): Scoped realization; domain and evidence gates apply. |
+| OP08 | binary | `<` | RealizedCore | [Scope](scalar.qmd#scalar-lt): Scoped realization; domain and evidence gates apply. |
+| OP09 | binary | `<=` | RealizedCore | [Scope](scalar.qmd#scalar-le): Scoped realization; domain and evidence gates apply. |
+| OP10 | binary | `>` | RealizedCore | [Scope](scalar.qmd#scalar-gt): Scoped realization; domain and evidence gates apply. |
+| OP11 | binary | `>=` | RealizedCore | [Scope](scalar.qmd#scalar-ge): Scoped realization; domain and evidence gates apply. |
+| OP12 | binary | `==` | RealizedCore | [Scope](scalar.qmd#scalar-eq): Scoped realization; domain and evidence gates apply. |
+| OP13 | binary | `!=` | RealizedCore | [Scope](scalar.qmd#scalar-ne): Scoped realization; domain and evidence gates apply. |
+| OP14 | binary | `and` | RealizedCore | [Scope](scalar.qmd#scalar-and): Scoped realization; domain and evidence gates apply. |
+| OP15 | binary | `or` | RealizedCore | [Scope](scalar.qmd#scalar-or): Scoped realization; domain and evidence gates apply. |
+| OP16 | unary | `+` | RealizedCore | [Scope](scalar.qmd#scalar-plus): Scoped realization; domain and evidence gates apply. |
+| OP17 | unary | `-` | RealizedCore | [Scope](scalar.qmd#scalar-minus): Scoped realization; domain and evidence gates apply. |
+| OP18 | unary | `not` | RealizedCore | [Scope](scalar.qmd#scalar-not): Scoped realization; domain and evidence gates apply. |
+| OP19 | call | `sqrt` | RealizedCore | [Scope](scalar.qmd#scalar-sqrt): Scoped realization; domain and evidence gates apply. |
+| OP20 | call | `log` | RealizedCore | [Scope](scalar.qmd#scalar-log): Scoped realization; domain and evidence gates apply. |
+| OP21 | call | `exp` | RealizedCore | [Scope](scalar.qmd#scalar-exp): Scoped realization; domain and evidence gates apply. |
+| OP22 | call | `abs` | RealizedCore | [Scope](scalar.qmd#scalar-abs): Scoped realization; domain and evidence gates apply. |
+| OP23 | call | `sum` | RealizedCore | [Scope](arrays.qmd#array-sum): Scoped realization; domain and evidence gates apply. |
+| OP24 | call | `product` | RealizedCore | [Scope](arrays.qmd#array-product): Scoped realization; domain and evidence gates apply. |
+| OP25 | call | `mean` | RealizedCore | [Scope](arrays.qmd#array-mean): Scoped realization; domain and evidence gates apply. |
+| OP26 | call | `transpose` | RealizedCore | [Scope](arrays.qmd#array-transpose): Scoped realization; domain and evidence gates apply. |
+| OP27 | call | `trace` | RealizedCore | [Scope](arrays.qmd#array-trace): Scoped realization; domain and evidence gates apply. |
+| OP28 | call | `det` | RealizedCore | [Scope](arrays.qmd#array-det): Scoped realization; domain and evidence gates apply. |
+| OP29 | call | `inverse` | RealizedCore | [Scope](arrays.qmd#array-inverse): Scoped realization; domain and evidence gates apply. |
+| OP30 | call | `norm` | RealizedCore | [Scope](arrays.qmd#array-norm): Scoped realization; domain and evidence gates apply. |
+| OP31 | call | `vector` | RealizedCore | [Scope](arrays.qmd#array-vector): Scoped realization; domain and evidence gates apply. |
+| OP32 | call | `matrix` | RealizedCore | [Scope](arrays.qmd#array-matrix): Scoped realization; domain and evidence gates apply. |
+| OP33 | call | `zero` | RealizedCore | [Scope](arrays.qmd#array-zero): Scoped realization; domain and evidence gates apply. |
+| OP34 | call | `indices` | RealizedCore | [Scope](probability.qmd#prob-indices): Scoped realization; domain and evidence gates apply. |
+| OP35 | distribution | `Normal` | Descriptor | [Scope](probability.qmd#law-Normal): Checked descriptor; sampling scope separate. |
+| OP36 | distribution | `StudentT` | Descriptor | [Scope](probability.qmd#law-StudentT): Checked descriptor; sampling scope separate. |
+| OP37 | distribution | `Bernoulli` | Descriptor | [Scope](probability.qmd#law-Bernoulli): Checked descriptor; sampling scope separate. |
+| OP38 | distribution | `Binomial` | Descriptor | [Scope](probability.qmd#law-Binomial): Checked descriptor; sampling scope separate. |
+| OP39 | distribution | `Poisson` | Descriptor | [Scope](probability.qmd#law-Poisson): Checked descriptor; sampling scope separate. |
+| OP40 | distribution | `Uniform` | Descriptor | [Scope](probability.qmd#law-Uniform): Checked descriptor; sampling scope separate. |
+| OP41 | distribution | `Gamma` | Descriptor | [Scope](probability.qmd#law-Gamma): Checked descriptor; sampling scope separate. |
+| OP42 | distribution | `Exponential` | Descriptor | [Scope](probability.qmd#law-Exponential): Checked descriptor; sampling scope separate. |
+| OP43 | distribution | `MVNormal` | Descriptor | [Scope](probability.qmd#law-MVNormal): Checked descriptor; sampling scope separate. |
+| OP44 | distribution | `IndependentPoisson` | Descriptor | [Scope](probability.qmd#law-IndependentPoisson): Checked descriptor; sampling scope separate. |
+| OP45 | distribution | `PointMass` | Descriptor | [Scope](probability.qmd#law-PointMass): Checked descriptor; sampling scope separate. |
+| OP46 | binder | `sum` | RealizedCore | [Scope](probability.qmd#prob-sum): Scoped realization; domain and evidence gates apply. |
+| OP47 | binder | `expectation` | RealizedCore | [Scope](probability.qmd#prob-expectation): Scoped realization; domain and evidence gates apply. |
+| OP48 | binder | `probability` | RealizedCore | [Scope](probability.qmd#prob-probability): Scoped realization; domain and evidence gates apply. |
+| OP49 | binder | `product` | StaticOnly | [Scope](catalog-audit.qmd#static-binders): No generic binder product realization; array product is separate. |
+| OP50 | binder | `integrate` | StaticOnly | [Scope](catalog-audit.qmd#static-binders): No general numerical integration realization. |
+| OP51 | binder | `argmin` | RegisteredProfileOnly | [Scope](wave3.qmd#w3-op-argmin): Generic binder not realized; scoped quadratic minimizer. |
+| OP52 | binder | `argmax` | StaticOnly | [Scope](catalog-audit.qmd#static-binders): No general argmax realization. |
+| OP53 | role operation | `error` | ConditionalPreviewAndProfile | [Scope](performance.qmd#performance-custom-rmse): I4D preview and registered custom metric error contribution. |
+| OP54 | role operation | `covers` | ConditionalPreview | [Scope](catalog-audit.qmd#role-previews): I4D covers preview is distinct from scenario-level coverage. |
+| OP55 | role operation | `se_association` | ConditionalPreview | [Scope](catalog-audit.qmd#role-previews): Matched standard-error association only. |
+| OP56 | role operation | `decision` | ConditionalPreview | [Scope](catalog-audit.qmd#role-previews): Restricted p-value/decision association; direct test decisions separate. |
+| OP57 | performance | `bias` | RegisteredProfile | [Scope](performance.qmd#performance-bias): I6B complete scenario; focused reducer evidence. |
+| OP58 | performance | `rmse` | RegisteredProfile | [Scope](performance.qmd#performance-rmse): Complete cohort registered RMSE. |
+| OP59 | uncertainty | `fixed_iid_normal_mean_delta_v1` | RegisteredProfile | [Scope](uncertainty.qmd#uncertainty-joint-bias-rmse): Explicit I6C opt-in model-based delta procedure. |
+| OP60 | randomization | `MRG32k3a` | RegisteredBackend | [Scope](probability.qmd): Deterministic logical streams; no proof of independence. |
+
+## Maintenance
+
+Each newly qualified public operation profile requires native usage, mathematical definition, type or role contracts, limitations, a registered executable example and qualification evidence. Update the index and catalog audit together. Preserve distinctions among descriptor, realization, admission and execution. See [qualification route](qualification-route.md) for provenance.
