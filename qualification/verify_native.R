@@ -1,76 +1,67 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-nassert<-0L
-check<-function(ok){if(!isTRUE(ok))stop(sprintf("C2.2 assertion %d failed: %s",nassert+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);nassert<<-nassert+1L}
+nassert<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C2.3 assertion %d failed: %s",nassert+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);nassert<<-nassert+1L}
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
 before<-seed();kind0<-RNGkind()
-status<-system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,"c2-1-verify_native.R")),shQuote(root),shQuote(lib)))
-check(identical(status,0L))
+check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,"c2-2-verify_native.R")),shQuote(root),shQuote(lib))),0L))
 old<-new.env(parent=ns)
-hashes<-c("scalar.R"="44902459a4ea33223c3f5ac5756dbcc4a00a8f4e750663f8f463392bdafd38b2","arrays.R"="83ab8e3e956ead7b6b85f98a695031c759dba643e8d17eee9f01e5669bf470b9")
-for(p in names(hashes)){
- f<-file.path(root,"c2-2-reference",p)
- check(identical(digest::digest(file=f,algo="sha256",serialize=FALSE),unname(hashes[[p]])))
- sys.source(f,envir=old)
+hashes<-c("arrays.R"="e8d5e3cbcfe73b7299ccbdb45e6dde3d0149abe5116ee053b0e14616adbfe028","array_composition.R"="a6a8a3857fa57a26301810c06b966818e2f6319a2afe5b9c9455db1c780e0d2e","statistical.R"="0c3060981ce0febef7a0f8e28cec8ea73d0695b2aa51973da61f9981f9e4fc62","statistical_composition.R"="a1497442a3bc20f89bf466a5cd2224c0fc53a74165c5aec49eb92b155b99e108")
+for(p in names(hashes)){f<-file.path(root,"c2-3-reference",p);check(identical(digest::digest(file=f,algo="sha256",serialize=FALSE),unname(hashes[[p]])));sys.source(f,envir=old)}
+reduce<-fn("sl_c2_reduce");profile<-fn("sl_installed_profile")()
+array<-fn("sl_c4_evaluate");stat<-fn("sl_d4_evaluate");core<-fn("sl_e4_core")
+ty<-fn("sl_c_type");dm<-fn("sl_c_dim");realize<-fn("sl_c4_realize");binding<-fn("sl_c4_binding")
+decode<-function(r)fn("sl_c4_values")(r$outcome)
+# Independent enumeration for bounded integer reductions, including empty identities.
+for(n in 0:5)for(a in -3:3)for(b in -3:3){
+ x<-if(n==0)numeric()else rep(c(a,b),length.out=n);e<-rep(TRUE,n)
+ check(isTRUE(all.equal(reduce("sum",as.list(x),e)$value,sum(x),tolerance=0)))
+ check(isTRUE(all.equal(reduce("product",as.list(x),e)$value,prod(x),tolerance=0)))
+ check(isTRUE(reduce("sum",as.list(x),e)$exact)&&isTRUE(reduce("product",as.list(x),e)$exact))
 }
-prim<-fn("sl_c4_primitive");guard<-fn("sl_c2_primitive_guard");value<-fn("sl_c2_primitive_value")
-capture<-function(f,form,op,x,e)tryCatch(f(form,op,x,e),error=function(z)list(error=z$code,message=conditionMessage(z)))
-# Independent integer/dyadic reference formulas; bounded exact arithmetic.
-for(a in -6:6)for(b in -6:6){
- for(op in c("+","-","*","/","<","<=",">",">=","==","!=")){
-  x<-list(as.double(a),as.double(b));e<-c(TRUE,TRUE)
-  r<-capture(prim,"binary",op,x,e)
-  check(identical(r,capture(old$sl_c4_primitive,"binary",op,x,e)))
-  if(op=="/"&&b==0){check(identical(r$error,"MATHEMATICAL_DOMAIN"));next}
-  expected<-switch(op,"+"=a+b,"-"=a-b,"*"=a*b,"/"=a/b,"<"=a<b,"<="=a<=b,">"=a>b,">="=a>=b,"=="=a==b,"!="=a!=b)
-  check(isTRUE(all.equal(r$value,expected,tolerance=0)))
-  if(op!="/"||a%%b==0)check(isTRUE(r$exact))
+check(reduce("sum",list(2^1023,2^1023),c(TRUE,TRUE))$code=="NONFINITE_REPRESENTATION")
+check(reduce("product",list(2^-1000,2^-1000),c(TRUE,TRUE))$code=="NONZERO_UNDERFLOW")
+check(!reduce("sum",list(1,2),c(FALSE,TRUE))$exact)
+for(n in c(0L,1L,2L,7L,10000L)){
+ t<-ty("Real",list(dm(n)));check(identical(fn("sl_c2_index_values")(t)$values,as.list(seq_len(n))))
+}
+check(tryCatch(fn("sl_c2_index_values")(ty("Real",list(dm(10001L)))),error=function(e)e$code)=="RESOURCE_SCOPE")
+for(op in c("product","integrate","argmin","argmax"))check(identical(fn("sl_c2_binder_refusal")(op,list(binders=list(1))),"binder outside registered realization profile"))
+check(identical(fn("sl_c2_binder_refusal")("sum",list(binders=list(1,2))),"nested binders outside profile"))
+for(n in c(0L,1L,4L)){
+ t<-ty("Real",list(dm(n)));x<-as.double(seq_len(n));env<-list(X=binding(t,TRUE));store<-list(X=realize(t,as.list(x),"native","X",n))
+ check(store$X$status=="Available")
+ for(s in c("sum(X)","product(X)","mean(X)")){
+  r<-array(s,profile,env,store);check(identical(r,old$sl_c4_evaluate(s,profile,env,store)))
+  if(s=="mean(X)"&&n==0L)check(r$status=="Diagnostic")else{
+   check(r$status=="Available");expected<-switch(s,"sum(X)"=sum(x),"product(X)"=prod(x),"mean(X)"=mean(x));check(isTRUE(all.equal(decode(r),expected,tolerance=0)))
+  }
  }
+ # Binder domain and source order are validated in actual interpreters.
+ for(s in c("indices(X)","sum(i, over = i, domain = indices(X))","product(i, over = i, domain = indices(X))","sum(i, over = i, domain = indices(i))")){
+  r<-stat(s,profile,env,store);check(identical(r,old$sl_d4_evaluate(s,profile,env,store)))
+  ast<-fn("sl_parse")(charToRaw(s),profile,"expression")$tree
+  es<-fn("sl_e4_inputs")(env,store,profile)
+  rr<-fn("sl_e4_statistical")(s,profile,env,es,"expression",ast)
+  check(identical(rr,old$sl_e4_statistical(s,profile,env,es,"expression",ast)))
+ }
+ r<-stat("sum(i, over = i, domain = indices(X))",profile,env,store);check(r$status=="Available");check(isTRUE(all.equal(decode(r),sum(seq_len(n)),tolerance=0)))
+ check(stat("product(i, over = i, domain = indices(X))",profile,env,store)$status=="Unavailable")
+ check(stat("sum(i, over = i, domain = indices(i))",profile,env,store)$status=="Diagnostic")
 }
-for(a in -4:4)for(b in -3:3)for(e in list(c(TRUE,TRUE),c(TRUE,FALSE),c(FALSE,TRUE),c(FALSE,FALSE))){
- x<-list(as.double(a),as.double(b))
- check(identical(capture(prim,"binary","^",x,e),capture(old$sl_c4_primitive,"binary","^",x,e)))
+# Analytic and finite support references, including exact zero-weight skipping.
+cases<-c("expectation(x, over = x, law = Bernoulli(0.25))","probability(x == 1, over = x, law = Bernoulli(0.25))","expectation(x, over = x, law = PointMass(3))","expectation(x, over = x, law = Normal(2,3))","expectation(x ^ 2, over = x, law = Normal(2,3))","probability(x < 2, over = x, law = Normal(2,3))","expectation(1 / x, over = x, law = Bernoulli(1))")
+expected<-c(.25,.25,3,2,7,.5,1)
+for(i in seq_along(cases)){
+ s<-cases[[i]];r<-stat(s,profile);check(identical(r,old$sl_d4_evaluate(s,profile)))
+ check(r$status=="Available");check(isTRUE(all.equal(decode(r),expected[i],tolerance=0)))
+ rr<-core(s,profile,list(),list(),"expression");check(rr$status=="Available");check(isTRUE(all.equal(decode(rr),expected[i],tolerance=0)))
 }
-for(op in c("sqrt","log","exp","abs"))for(a in c(-1000,-4,-1,0,1,4,1000))for(e in c(TRUE,FALSE)){
- check(identical(capture(prim,"call",op,list(a),e),capture(old$sl_c4_primitive,"call",op,list(a),e)))
-}
-check(identical(prim("binary","*",list(2^1000,2^1000),c(TRUE,TRUE))$code,"NONFINITE_REPRESENTATION"))
-check(identical(prim("binary","*",list(2^-1000,2^-1000),c(TRUE,TRUE))$code,"NONZERO_UNDERFLOW"))
-check(identical(guard("binary","==",list(1,1),c(TRUE,FALSE))$code,"UNRESOLVED_COMPARISON"))
-check(identical(guard("binary","/",list(1,0),c(TRUE,FALSE))$code,"UNRESOLVED_DOMAIN"))
-check(identical(value("call","sqrt",list(4),TRUE),list(value=2,exact=TRUE)))
-check(identical(value("call","exp",list(0),TRUE),list(value=1,exact=TRUE)))
-# Full outcome and trace parity with isolated parent evaluator definitions.
-profile<-fn("sl_installed_profile")()
-scalar<-fn("sl_b4_evaluate");array<-fn("sl_c4_evaluate")
-cases<-c("1 + 2","2 - 5","6 / 2","1 / 3","2 ^ 4","sqrt(4)","log(1)","exp(0)","abs(-3)","1 < 2","1 == 2","1 / 0","sqrt(-1)","exp(1000)","exp(-1000)","0.1 == 0.1")
-for(s in cases){
- check(identical(scalar(s,profile),old$sl_b4_evaluate(s,profile)))
- check(identical(array(s,profile),old$sl_c4_evaluate(s,profile)))
-}
-for(s in c("1 + 2","6 / 2","sqrt(4)","exp(0)"))check(scalar(s,profile)$status=="Available"&&array(s,profile)$status=="Available")
-# Native typed inputs with explicit row-major shape, no implicit repair.
-typ<-fn("sl_c_type");dimn<-fn("sl_c_dim");realize<-fn("sl_c4_realize")
-mk<-function(domain,d)typ(domain,lapply(d,dimn))
-mat<-mk("Real",c(2L,2L));vec<-mk("Real",2L)
-env<-list(A=fn("sl_c4_binding")(mat,TRUE),B=fn("sl_c4_binding")(mat,TRUE),v=fn("sl_c4_binding")(vec,TRUE))
-store<-list(A=realize(mat,as.list(c(1,2,3,4)),"native","A",c(2L,2L)),B=realize(mat,as.list(c(2,0,0,2)),"native","B",c(2L,2L)),v=realize(vec,as.list(c(1,2)),"native","v",2L))
-for(z in store)check(z$status=="Available")
-refs<-list("A + B"=c(3,2,3,6),"transpose(A)"=c(1,3,2,4),"A @ B"=c(2,4,6,8),"det(A)"=-2,"inverse(B)"=c(.5,0,0,.5),"trace(A)"=5)
-for(s in names(refs)){
- r<-array(s,profile,env,store);check(identical(r,old$sl_c4_evaluate(s,profile,env,store)))
- check(r$status=="Available")
- check(isTRUE(all.equal(fn("sl_c4_values")(r$outcome),refs[[s]],tolerance=0)))
-}
-r<-array("A + v",profile,env,store);check(r$status=="Diagnostic")
-sing<-store;sing$A<-realize(mat,as.list(c(1,2,2,4)),"native","A",c(2L,2L))
-check(array("inverse(A)",profile,env,sing)$status=="Diagnostic")
-psd<-mk("PSD",c(2L,2L));pd<-mk("PD",c(2L,2L))
-check(realize(psd,as.list(c(1,1,1,1)),"native","P",c(2L,2L))$status=="Available")
-check(realize(pd,as.list(c(1,1,1,1)),"native","P",c(2L,2L))$status=="Diagnostic")
-check(realize(psd,as.list(c(1,2,2,1)),"native","P",c(2L,2L))$status=="Diagnostic")
-check(realize(psd,as.list(c(1,0,1,1)),"native","P",c(2L,2L))$status=="Diagnostic")
-check(realize(psd,as.list(c(1.5,0,0,1.5)),"native","P",c(2L,2L))$status=="Unavailable")
+check(stat("expectation(x, over = x, law = Poisson(2))",profile)$status=="Unavailable")
+check(stat("expectation(1 / x, over = x, law = Bernoulli(0))",profile)$status=="Diagnostic")
+# Internal fold refuses to evaluate an exact zero-weight support point.
+body<-function(x){if(x==0)stop("zero weight body invoked");r<-array("2",profile);r}
+f<-fn("sl_c2_binder_fold")(list(0,1),body,list(list(value=0,exact=TRUE),list(value=1,exact=TRUE)))
+check(isTRUE(all.equal(f$total$value,2,tolerance=0))&&f$total$exact)
 check(identical(before,seed())&&identical(kind0,RNGkind()))
-cat(sprintf("C2.2 SCOPED NATIVE SCALAR ARRAY STRUCTURED MATHEMATICS PASS; %d focused assertions plus C2.1 inherited; shared primitives, exact parent replay, row-major matrix references, domain and structured refusal; no new carriers, algorithms or scientific admission\n",nassert))
+cat(sprintf("C2.3 SCOPED NATIVE REDUCTIONS AND BINDERS PASS; %d focused assertions plus C2.2 inherited; ordered folds, finite domains, exact parent replay, analytic and finite support references, zero-weight and lexical refusal; no new binder or scientific admission\n",nassert))

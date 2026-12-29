@@ -18,6 +18,41 @@ sl_d4_exact <- function(r) r$status=='Available'&&all(unlist(r$element_exactness
 # Frozen midpoint comparator is for nonnegative magnitudes only.
 sl_d4_signed_cmp <- function(a,b){if(a$sign!=b$sign)return(sign(a$sign-b$sign));if(a$sign==0L)return(0L);a$sign*sl_a4_decimal_cmp(a,b)}
 sl_d4_name <- function(x,n){x<-sl_b_ungroup(x);identical(x$tag,'name')&&identical(x$name,n)}
+# C2.3: finite index domains, lexical binder scope and ordered accumulation.
+# Body callbacks are internal evaluator closures only, never user adapters.
+sl_c2_index_values <- function(t){
+  sh<-sl_c4_shape(t)
+  sl_d4_req(length(sh)==1L,'UNSUPPORTED_BINDER','vector indices only')
+  sl_d4_req(sh[1L]<=10000L,'RESOURCE_SCOPE','finite binder extent exceeds 10000')
+  list(values=as.list(seq_len(sh[1L])))
+}
+sl_c2_binder_refusal <- function(op,static){
+  if(!op %in% c('sum','expectation','probability'))return('binder outside registered realization profile')
+  if(length(static$binders)!=1L)return('nested binders outside profile')
+  NULL
+}
+sl_c2_binder_fold <- function(xs,body,weights=NULL){
+  total<-list(value=0,exact=TRUE)
+  prim<-function(op,a,b)sl_c4_primitive('binary',op,list(a$value,b$value),c(a$exact,b$exact))
+  for(j in seq_along(xs)){
+    if(!is.null(weights)){
+      w<-weights[[j]]
+      if(!is.null(w$code))return(list(total=w,early=TRUE))
+      if(w$exact&&w$value==0)next
+    }
+    r<-body(xs[[j]])
+    if(r$status!='Available')return(list(operand=r))
+    z<-list(value=sl_c4_items(r$outcome)[[1L]],exact=sl_d4_exact(r))
+    if(!is.null(weights)){
+      z$value<-as.numeric(z$value)
+      z<-prim('*',w,z)
+      if(!is.null(z$code))return(list(total=z,early=TRUE))
+    }
+    total<-prim('+',total,z)
+    if(!is.null(total$code))break
+  }
+  list(total=total,early=FALSE)
+}
 sl_d4_evaluate <- function(text,profile,env=list(),store=list(),id='expression'){
   static<-NULL;records<-list();proof<-NULL;exact<-FALSE
   fail<-function(code,msg)sl_d4_fail(code,msg)
@@ -64,14 +99,14 @@ sl_d4_evaluate <- function(text,profile,env=list(),store=list(),id='expression')
     if(t$kind=='distribution')return(law(ast))
     iscall<-ast$tag=='call';op<-if(iscall)sl_b_ungroup(ast$callee)$name else ''
     binder<-iscall&&any(vapply(ast$arguments,function(a)identical(a$name,'over'),logical(1)))
-    indices<-function(x){x<-sl_b_ungroup(x);sl_d4_req(x$tag=='call'&&identical(sl_b_ungroup(x$callee)$name,'indices'),'UNSUPPORTED_BINDER','only indices(vector) supported');a<-sl_d4_args(x,sl_c_lookup(sl_c_catalog(),'call','indices'));r<-subeval(a$x);if(r$status!='Available')return(list(error=r));sh<-sl_c4_shape(r$outcome$type);sl_d4_req(length(sh)==1L,'UNSUPPORTED_BINDER','vector indices only');sl_d4_req(sh[1L]<=10000L,'RESOURCE_SCOPE','finite binder extent exceeds 10000');list(values=as.list(seq_len(sh[1L])))}
+    indices<-function(x){x<-sl_b_ungroup(x);sl_d4_req(x$tag=='call'&&identical(sl_b_ungroup(x$callee)$name,'indices'),'UNSUPPORTED_BINDER','only indices(vector) supported');a<-sl_d4_args(x,sl_c_lookup(sl_c_catalog(),'call','indices'));r<-subeval(a$x);if(r$status!='Available')return(list(error=r));sl_c2_index_values(r$outcome$type)}
     if(iscall&&!binder&&op=='indices'){
       q<-indices(ast);if(!is.null(q$error))return(propagate(t,q$error));proof<<-'finite_index_sequence';exact<<-TRUE
       return(sl_a4_available(t,list(kind='index_sequence',values=q$values),sl_a4_provenance(id,'index_sequence')))
     }
     if(!binder){r<-subeval(ast);exact<<-sl_d4_exact(r);return(r$outcome)}
-    if(!op %in% c('sum','expectation','probability'))return(unavailable(t,'UNSUPPORTED_BINDER','binder outside registered realization profile'))
-    if(length(static$binders)!=1L)return(unavailable(t,'UNSUPPORTED_BINDER','nested binders outside profile'))
+    refusal<-sl_c2_binder_refusal(op,static)
+    if(!is.null(refusal))return(unavailable(t,'UNSUPPORTED_BINDER',refusal))
     a<-sl_d4_args(ast,sl_c_lookup(sl_c_catalog(),'binder',op));n<-sl_b_ungroup(a$over)$name;bt<-static$binders[[1L]]$type
     # The binder's entire source is statically typed and authorized before any realization.
     ee<-env;ee[[n]]<-sl_c4_binding(bt,TRUE);vv<-store
@@ -79,7 +114,9 @@ sl_d4_evaluate <- function(text,profile,env=list(),store=list(),id='expression')
     total<-list(value=0,exact=TRUE)
     if(op=='sum'){
       q<-indices(a$domain);if(!is.null(q$error))return(propagate(t,q$error))
-      for(x in q$values){r<-body(x);if(r$status!='Available')return(propagate(t,r));total<-prim('+',total,list(value=scalar(r),exact=sl_d4_exact(r)));if(!is.null(total$code))break}
+      fold<-sl_c2_binder_fold(q$values,body)
+      if(!is.null(fold$operand))return(propagate(t,fold$operand))
+      total<-fold$total
       proof<<-'finite_sum_indices';return(val(t,total))
     }
     l<-law(a$law);if(l$status!='Available')return(propagate(t,list(status=l$status,outcome=l)))
@@ -87,7 +124,10 @@ sl_d4_evaluate <- function(text,profile,env=list(),store=list(),id='expression')
     if(ln %in% c('Bernoulli','PointMass')){
       if(ln=='PointMass'&&bt$kind!='scalar')return(unavailable(t,'UNSUPPORTED_BINDER','scalar point mass only'))
       xs<-if(ln=='Bernoulli')list(0,1)else list(pv('x'));weights<-if(ln=='Bernoulli')list(prim('-',list(value=1,exact=TRUE),list(value=pv('p'),exact=TRUE)),list(value=pv('p'),exact=TRUE))else list(list(value=1,exact=TRUE))
-      for(j in seq_along(xs)){w<-weights[[j]];if(!is.null(w$code))return(val(t,w));if(w$exact&&w$value==0)next;r<-body(xs[[j]]);if(r$status!='Available')return(propagate(t,r));z<-prim('*',w,list(value=as.numeric(scalar(r)),exact=sl_d4_exact(r)));if(!is.null(z$code))return(val(t,z));total<-prim('+',total,z);if(!is.null(total$code))break}
+      fold<-sl_c2_binder_fold(xs,body,weights)
+      if(!is.null(fold$operand))return(propagate(t,fold$operand))
+      if(isTRUE(fold$early))return(val(t,fold$total))
+      total<-fold$total
       proof<<-'finite_support_weighted_sum';return(val(t,total))
     }
     if(ln=='Normal'){

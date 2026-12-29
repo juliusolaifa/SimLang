@@ -73,6 +73,17 @@ sl_c4_primitive <- function(form,op,x,exact){
   if(!is.null(result$code))return(list(code=result$code))
   result
 }
+# C2.3: shared ordered finite reduction; preserve the original primitive
+# sequence and first failure. No pairwise summation or host recycling.
+sl_c2_reduce <- function(op,a,e){
+  sl_c4_req(op %in% c('sum','product','trace'),'UNSUPPORTED_OPERATION','finite reduction required')
+  z<-list(value=if(op=='product')1 else 0,exact=TRUE)
+  for(j in seq_along(a)){
+    z<-sl_c4_primitive('binary',if(op=='product')'*'else'+',list(z$value,a[[j]]),c(z$exact,e[j]))
+    if(!is.null(z$code))return(z)
+  }
+  z
+}
 # Explicit row-major coordinates. Empty output has no coordinates.
 sl_c4_coords <- function(d){n<-sl_c4_count(d);if(n==0)return(list());if(!length(d))return(list(integer()));lapply(seq_len(n)-1,function(k){ix<-integer(length(d));for(j in rev(seq_along(d))){ix[j]<-as.integer(k%%d[j]+1);k<-floor(k/d[j])};ix})}
 sl_c4_offset <- function(ix,d){k<-0;for(j in seq_along(d))k<-k*d[j]+ix[j]-1;k+1}
@@ -162,8 +173,8 @@ sl_c4_evaluate <- function(text,profile,env=list(),store=list(),id='expression')
         a<-vs[[1L]];e<-es[[1L]]
         if(op=='trace'){n<-ds[[1L]][1L];ix<-(seq_len(n)-1L)*(n+1L)+1L;a<-a[ix];e<-e[ix]}
         if(op=='norm'){z<-dot(a,a,e,e);if(!is.null(z$code))return(absent(t,z$code,'norm squared'));return(make(list(prim('call','sqrt',list(z$value),z$exact))))}
-        z<-list(value=if(op=='product')1 else 0,exact=TRUE)
-        for(j in seq_along(a)){z<-prim('binary',if(op=='product')'*'else'+',list(z$value,a[[j]]),c(z$exact,e[j]));if(!is.null(z$code))return(absent(t,z$code,'reduction'))}
+        z<-sl_c2_reduce(if(op=='mean')'sum'else op,a,e)
+        if(!is.null(z$code))return(absent(t,z$code,'reduction'))
         if(op=='mean'){sl_c4_req(length(a)>0L,'MATHEMATICAL_DOMAIN','empty mean');z<-prim('binary','/',list(z$value,as.double(length(a))),c(z$exact,TRUE))};return(make(list(z)))
       }
       if(form=='call'&&op %in% c('det','inverse')){

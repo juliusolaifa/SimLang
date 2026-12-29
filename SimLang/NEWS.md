@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9115
+
+- C2.3 shared ordered finite reductions and binder accumulation, preserving existing scopes and refusal records. Native pending.
+
 # SimLang 0.0.0.9114
 
 - C2.2 shared scalar/array primitive arithmetic and domain guards; unchanged type, evidence, trace and structured membership profiles. Native qualification pending.

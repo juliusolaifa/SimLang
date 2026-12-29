@@ -1,0 +1,3 @@
+# C2.3 — reductions and binders
+
+Parent 11fb7d5763059fd5d466d7b0db702ba7187b409d; native C2.2 run 52599365298 PASS. CG14/ML4. Consolidate ordered sum/product/trace folds in I4C/I4E and finite index, binder profile and weighted accumulation in I4D/I4E. Preserve source evaluation order, diagnostic and unavailability propagation, exact zero-weight skipping, lexical bindings, 10000 index limit and existing distinct standalone/integrated replay. No new binder, law, algorithm or type. Normal analytic identities remain untouched. Product/integration/argmin/argmax general binders remain unsupported (W3B scoped optimizer separate). Native pending; inherited C2.2 and exact parent snapshots plus independent arithmetic and analytic cases. No scientific admission.

@@ -85,8 +85,8 @@ sl_e4_array <- function(text,profile,env,store,id,ast){
         a<-vs[[1L]];e<-es[[1L]]
         if(op=='trace'){n<-ds[[1L]][1L];ix<-(seq_len(n)-1L)*(n+1L)+1L;a<-a[ix];e<-e[ix]}
         if(op=='norm'){z<-dot(a,a,e,e);if(!is.null(z$code))return(absent(t,z$code,'norm squared'));return(make(list(prim('call','sqrt',list(z$value),z$exact))))}
-        z<-list(value=if(op=='product')1 else 0,exact=TRUE)
-        for(j in seq_along(a)){z<-prim('binary',if(op=='product')'*'else'+',list(z$value,a[[j]]),c(z$exact,e[j]));if(!is.null(z$code))return(absent(t,z$code,'reduction'))}
+        z<-sl_c2_reduce(if(op=='mean')'sum'else op,a,e)
+        if(!is.null(z$code))return(absent(t,z$code,'reduction'))
         if(op=='mean'){sl_c4_req(length(a)>0L,'MATHEMATICAL_DOMAIN','empty mean');z<-prim('binary','/',list(z$value,as.double(length(a))),c(z$exact,TRUE))};return(make(list(z)))
       }
       if(form=='call'&&op %in% c('det','inverse')){
