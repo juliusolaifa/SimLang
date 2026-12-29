@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9074
+
+- W4C.2 finite-look variance-sensitive Bernstein confidence sets with exact rational-grid width decisions; conditional ideal IID scope, native pending.
+
 # SimLang 0.0.0.9073
 
 - W4C.1 source-bound Student and sequential precision contracts, exact original monitoring schedule; native pending.

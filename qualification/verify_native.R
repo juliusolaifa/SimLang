@@ -9,48 +9,77 @@ s<-sl_read(file.path(root,'wave4','PrecisionStudy.study.siml'))
 sr<-read.delim(file.path(root,'wave4','SOURCE_REGISTER.tsv'),colClasses='character',check.names=FALSE)
 sha<-function(x)digest::digest(x,algo='sha256',serialize=FALSE)
 check(identical(sha(s),sr$sha256[sr$program=='PrecisionStudy'&sr$kind=='study']))
-compile<-function(s)fn('sl_w4c1_contracts')(s,profile,'wave4','r1')
-verify<-function(p,s)fn('sl_w4c1_check')(p,s,profile,'wave4','r1')
-p<-compile(s);h<-p$replication
-check(verify(p,s)&&identical(p$source_sha256,sha(s)))
-check(length(p$scenarios)==6L&&h$seed==2026L&&h$minimum==1000L&&h$maximum==100000L&&h$monitor_every==1000L&&h$scope=='per_scenario')
-check(h$declared_minimum==6000L&&h$declared_maximum==600000L&&identical(h$looks,as.list(seq.int(1000L,100000L,1000L))))
-check(!p$runnable&&!p$scientific_admission&&!p$confidence_sequence_authorized&&!p$stopping_authorized&&!p$dispatch_authorized)
-check(is.null(p$method_spec$guard)&&p$method_spec$estimate=='μ̂'&&p$output=='C')
-ac<-function(tok,consumer)fn('sl_d_access')(p$policy,consumer,fn('sl_d_information')(p$policy,tok))
-check(ac(p$observed_token,p$method)$status=='authorized'&&ac(p$public_token,p$method)$status=='authorized')
-check(ac(p$truth_token,p$method)$status=='denied'&&ac(p$scale_token,p$method)$status=='denied')
-for(k0 in p$evaluations)check(ac(p$truth_token,k0)$status=='authorized'&&ac(p$scale_token,k0)$status=='denied')
-grid<-expand.grid(mu=c(0,1),n=c(20L,50L,100L),KEEP.OUT.ATTRS=FALSE)
-cat('W4C1 SOURCE-BOUND STUDENT AND PRECISION CONTRACTS\n');flush.console()
-for(i in 1:6){
-    a<-p$scenarios[[i]];z<-a$precision
-    check(a$count==grid$n[i]&&as.double(a$design[['μ']]$literal)==grid$mu[i])
-    check(identical(a$role$identity,a$estimate$identity)&&identical(a$role$identity,a$truth$identity)&&a$role$role=='ConfidenceSet'&&a$estimate$role=='Estimate')
-    check(identical(a$role$qualifiers$level,list(digits='95',exponent=-2L,sign=1L)))
-    check(identical(a$relation,fn('sl_d_relation')(p$registry,'covers',a$role,a$truth,a$reference)))
-    check(identical(a$typed$m$type,fn('sl_c_type')('Real'))&&identical(a$typed$s$type,fn('sl_c_type')('NonnegativeReal')))
-    check(identical(z$scenario,a$id)&&identical(z$target,a$truth$identity)&&identical(z$port,a$role$qualifiers$port))
-    check(identical(z$point_evaluation,p$evaluations$C)&&identical(a$evaluations$U$operand,p$evaluations$C))
-    check(identical(z$looks,h$looks)&&z$scope=='per_scenario'&&z$prefix=='complete_ordered_resolved_outer_memberships')
-    check(identical(z$level,fn('sl_b_scalar')('0.95')$exact)&&identical(z$width_goal,fn('sl_b_scalar')('0.01')$exact))
-    check(z$width_comparison=='less_than_or_equal'&&z$stopping_rule=='first_qualified_attainment_or_cap'&&!z$cap_is_attainment)
-    check(is.null(z$confidence_sequence_method)&&!z$confidence_sequence_admitted&&!z$fixed_time_mcse_is_confidence_sequence&&!z$simultaneous_across_scenarios)
-    check(all(vapply(a$evaluations,function(e)is.null(e$value)&&e$denominator_policy=='realized_eligible_prefix_not_maximum_or_available_subset',logical(1))))
+compile<-function(s)fn('sl_w4c2_contract')(s,profile,'wave4','r1')
+p<-compile(s);pr<-fn('sl_w4c2_procedure')();hash<-fn('sl_w1e4_hash')
+counts<-fn('sl_w4c2_counts_local')
+check(identical(p$identity$source_sha256,sha(s))&&identical(p$contract_id,hash(p$identity))&&length(p$identity$rows)==6L)
+check(!p$stopping_authorized&&!p$scientific_admission&&!p$dispatch_authorized)
+check(identical(pr$looks,as.list(seq.int(1000L,100000L,1000L)))&&pr$grid_denominator==10000L&&pr$width_goal_ticks==100L)
+# Exact positive Taylor terms at 3 imply exp(3)>16, exp(9)>4096.
+check(sum(c(1,3,9/2,27/6,81/24))>16&&200/4096<.05)
+for(r in p$identity$rows)check(identical(r$procedure,pr)&&!r$scientific_admission&&!r$stopped_mean_unbiasedness_established&&!r$stopped_fixed_time_mcse_is_valid)
+cat('W4C2 INDEPENDENT REAL-VALUED INVERSION AND GRID REFERENCES\n');flush.console()
+# Independent unscaled inversion, monotone sign on each side of the sample
+# proportion; root reference is empirical, exact grid checks below govern.
+rootref<-function(N,K){
+    a<-K/N;f<-function(p)N*(a-p)^2-18*p*(1-p)-6*abs(a-p)
+    lo<-if(f(0)<=0)0 else uniroot(f,c(0,a),tol=1e-13)$root
+    hi<-if(f(1)<=0)1 else uniroot(f,c(a,1),tol=1e-13)$root
+    c(lo,hi)
 }
-check(!anyDuplicated(vapply(p$scenarios,function(a)a$id,character(1))))
-txt<-rawToChar(s);Encoding(txt)<-'UTF-8'
-replace<-function(a,b)charToRaw(enc2utf8(sub(a,b,txt,fixed=TRUE)))
-z<-compile(replace('study PrecisionStudy','study RenamedPrecision'))
-check(!identical(z$study,p$study)&&identical(z$replication,h))
-for(v in list(c('minimum = 1000','minimum = 10'),c('maximum = 100000','maximum = 10000'),c('every(1000','every(100'),c('unit = replicates','unit = observations'),c('per_scenario','joint'),c('level = 0.95','level = 0.90'),c('≤ 0.01','≤ 0.02'),c('≤ 0.01','< 0.01'),c('confidence_sequence(C','confidence_sequence(U'),c('width(confidence_sequence(C, level = 0.95))','U'),c('mcse(C)','mcse(Student.C)'),c('coverage(Student.C)','coverage(Student.μ̂)'),c('mean(X)','mean(μ)'),c('StudentT(n - 1)','StudentT(n)'),c('0.975','0.95'),c('public(n)','public(n, μ)'),c('m + c × s / sqrt(n)','m + c × s'))){
-    r<-replace(v[[1]],v[[2]]);check(!identical(r,s));err(compile(r))
+total<-0L
+for(N in seq.int(1000L,100000L,1000L)){
+    for(K in unique(as.integer(c(0,1,N*.01,N*.05,N*.23,N*.5,N*.77,N*.95,N*.99,N-1,N)))){
+        z<-counts(N,K);v<-rootref(N,K);D<-z$denominator
+        check(z$lower_preview<=v[1]+1e-10&&z$upper_preview>=v[2]-1e-10)
+        check(v[1]-z$lower_preview<=1/D+1e-10&&z$upper_preview-v[2]<=1/D+1e-10)
+        check(z$lower_tick<=z$first_accepted_tick&&z$first_accepted_tick<=z$last_accepted_tick&&z$last_accepted_tick<=z$upper_tick)
+        check(z$width_ticks==z$upper_tick-z$lower_tick&&identical(z$attained,z$width_ticks<=100L)&&!z$scientific_admission)
+        w<-counts(N,N-K);check(z$lower_tick==D-w$upper_tick&&z$upper_tick==D-w$lower_tick)
+        total<-total+1L
+    }
 }
-bad<-p;bad$scenarios[[1]]$precision$cap_is_attainment<-TRUE;err(verify(bad,s))
-bad<-p;bad$replication$looks[[1]]<-1L;err(verify(bad,s))
+# Full exact-grid reference using original inequality after multiplying
+# denominators and cancelling 1000; the expression below rearranges terms.
+for(N in c(1000L,17000L,53000L,100000L)){
+    for(K in as.integer(c(0,1,N*.05,N*.5,N*.95,N-1,N))){
+        z<-counts(N,K);j<-0:10000;m<-N/1000;d<-10*K-m*j
+        good<-j[1000*(d*d-60*abs(d))<=18*m*j*(10000-j)]
+        check(z$first_accepted_tick==min(good)&&z$last_accepted_tick==max(good))
+        check(z$lower_tick==max(0L,min(good)-1L)&&z$upper_tick==min(10000L,max(good)+1L))
+    }
+}
+# Exact threshold checks on realistic count paths, including equality.
+first<-function(prob){
+    out<-lapply(pr$looks,function(N)counts(N,as.integer(round(prob*N))))
+    v<-vapply(out,function(z)z$attained,logical(1));idx<-which(v)
+    if(length(idx))out[[idx[1L]]]else tail(out,1)[[1L]]
+}
+cat('W4C2 ATTAINABLE WIDTH ANALYSIS (DETERMINISTIC COUNTS, NOT SIMULATIONS)\n')
+for(prob in c(0,.05,.5,.95,1)){
+    a<-first(prob)
+    check(identical(a$attained,a$width_ticks<=100L))
+    if(prob==.5)check(a$N==100000L&&!a$attained)else check(a$attained)
+    cat('W4C2 PATH:',prob,'N',a$N,'width ticks',a$width_ticks,'attained',a$attained,'\n')
+}
+# Find an exact grid equality and its adjacent decisions by scanning counts
+# only near a boundary at a fixed look. No stochastic computation.
+eq<-NULL
+for(N in c(30000L,40000L,50000L,100000L)){
+    for(K in seq.int(as.integer(.85*N),as.integer(.99*N))){
+        z<-counts(N,K);if(z$width_ticks==100L){eq<-z;break}
+    }
+    if(!is.null(eq))break
+}
+check(!is.null(eq)&&eq$attained&&eq$width_ticks==100L)
+cat('W4C2 EQUALITY:',eq$N,eq$K,eq$width_ticks,'\n')
+sid<-p$identity$rows[[1]]$scenario
+evaluate<-function(N,K,contract=p,scenario=sid)fn('sl_w4c2_evaluate')(contract,s,profile,'wave4','r1',scenario,N,K)
+z<-evaluate(1000L,950L)
+check(identical(z$look_id,hash(z$identity))&&identical(z$identity$set,counts(1000L,950L))&&!z$stopping_authorized&&!z$scientific_admission)
+check(identical(z$identity$point_evaluation,p$identity$rows[[1]]$point_evaluation))
+err(evaluate(999L,950L));err(evaluate(1001L,950L));err(evaluate(1000L,1001L));err(evaluate(1000L,-1L));err(evaluate(1000L,950.5))
+err(evaluate(1000L,950L,scenario='unknown'))
+bad<-p;bad$identity$rows[[1]]$procedure$exponent<-8L;bad$contract_id<-hash(bad$identity);err(evaluate(1000L,950L,bad))
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat('W4C1 INHERITED W2F1 STUDENT SPECIFICATION REGRESSION\n');flush.console()
-status<-system2(file.path(R.home('bin'),'Rscript'),c('--vanilla',shQuote(file.path(root,'w2f1-verify_native.R')),shQuote(root),shQuote(normalizePath(args[2]))))
-check(identical(status,0L)||identical(status,0))
-check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W4C1 SCOPED NATIVE PRECISION CONTRACT PASS; %d assertions; six scenarios, 100 exact looks per scenario, 6000 to 600000 prospective outer units, aligned Student roles, prefix and cap semantics, inherited W2F1; confidence sequence and stopping not authorized\n',k))
+cat(sprintf('W4C2 SCOPED NATIVE FINITE-LOOK CONFIDENCE SET PASS; %d assertions; %d independent root reference cases, exact rational grid decisions, simultaneous conditional iid guarantee at 100 prescribed looks, attainable-width and equality controls; no scientific stopping or unconditional admission\n',k,total))
