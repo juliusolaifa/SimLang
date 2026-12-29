@@ -1,3 +1,3 @@
-# W3E.3 — trusted local ledger
+# W3E.4 — fixed-roster snapshot and report
 
-Reuse W1 publication and W2 execution loop. Validate compact identities, stream budgets and scientific operands before finish/restore; no scientific recomputation on ordinary restore. Six recorded reduced units, explicit interruption and retry, mutation checks and separate replay; inherited W2G3 regression. Native pending.
+Read structurally restored compact evidence; reuse native reducers. Scope literal store and snapshot labels and ordered table evaluation identities, explicit trusted path (no arbitrary source path evaluation). Nine recorded reduced units, native row parity, independent arithmetic, incomplete cohorts and mutation controls. Native pending.

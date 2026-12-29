@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9066
+
+- W3E.4 trusted local snapshot, fixed-roster reduction and scoped native report table; native pending.
+
 # SimLang 0.0.0.9065
 
 - W3E.3 trusted local Wave 3 checkpoint ledger and explicit replay, shared bounded event loop; native pending.
