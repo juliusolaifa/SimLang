@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9102
+
+- C1.3F1 common design integration for existing W3D literal distribution choices; native pending.
+
 # SimLang 0.0.0.9101
 
-- C1.3E-R1: canonical empty-schema assignment identity and zero-coordinate cross/join closure; native requalification pending.
+- C1.3E-R1: canonical empty-schema assignment identity and zero-coordinate cross/join closure; scoped native PASS, 757 focused plus 1495 inherited.
 
 # SimLang 0.0.0.9100
 

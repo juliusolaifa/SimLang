@@ -1,0 +1,2 @@
+2026-12-29T12:46:57.5881560Z STATIC PASS: 139 package source hashes; 118 R files; commit 4d8df29aa4540cf036603999f991c576bb95cd81
+2026-12-29T12:48:11.0072357Z C1.3E SCOPED NATIVE DESIGN SET ALGEBRA PASS; 757 focused assertions plus inherited C1.3D/C/B/A C1.2 C1.1; exact common-schema set operations, projection collapse, empty-schema identity, conservative requests and source replay; no authorization or execution

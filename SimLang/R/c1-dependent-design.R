@@ -68,7 +68,7 @@ sl_c13b_value <- function(a,row,t) {
     sl_c13a_value(if(v$kind=="boolean")list(tag="boolean",value=v$value)
                   else list(tag="number",value=v$literal),t)
 }
-sl_c13b_core <- function(source,profile,namespace,revision,name,kind="template",max_rows=256L,restrictions=FALSE) {
+sl_c13b_core <- function(source,profile,namespace,revision,name,kind="template",max_rows=256L,restrictions=FALSE,descriptors=FALSE) {
     need<-sl_c12a_need
     need(is.integer(max_rows)&&length(max_rows)==1L&&!is.na(max_rows)&&max_rows>0L,
          "DESIGN_RESOURCE","positive integer materialization budget required")
@@ -91,17 +91,19 @@ sl_c13b_core <- function(source,profile,namespace,revision,name,kind="template",
     }
     rec<-sl_reg_get(q$index$registry,key,"design")
     need(identical(rec$payload,sl_i3_canonical(sl_ast_payload(d))),"DESIGN_SOURCE","source and registry mismatch")
-    types<-list();items<-list();syntax<-list();public<-character();predicates<-list()
+    types<-list();items<-list();syntax<-list();public<-character();predicates<-list();law_values<-list()
     for(x in d$body){
         if(x$tag=="public"){public<-c(public,unlist(x$names,use.names=FALSE));next}
         if(isTRUE(restrictions)&&x$tag=="where"){predicates[[length(predicates)+1L]]<-x$expression;next}
         need(x$tag=="binding"&&!is.null(x$type),"DESIGN_PROFILE","typed scalar factors required; restrictions separate")
         n<-x$name;need(!n %in% names(types),"DUPLICATE_FACTOR","duplicate factor")
-        t<-sl_b_type(x$type);need(sl_c12b_scalar(t),"DESIGN_PROFILE","scalar factor carrier required")
+        t<-sl_b_type(x$type)
+        law<-isTRUE(descriptors)&&identical(t$domain,"Distribution")&&identical(t$kind,"deferred")
+        need(sl_c12b_scalar(t)||law,"DESIGN_PROFILE","registered scalar or descriptor factor carrier required")
         a<-sl_b_ungroup(x$expression)
         # Preflight every expression even if another factor has no alternatives.
         aa<-if(a$tag=="sequence")a$items else list(a)
-        for(v in aa)sl_c13b_shape(v)
+        if(law)law_values[n]<-list(lapply(aa,sl_c13f_descriptor))else for(v in aa)sl_c13b_shape(v)
         types[[n]]<-t;items[[n]]<-aa;syntax[[n]]<-sl_ast_payload(x)
     }
     nn<-names(types)
@@ -114,6 +116,18 @@ sl_c13b_core <- function(source,profile,namespace,revision,name,kind="template",
         need(all(vapply(rr,function(r)!length(r$issues),logical(1))),"DESIGN_REFERENCE","unresolved factor reference")
         sort(unique(as.character(unlist(lapply(rr,function(r)vapply(r$references,function(z)z$path[[1L]],character(1))),use.names=FALSE))),method="radix")
     }),nn)
+    if(length(law_values)){
+        # The two qualified descriptor choices are closed literals, not numeric values.
+        for(n in setdiff(nn,names(law_values)))need(!any(deps[[n]] %in% names(law_values)),
+            "DESIGN_DESCRIPTOR_REFERENCE","descriptor factors cannot be scalar operands")
+        for(p in predicates){
+            rr<-sl_e_refs(p,bindings)
+            reads<-vapply(rr$references,function(r)r$path[[1L]],character(1))
+            need(!any(reads %in% names(law_values)),"DESIGN_DESCRIPTOR_REFERENCE","descriptor predicates outside this profile")
+        }
+        declared<-vapply(Filter(function(x)!x$tag %in% c("execute_declaration","report_declaration"),ds),function(x)x$name,character(1))
+        need(!any(c("Normal","StudentT") %in% c(nn,declared)),"DESIGN_DESCRIPTOR_CALL","shadowed law constructor")
+    }
     # C1.3C preflight checks all predicates before any materialization.
     restriction_contracts<-if(isTRUE(restrictions))sl_c13c_contracts(predicates,types,bindings)else NULL
     # Canonical tie-breaking, with no dependence on source order.
@@ -127,7 +141,7 @@ sl_c13b_core <- function(source,profile,namespace,revision,name,kind="template",
     for(n in schedule){
         nexts<-list();ledger<-list()
         for(r in rows){
-            v<-lapply(items[[n]],sl_c13b_value,row=r,t=types[[n]])
+            v<-if(n %in% names(law_values))law_values[[n]]else lapply(items[[n]],sl_c13b_value,row=r,t=types[[n]])
             tok<-vapply(v,sl_c13a_value_token,character(1),t=types[[n]])
             keep<-!duplicated(tok)
             ledger[[length(ledger)+1L]]<-list(prefix=r,source_count=length(v),unique_count=sum(keep),duplicate_count=sum(!keep))

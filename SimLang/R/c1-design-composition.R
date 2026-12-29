@@ -39,7 +39,7 @@ sl_c13d_combine <- function(op,left,right,max_rows) {
     list(form=op,types=types,assignments=rows[ix],public_requested=as.list(public),
          shared=as.list(shared),operands=list(left,right),lineage=ledger[ix])
 }
-sl_c13d_core <- function(source,profile,namespace,revision,name,kind="template",max_rows=256L,set_ops=FALSE) {
+sl_c13d_core <- function(source,profile,namespace,revision,name,kind="template",max_rows=256L,set_ops=FALSE,descriptors=FALSE) {
     need<-sl_c12a_need
     need(is.integer(max_rows)&&length(max_rows)==1L&&!is.na(max_rows)&&max_rows>0L,
          "DESIGN_RESOURCE","positive integer materialization budget required")
@@ -54,7 +54,8 @@ sl_c13d_core <- function(source,profile,namespace,revision,name,kind="template",
     declared_names<-vapply(declarations,function(x)x$name,character(1))
     cache<-list();active<-character()
     leaf<-function(x,n,k){
-        a<-sl_c13c_resolve(source,profile,namespace,revision,n,k,max_rows)
+        a<-if(isTRUE(descriptors))sl_c13b_core(source,profile,namespace,revision,n,k,max_rows,TRUE,TRUE)
+           else sl_c13c_resolve(source,profile,namespace,revision,n,k,max_rows)
         list(form="literal_or_dependent",owner=a$owner,types=a$types,
              assignments=a$assignments,public_requested=a$public_requested,
              source_contract=a)
@@ -113,7 +114,7 @@ sl_c13d_core <- function(source,profile,namespace,revision,name,kind="template",
                    public_requested=z$public_requested,expression=sl_ast_payload(d$expression),operand=z)
         }
     }
-    list(schema=if(isTRUE(set_ops))"SimLang-C1.3E-set-design-candidate-v0.1"else"SimLang-C1.3D-composed-design-candidate-v0.1",declaration=q,
+    list(schema=if(isTRUE(descriptors))"SimLang-C1.3F1-descriptor-design-candidate-v0.1"else if(isTRUE(set_ops))"SimLang-C1.3E-set-design-candidate-v0.1"else"SimLang-C1.3D-composed-design-candidate-v0.1",declaration=q,
          owner=a$owner,composition=a,types=a$types,assignments=a$assignments,
          public_requested=a$public_requested,materialization_budget=max_rows,
          status=if(length(a$assignments))"finite_assignment_set_candidate"else"empty_assignment_set",

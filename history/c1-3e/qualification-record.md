@@ -1,0 +1,2 @@
+# C1.3E-R1 scoped native qualification
+Commit 4d8df29aa4540cf036603999f991c576bb95cd81; run 52523699521 attempt 1; native job 162499272226; both jobs success. Actual log inspected: 139 source hashes, 118 R files, 757 focused plus 1495 inherited assertions. Empty-schema identity and eight mathematical domain glyph/ASCII parity checks passed. Artifact 18146570088 SHA256 827ed76d52aec94a7a4e2c0c9616e9893b02f2919ad0827ab8e58aaafa1c1abe. Original failure retained. No general authorization or execution.

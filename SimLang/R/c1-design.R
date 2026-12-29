@@ -14,6 +14,7 @@ sl_c13a_value <- function(a,t) {
     sl_b_scalar(lit)
 }
 sl_c13a_value_token <- function(v,t) {
+    if(identical(t$domain,"Distribution"))return(sl_i3_path("Distribution",sl_c13f_kind(v)))
     if(v$kind=="boolean")return(sl_i3_path(t$domain,if(v$value)"true"else"false"))
     z<-v$exact
     sl_i3_path(t$domain,as.character(z$sign),z$digits,as.character(z$exponent))
@@ -24,7 +25,8 @@ sl_c13a_row_token <- function(row,types) {
     for(n in sort(as.character(names(types)),method="radix")){
         v<-row[[n]];t<-types[[n]]
         parts<-c(parts,list(n,t$domain))
-        if(v$kind=="boolean")parts<-c(parts,list(if(v$value)"true"else"false"))
+        if(identical(t$domain,"Distribution"))parts<-c(parts,list(sl_c13f_kind(v)))
+        else if(v$kind=="boolean")parts<-c(parts,list(if(v$value)"true"else"false"))
         else {z<-v$exact;parts<-c(parts,list(as.character(z$sign),z$digits,as.character(z$exponent)))}
     }
     do.call(sl_i3_path,parts)
