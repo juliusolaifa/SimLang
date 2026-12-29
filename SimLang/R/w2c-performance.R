@@ -53,18 +53,22 @@ sl_w2c3_admit_local <- function(q,plan,p){
 # Fixed complete cohort. The numeric input contains one location per
 # declared replicate; NA means no admitted contribution, not zero.
 sl_w2c3_reduce_local <- function(losses,B,recorded){
+    sl_fixed_nonnegative_mean_local(losses,B,recorded,'prediction_mse','PRED_REDUCTION')
+}
+# Shared complete eligible cohort mean. Operation identity remains explicit.
+sl_fixed_nonnegative_mean_local <- function(losses,B,recorded,operation,code){
     need <- sl_w1b_need
     need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&
          is.integer(recorded)&&length(recorded)==1L&&!is.na(recorded)&&recorded>=0L&&recorded<=B&&
          is.double(losses)&&is.null(attributes(losses))&&length(losses)==B&&
          all(is.na(losses)|is.finite(losses)&losses>=0)&&!any(is.nan(losses))&&
-         sum(!is.na(losses))<=recorded,'PRED_REDUCTION','aligned nonnegative represented losses required')
+         sum(!is.na(losses))<=recorded,code,'aligned nonnegative represented losses required')
     available <- as.integer(sum(!is.na(losses)))
-    out <- list(operation='prediction_mse',declared=B,recorded=recorded,available=available,
+    out <- list(operation=operation,declared=B,recorded=recorded,available=available,
          denominator=NULL,value=NULL,status='Withheld',reason=if(recorded<B)'incomplete_declared_cohort'else'incomplete_admitted_operands',
          mcse=NULL,representation='binary64_plugin_not_certified_exact')
     if(available!=B)return(out)
-    # mean on finite nonnegative binary64 squared losses, not RMSE.
+    # Mean of finite nonnegative contributions; no square-root transform.
     v <- mean(losses)
     if(!is.finite(v)||(v==0&&any(losses>0))){out$reason <- 'unavailable_represented_mean';return(out)}
     out$denominator <- B;out$value <- v;out$status <- 'Available';out$reason <- NULL

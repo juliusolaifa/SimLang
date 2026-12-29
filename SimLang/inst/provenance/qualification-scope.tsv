@@ -65,4 +65,5 @@ W3B2	Linux scoped native PASS, 421 assertions; 84 rational and 12 extreme refere
 W3B3	Linux scoped native PASS, 137 assertions and 105 inherited W2E3; run 52417389103
 W3C1	Linux scoped native PASS, 91 assertions and 85 inherited W3B1; run 52418138136
 W3C2	Linux scoped native PASS, 139 assertions; eight reduced units, sixteen streams; run 52418926482
-W3C3	Structured screening and exact finite index-set loss candidate; native pending; supplied observations only
+W3C3	Linux scoped native PASS, 1894 assertions; 324 ranking and 256 set-pair references; run 52420062608
+W3C4	Registered support recovery and complete eligible support loss candidate; native pending; no durable ledger or production campaign

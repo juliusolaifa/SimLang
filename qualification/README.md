@@ -1,3 +1,3 @@
-# W3C.3 — structured screening and support loss
+# W3C.4 — registered support loss
 
-Reuse mathematical array evaluator for represented marginal scores. Deterministic descending represented score then ascending index, canonical finite-set outputs, evaluation-only exact sparse support and symmetric difference cardinality. Independent exhaustive ranking and set references, eight supplied matrices, strict replay and numerical refusals. No registered screening execution or campaign. Native pending.
+Reuse C2 generation, C3 screening and evaluation, and W2C3 nonnegative mean kernel. Bind exact registered observed bits, retain failure and withheld cohorts, independent reduced numerical references, exhaustive cohort cases and inherited prediction regression. Native pending.

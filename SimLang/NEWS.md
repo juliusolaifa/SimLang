@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9057
+
+- W3C.4 registered structured support loss and complete eligible cohort reduction; shared nonnegative mean kernel; native pending.
+
 # SimLang 0.0.0.9056
 
 - W3C.3 scoped structured screening, deterministic represented-score top-index selection and exact finite-set support loss; native pending.

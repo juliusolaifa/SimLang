@@ -9,74 +9,103 @@ s<-sl_read(file.path(root,'wave3','SupportRecovery.study.siml'))
 sr<-read.delim(file.path(root,'wave3','SOURCE_REGISTER.tsv'),colClasses='character',check.names=FALSE)
 sha<-function(x)digest::digest(x,algo='sha256',serialize=FALSE)
 check(identical(sha(s),sr$sha256[sr$program=='SupportRecovery'&sr$kind=='study']))
-compile<-function(s)fn('sl_w3c1_contracts')(s,profile,'wave3','r1')
-p<-compile(s);hash<-fn('sl_w1e4_hash');hex<-fn('sl_a4_hex');decode<-fn('sl_a4_unhex')
-top<-fn('sl_w3c3_top');loss<-fn('sl_w3c3_set_loss');score<-fn('sl_w3c3_scores_local')
-realize<-function(i,j,x,y,s0=s)fn('sl_w3c3_realize')(s0,profile,'wave3','r1',compile(s0)$scenarios[[i]]$id,j,x,y)
-verify<-function(q,i,j,x,y)fn('sl_w3c3_check')(q,s,profile,'wave3','r1',p$scenarios[[i]]$id,j,x,y)
-cat('W3C3 INDEPENDENT EXHAUSTIVE TIE AND SET LOSS REFERENCES\n');flush.console()
-# Independent rank of each index: count strictly larger scores, then equal
-# scores with smaller index. No use of the implementation's sorting rule.
-ref_top<-function(v,k){
-    rank<-vapply(seq_along(v),function(i)1L+sum(v>v[i])+sum(v==v[i]&seq_along(v)<i),integer(1))
-    as.integer(which(rank<=k))
-}
-gr<-expand.grid(rep(list(c(0,1,2)),4),KEEP.OUT.ATTRS=FALSE)
-for(i in seq_len(nrow(gr)))for(j in 1:4){
-    v<-as.double(unlist(gr[i,],use.names=FALSE));a<-top(v,as.integer(j));b<-ref_top(v,j)
-    check(identical(unlist(a$indices,use.names=FALSE),b)&&length(a$indices)==j)
-    check(identical(a$policy,'descending_represented_score_then_ascending_index_r1'))
-    check(decode(a$cutoff_bits)==min(v[b])&&identical(unlist(a$cutoff_tie_indices,use.names=FALSE),as.integer(which(v==min(v[b])))))
-    check(identical(a$tie_crosses_cutoff,any(v[-b]==min(v[b]))))
-}
-sets<-lapply(0:15,function(k)as.integer(which(as.logical(intToBits(k)[1:4]))))
-for(a in sets)for(b in sets){
-    z<-loss(a,b,4L);expected<-sum(xor(1:4 %in% a,1:4 %in% b))
-    check(z$loss==expected&&z$exact&&identical(z$loss,loss(b,a,4L)$loss))
-    check(identical(z$false_positive,as.list(as.integer(which(1:4 %in% a&!1:4 %in% b))))&&identical(z$false_negative,as.list(as.integer(which(1:4 %in% b&!1:4 %in% a)))))
-}
-err(top(c(1,NA_real_),1L));err(top(c(1,-1),1L));err(top(c(1,Inf),1L));err(top(c(1,2),0L));err(top(c(1,2),3L))
-err(loss(c(1L,1L),2L,4L));err(loss(0L,2L,4L));err(loss(5L,2L,4L));err(loss(1.0,2L,4L))
-cat('W3C3 SOURCE-BOUND SUPPLIED OBSERVATIONS\n');flush.console()
-for(i in seq_along(p$scenarios)){
-    sc<-p$scenarios[[i]];n<-sc$n;d<-sc$p
-    for(j in 1:2){
-        # Deterministic dyadic/integer operands; independent matrix orientation
-        # and integer-valued dot products are exact in these fixtures.
-        X<-outer(seq_len(n),seq_len(d),function(a,b)((a*7+b*3+j*a*b)%%17)-8)
-        y<-as.double((seq_len(n)*(j+2L))%%11L-5L)
-        if(j==2L){X[,2]<-X[,1];X[,3]<- -X[,1]}
-        x<-as.double(t(X));v<-as.vector(abs(crossprod(X,y)));b<-ref_top(v,2L)
-        q<-realize(i,j,x,y);r<-q$record;m<-r$method;e<-r$evaluation
-        check(r$status=='Available'&&m$status=='Available'&&e$status=='Available'&&!r$scientific_admission&&!r$dispatch_authorized)
-        check(identical(q$sha256,hash(r))&&identical(r$method_sha256,hash(m))&&identical(r$evaluation_sha256,hash(e)))
-        check(identical(m$observation_sha256,hash(r$observation))&&identical(e$method_sha256,r$method_sha256))
-        check(identical(fn('sl_c4_values')(m$score$outcome),v)&&identical(unlist(m$selection$indices,use.names=FALSE),b))
-        check(identical(e$reference_indices,list(1L,2L))&&e$contribution$loss==sum(xor(seq_len(d) %in% b,seq_len(d) %in% 1:2)))
-        check(identical(m$role,sc$role)&&identical(e$target,sc$truth$identity)&&identical(e$estimate_port,m$port))
-        check(m$access$status=='authorized'&&!m$access$oracle&&e$reference_access$status=='authorized'&&e$access$status=='authorized')
-        check(identical(r$observation$custody,'caller_supplied_not_generator_verified')&&identical(r$unit$replicate,as.integer(j)))
-        if(i==1L&&j==1L){
-            check(verify(q,i,j,x,y))
-            bad<-q;bad$record$method$selection$indices<-list(3L,4L);bad$record$method_sha256<-hash(bad$record$method);bad$sha256<-hash(bad$record)
-            err(verify(bad,i,j,x,y));err(verify(q,i,j,x,y+1))
-        }
+original<-s;txt<-rawToChar(s);Encoding(txt)<-'UTF-8'
+s<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',txt,fixed=TRUE)))
+make<-function(s)fn('sl_w3c2_plan')(s,profile,'wave3','r1')
+run<-function(p,slots,s0=s)fn('sl_w3c4_run')(p,s0,profile,'wave3','r1',slots)
+verify<-function(q,p,slots,s0=s)fn('sl_w3c4_check')(q,p,s0,profile,'wave3','r1',slots)
+hash<-fn('sl_w1e4_hash');decode<-fn('sl_a4_unhex');hex<-fn('sl_a4_hex')
+close<-function(a,b)isTRUE(all.equal(a,b,tolerance=2e-12,check.attributes=FALSE))
+p<-make(s);full<-make(original)
+check(full$identity$declared_units==8000L&&full$identity$declared_streams==16000L&&full$identity$config$capacity==16000L&&!full$registered_state_realized)
+check(p$identity$declared_units==8L&&p$identity$declared_streams==16L&&p$identity$config$capacity==16L)
+last<-fn('sl_w3c2_task_local')(full,7999L)
+check(last$identity$unit$replicate==2000L&&identical(vapply(last$identity$streams,function(a)a$record$slot,integer(1)),c(15998L,15999L)))
+check(identical(p$identity$coefficient_indices,list(1L,2L))&&identical(p$identity$coefficient_bits,list(hex(1),hex(-1))))
+grid<-expand.grid(p=c(20L,100L),n=c(50L,100L),KEEP.OUT.ATTRS=FALSE)
+reference<-function(){
+    kind<-RNGkind();prior<-seed()
+    on.exit({do.call(RNGkind,as.list(kind));if(is.null(prior)){if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))rm('.Random.seed',envir=.GlobalEnv)}else assign('.Random.seed',prior,.GlobalEnv)},add=TRUE)
+    RNGkind("L'Ecuyer-CMRG");set.seed(2026L);state<-get('.Random.seed',.GlobalEnv)
+    draw<-function(n){
+        assign('.Random.seed',state,.GlobalEnv);u<-runif(2L*n)
+        state<<-parallel::nextRNGStream(state)
+        sqrt(-2*log(u[seq.int(1L,2L*n,2L)]))*cos(2*pi*u[seq.int(2L,2L*n,2L)])
     }
-    cat('W3C3 SCENARIO:',n,d,'two supplied matrix references\n');flush.console()
+    lapply(0:7,function(k){
+        i<-k%/%2L+1L;n<-grid$n[i];p<-grid$p[i]
+        x<-draw(n*p);e<-draw(n);X<-matrix(x,nrow=n,ncol=p,byrow=TRUE)
+        beta<-c(1,-1,rep(0,p-2L));y<-as.vector(X%*%beta)+e
+        list(x=x,e=e,y=y,n=n,p=p)
+    })
 }
-# Full ties select the lowest coordinate indices, not the private support.
-x<-rep(0,1000);y<-rep(1,50);q<-realize(1L,1L,x,y)
-check(q$record$method$selection$tie_crosses_cutoff&&identical(q$record$method$selection$indices,list(1L,2L)))
-txt<-rawToChar(s);Encoding(txt)<-'UTF-8'
-changed<-charToRaw(enc2utf8(sub('indices = [1, 2]','indices = [3, 4]',txt,fixed=TRUE)))
-z<-realize(1L,1L,x,y,changed)
-check(identical(q$record$method$selection,z$record$method$selection)&&z$record$evaluation$contribution$loss==4L&&q$record$evaluation$contribution$loss==0L)
-err(realize(1L,1L,rep(0,999),y));err(realize(1L,1L,x,c(rep(1,49),Inf)));err(realize(1L,0L,x,y))
-# Numerical failures remain withheld; no substitute score or selected set.
-r<-score(c(.Machine$double.xmax,1),2.0,1L,2L,profile)
-check(r$status!='Available')
-tiny<-decode('0000000000000001');r<-score(c(tiny,1),0.5,1L,2L,profile);check(r$status!='Available')
-q<-realize(1L,1L,c(.Machine$double.xmax,rep(0,999)),c(2,rep(0,49)))
-check(q$record$status=='Withheld'&&is.null(q$record$method$selection)&&is.null(q$record$evaluation$contribution))
+ref<-reference();check(identical(before,seed())&&identical(kind,RNGkind()))
+cat('W3C4 REGISTERED SCREENING AND INDEPENDENT SUPPORT REFERENCES\n');flush.console()
+static<-fn('sl_w3c1_contracts')(s,profile,'wave3','r1')
+a<-run(p,7:0)
+check(a$status=='PerformanceAvailable'&&a$declared==8L&&a$recorded==8L&&!a$uncertainty_authorized&&!a$dispatch_authorized)
+check(identical(a$identity$slots,0:7)&&identical(a$snapshot_id,hash(a$identity)))
+losses<-integer(8L)
+for(i in seq_along(a$receipts)){
+    q<-a$receipts[[i]];r<-q$receipt;g<-r$generation$receipt;m<-r$screening$record;v<-ref[[i]];op<-a$operands[[i]]
+    X<-matrix(v$x,nrow=v$n,ncol=v$p,byrow=TRUE)
+    scores<-as.vector(abs(crossprod(X,v$y)))
+    ranks<-vapply(seq_along(scores),function(j)1L+sum(scores>scores[j])+sum(scores==scores[j]&seq_along(scores)<j),integer(1))
+    chosen<-as.integer(which(ranks<=2L));losses[i]<-as.integer(sum(xor(seq_len(v$p)%in%chosen,seq_len(v$p)%in%1:2)))
+    check(identical(q$receipt_sha256,hash(r))&&identical(r$generation$receipt_sha256,hash(g))&&identical(r$screening_sha256,hash(m)))
+    check(r$status=='Available'&&op$status=='Available'&&identical(r$loss,losses[i])&&identical(op$loss,losses[i]))
+    check(close(fn('sl_w3c2_decode')(g$design,list(v$n,v$p)),v$x)&&close(fn('sl_w3c2_decode')(g$error,list(v$n)),v$e))
+    check(close(fn('sl_w3c2_decode')(g$response,list(v$n)),v$y))
+    check(close(fn('sl_c4_values')(m$method$score$outcome),scores)&&identical(unlist(m$method$selection$indices,use.names=FALSE),chosen))
+    check(identical(r$custody$generation_sha256,r$generation$receipt_sha256)&&identical(r$custody$observations_sha256,hash(m$observation)))
+    check(identical(m$observation$x_bits,as.list(vapply(g$design$payload$items,function(x)x$bits,character(1),USE.NAMES=FALSE)))&&identical(m$observation$y_bits,as.list(vapply(g$response$payload$items,function(x)x$bits,character(1),USE.NAMES=FALSE))))
+    check(identical(op$target,m$evaluation$target)&&identical(op$estimate_port,m$method$port)&&m$method$access$status=='authorized'&&!m$method$access$oracle)
+    check(m$evaluation$reference_access$status=='authorized'&&identical(m$evaluation$reference_indices,list(1L,2L)))
+    check(g$design$start$record$slot==2L*(i-1L)&&g$error$start$record$slot==2L*(i-1L)+1L)
+    check(identical(r$unit,op$unit)&&identical(r$unit,m$unit)&&!r$scientific_admission)
+}
+for(i in 1:4){
+    row<-a$rows[[i]];ix<-(2L*i-1L):(2L*i)
+    check(row$operation=='support_loss'&&row$status=='Available'&&row$declared==2L&&row$recorded==2L&&row$available==2L&&row$denominator==2L)
+    check(row$value==mean(losses[ix])&&is.null(row$mcse)&&row$uncertainty$status=='UncertaintyPending')
+    check(identical(row$target,static$scenarios[[i]]$truth$identity)&&identical(row$estimate_port,static$scenarios[[i]]$role$qualifiers$port))
+    cat('W3C4 SCENARIO:',grid$n[i],grid$p[i],'losses',paste(losses[ix],collapse=','),'mean',row$value,'\n')
+}
+cat('W3C4 COHORT AND CUSTODY CONTROLS\n');flush.console()
+z<-run(p,c(2L,0L,1L))
+check(z$status=='PerformanceIncomplete'&&z$recorded==3L&&z$rows[[1]]$status=='Available'&&z$rows[[1]]$value==a$rows[[1]]$value)
+check(z$rows[[2]]$status=='Withheld'&&z$rows[[2]]$recorded==1L&&z$rows[[2]]$available==1L&&is.null(z$rows[[2]]$denominator)&&is.null(z$rows[[2]]$value))
+check(identical(z$receipts,a$receipts[1:3])&&identical(z$operands,a$operands[1:3]))
+check(verify(z,p,0:2))
+bad<-z;bad$rows[[1]]$value<-99;err(verify(bad,p,0:2))
+operand<-fn('sl_w3c4_operand_local')
+q<-a$receipts[[1]];q$receipt$loss<-99L;q$receipt_sha256<-hash(q$receipt);err(operand(q,p,static))
+q<-a$receipts[[1]];q$receipt$screening<-a$receipts[[2]]$receipt$screening;q$receipt$screening_sha256<-q$receipt$screening$sha256;q$receipt_sha256<-hash(q$receipt);err(operand(q,p,static))
+q<-a$receipts[[1]];q$receipt$generation$receipt$error$cursor$used<-0L;q$receipt$generation$receipt_sha256<-hash(q$receipt$generation$receipt);q$receipt_sha256<-hash(q$receipt);err(operand(q,p,static))
+q<-a$receipts[[1]];q$receipt$custody$observations_sha256<-'wrong';q$receipt_sha256<-hash(q$receipt);err(operand(q,p,static))
+err(run(p,c(0L,0L)));err(run(p,8L));err(run(p,0))
+bad<-p;bad$identity$replicates<-1L;err(run(bad,0L))
+cat('W3C4 COMPLETE-COHORT REDUCTION REFERENCES\n');flush.console()
+reduce<-fn('sl_w3c4_reduce_local')
+# Exhaustive 4-unit cohorts: missing, zero, one or two losses. All compatible
+# recorded counts included, independently compute the eligible mean or refusal.
+gr<-expand.grid(rep(list(c(NA_real_,0,1,2)),4),KEEP.OUT.ATTRS=FALSE)
+ncase<-0L
+for(i in seq_len(nrow(gr))){
+    v<-as.double(unlist(gr[i,],use.names=FALSE));A<-sum(!is.na(v))
+    for(R in A:4){
+        row<-reduce(v,4L,as.integer(R),4L)
+        check(row$available==A&&row$recorded==R&&row$declared==4L)
+        if(A==4L)check(row$status=='Available'&&row$denominator==4L&&row$value==sum(v)/4)
+        else check(row$status=='Withheld'&&is.null(row$value)&&is.null(row$denominator)&&row$reason==if(R<4L)'incomplete_declared_cohort'else'incomplete_admitted_operands')
+        ncase<-ncase+1L
+    }
+}
+check(ncase==512L)
+err(reduce(c(1,2.5),2L,2L,4L));err(reduce(c(0,5),2L,2L,4L));err(reduce(c(0,-1),2L,2L,4L));err(reduce(c(0,NaN),2L,2L,4L));err(reduce(c(0,1),2L,1L,4L))
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W3C3 SCOPED NATIVE STRUCTURED SCREENING AND SET LOSS PASS; %d assertions; 324 independent top-index cases, 256 set-pair references, eight supplied matrices across four shapes, deterministic represented ties, exact support loss, private truth isolation, strict replay and numerical refusals; no registered screening execution or full campaign\n',k))
+cat('W3C4 INHERITED W2C3 NONNEGATIVE MEAN REGRESSION\n');flush.console()
+status<-system2(file.path(R.home('bin'),'Rscript'),c('--vanilla',shQuote(file.path(root,'w2c3-verify_native.R')),shQuote(root),shQuote(normalizePath(args[2]))))
+check(identical(status,0L)||identical(status,0))
+check(identical(before,seed())&&identical(kind,RNGkind()))
+cat(sprintf('W3C4 SCOPED NATIVE REGISTERED SUPPORT LOSS PASS; %d assertions; eight actual reduced units, four independent support loss means, sixteen streams, 512 exhaustive cohort cases, strict replay and inherited W2C3 regression; no production campaign or durable ledger\n',k))
