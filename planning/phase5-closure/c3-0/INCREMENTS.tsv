@@ -1,0 +1,9 @@
+increment	group	responsibility	acceptance_gate
+C3.1	CG07	Canonical reference evidence and compatibility	Exact historical descriptors and source-bound reference parity; distinct evidence forms; no automatic exactness or admission; explicit withholding
+C3.2	CG08	Statistical procedure contracts	Canonical existing producer target input and nominal metadata; no new estimator or default; replay and mutation checks
+C3.3	CG09	Hypothesis identity and truth evidence	Source-bound immutable identities; truth separate from decisions; independent truth controls
+C3.4	CG09	Test decisions and confidence-set semantics	Preserve ties/order/level associations and explicit unresolved evidence; nominal level not calibration
+C3.5	CG10	Scientific output ports and producer association	Exact canonical port target role producer revision; independent dispositions; no parallel identity authority
+C3.6	CG10	Common per-use scientific admission	Replay validated evidence; exact use-specific compatibility and withholding; no flag-only promotion or general reuse authorization
+C3.7	CG11	Registered external method interoperability	Preserve C2 adapter profiles and dependency fingerprints; source-bound inputs and dispositions; no arbitrary host evaluation
+C3.8	CG07–11	Integrated qualification and scoped freeze	Per-ID reconciliation, affected native historical compatibility, explicit gaps and approved freeze

@@ -1,0 +1,63 @@
+path	entry	current_owner	limitation
+SimLang/R/roles.R	sl_d_fail	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_choice	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_map	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_exact	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_role_class	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_numeric_scalar	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_scalar_type	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_same_carrier	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_index_set	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_target_contract	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_target_get	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_scope	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_instance	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_instance_check	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_level	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_level_literal	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_port	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_qualifiers	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_set_type	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_law_type	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_role	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_role_check	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_set_value	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_interval	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_plain_binding	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_reference	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_relation	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/roles.R	sl_d_test_relation	canonical scientific identity/role/reference contract	existing entry only; not general qualification
+SimLang/R/admission.R	sl_6a_profile	scoped reference and admission replay	existing entry only; not general qualification
+SimLang/R/admission.R	sl_6a_contract	scoped reference and admission replay	existing entry only; not general qualification
+SimLang/R/admission.R	sl_6a_reference	scoped reference and admission replay	existing entry only; not general qualification
+SimLang/R/admission.R	sl_6a_estimate	scoped reference and admission replay	existing entry only; not general qualification
+SimLang/R/admission.R	sl_6a_row	scoped reference and admission replay	existing entry only; not general qualification
+SimLang/R/admission.R	sl_6a_admit	scoped reference and admission replay	existing entry only; not general qualification
+SimLang/R/admission.R	sl_6a_check	scoped reference and admission replay	existing entry only; not general qualification
+SimLang/R/w1d-admission.R	sl_w1d3_membership	scoped reference and admission replay	existing entry only; not general qualification
+SimLang/R/w1d-admission.R	sl_w1d3_admit	scoped reference and admission replay	existing entry only; not general qualification
+SimLang/R/w1d-admission.R	sl_w1d3_admit_validated	scoped reference and admission replay	existing entry only; not general qualification
+SimLang/R/w1d-admission.R	sl_w1d3_check	scoped reference and admission replay	existing entry only; not general qualification
+SimLang/R/w1d-procedures.R	sl_w1d1_contracts	scoped procedure and method contract	existing entry only; not general qualification
+SimLang/R/w1d-procedures.R	sl_w1d1_check	scoped procedure and method contract	existing entry only; not general qualification
+SimLang/R/w1d-methods.R	sl_w1d2_realize	scoped procedure and method contract	existing entry only; not general qualification
+SimLang/R/w1d-methods.R	sl_w1d2_realize_validated	scoped procedure and method contract	existing entry only; not general qualification
+SimLang/R/w1d-methods.R	sl_w1d2_check	scoped procedure and method contract	existing entry only; not general qualification
+SimLang/R/w2b-hypothesis.R	sl_w2b1_contracts	scoped hypothesis and decision	existing entry only; not general qualification
+SimLang/R/w2b-hypothesis.R	sl_w2b1_check	scoped hypothesis and decision	existing entry only; not general qualification
+SimLang/R/w2b-decisions.R	sl_w2b2_numeric_local	scoped hypothesis and decision	existing entry only; not general qualification
+SimLang/R/w2b-decisions.R	sl_w2b2_compare_bits	scoped hypothesis and decision	existing entry only; not general qualification
+SimLang/R/w2b-decisions.R	sl_w2b2_decide_local	scoped hypothesis and decision	existing entry only; not general qualification
+SimLang/R/w2b-decisions.R	sl_w2b2_realize	scoped hypothesis and decision	existing entry only; not general qualification
+SimLang/R/w2b-decisions.R	sl_w2b2_check	scoped hypothesis and decision	existing entry only; not general qualification
+SimLang/R/w3d-adapters.R	sl_w3d3_registry	scoped external method contract	existing entry only; not general qualification
+SimLang/R/w3d-adapters.R	sl_w3d3_disposition	scoped external method contract	existing entry only; not general qualification
+SimLang/R/w3d-adapters.R	sl_w3d3_fit_local	scoped external method contract	existing entry only; not general qualification
+SimLang/R/w3d-adapters.R	sl_w3d3_realize_local	scoped external method contract	existing entry only; not general qualification
+SimLang/R/w3d-adapters.R	sl_w3d3_realize	scoped external method contract	existing entry only; not general qualification
+SimLang/R/w3d-adapters.R	sl_w3d3_check	scoped external method contract	existing entry only; not general qualification
+SimLang/R/w3d-contracts.R	sl_w3d1_contracts	scoped external method contract	existing entry only; not general qualification
+SimLang/R/w3d-contracts.R	sl_w3d1_check	scoped external method contract	existing entry only; not general qualification
+SimLang/R/w5d-execution.R	sl_w5d1_hash	scoped reuse execution; no admission promotion	existing entry only; not general qualification
+SimLang/R/w5d-execution.R	sl_w5d1_execute	scoped reuse execution; no admission promotion	existing entry only; not general qualification
+SimLang/R/w5d-execution.R	sl_w5d1_core_local	scoped reuse execution; no admission promotion	existing entry only; not general qualification
