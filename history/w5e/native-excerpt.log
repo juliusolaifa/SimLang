@@ -1,0 +1,16 @@
+2026-12-29T10:26:53.2373062Z STATIC PASS: 131 package source hashes; 110 R files; commit 3f4818411b13a047c4725927ab42f3143209b12f
+2026-12-29T10:27:43.4211033Z STATIC PASS: 131 package source hashes; 110 R files; commit 3f4818411b13a047c4725927ab42f3143209b12f
+2026-12-29T10:27:43.9321539Z * building ‘SimLang_0.0.0.9091.tar.gz’
+2026-12-29T10:27:54.7875915Z W5E REPLAY INHERITED SUITE: w5a-verify_native.R 
+2026-12-29T10:27:55.5658465Z W5A SCOPED NATIVE SOURCE RECOGNITION PASS; 60 assertions; six original blocks, five scenarios, 13000 prospective outer units; conditional 4000 reuse candidates, 5000 new data and 14000 new methods; no reuse admission, dispatch or execution
+2026-12-29T10:27:55.5757284Z W5E REPLAY INHERITED SUITE: w5b1-verify_native.R 
+2026-12-29T10:28:23.3606642Z W5B1 SCOPED NATIVE SCIENTIFIC COMPATIBILITY CANDIDATES PASS; 74 assertions; two source-bound contracts, five scenarios, 4000 data and 4000 Student candidates; seed and allocation separate, role identities not transplanted; no actual reuse or execution
+2026-12-29T10:28:23.3701084Z W5E REPLAY INHERITED SUITE: w5c2-verify_native.R 
+2026-12-29T10:29:12.5234464Z W5C2 SCOPED NATIVE METHOD RECEIPT PASS; 33 assertions; two actual Student links, two newly evaluated NormalApprox procedures, independent R output checks and mutation refusals; replay qualification only, no scientific admission or saved computation
+2026-12-29T10:29:12.5320292Z W5E ORIGINAL COMPLETE PROSPECTIVE ROSTER
+2026-12-29T10:29:27.9442659Z W5E TWO ORIGIN UNITS AND COMPLETE REDUCED DESTINATION ACROSS PROCESSES
+2026-12-29T10:30:24.1153220Z W5E FRESH PROCESS COMPLETE SIX-UNIT REDUCED DESTINATION
+2026-12-29T10:30:24.1499289Z W5E INDEPENDENT SIX-UNIT OBSERVATION AND TWELVE-METHOD ORACLE
+2026-12-29T10:30:24.2090093Z W5E ORIGIN AUDIT AND CHECKPOINT CORRUPTION REFUSAL
+2026-12-29T10:31:07.1140519Z W5E SCOPED NATIVE INTEGRATED QUALIFICATION PASS; 95 focused assertions; inherited W5A 60, W5B1 74, W5C2 33 assertions rerun; complete six-unit reduced destination, two retained data and methods, four new data and ten new methods, twelve independent numerical method references, three test-only cohort reductions; 9000 original prospective units; no full campaign, scientific admission, native execute/report dispatch, parallel or cross-build reuse
+2026-12-29T10:31:08.1735332Z SHA256 digest of uploaded artifact zip is 457f001719a46a02605adfe6a2928c51129069f3346561a921aa6441aaf2f278
