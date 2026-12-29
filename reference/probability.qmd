@@ -1,0 +1,212 @@
+---
+title: "Probability and randomization"
+---
+
+**Version note:** This chapter describes the I4D/I5C scalar sampler baseline. Wave 3 adds two source-specific sampling profiles: identity-covariance MVNormal designs and StudentT(3) regression errors. See [Wave 3 extensions](wave3.qmd); the generic I5C sampler inventory below is unchanged.
+
+**Scope:** SimLang 0.0.0.9049, I4D distribution descriptors and analytical/finite-support binders, I5A–I5C logical allocation and scalar sampling. A checked law descriptor is not permission to sample, and a sampler is not admission to a general scientific study. All results below are expected reference outcomes until native replay is complete.
+
+Parameters must have exact-on-inputs evidence in this profile. For example, a rounded decimal parameter can yield Unavailable even if mathematically valid. This conservative limitation is not a restriction on the underlying probability law. No general density, CDF, integration, arbitrary moment or random sampling interface is implied. Quantiles for Normal and StudentT are covered in [the initial operations](operations.qmd#op-quantile).
+
+## `Normal` {#law-Normal}
+
+$X\sim\mathcal N(\mu,v)$, $v>0$. Real mean, positive variance; second argument is variance, not SD.
+
+**Parameters:** `mean, variance`. **Sampling:** Registered scalar sampler, subject to checked allocation and source replay.
+
+```text
+Normal(2, 4)
+```
+
+Expected: available checked law descriptor; not a sample.
+
+## `StudentT` {#law-StudentT}
+
+$X\sim t_\nu$, $\nu>0$. Positive degrees of freedom. Quantile supported in the R1 profile; no sampler.
+
+**Parameters:** `df`. **Sampling:** No registered sampler in I5C.
+
+```text
+StudentT(5)
+```
+
+Expected: available checked law descriptor; not a sample.
+
+## `Bernoulli` {#law-Bernoulli}
+
+$P(X=1)=p$. Probability in [0,1]; natural-valued outcome 0 or 1.
+
+**Parameters:** `p`. **Sampling:** Registered scalar sampler, subject to checked allocation and source replay.
+
+```text
+Bernoulli(0.25)
+```
+
+Expected: available checked law descriptor; not a sample.
+
+## `Binomial` {#law-Binomial}
+
+$P(X=k)=\binom nk p^k(1-p)^{n-k}$. Natural trial count and probability in [0,1].
+
+**Parameters:** `n, p`. **Sampling:** No registered sampler in I5C.
+
+```text
+Binomial(4, 0.5)
+```
+
+Expected: available checked law descriptor; not a sample.
+
+## `Poisson` {#law-Poisson}
+
+$P(X=k)=e^{-\lambda}\lambda^k/k!$ (with the degenerate zero-rate law). Nonnegative rate, including zero.
+
+**Parameters:** `rate`. **Sampling:** No registered sampler in I5C.
+
+```text
+Poisson(2)
+```
+
+Expected: available checked law descriptor; not a sample.
+
+## `Uniform` {#law-Uniform}
+
+$f(x)=1/(b-a)$ for $a<x<b$. Real endpoints with a strictly less than b.
+
+**Parameters:** `a, b`. **Sampling:** No registered sampler in I5C.
+
+```text
+Uniform(0, 2)
+```
+
+Expected: available checked law descriptor; not a sample.
+
+## `Gamma` {#law-Gamma}
+
+$f(x)=\beta^\alpha x^{\alpha-1}e^{-\beta x}/\Gamma(\alpha)$, $x>0$. Strictly positive shape and rate, not scale.
+
+**Parameters:** `shape, rate`. **Sampling:** No registered sampler in I5C.
+
+```text
+Gamma(2, 3)
+```
+
+Expected: available checked law descriptor; not a sample.
+
+## `Exponential` {#law-Exponential}
+
+$f(x)=\lambda e^{-\lambda x}$, $x\ge0$. Strictly positive rate.
+
+**Parameters:** `rate`. **Sampling:** No registered sampler in I5C.
+
+```text
+Exponential(2)
+```
+
+Expected: available checked law descriptor; not a sample.
+
+## `MVNormal` {#law-MVNormal}
+
+$X\sim\mathcal N_q(\mu,\Gamma)$, $\Gamma\succeq0$. Real mean vector and conformable PSD covariance. Singular covariance is allowed within the exact small-integer membership proof profile; no jitter or automatic repair.
+
+**Parameters:** `mean, covariance`. **Sampling:** No registered sampler in I5C.
+
+```text
+MVNormal(vector([0, 1]), matrix([[1, 1], [1, 1]]))
+```
+
+Expected: available checked law descriptor; not a sample.
+
+## `IndependentPoisson` {#law-IndependentPoisson}
+
+$X_j\sim\operatorname{Poisson}(\lambda_j)$ independently. Nonnegative vector of rates; independent nonidentically distributed coordinates.
+
+**Parameters:** `rate`. **Sampling:** No registered sampler in I5C.
+
+```text
+IndependentPoisson(vector([1, 2]))
+```
+
+Expected: available checked law descriptor; not a sample.
+
+## `PointMass` {#law-PointMass}
+
+$P(X=x)=1$. Admitted scalar or array descriptor; sampling profile is scalar only.
+
+**Parameters:** `x`. **Sampling:** Registered scalar sampler, subject to checked allocation and source replay.
+
+```text
+PointMass(3)
+```
+
+Expected: available checked law descriptor; not a sample.
+
+## Analytical and finite-support operations
+
+### `indices` (call) {#prob-indices}
+
+$\{1,\ldots,n\}$. Finite one-based index sequence of a vector; extent at most 10000.
+
+```text
+indices(vector([1, 2, 3]))
+```
+
+Expected sequence: `1,2,3`.
+
+### `sum` (binder) {#prob-sum}
+
+$\sum_{i=1}^n g(i)$. Finite sum over a registered index sequence; nested binders outside this profile.
+
+```text
+sum(i^2, over = i, domain = indices(vector([1, 2, 3])))
+```
+
+Expected numeric: `14`.
+
+### `expectation` (binder) {#prob-expectation}
+
+$\mathbb E[g(X)]$. Normal first and second moments for the registered syntactic forms; finite-support weighted sums for Bernoulli and scalar PointMass.
+
+```text
+𝔼(X, over = X, law = Normal(2, 4))
+```
+
+Expected numeric: `2`.
+
+### `probability` (binder) {#prob-probability}
+
+$\mathbb P(A)=\mathbb E[\mathbf 1_A]$. Finite-support indicator sum for Bernoulli and scalar PointMass; Normal comparison at its exact mean only.
+
+```text
+ℙ(X == 1, over = X, law = Bernoulli(0.25))
+```
+
+Expected numeric: `0.25`.
+
+## Logical randomization and sampling
+
+The existing registered study profile uses native stochastic declarations and a replication block, illustrated by the [ComposedMean example](examples.qmd). Its source includes:
+
+```text
+X ~ Normal(μ, σ²) : n
+```
+
+and
+
+```text
+replication {
+    seed = 2026
+    replicates = 2000
+}
+```
+
+The full roster is prospective; the existing qualification executes reduced copies. Do not interpret this as a general sampling CLI.
+
+The runtime assigns logical addresses (namespace, scenario, replication, role, component, nested path) to append-only stream slots. Lookup cannot allocate, and changing the contract or budget for the same address is refused. The registered backend uses R-compatible L'Ecuyer-CMRG full streams spaced by $2^{127}$ primitive steps; budgets refer to primitive draws, not returned variates.
+
+- Normal: two open uniform draws per observation, using the cosine Box–Muller transform. Floating-point transformation, not exact ideal-law samples or certified error bounds.
+- Bernoulli: one grid decision for interior probabilities; zero primitive steps at endpoints. This is an exact decision on the represented grid, not an ideal-law exactness guarantee.
+- PointMass: zero primitive steps for scalar represented values.
+
+The native harness replays each registered sampling algorithm on a bounded set of examples against an independently computed R stream reference, checks repeatability and allocation refusal, and verifies that the ambient RNG is not modified. No general parallel execution or scientific admission is claimed.
+
+Source: [descriptors and binders](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/SimLang/R/statistical.R), [sampling](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/SimLang/R/sampling.R), [allocation](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/SimLang/R/randomization.R).

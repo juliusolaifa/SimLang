@@ -1,0 +1,9 @@
+operation	entry	fixture	git_blob_sha1	native_expression	evidence_scope	runner
+mean	operations.qmd#op-mean	qualification/wave2/ComposedMean.study.siml	f2750f3ae091540f656979ab24e66127504c6516	mean(X)	W2H-reduced-profile	qualification/verify_native.R
+sd	operations.qmd#op-sd	qualification/wave2/ComposedMean.study.siml	f2750f3ae091540f656979ab24e66127504c6516	sd(X)	W2H-reduced-profile	qualification/verify_native.R
+sqrt	operations.qmd#op-sqrt	qualification/wave2/ComposedMean.study.siml	f2750f3ae091540f656979ab24e66127504c6516	sqrt(n)	W2H-reduced-profile	qualification/verify_native.R
+Normal	operations.qmd#op-Normal	qualification/wave2/ComposedMean.study.siml	f2750f3ae091540f656979ab24e66127504c6516	Normal(μ, σ²)	W2H-reduced-profile	qualification/verify_native.R
+StudentT	operations.qmd#op-StudentT	qualification/wave2/ComposedMean.study.siml	f2750f3ae091540f656979ab24e66127504c6516	StudentT(n - 1)	W2H-reduced-profile	qualification/verify_native.R
+quantile	operations.qmd#op-quantile	qualification/wave2/ComposedMean.study.siml	f2750f3ae091540f656979ab24e66127504c6516	quantile(StudentT(n - 1), 0.975)	W2H-reduced-profile	qualification/verify_native.R
+interval	operations.qmd#op-interval	qualification/wave2/ComposedMean.study.siml	f2750f3ae091540f656979ab24e66127504c6516	interval(m - c × s / sqrt(n), m + c × s / sqrt(n))	W2H-reduced-profile	qualification/verify_native.R
+coverage	operations.qmd#op-coverage	qualification/wave2/ComposedMean.study.siml	f2750f3ae091540f656979ab24e66127504c6516	coverage(Student.C)	W2H-reduced-profile	qualification/verify_native.R

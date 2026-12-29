@@ -1,0 +1,14 @@
+form	id	operation	anchor	expression	shape	values
+call	vector	vector	array-vector	vector([1, 2, 3])	3	1,2,3
+call	matrix	matrix	array-matrix	matrix([[1, 2], [3, 4]])	2,2	1,2,3,4
+call	zero	zero	array-zero	zero(3)	3	0,0,0
+postfix	index	index	array-index	vector([1, 2, 3])[2]		2
+binary	matmul	@	array-matmul	matrix([[1, 2], [3, 4]]) @ vector([1, 2])	2	5,11
+call	transpose	transpose	array-transpose	transpose(matrix([[1, 2, 3], [4, 5, 6]]))	3,2	1,4,2,5,3,6
+call	sum	sum	array-sum	sum(vector([1, 2, 3]))		6
+call	product	product	array-product	product(vector([2, 3, 4]))		24
+call	mean	mean	array-mean	mean(vector([1, 2, 3]))		2
+call	norm	norm	array-norm	norm(vector([3, 4]))		5
+call	trace	trace	array-trace	trace(matrix([[1, 2], [3, 4]]))		5
+call	det	det	array-det	det(matrix([[1, 2], [3, 4]]))		-2
+call	inverse	inverse	array-inverse	inverse(matrix([[2, 0], [0, 4]]))	2,2	0.5,0,0,0.25

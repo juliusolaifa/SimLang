@@ -1,0 +1,19 @@
+id	anchor	expression	fixture	git_blob_sha1
+sum_squared_error	w3-op-sum_squared_error	sum_squared_error(X, t)	qualification/wave3/QuadraticOptimization.study.siml	3217afbe459d1ace81da373edbd60d81536f4ba2
+argmin	w3-op-argmin	argmin(sum_squared_error(X, t), over = t, domain = ℝ)	qualification/wave3/QuadraticOptimization.study.siml	3217afbe459d1ace81da373edbd60d81536f4ba2
+select_unique	w3-op-select_unique	select_unique(A)	qualification/wave3/QuadraticOptimization.study.siml	3217afbe459d1ace81da373edbd60d81536f4ba2
+sparse_vector	w3-op-sparse_vector	sparse_vector(p, indices = [1, 2], values = [1, -1])	qualification/wave3/SupportRecovery.study.siml	18dde43ed7ed9a5adbd6267e76fee5eb005c34a4
+identity	w3-op-identity	identity(p)	qualification/wave3/SupportRecovery.study.siml	18dde43ed7ed9a5adbd6267e76fee5eb005c34a4
+mvnormal-identity	w3-op-mvnormal-identity	MVNormal(zero(p), identity(p))	qualification/wave3/SupportRecovery.study.siml	18dde43ed7ed9a5adbd6267e76fee5eb005c34a4
+nonzero_indices	w3-op-nonzero_indices	nonzero_indices(β)	qualification/wave3/SupportRecovery.study.siml	18dde43ed7ed9a5adbd6267e76fee5eb005c34a4
+top_indices	w3-op-top_indices	top_indices(abs(transpose(X) @ y), count = 2)	qualification/wave3/SupportRecovery.study.siml	18dde43ed7ed9a5adbd6267e76fee5eb005c34a4
+support_loss	w3-op-support_loss	support_loss(MarginalScreen.S)	qualification/wave3/SupportRecovery.study.siml	18dde43ed7ed9a5adbd6267e76fee5eb005c34a4
+student-t3	w3-op-student-t3	StudentT(3)	qualification/wave3/RegressionComparison.study.siml	7698e8ff3089787dda778619a53d20e4d6ad51d8
+rformula	w3-op-rformula	RFormula("y ~ x")	qualification/wave3/RegressionComparison.study.siml	7698e8ff3089787dda778619a53d20e4d6ad51d8
+data	w3-op-data	data(x, y)	qualification/wave3/RegressionComparison.study.siml	7698e8ff3089787dda778619a53d20e4d6ad51d8
+lm	w3-op-lm	stats::lm(RFormula("y ~ x"), data = data(x, y))	qualification/wave3/RegressionComparison.study.siml	7698e8ff3089787dda778619a53d20e4d6ad51d8
+rlm	w3-op-rlm	MASS::rlm(RFormula("y ~ x"), data = data(x, y))	qualification/wave3/RegressionComparison.study.siml	7698e8ff3089787dda778619a53d20e4d6ad51d8
+coef	w3-op-coef	coef(fit)["x"]	qualification/wave3/RegressionComparison.study.siml	7698e8ff3089787dda778619a53d20e4d6ad51d8
+rmse-difference	w3-op-rmse-difference	paired_difference(R, S)	qualification/wave3/RegressionComparison.study.siml	7698e8ff3089787dda778619a53d20e4d6ad51d8
+regression-mcse	w3-op-regression-mcse	mcse(Δ)	qualification/wave3/RegressionComparison.study.siml	7698e8ff3089787dda778619a53d20e4d6ad51d8
+robust-failure	w3-op-robust-failure	failure_rate(Robust.β̂)	qualification/wave3/RegressionComparison.study.siml	7698e8ff3089787dda778619a53d20e4d6ad51d8

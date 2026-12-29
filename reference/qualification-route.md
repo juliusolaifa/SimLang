@@ -1,0 +1,55 @@
+# STL-R1 documentation qualification route
+
+Preserved first increment: 1d52df144d883ddcec70198100a324d764f04c8e, branch feature/stdlib-reference-r1.
+
+Native workflow run 52417270506 attempt 1 was cancelled after 15m37s. The logs show 97 verified source hashes, 76 R files, successful build/install, five reduced studies with 60 recorded units, then cancellation during inherited W1G3. No failed scientific assertion was observed and no overall PASS is claimed. Evidence: https://github.com/juliusolaifa/SimLang/actions/runs/52417270506/artifacts/18100788209
+
+The dedicated docs/stdlib-reference-* branch family avoids the existing feature/** native trigger; the existing native workflow is unchanged. The new workflow fails closed if any path outside reference/ and its own workflow differs from the frozen W2H baseline. The reference and installed package identities are checked before rendering and before native execution.
+
+The example qualification reuses the existing W2D3 runner unchanged, with its twelve reduced units, six coverage references, and incomplete/custody controls. It is not a full W2H requalification. The rendered HTML is retained as a private Actions artifact only; there is no deployment. Visual review remains separate from structural HTML checks. Future reference increments need their own reconciled qualified baseline and example coverage; this initial workflow is intentionally scoped to STL-R1.
+
+Local commands (from a clean committed checkout): python3 reference/verify_scope.py; python3 reference/verify_reference.py; quarto render reference; python3 reference/verify_rendered.py.
+
+Native run and rendering status must be taken from actual workflow logs, not inferred from this design record.
+
+## R1 evidence and R2 candidate
+
+R1 commit 84813c6037160f12332c5af2ff7636fdf0252ffb, run 52420291723 attempt 1: both jobs PASS, 159 W2D3 assertions, 12 reduced units, six coverage references, 8 entries, 96 links, 14 math elements and 3 negative link controls. HTML artifact 18101463663 SHA256 da4cd0eeb6af32684b125801adb3db269dbb912a7f0dd39ef1cdcbeaee357b82; native artifact 18101418974 SHA256 73e574b995a94fc0a0505809fc2714b7f1b55e8272ebb6a1d1c1f11a351b4ea6. The actual HTML archive digest was independently verified. Browser access in the review environment was blocked; human visual review remains open. No merge or publication authorized by these technical results.
+
+R2 adds a separate scalar page, 20 registered forms (including the scalar sqrt form already discussed in R1), 18 control expressions, a focused native scalar replay, and HTML checks. The R1 native runner remains unchanged and is replayed in the same installed package. The frozen baseline and native scientific CI remain unchanged. R2 disposition is pending actual job logs.
+
+## R2 evidence and R3 candidate
+
+R2 commit b7a81936b7db9eb306088d5e95e230c0f5082e81 run 52421580427 attempt 1: 127 scalar assertions, 20 forms, 18 controls, 159 inherited W2D3 assertions, 5 HTML pages, 173 links, 24 scalar math elements. HTML artifact 18102407733 SHA256 89935279bb532be62c057a3f27bd0c37a6296ca191119c48efdad3f853ea991c; native artifact 18101059564 SHA256 eee89e1f0b93bf5a2a8249b7d7e189cc087b7fa3390d8115c0613886a4116929. Both jobs passed; human visual review still open.
+
+R3 candidate adds the 13 additional I4C catalog forms, 17 focused controls including a supplied rank-three tensor. The R1/R2 native checks are retained. No generic tensor constructor, arbitrary tensor contraction or new runtime implementation. R3 status pending actual CI evidence.
+
+## R3 evidence and R4 candidate
+
+R3 commit 22cb01d19b2f8a266a9b29e960f21e7dbe3b19c3, run 52422701682 attempt 1: 135 array assertions, 13 forms, 17 controls; inherited 127 scalar and 159 W2D3 assertions; 6 pages, 221 local links. HTML artifact 18104310496 SHA256 12f3d3ba52ba8bec091a15803f8b7070d8c58ada9f21122f6f67172dbf76fac2; native artifact 18102303641 SHA256 90e651caea9209d266c1392f130d95464f0ad5b337f6b7d38af8c641d23977b8. Both jobs passed. Operator reported private deployment of R3; signed-in verification was pending in the reported update.
+
+R4 candidate adds 11 law descriptors and 4 additional statistical forms, 10 control expressions and 6 bounded sampler batches. Native sampler and scientific qualification scope remain unchanged. No deployment until exact candidate is qualified and approved.
+
+## R4 evidence and R5 candidate
+
+R4 commit 0d9df5c239aa27df262b101e65ecb7d0d2a92717, run 52426325970 attempt 1: 92 probability assertions, 11 descriptors, 4 additional forms, 10 controls, 6 sampler batches; inherited 421 assertions; 7 pages, 275 local links. HTML artifact 18105656027 SHA256 14e65206740c5247a4eced377fe090c745055de7ebe478fefebbcb860287a5e7; native artifact 18103339779 SHA256 dab06145898fe218bf7e25a5ea803c39da28c68995ab5bd245bf621c15178976. Both jobs passed. Deployment approval and live verification are separate.
+
+R5 candidate adds six role examples and three exact native study programs. Reuses W2B3 and W2C3 frozen runners, with inherited W1 estimation replay and W2D3 coverage; reduced cohorts only. No software implementation changes. R5 disposition pending actual CI logs.
+
+## R5 evidence and R6 candidate
+
+R5 commit 43c610bc8460b3103001fa711a7a2787f31f3c68, run 52427241846 attempt 1: 192 W2B3 and 113 W2C3 assertions plus inherited 513; 8 pages, 332 links, 6 role examples and 3 exact programs. HTML artifact 18105975976 SHA256 aa09d62f15f22ed65f269129fa7ab016345c26b359e0f69335156a7f5f22b601; native artifact 18106290786 SHA256 f16cf458df53476ef0940e38c7cc1387cffc280130e400df8d9fef3d56e6e05c. Both jobs passed. Deployment not verified here.
+
+R6 candidate documents 14 native examples including explicit eligible/available cohorts, joint success, failure rate, completion bounds, and the registered custom RMSE and spread guard. Reuses R1–R5 runners and adds W2E3/W2F3 plus small deterministic reducer controls. Bias fixture is source-backed and the new check is reducer-only, not a fresh I6 end-to-end run. Paired and MCSE coverage deferred to R7. No implementation changes. Pending actual CI logs.
+
+## R6 evidence and R7 candidate
+
+R6 commit f6b22e2afc944fa19d4504157c6635abb8242818, run 52428745526 attempt 1: 19 deterministic performance assertions, 105 W2E3 assertions, 1157 W2F3 assertions (216 exhaustive fixed cohort cases); inherited 818 assertions, total 2099; 9 pages, 391 links. HTML artifact 18105693755 SHA256 6f06084049ab9626148bc6aa3e43253b3113e55b9dac786edfe9e0fc78894114; native artifact 18106780979 SHA256 c417601c851ff3e3597cb6a0e369d2994653ba8889e36d47d18ec4430f5c7c8f. Both jobs passed; live deployment not verified here.
+
+R7 candidate documents five source-backed forms, deterministic paired-count/covariance/root-expectation examples and the inherited explicit I6C joint uncertainty profile. Adds bounded W1F4/W2E4/W2F4 replay and deterministic numerical checks. Testing and failure-aware comparisons remain point-only; no new software functionality, full campaign, or general uncertainty dispatch. The separate landing-page design is intentionally untouched. Pending actual CI logs.
+
+## R7 evidence and R8A Wave 3 synchronization
+
+R7 commit 4c546c9e3d59a29e275ecfb3d1198ffd1a931e87, run 52432197928 attempt 1: 44 focused uncertainty, 115 W1F4, 93 W2E4, 1563 W2F4 assertions, inherited 2099; total 3914, 10 pages, 446 links. HTML artifact 18105754459 SHA256 9bcd3506074535821227af17cabf8d8d9f13b1ddd850c98c4faa5513e7d9e5d0; native artifact 18108173095 SHA256 05ff2c57797ceae6008f8530f2fc3bd566c75aeac20b1970f23930ee63e82850. Both jobs passed. R7 remains an immutable Wave 2 reference candidate; live deployment not verified.
+
+R8A combines frozen Wave 3 base 736c244fcee3e0ea8fbb6b91f0928578fe1c88a0 (0.0.0.9067) and exact R7 documentation ancestry. The allowlist now protects the entire Wave 3 package and scientific qualification tree. Historical entries retain their 0.0.0.9049 scope; the added chapter documents 18 source-backed examples and all nine exact Wave 3 source blocks. The full inherited reference suite and W3F integration runner are requested on the new base to establish compatibility once, not to repeat production experiments. Landing page and integrated editorial/index audit remain separate R8 work. No public deployment, no unapproved software changes.

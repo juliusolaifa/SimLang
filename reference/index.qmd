@@ -1,0 +1,32 @@
+---
+title: "SimLang Standard Library Reference"
+subtitle: "Native language operations and scientific contracts"
+---
+
+This is the official living reference under development, distinct from the academic trilogy and R package API. Its primary notation is native SimLang and mathematics.
+
+**Current integration candidate:** package `0.0.0.9067`, [scoped Wave 3 freeze](https://github.com/juliusolaifa/SimLang/commit/736c244fcee3e0ea8fbb6b91f0928578fe1c88a0). [Wave 3 extensions](wave3.qmd). The inherited chapters retain historical qualification scope; compatibility replay is pending.
+
+**Historical R1–R7 baseline:** package `0.0.0.9049`, scoped Wave 2 freeze [d3e62000d963caf50487301219d2b985d97f4909](https://github.com/juliusolaifa/SimLang/commit/d3e62000d963caf50487301219d2b985d97f4909). W2H tested candidate `7480b7598bd5151015716bbb145532f74e9fbf6f`; the freeze record states package bytes were unchanged. [Qualification record](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/history/w2h/qualification-record.md) and [native log excerpt](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/history/w2h/native-excerpt.log).
+
+## Read the reference
+
+- [Initial operation entries](operations.qmd): eight operations demonstrated together in ComposedMean.
+- [Scalar mathematics and logic](scalar.qmd): all 20 registered pure scalar operation forms, with focused expression examples.
+- [Vectors, matrices and tensors](arrays.qmd): 13 additional registered array forms and bounded tensor examples.
+- [Probability and randomization](probability.qmd): distribution descriptors, analytical binders and bounded sampling.
+- [Estimation, testing and prediction](inference.qmd): six typed role examples and three exact registered studies.
+- [Performance measures](performance.qmd): 14 registered examples, custom metric and explicit cohort accounting.
+- [Monte Carlo uncertainty and comparisons](uncertainty.qmd): paired contrasts, model-based MCSE and joint covariance.
+- [Registered optimization, support recovery and regression](wave3.qmd): Wave 3 version-specific extensions and exact source programs.
+- [Native example and execution scope](examples.qmd): source and reproducible qualification route.
+
+## Scope
+
+This is an incremental documentation reference, not an exhaustive standard library reference. Entries document only the represented mathematical and registered scientific scope supported by the cited evidence. A declaration, parsed example, supported numerical operation, admitted scientific contribution and qualified study are distinct capabilities. The current public general execute/report route and production-scale execution are not qualified by W2H.
+
+## Maintenance
+
+For every newly qualified public operation, record native usage, mathematical definition, types, domain, outcomes, a source-backed executable example, evidence and software version. Update documentation and tests together. Keep unsupported or unqualified capabilities explicitly separate. The existing S0D operation and distribution registers are historical starting points, not a current complete public catalog. Reconcile against the current implementation and qualification before adding entries. Do not silently promote a candidate to qualified status.
+
+No public deployment is authorized. Render locally from this directory using `quarto render`; rendered output is ignored. The reference is kept outside the R package directory, so this increment does not change installed package bytes.

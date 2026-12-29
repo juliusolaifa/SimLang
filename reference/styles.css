@@ -1,0 +1,7 @@
+:root { --sl-accent: #247c70; }
+.navbar, #quarto-header { background: #101f32; }
+body { font-family: system-ui, sans-serif; }
+h1, h2, h3 { font-family: Georgia, serif; }
+h2 { border-bottom: 1px solid #c7d9d5; }
+a { color: var(--sl-accent); }
+code { font-size: 0.92em; }

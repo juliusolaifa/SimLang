@@ -1,0 +1,353 @@
+---
+title: "Registered optimization, support recovery and regression"
+---
+
+**Version-specific extension:** SimLang 0.0.0.9067, scoped Wave 3 freeze [736c244fcee3e0ea8fbb6b91f0928578fe1c88a0](https://github.com/juliusolaifa/SimLang/commit/736c244fcee3e0ea8fbb6b91f0928578fe1c88a0). The existing R1–R7 chapters retain their historical Wave 2 evidence and scope; their native compatibility replay on Wave 3 is part of this integration candidate. The new profiles below extend the old sampler and procedure inventory only where explicitly registered.
+
+## Quadratic minimization {#w3-quadratic}
+
+The registered quadratic objective is $Q(t)=\sum_{i=1}^n(X_i-t)^2$ over $\mathbb R$, with $n>0$. The identity
+$$
+Q(t)=Q(\bar X)+n(t-\bar X)^2
+$$
+establishes a unique mathematical minimizer. The runtime realizes the dyadic sum of represented observations and its quotient by the positive integer count, with nearest-ties-to-even binary64 projection and exact or correctly-rounded relation. This is not a general numerical optimizer, general set-valued argmin or arbitrary objective certificate.
+
+Native operations:
+
+### `sum_squared_error` {#w3-op-sum_squared_error}
+
+```text
+sum_squared_error(X, t)
+```
+
+[Exact study source](#w3-quadraticoptimization-study).
+
+### `argmin` {#w3-op-argmin}
+
+```text
+argmin(sum_squared_error(X, t), over = t, domain = ℝ)
+```
+
+[Exact study source](#w3-quadraticoptimization-study).
+
+### `select_unique` {#w3-op-select_unique}
+
+```text
+select_unique(A)
+```
+
+[Exact study source](#w3-quadraticoptimization-study).
+
+## Structured support recovery {#w3-support}
+
+The registered model has coefficient vector with first two entries $1,-1$, other entries zero, standard independent Normal design coordinates and independent unit-variance Normal noise. Here $n\in\{50,100\}$ and $p\in\{20,100\}$, including $p\ge n$. The private true support is $\{1,2\}$; the method receives observed $X,y$ and allowed public design information. It selects the two largest represented absolute components of $X^\top y$, resolving represented-score ties by smaller one-based index and returning a canonical set. This is not a ranking guarantee for unrounded exact scores.
+
+For estimated support $\widehat S$ and true support $S$, the registered loss is $|\widehat S\triangle S|=|\widehat S\setminus S|+|S\setminus\widehat S|$. The empirical support loss is the complete eligible mean, not exact recovery probability or Hamming loss normalized by $p$. The Wave 3 sampler supports the identity-covariance multivariate Normal design in this specific profile, using independent scalar Normal transforms in row-major order; it does not authorize arbitrary covariance sampling. No support-loss MCSE is qualified.
+
+Native operations:
+
+### `sparse_vector` {#w3-op-sparse_vector}
+
+```text
+sparse_vector(p, indices = [1, 2], values = [1, -1])
+```
+
+[Exact study source](#w3-supportrecovery-study).
+
+### `identity` {#w3-op-identity}
+
+```text
+identity(p)
+```
+
+[Exact study source](#w3-supportrecovery-study).
+
+### `mvnormal-identity` {#w3-op-mvnormal-identity}
+
+```text
+MVNormal(zero(p), identity(p))
+```
+
+[Exact study source](#w3-supportrecovery-study).
+
+### `nonzero_indices` {#w3-op-nonzero_indices}
+
+```text
+nonzero_indices(β)
+```
+
+[Exact study source](#w3-supportrecovery-study).
+
+### `top_indices` {#w3-op-top_indices}
+
+```text
+top_indices(abs(transpose(X) @ y), count = 2)
+```
+
+[Exact study source](#w3-supportrecovery-study).
+
+### `support_loss` {#w3-op-support_loss}
+
+```text
+support_loss(MarginalScreen.S)
+```
+
+[Exact study source](#w3-supportrecovery-study).
+
+## OLS and robust regression {#w3-regression}
+
+The registered slope model is $y=\beta x+\varepsilon$ with independently generated standard Normal $x$, and errors either standard Normal or Student $t_3$. The regression profile samples $t_3$ through $Z_0/\sqrt{(Z_1^2+Z_2^2+Z_3^2)/3}$, using four represented standard Normal draws (eight primitive uniform steps) per response. This is a scoped StudentT(3) sampler, not an arbitrary degrees-of-freedom sampler or ideal-law exactness certificate.
+
+The two explicitly registered R adapters are stats::lm (QR) and MASS::rlm (Huber M-estimation, $k=1.345$, MAD scale, least-squares initialization, maximum 20 iterations, tolerance $10^{-4}$ on residual convergence). Both fit an intercept and slope to observed data. They retain dependency and implementation identities, diagnostics and dispositions. A fit with rank deficiency or reported robust nonconvergence is a terminal scientific failure; unknown rank, nonpositive/unavailable robust scale, or unclassified errors/warnings can produce unresolved evidence. There is no unrestricted external R execution or finite-sample unbiasedness claim.
+
+The comparison is an ordered difference of RMSEs, $\sqrt{\bar V_L}-\sqrt{\bar V_R}$, with shared complete eligible paired squared-error contributions. A numerical delta preview may use the covariance of the two squared-error contributions with gradient $(1/(2\sqrt{\bar V_L}),-1/(2\sqrt{\bar V_R}))$ if both represented risks are positive. Scientific MCSE remains withheld for both registered laws: estimator-specific joint moment applicability is unestablished. Student $t_3$ errors have finite variance but infinite fourth moment; this alone neither establishes nor fully characterizes the necessary estimator-specific moments. Failure rate uses classified terminal outcomes, not unresolved outcomes treated as failures.
+
+Native operations and typed adapter expressions:
+
+### `student-t3` {#w3-op-student-t3}
+
+```text
+StudentT(3)
+```
+
+[Exact study source](#w3-regressioncomparison-study).
+
+### `rformula` {#w3-op-rformula}
+
+```text
+RFormula("y ~ x")
+```
+
+[Exact study source](#w3-regressioncomparison-study).
+
+### `data` {#w3-op-data}
+
+```text
+data(x, y)
+```
+
+[Exact study source](#w3-regressioncomparison-study).
+
+### `lm` {#w3-op-lm}
+
+```text
+stats::lm(RFormula("y ~ x"), data = data(x, y))
+```
+
+[Exact study source](#w3-regressioncomparison-study).
+
+### `rlm` {#w3-op-rlm}
+
+```text
+MASS::rlm(RFormula("y ~ x"), data = data(x, y))
+```
+
+[Exact study source](#w3-regressioncomparison-study).
+
+### `coef` {#w3-op-coef}
+
+```text
+coef(fit)["x"]
+```
+
+[Exact study source](#w3-regressioncomparison-study).
+
+### `rmse-difference` {#w3-op-rmse-difference}
+
+```text
+paired_difference(R, S)
+```
+
+[Exact study source](#w3-regressioncomparison-study).
+
+### `regression-mcse` {#w3-op-regression-mcse}
+
+```text
+mcse(Δ)
+```
+
+[Exact study source](#w3-regressioncomparison-study).
+
+### `robust-failure` {#w3-op-robust-failure}
+
+```text
+failure_rate(Robust.β̂)
+```
+
+[Exact study source](#w3-regressioncomparison-study).
+
+## Exact native study, execute and report blocks
+
+The declared 2000 replications per scenario are prospective. Native Wave 3 reports are qualified only with explicit trusted local store and snapshot labels; no general public execute/report dispatch or immutable named snapshot store is claimed. The following nine blocks are reproduced from the registered sources.
+
+### QuadraticOptimization — study {#w3-quadraticoptimization-study}
+
+```text
+study QuadraticOptimization {
+    aims {
+        "Describe a least-squares estimator through mathematical minimization."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method LeastSquares {
+        A = argmin(sum_squared_error(X, t), over = t, domain = ℝ)
+        output μ̂ : Estimate(center) = select_unique(A)
+    }
+    evaluate {
+        R = rmse(LeastSquares.μ̂)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+### QuadraticOptimization — execute {#w3-quadraticoptimization-execute}
+
+```text
+execute QuadraticOptimization {
+    store = "results/07-optimization"
+}
+```
+
+### QuadraticOptimization — report {#w3-quadraticoptimization-report}
+
+```text
+report QuadraticOptimization {
+    store = "results/07-optimization"
+    snapshot = "snapshot-001"
+    table(R)
+}
+```
+
+### SupportRecovery — study {#w3-supportrecovery-study}
+
+```text
+study SupportRecovery {
+    aims {
+        "Assess structured support recovery, including p ≥ n."
+    }
+    design {
+        n : ℕ₊ = [50, 100]
+        p : ℕ₊ = [20, 100]
+        public(n, p)
+    }
+    generate {
+        β = sparse_vector(p, indices = [1, 2], values = [1, -1])
+        X ~ MVNormal(zero(p), identity(p)) : n
+        ε ~ Normal(0, 1) : n
+        y = X @ β + ε
+        observe(X, y)
+    }
+    targets {
+        support : Set(ℕ₊) = nonzero_indices(β)
+    }
+    method MarginalScreen {
+        output S : Estimate(support) = top_indices(abs(transpose(X) @ y), count = 2)
+    }
+    evaluate {
+        R = support_loss(MarginalScreen.S)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+### SupportRecovery — execute {#w3-supportrecovery-execute}
+
+```text
+execute SupportRecovery {
+    store = "results/04-highdim"
+}
+```
+
+### SupportRecovery — report {#w3-supportrecovery-report}
+
+```text
+report SupportRecovery {
+    store = "results/04-highdim"
+    snapshot = "snapshot-001"
+    table(R)
+}
+```
+
+### RegressionComparison — study {#w3-regressioncomparison-study}
+
+```text
+study RegressionComparison {
+    aims {
+        "Compare OLS and robust slope estimation under normal and heavy-tailed errors."
+    }
+    design {
+        n : ℕ₊ = [50, 100]
+        β : ℝ = [0, 0.5, 1]
+        D : Distribution = [Normal(0, 1), StudentT(3)]
+    }
+    generate {
+        x ~ Normal(0, 1) : n
+        ε ~ D : n
+        y = β × x + ε
+        observe(x, y)
+    }
+    targets {
+        slope : ℝ = β
+    }
+    method OLS {
+        fit = stats::lm(RFormula("y ~ x"), data = data(x, y))
+        output β̂ : Estimate(slope) = coef(fit)["x"]
+    }
+    method Robust {
+        fit = MASS::rlm(RFormula("y ~ x"), data = data(x, y))
+        output β̂ : Estimate(slope) = coef(fit)["x"]
+    }
+    evaluate {
+        R = rmse(OLS.β̂)
+        S = rmse(Robust.β̂)
+        Δ = paired_difference(R, S)
+        U = mcse(Δ)
+        F = failure_rate(Robust.β̂)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+### RegressionComparison — execute {#w3-regressioncomparison-execute}
+
+```text
+execute RegressionComparison {
+    store = "results/02-regression"
+}
+```
+
+### RegressionComparison — report {#w3-regressioncomparison-report}
+
+```text
+report RegressionComparison {
+    store = "results/02-regression"
+    snapshot = "snapshot-001"
+    table(R, S, Δ, U, F)
+}
+```
+
+## Frozen qualification scope
+
+The retained W3F record reports 462 final integration assertions, 44 actual reduced units, 22 scenarios, 76 streams and 70 evaluation/disposition references. The prospective 44000 units and 76000 streams were not executed. Both regression laws retained scientific MCSE withholding. No general optimizer, arbitrary covariance sampler, arbitrary R callback, scientific calibration, portable interchange or production campaign is claimed.
+
+[W3F qualification record](https://github.com/juliusolaifa/SimLang/blob/736c244fcee3e0ea8fbb6b91f0928578fe1c88a0/history/w3f/qualification-record.md), [selected native excerpt](https://github.com/juliusolaifa/SimLang/blob/736c244fcee3e0ea8fbb6b91f0928578fe1c88a0/history/w3f/native-excerpt.log), [original qualification run](https://github.com/juliusolaifa/SimLang/actions/runs/52431404274). The R8A workflow additionally replays the exact registered W3F runner and the inherited R1–R7 reference checks on the frozen Wave 3 package. The candidate's own qualification disposition is pending actual logs.

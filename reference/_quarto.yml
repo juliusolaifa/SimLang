@@ -1,0 +1,25 @@
+project:
+  type: website
+  output-dir: _site
+website:
+  title: "SimLang Standard Library Reference"
+  sidebar:
+    style: docked
+    contents:
+      - index.qmd
+      - operations.qmd
+      - scalar.qmd
+      - arrays.qmd
+      - probability.qmd
+      - inference.qmd
+      - performance.qmd
+      - uncertainty.qmd
+      - wave3.qmd
+      - examples.qmd
+format:
+  html:
+    theme: cosmo
+    toc: true
+    css: styles.css
+execute:
+  enabled: false
