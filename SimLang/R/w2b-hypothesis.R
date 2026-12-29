@@ -10,8 +10,8 @@ sl_w2b1_contracts <- function(source,profile,namespace,revision,metadata) {
     d <- p$ast$tree$declarations[[1L]]; bs <- d$body
     tags <- vapply(bs,function(x)x$tag,character(1))
     target <- bs[[match('targets',tags)]]$body[[1L]]
-    tx <- sl_b_ungroup(target$expression); factor <- sl_b_ungroup(tx$left)$name
-    threshold <- sl_f_literal(tx$right)$exact
+    # Truth is reconstructed from the exact registered target definition per scenario.
+    factor <- sl_b_ungroup(sl_b_ungroup(target$expression)$left)$name
     methods <- bs[tags=='inline_method']; nominal <- list()
     # Nominal levels are supplied premises, not a calibration claim. This
     # first profile only qualifies explicit 0.05, strict abs(stat)>q(.975).
@@ -33,10 +33,8 @@ sl_w2b1_contracts <- function(source,profile,namespace,revision,metadata) {
     scenarios <- list()
     for(i in seq_along(s$scenarios)) {
         sc <- s$scenarios[[i]]; id <- z$scenarios[[i]]$target; sid <- sc$id
-        need(identical(sc$target$type,sl_c_type('Boolean'))&&
-             identical(id$context[[factor]],sl_i3_canonical(list(kind='decimal',exact=sc$design[[factor]]$exact))),
-             'HYPOTHESIS_IDENTITY','exact private hypothesis context required')
-        truth <- identical(sc$design[[factor]]$exact,threshold)
+        truth_record <- sl_c3_hypothesis_truth(reg,id,target$expression,sc$design[[factor]],sc$target$type)
+        truth <- truth_record$value
         role_records <- list(); method_contracts <- list()
         for(m in methods) {
             # Only public factors and observed X enter the static value environment.
@@ -94,8 +92,7 @@ sl_w2b1_contracts <- function(source,profile,namespace,revision,metadata) {
                  value=NULL,denominator=NULL)
         }
         scenarios[[sid]] <- list(id=sid,target=id,
-            hypothesis_truth=list(value=truth,scope='scenario',basis='exact_source_decimal_equality',
-                                  authorized_for='scientific_evaluation_only'),
+            hypothesis_truth=truth_record,
             method_contracts=method_contracts,roles=role_records,evaluations=evs)
     }
     list(schema='SimLang-W2B1-hypothesis-contracts-v0.1',source_sha256=sha,study=p$study,
@@ -106,4 +103,35 @@ sl_w2b1_check <- function(candidate,source,profile,namespace,revision,metadata) 
     sl_w1b_need(identical(candidate,sl_w2b1_contracts(source,profile,namespace,revision,metadata)),
                 'TEST_CONTRACT_REPLAY','hypothesis contracts differ from source reconstruction')
     invisible(TRUE)
+}
+
+# C3.3: reconstruct truth from the existing canonical target identity and
+# exact registered predicate, not from a supplied Boolean or a test decision.
+# Internal only: source/design custody is owned by the current trusted
+# source replay. This record does not grant access to method code.
+sl_c3_hypothesis_truth <- function(reg,identity,predicate,design_value,target_type){
+    need<-sl_w1b_need
+    tc<-sl_d_instance_check(reg,identity)
+    need(identical(tc$class,'hypothesis')&&identical(tc$carrier,sl_c_type('Boolean'))&&
+         identical(target_type,tc$carrier)&&identical(tc$scope_kind,'scenario')&&
+         identical(tc$definition,sl_i3_canonical(sl_ast_payload(predicate))),
+         'HYPOTHESIS_IDENTITY','exact registered scenario predicate required')
+    tx<-sl_b_ungroup(predicate)
+    need(identical(tx$tag,'binary')&&identical(tx$operator,'==')&&
+         identical(sl_b_ungroup(tx$left)$tag,'name'),
+         'HYPOTHESIS_SCOPE','exact private-factor equality predicate required')
+    factor<-sl_b_ungroup(tx$left)$name
+    need(identical(names(tc$context_schema),factor)&&
+         identical(names(identity$context),factor),
+         'HYPOTHESIS_IDENTITY','exact single factor context required')
+    # Validate the source scalar with its own literal, not a caller supplied
+    # exact-digits assertion. The source elaborator already validates type.
+    v<-sl_b_scalar(design_value$literal)
+    need(!is.null(v$exact)&&identical(v$exact,design_value$exact)&&
+         identical(identity$context[[factor]],sl_i3_canonical(list(kind='decimal',exact=v$exact))),
+         'HYPOTHESIS_IDENTITY','exact private hypothesis context required')
+    threshold<-sl_f_literal(tx$right)$exact
+    need(!is.null(threshold),'HYPOTHESIS_LITERAL','exact decimal comparator required')
+    list(value=identical(v$exact,threshold),scope='scenario',
+         basis='exact_source_decimal_equality',authorized_for='scientific_evaluation_only')
 }

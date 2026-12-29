@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9123
+
+- C3.3 source-reconstructed scoped hypothesis truth tied to existing canonical target identity and immutable predicate. Preserve evaluation-only truth and separate statistical decision. Native pending.
+
 # SimLang 0.0.0.9122
 
 - C3.2 shared source-bound nominal procedure metadata validation, canonical producer-port token and non-admitting role discovery. Existing confidence and hypothesis contracts unchanged; native pending.

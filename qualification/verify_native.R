@@ -1,58 +1,52 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C3.2 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C3.3 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
 before<-seed();kind0<-RNGkind()
 run<-function(f)check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f)),shQuote(root),shQuote(lib))),0L))
-# Run the affected C3.1 focused suite with its inherited C2 replay skipped
-# only in this intermediate increment. Full replay was verified at C3.1
-# and will be repeated at C3.8. Do not alter the frozen runner.
-tmp<-tempfile(fileext=".R")
-src<-readLines(file.path(root,"c3-1-verify_native.R"),warn=FALSE)
-i<-which(src=='run("c2-8-verify_native.R")');check(length(i)==1L)
-writeLines(sub("plus C2.8 and W1D3","focused-only replay plus W1D3 (C2.8 not rerun)",src[-i],fixed=TRUE),tmp)
-check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(tmp),shQuote(root),shQuote(lib))),0L));unlink(tmp)
-old<-new.env(parent=ns)
-for(p in c("w1d-procedures.R","w2b-hypothesis.R")){
- h<-readLines(file.path(root,"c3-2-reference","SHA256SUMS"))
- check(paste(digest::digest(file=file.path(root,"c3-2-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
- sys.source(file.path(root,"c3-2-reference",p),old)
-}
-profile<-fn("sl_installed_profile")()
+run("c3-2-verify_native.R")
+old<-new.env(parent=ns);p0<-file.path(root,"c3-3-reference","w2b-hypothesis.R")
+check(identical(readLines(file.path(root,"c3-3-reference","SHA256SUMS")),paste(digest::digest(file=p0,algo="sha256",serialize=FALSE),"w2b-hypothesis.R",sep="  ")))
+sys.source(p0,old)
+profile<-fn("sl_installed_profile")();source<-sl_read(file.path(root,"wave2","MeanTests.study.siml"))
+text<-rawToChar(source);Encoding(text)<-"UTF-8"
+tab<-read.delim(file.path(root,"wave2","MeanTests.nominal.tsv"),colClasses="character",check.names=FALSE)
+key<-function(k,id,rev="r1")fn("sl_key")(k,fn("sl_i3_path")("wave2","MeanTests",id),rev)
+md<-list(schema="SimLang-W2B1-metadata-v0.1",source_sha256=tab$source_sha256[1],study=key("study","study"),entries=lapply(seq_len(nrow(tab)),function(i)list(port=list(producer=key("method",tab$method[i]),output=tab$output[i]),target=key("target",tab$target[i]),level=tab$level[i],rule=tab$rule[i],boundary=tab$boundary[i])))
 err<-function(x)inherits(tryCatch(force(x),error=function(e)e),"error")
-profiles<-fn("sl_c3_procedure_profiles")();check(identical(names(profiles),c("confidence","hypothesis")))
-for(p in profiles)check(!p$admission&&!p$calibration)
-for(kind in names(profiles)){
- isci<-kind=="confidence";wave<-if(isci)"wave1"else"wave2";study<-if(isci)"NormalMean"else"MeanTests"
- source<-sl_read(file.path(root,if(isci)"NormalMean.study.siml"else"wave2/MeanTests.study.siml"))
- tab<-read.delim(file.path(root,if(isci)"PROCEDURE_METADATA.tsv"else"wave2/MeanTests.nominal.tsv"),colClasses="character",check.names=FALSE)
- key<-function(k,id,rev="r1")fn("sl_key")(k,fn("sl_i3_path")(wave,study,id),rev)
- md<-list(schema=profiles[[kind]]$schema,source_sha256=tab$source_sha256[1],study=key("study","study"),entries=lapply(seq_len(nrow(tab)),function(i){
-  a<-list(port=list(producer=key("method",tab$method[i]),output=tab$output[i]),target=key("target",tab$target[i]),level=tab$level[i])
-  if(isci)c(a,list(representation=tab$representation[i],basis=tab$basis[i]))else c(a,list(rule=tab$rule[i],boundary=tab$boundary[i]))
- }))
- f<-if(isci)"sl_w1d1_contracts"else"sl_w2b1_contracts"
- build<-function(m)fn(f)(source,profile,wave,"r1",m)
- z<-build(md);check(identical(z,old[[f]](source,profile,wave,"r1",md)))
- check(!z$runnable&&!z$dispatch_authorized&&z$calibration=="not_established")
- r<-z$static$ir$rho
- q<-md;q$entries<-rev(q$entries);check(identical(z,build(q)))
- check(isTRUE(fn("sl_c3_procedure_metadata")(source,md$study,md,kind)))
- for(field in c("schema","source_sha256","study","entries")){
-  q<-md;q[[field]]<-switch(field,schema="forged",source_sha256="forged",study=key("study","study","r2"),entries=setNames(md$entries,seq_along(md$entries)))
-  check(err(fn("sl_c3_procedure_metadata")(source,md$study,q,kind)))
+f<-fn("sl_c3_hypothesis_truth")
+for(threshold in c("0","0.00","0.2","0.20","0.20000000000000001","0.5","-1")){
+ t<-sub("μ == 0",paste("μ ==",threshold),text,fixed=TRUE)
+ src<-charToRaw(enc2utf8(t));m<-md;m$source_sha256<-digest::digest(src,algo="sha256",serialize=FALSE)
+ z<-fn("sl_w2b1_contracts")(src,profile,"wave2","r1",m)
+ check(identical(z,old$sl_w2b1_contracts(src,profile,"wave2","r1",m)))
+ reg<-z$static$ir$rho;bs<-z$static$semantic$structure$ast$tree$declarations[[1L]]$body
+ pred<-bs[[which(vapply(bs,function(b)identical(b$tag,"targets"),logical(1)))]]$body[[1L]]$expression
+ factor<-fn("sl_b_ungroup")(fn("sl_b_ungroup")(pred)$left)$name
+ expected<-if(threshold %in% c("0","0.00"))0 else if(threshold %in% c("0.2","0.20"))0.2 else if(threshold=="0.5")0.5 else NA_real_
+ for(i in seq_along(z$scenarios)){
+  sc<-z$scenarios[[i]];sem<-z$static$semantic$scenarios[[i]];v<-sem$design[[factor]]
+  a<-f(reg,sc$target,pred,v,sem$target$type)
+  check(identical(a,sc$hypothesis_truth))
+  check(identical(a$value,!is.na(expected)&&as.double(v$literal)==expected))
+  check(a$authorized_for=="scientific_evaluation_only"&&a$scope=="scenario"&&a$basis=="exact_source_decimal_equality")
+  check(is.null(a$decision)&&is.null(a$admission)&&is.null(a$calibration))
+  for(role in sc$roles)for(q in role)check(identical(q$identity,sc$target)&&q$role=="TestDecision")
+  bad<-v;bad$literal<-"17";check(err(f(reg,sc$target,pred,bad,sem$target$type)))
+  bad<-v;bad$exact<-fn("sl_b_scalar")("17")$exact;check(err(f(reg,sc$target,pred,bad,sem$target$type)))
+  bad<-fn("sl_b_ungroup")(pred);bad$operator<-">";check(err(f(reg,sc$target,bad,v,sem$target$type)))
+  bad<-sc$target;bad$lineage<-"forged";check(err(f(reg,bad,pred,v,sem$target$type)))
+  check(err(f(reg,sc$target,pred,v,fn("sl_c_type")("Real"))))
+  # Same identity, different source predicate is not interchangeable.
+  if(!threshold %in% c("0","0.00")){
+    original<-fn("sl_parse")(source,profile,"module")$tree$declarations[[1L]]$body
+    original<-original[[which(vapply(original,function(b)identical(b$tag,"targets"),logical(1)))]]$body[[1L]]$expression
+    check(err(f(reg,sc$target,original,v,sem$target$type)))
+  }
  }
- check(err(fn("sl_c3_procedure_metadata")(source,md$study,md,"unregistered")))
- for(sc in z$scenarios)for(m in sc$roles)for(role in m){
-  a<-fn("sl_c3_procedure_role")(r,role);check(identical(a$role,role)&&identical(a$target,role$identity)&&identical(a$producer,role$qualifiers$port$producer))
-  check(!a$calibration_established&&!a$scientific_admission&&!a$dispatch_authorized)
-  check(identical(a$nominal_only,role$role!="Estimate"))
-  if(role$role!="Estimate")check(identical(a$level,role$qualifiers$level))
-  check(identical(fn("sl_c3_procedure_port_token")(a$port),fn("sl_i3_path")(fn("sl_key_token")(a$port$producer),a$port$output)))
-  bad<-role;bad$runnable<-TRUE;check(err(fn("sl_c3_procedure_role")(r,bad)))
- }
+ bad<-z;bad$scenarios[[1L]]$hypothesis_truth$value<-!bad$scenarios[[1L]]$hypothesis_truth$value
+ check(err(fn("sl_w2b1_check")(bad,src,profile,"wave2","r1",m)))
 }
-run("verify_native_W1D1.R");run("w2b1-verify_native.R")
 check(identical(before,seed())&&identical(kind0,RNGkind()))
-cat(sprintf("C3.2 SCOPED NATIVE PROCEDURE CONTRACTS PASS; %d focused assertions; exact parent W1D1/W2B1 replay, common source metadata and producer-port association, distinct nominal levels, no calibration or scientific admission; C3.1 focused and affected historical suites\n",k))
+cat(sprintf("C3.3 SCOPED NATIVE HYPOTHESIS TRUTH PASS; %d focused assertions; exact parent replay, seven threshold spellings, immutable target and source predicate, exact decimal equality and evaluation-only truth; no general predicate, calibration or decision admission\n",k))
