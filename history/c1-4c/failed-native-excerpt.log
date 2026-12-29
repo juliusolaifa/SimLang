@@ -1,0 +1,4 @@
+2026-12-29T13:19:54.9013247Z STATIC PASS: 143 package source hashes; 122 R files; commit 5283c117bcef9cb77d2dfed7248399c5eab2ad0c
+2026-12-29T13:22:37.0439813Z C1.4B SCOPED NATIVE TEMPLATE INPUT TYPE PASS; 58 focused assertions plus inherited C1.4A/C1.3/C1.2/C1.1; source-bound conditional scalar and direct-draw dependent dimensions, explicit public requests, unresolved and empty-design controls; no authorization, target instance or execution
+2026-12-29T13:22:38.3554635Z Error: C1.4C assertion 8 failed: identical(x$identity$context$mu$exact, row$mu$exact)
+2026-12-29T13:22:38.3578277Z Execution halted

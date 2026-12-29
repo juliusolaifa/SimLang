@@ -30,7 +30,13 @@ for(id in names(q$scenarios)){
     x<-a$ports$est$role;y<-b$ports$est$role
     check(identical(x$schema,"SimLang-I3D-role-v0.1")&&identical(x$role,"Estimate"))
     check(identical(x$identity$scope$scenario,id)&&identical(y$identity$scope$scenario,id))
-    check(identical(x$identity$context$mu$exact,row$mu$exact))
+    check(identical(x$identity$context$mu$exact,fn("sl_i3_canonical")(row$mu$exact)))
+    check(identical(names(x$identity$context$mu$exact),c("digits","exponent","sign")))
+    check(identical(names(row$mu$exact),c("sign","digits","exponent")))
+    check(all(vapply(c("sign","digits","exponent"),function(n)
+        identical(x$identity$context$mu$exact[[n]],row$mu$exact[[n]]),logical(1))))
+    altered<-row$mu$exact;altered$digits<-if(altered$digits=="0")"1"else"0"
+    check(!identical(x$identity$context$mu$exact,fn("sl_i3_canonical")(altered)))
     check(identical(x$identity$context,y$identity$context)&&!identical(x$identity,y$identity))
     check(identical(x$qualifiers$port$producer,a$owner)&&identical(y$qualifiers$port$producer,b$owner))
     check(!identical(x$qualifiers$port,y$qualifiers$port)&&identical(a$definition,b$definition))
