@@ -1,3 +1,3 @@
-# W3E.2 — compact scientific evidence
+# W3E.3 — trusted local ledger
 
-Native execution and operand validation reused. Compact stream, target, minimizer, selection, loss and adapter receipts; no bulk generated data or full native receipts retained. Twelve bounded reduced units, parity, serialization sizes, strict replay and inherited W2G2 regression. Native pending.
+Reuse W1 publication and W2 execution loop. Validate compact identities, stream budgets and scientific operands before finish/restore; no scientific recomputation on ordinary restore. Six recorded reduced units, explicit interruption and retry, mutation checks and separate replay; inherited W2G3 regression. Native pending.

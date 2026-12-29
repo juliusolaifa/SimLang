@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9065
+
+- W3E.3 trusted local Wave 3 checkpoint ledger and explicit replay, shared bounded event loop; native pending.
+
 # SimLang 0.0.0.9064
 
 - W3E.2 common compact native-task evidence for Wave 3, shared stream custody projection; native pending.
