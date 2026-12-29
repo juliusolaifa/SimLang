@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9071
+
+- W4B.3 finite percentile interval realization, exact weighted dyadic mean projection, eligible outer coverage/failure and conditional binary numerical MCSE; native pending.
+
 # SimLang 0.0.0.9070
 
 - W4B.2 registered nested empirical resampling with bounded fixed-offset streams, exact index references and replay; native pending.

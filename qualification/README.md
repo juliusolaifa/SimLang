@@ -1,3 +1,3 @@
-# W4B.2 — registered nested randomization
+# W4B.3 — finite bootstrap intervals and performance
 
-Reuse scalar Normal generator with explicit registered stream slot; separate resampling stream, 999 fixed inner resamples, four reserved primitive positions per index, full consumption in bounded complete-resample chunks. Independent base R stream and exact index references for three actual units, exhaustive small-grid exhaustion and replay controls, inherited W3B3 regression. Native pending. No bootstrap mean, interval or production campaign.
+Exact weighted dyadic mean projection reuses W3B2 limbs/rounding, inverse empirical CDF ranks, complete eligible outer coverage and failure reduction reused from W2F3, conditional binary numerical MCSE. Independent integer and direct R percentile references, exhaustive outer states, underflow and exhaustion, three registered units and selected replay. Native pending.
