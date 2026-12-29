@@ -1,0 +1,2 @@
+# C1.3F2 scoped native qualification
+Commit 1bf167e38bc95f9e51cf30918b383de09fee0b9e; software 0.0.0.9102; run 52525686762 attempt 1; native job 162506094658; both jobs success. Actual log inspected: 140 hashes, 119 R files, 349 focused plus 2310 inherited assertions; all 13 original designs and 75 independent assignments passed. Artifact 18145284379 SHA256 cac18992afa06633c8ead6c325539db77b0d0ee419ae105e79041d856bc7cde4. LC46 explicitly OPEN; no authorization or execution.

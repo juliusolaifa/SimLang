@@ -1,11 +1,11 @@
 id	implementation_or_authority	qualified_native_milestones	qualified_scope	remaining_obligation	disposition
-LC35	c1-design.R; c1-dependent-design.R; c1-design-descriptors.R	C1.3A;F1	Exact finite scalar choices and two registered W3D descriptor choices	General structured factors, dependent types and law parameters	SCOPED_PASS_INHERITED_INTEGRATION_PENDING
-LC36	c1-design.R; c1-dependent-design.R	C1.3A;B	Finite Cartesian assignments, empty and resource controls	General carriers and scalable materialization	SCOPED_PASS_INHERITED_INTEGRATION_PENDING
-LC37	c1-dependent-design.R	C1.3B	Exact scalar dependency graph, bounded rational arithmetic and finite decimal results	General pure expression and nonterminating rational carriers	SCOPED_PASS_INHERITED_INTEGRATION_PENDING
-LC38	c1-dependent-design.R	C1.3B	Finite outer sequences of exact scalar expressions	General sequence-producing operations	SCOPED_PASS_INHERITED_INTEGRATION_PENDING
-LC39	c1-design-restrictions.R	C1.3C	Exact scalar Boolean fragment, guarded and unresolved distinctions	General pure registered callables and structured predicates	SCOPED_PASS_INHERITED_INTEGRATION_PENDING
-LC40	c1-design.R; c1-dependent-design.R; c1-design-sets.R	C1.3A;B;E-R1;F1	Exact scalar/registered descriptor and zero-coordinate identity	General structured/foreign canonical identity	SCOPED_PASS_INHERITED_INTEGRATION_PENDING
-LC43	c1-design-composition.R	C1.3D-R2;E-R1;F1	Same-module finite cross/join, exact common keys, empty schema	General imported identities and structured carriers	SCOPED_PASS_INHERITED_INTEGRATION_PENDING
-LC44	c1-design-sets.R	C1.3E-R1;F1	Exact compatible finite common-schema set operations	Tagged alternative schema and general carrier semantics	SCOPED_PASS_INHERITED_INTEGRATION_PENDING
-LC45	c1-design-sets.R	C1.3E-R1;F1	Coordinate projection, duplicate collapse, complete source lineage	General structured values and tagged normalization	SCOPED_PASS_INHERITED_INTEGRATION_PENDING
+LC35	c1-design.R; c1-dependent-design.R; c1-design-descriptors.R	C1.3A;F1	Exact finite scalar choices and two registered W3D descriptor choices	General structured factors, dependent types and law parameters	SCOPED_PASS_INTEGRATED_FINITE_PROFILE
+LC36	c1-design.R; c1-dependent-design.R	C1.3A;B	Finite Cartesian assignments, empty and resource controls	General carriers and scalable materialization	SCOPED_PASS_INTEGRATED_FINITE_PROFILE
+LC37	c1-dependent-design.R	C1.3B	Exact scalar dependency graph, bounded rational arithmetic and finite decimal results	General pure expression and nonterminating rational carriers	SCOPED_PASS_INTEGRATED_FINITE_PROFILE
+LC38	c1-dependent-design.R	C1.3B	Finite outer sequences of exact scalar expressions	General sequence-producing operations	SCOPED_PASS_INTEGRATED_FINITE_PROFILE
+LC39	c1-design-restrictions.R	C1.3C	Exact scalar Boolean fragment, guarded and unresolved distinctions	General pure registered callables and structured predicates	SCOPED_PASS_INTEGRATED_FINITE_PROFILE
+LC40	c1-design.R; c1-dependent-design.R; c1-design-sets.R	C1.3A;B;E-R1;F1	Exact scalar/registered descriptor and zero-coordinate identity	General structured/foreign canonical identity	SCOPED_PASS_INTEGRATED_FINITE_PROFILE
+LC43	c1-design-composition.R	C1.3D-R2;E-R1;F1	Same-module finite cross/join, exact common keys, empty schema	General imported identities and structured carriers	SCOPED_PASS_INTEGRATED_FINITE_PROFILE
+LC44	c1-design-sets.R	C1.3E-R1;F1	Exact compatible finite common-schema set operations	Tagged alternative schema and general carrier semantics	SCOPED_PASS_INTEGRATED_FINITE_PROFILE
+LC45	c1-design-sets.R	C1.3E-R1;F1	Coordinate projection, duplicate collapse, complete source lineage	General structured values and tagged normalization	SCOPED_PASS_INTEGRATED_FINITE_PROFILE
 LC46	Book I ch2; Book II ch10	none	Specification only; not qualified	Weighted target semantics; tagged branches; continuous/random/adaptive selection and inference; dedicated qualification required	OPEN

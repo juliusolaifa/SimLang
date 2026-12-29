@@ -111,4 +111,6 @@ C1.3D	Native FAIL run 52518442703 fixture newline; R1 run 52520590938 empty comp
 C1.3D-R2	Linux scoped native PASS; 192 focused plus 1303 inherited; run 52521765513; no authorization or execution
 C1.3E	Native FAIL run 52522581043; empty-schema row token sort(NULL); 1495 inherited assertions passed
 C1.3E-R1	Linux scoped native PASS; 757 focused plus 1495 inherited; run 52523699521; no authorization or execution
-C1.3F1	Common design integration for W3D literal descriptor choices; native pending; no general descriptor equality, authorization or execution
+C1.3F1	Linux scoped native PASS; 58 focused plus 2252 inherited; run 52524819156
+C1.3F2	Linux scoped native PASS; 349 focused plus 2310 inherited; 13 designs and 75 assignments; run 52525686762; LC46 open
+C1.4A	Structural template formal/actual matching candidate; native pending; no type admission or execution

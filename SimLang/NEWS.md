@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9103
+
+- C1.4A source-bound structural reusable generator and method formal/actual matching; native pending.
+
 # SimLang 0.0.0.9102
 
-- C1.3F1 common design integration for existing W3D literal distribution choices; native pending.
+- C1.3F1 common design integration for existing W3D literal distribution choices; scoped native PASS, 58 focused plus 2252 inherited. C1.3F2 integrated finite design PASS, 349 further assertions.
 
 # SimLang 0.0.0.9101
 
