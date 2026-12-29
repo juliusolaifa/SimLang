@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9056
+
+- W3C.3 scoped structured screening, deterministic represented-score top-index selection and exact finite-set support loss; native pending.
+
 # SimLang 0.0.0.9055
 
 - W3C.2 scoped identity-covariance multivariate Normal sampling, registered separate matrix and error streams and atomic represented sparse response; native pending.

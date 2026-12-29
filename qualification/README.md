@@ -1,3 +1,3 @@
-# W3C.2 — registered matrix observations
+# W3C.3 — structured screening and support loss
 
-Source-validated identity covariance Normal row sampling with separate error stream, fixed primitive budgets and row-major evidence. Sparse response computed atomically from exact represented coefficients. Eight reduced units, independent component and response references, replay and malformed input controls. No screening, arbitrary covariance, public dispatch or production campaign. Native pending.
+Reuse mathematical array evaluator for represented marginal scores. Deterministic descending represented score then ascending index, canonical finite-set outputs, evaluation-only exact sparse support and symmetric difference cardinality. Independent exhaustive ranking and set references, eight supplied matrices, strict replay and numerical refusals. No registered screening execution or campaign. Native pending.
