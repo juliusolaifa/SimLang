@@ -24,7 +24,7 @@ check(identical(names(ir),c("v","s","rho","B"))&&identical(ir$v,"0.1")&&identica
 check(identical(names(ir$B),c("A","D","G","T","M","E","R")))
 check(identical(unname(lengths(ir$B)),c(1L,1L,1L,1L,1L,2L,1L)))
 check(isTRUE(fn("sl_reg_check")(reg)))
-for(n in names(ir$B))for(k in ir$B[[n]])check(identical(fn("sl_reg_get")(reg,k)$key,k))
+for(n in names(ir$B))for(contract_key in ir$B[[n]])check(identical(fn("sl_reg_get")(reg,contract_key)$key,contract_key))
 check(identical(fn("sl_i3_canonical")(ir$B),getrec(sk)$responsibilities))
 dk<-child("design","component");gk<-child("generator","component")
 tk<-child("target",path("name","center"));mk<-child("method","Mean")
