@@ -1,72 +1,61 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-nassert<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C2.4 assertion %d failed: %s",nassert+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);nassert<<-nassert+1L}
+nassert<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C2.5 assertion %d failed: %s",nassert+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);nassert<<-nassert+1L}
+err<-function(expr,code)check(identical(tryCatch(force(expr),error=function(e)e$code),code))
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
 before<-seed();kind0<-RNGkind()
-check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,"c2-3-verify_native.R")),shQuote(root),shQuote(lib))),0L))
+check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,"c2-4-verify_native.R")),shQuote(root),shQuote(lib))),0L))
 old<-new.env(parent=ns)
-hashes<-c("statistical.R"="d6e63ad6589dff3bfd7ad87eb41eb05feedfc534f9f63912880a5d274c328675","statistical_composition.R"="14c1e74445be3b41ea25f4150c1b05ddc45dcf80a8e1dbc53a3907d01b327e13")
-for(p in names(hashes)){f<-file.path(root,"c2-4-reference",p);check(identical(digest::digest(file=f,algo="sha256",serialize=FALSE),unname(hashes[[p]])));sys.source(f,envir=old)}
-profile<-fn("sl_installed_profile")();stat<-fn("sl_d4_evaluate");core<-fn("sl_e4_core");caps<-fn("sl_c2_law_capabilities");decode<-function(o)fn("sl_c4_values")(o)
-ty<-fn("sl_c_type");dm<-fn("sl_c_dim");realize<-fn("sl_c4_realize");binding<-fn("sl_c4_binding")
-v<-ty("Real",list(dm(2L)));m<-ty("Real",list(dm(2L),dm(2L)))
-env<-list(M=binding(v,TRUE),C=binding(m,TRUE),R=binding(v,TRUE))
-store<-list(M=realize(v,list(1,2),"native","M",2L),C=realize(m,list(1,1,1,1),"native","C",c(2L,2L)),R=realize(v,list(0,2),"native","R",2L))
-es<-fn("sl_e4_inputs")(env,store,profile)
-laws<-c("Normal","StudentT","Bernoulli","Binomial","Poisson","Uniform","Gamma","Exponential","MVNormal","IndependentPoisson","PointMass")
-sources<-c("Normal(2,4)","StudentT(3)","Bernoulli(0.25)","Binomial(4,0.5)","Poisson(0)","Uniform(-2,3)","Gamma(2,4)","Exponential(2)","MVNormal(M,C)","IndependentPoisson(R)","PointMass(7)")
-supports<-c("real_line","real_line","zero_or_one","integers_zero_through_n","nonnegative_integers","interval_a_b","positive_real_line","nonnegative_real_line","affine_covariance_support","nonnegative_integer_vector","singleton")
-pars<-list(list(mean=2,variance=4),list(df=3),list(p=.25),list(n=4,p=.5),list(rate=0),list(a=-2,b=3),list(shape=2,rate=4),list(rate=2),list(mean=c(1,2),covariance=c(1,1,1,1)),list(rate=c(0,2)),list(x=7))
-for(i in seq_along(laws)){
- s<-sources[i];r<-stat(s,profile,env,store);check(identical(r,old$sl_d4_evaluate(s,profile,env,store)))
- check(r$status=="Available");d<-r$outcome$payload;check(d$kind=="law_descriptor"&&!d$sampling_authorized)
- check(identical(r$outcome$type$law,laws[i])&&identical(d$support,supports[i]))
- check(setequal(names(d$parameters),names(pars[[i]])))
- for(p in names(pars[[i]]))check(isTRUE(all.equal(decode(d$parameters[[p]]),pars[[i]][[p]],tolerance=0)))
- ast<-fn("sl_parse")(charToRaw(s),profile,"expression")$tree
- rr<-fn("sl_e4_statistical")(s,profile,env,es,"expression",ast)
- check(identical(rr,old$sl_e4_statistical(s,profile,env,es,"expression",ast)))
- check(rr$status=="Available")
- a<-caps(laws[i]);check(identical(a$signature,d$signature)&&identical(a$key,d$key)&&identical(a$support,d$support))
- check(!a$sampling_authorized&&!a$dispatch_authorized&&!a$scientific_admission)
- check(a$density_mass=="not_realized"&&a$cdf=="not_realized")
- check((a$quantile!="not_realized")== (laws[i] %in% c("Normal","StudentT")))
+hashes<-c("sampling.R"="d282d6b792d435d097c31c96c0c82b946b8337ed992e1bb418afed9c72e6091b","w3c-sampling.R"="593b1ed427843a595448c859311c2435c10f46fce2d8b480a5687ead0c737fcb","w3d-sampling.R"="827afabf24947cafa43fbe8ff5dbf2b2ce488224e82e31d49beb778f8a5b44af")
+for(p in names(hashes)){f<-file.path(root,"c2-5-reference",p);check(identical(digest::digest(file=f,algo="sha256",serialize=FALSE),unname(hashes[[p]])));sys.source(f,envir=old)}
+registry<-fn("sl_c2_sampler_registry");lookup<-fn("sl_c2_sampler_profile")
+r<-registry()
+check(identical(names(r),c("scalar_normal","scalar_bernoulli","scalar_point_mass","standard_normal","identity_mvnormal","student_t3","empirical_indices")))
+expected<-c("normal-box-muller-cos-two-uniform-r1","bernoulli-strict-grid-threshold-r1","point-mass-scalar-zero-step-r1","standard-normal-scalar-r1","identity-mvnormal-independent-components-row-major-r1","student-t3-four-independent-normal-ratio-r1","W4B2-empirical-index-v0.1")
+for(i in seq_along(r)){
+ q<-r[[i]];check(identical(q,lookup(names(r)[i])));check(identical(q$algorithm,expected[i]));check(!q$dispatch_authorized&&!q$scientific_admission)
 }
-check(caps("StudentT")$moment_existence=="mean_df_gt_1_variance_df_gt_2_not_evaluated")
-check(tryCatch(caps("Normal","r2"),error=function(e)e$code)=="OPERATION_REVISION")
-check(tryCatch(caps("mean"),error=function(e)e$code)=="UNSUPPORTED_LAW")
-for(s in c("Bernoulli(0)","Bernoulli(1)","Binomial(0,1)","Poisson(0)","StudentT(1)","StudentT(2)","Normal(variance = 4, mean = 2)")){
- r<-stat(s,profile);check(identical(r,old$sl_d4_evaluate(s,profile)));check(r$status=="Available")
+for(id in c("Normal","Bernoulli","PointMass"))check(identical(fn("sl_c2_scalar_sampler")(id)$algorithm,unname(fn("sl_5c_algorithms")[[id]])))
+for(id in c("Binomial","Poisson","Uniform","Gamma","Exponential","IndependentPoisson","MVNormal","StudentT"))err(fn("sl_c2_scalar_sampler")(id),"UNSUPPORTED_LAW")
+err(lookup("missing"),"UNSUPPORTED_SAMPLER_PROFILE")
+profile<-fn("sl_installed_profile")();session<-fn("sl_e4_start")()
+plan<-fn("sl_5c_plan");sample<-fn("sl_5c_sample");decode<-fn("sl_a4_unhex")
+sources<-c("Normal(2,4)","Bernoulli(0)","Bernoulli(0.25)","Bernoulli(0.5)","Bernoulli(1)","PointMass(7)")
+steps<-c(2L,0L,1L,1L,0L,0L)
+config<-fn("sl_5a_config")("c2-5",2026L,20L)
+reg<-fn("sl_5a_start")(config)
+for(i in seq_along(sources)){
+ p<-plan(session,sources[i],profile);check(identical(p,old$sl_5c_plan(session,sources[i],profile)));check(identical(p$steps_per_sample,steps[i]))
+ a<-fn("sl_5a_address")("c2-5",paste0("s",i),1L,"data","X")
+ request<-fn("sl_5a_request")(a,p$contract,100L)
+ reg<-fn("sl_5a_register")(reg,list(request))$registry
+ cur<-fn("sl_5b_open")(reg,a,p$contract)
+ z<-sample(reg,cur,p,10L,profile);check(identical(z,old$sl_5c_sample(reg,cur,p,10L,profile)))
+ check(z$status=="Available"&&z$primitive_steps==10L*steps[i]&&z$cursor$used==z$primitive_steps)
+ check(identical(z,fn("sl_5c_replay")(reg,p,z,profile)))
+ check(identical(z$start,cur)&&length(z$numerators)==z$primitive_steps)
+ x<-vapply(z$payload$items,function(a)decode(a$bits),numeric(1))
+ if(i==1L){u<-z$numerators*fn("sl_5b_norm");ref<-2+2*sqrt(-2*log(u[seq(1,20,2)]))*cos(2*pi*u[seq(2,20,2)]);check(isTRUE(all.equal(x,ref,tolerance=2e-12)))}
+ if(i %in% c(2L,5L,6L))check(all(x==c(0,1,7)[match(i,c(2L,5L,6L))]))
+ if(i %in% c(3L,4L))check(identical(x,as.double(z$numerators < c(.25,.5)[i-2L]*4294967088)))
+ bad<-p;bad$steps_per_sample<-99L;err(sample(reg,cur,bad,1L,profile),"PLAN_INTEGRITY")
+ if(steps[i]>0L)err(sample(reg,cur,p,101L,profile),"BUDGET")
 }
-for(s in c("Normal(0,0)","StudentT(0)","Bernoulli(-1)","Bernoulli(2)","Binomial(-1,0.5)","Poisson(-1)","Uniform(2,2)","Gamma(0,1)","Exponential(0)")){
- r<-stat(s,profile);check(identical(r,old$sl_d4_evaluate(s,profile)));check(r$status!="Available")
+for(n in c(1L,2L,20L,100L)){
+ for(p in c(1L,3L,5L))check(identical(fn("sl_w3c2_normal_contract")(n,p,"MVNormal"),old$sl_w3c2_normal_contract(n,p,"MVNormal")))
+ check(identical(fn("sl_w3c2_normal_contract")(n,1L,"Normal"),old$sl_w3c2_normal_contract(n,1L,"Normal")))
+ check(identical(fn("sl_w3d2_t3_contract")(n),old$sl_w3d2_t3_contract(n)))
 }
-r<-stat("Normal(0.1,1)",profile);check(identical(r,old$sl_d4_evaluate("Normal(0.1,1)",profile)));check(r$status=="Unavailable")
-bad<-store;bad$C<-realize(m,list(1,2,2,1),"native","C",c(2L,2L))
-check(stat("MVNormal(M,C)",profile,env,bad)$status=="Diagnostic")
-bad$C<-realize(m,list(1.5,0,0,1.5),"native","C",c(2L,2L))
-check(stat("MVNormal(M,C)",profile,env,bad)$status=="Unavailable")
-bad<-store;bad$R<-realize(v,list(-1,2),"native","R",2L)
-check(stat("IndependentPoisson(R)",profile,env,bad)$status=="Diagnostic")
-# Independent analytic moments and endpoint probabilities in the existing profile.
-for(mu in -3:3)for(va in 1:4){
- for(op in c("first","second","probability")){
-  s<-switch(op,first=sprintf("expectation(x, over = x, law = Normal(%d,%d))",mu,va),second=sprintf("expectation(x ^ 2, over = x, law = Normal(%d,%d))",mu,va),probability=sprintf("probability(x < %d, over = x, law = Normal(%d,%d))",mu,mu,va))
-  # Negative thresholds are unary ASTs, not admitted literal thresholds.
-  r<-stat(s,profile);check(identical(r,old$sl_d4_evaluate(s,profile)))
-  if(op=="probability"&&mu<0){check(r$status=="Unavailable");next}
-  check(r$status=="Available");z<-switch(op,first=mu,second=mu^2+va,probability=.5);check(isTRUE(all.equal(decode(r$outcome),z,tolerance=0)))
- }
+# Independently compute primitive recurrence in safe binary64 integer range
+# using small modular products (each coefficient times a 32-bit residue < 2^53).
+st<-fn("sl_5b_master")(2026L);s<-st
+for(i in 1:120){
+ a<-(1403580*s[2]-810728*s[1])%%4294967087
+ b<-(527612*s[6]-1370589*s[4])%%4294944443
+ k<-a-b;if(k<=0)k<-k+4294967087
+ z<-fn("sl_5b_step")(st);s<-c(s[2:3],a,s[5:6],b)
+ check(identical(z$state,s)&&identical(z$numerator,k));st<-z$state
 }
-for(p in c(0,.25,.5,.75,1)){
- s<-sprintf("probability(x == 1, over = x, law = Bernoulli(%s))",p)
- r<-stat(s,profile);check(r$status=="Available");check(isTRUE(all.equal(decode(r$outcome),p,tolerance=0)))
-}
-for(s in c("expectation(x, over = x, law = StudentT(1))","expectation(x, over = x, law = StudentT(3))","expectation(x, over = x, law = Gamma(2,4))","probability(x < 1, over = x, law = Normal(0,1))"))check(stat(s,profile)$status=="Unavailable")
-# Replayed law binding is an integrated-only route; no external descriptor injection.
-session<-fn("sl_e4_start")();a<-fn("sl_e4_bind")(session,"D","Normal(2,4)",profile)
-check(a$status=="Committed");r<-fn("sl_e4_evaluate")(a$session,"expectation(x, over = x, law = D)",profile)
-check(r$status=="Available");check(isTRUE(all.equal(decode(r$outcome),2,tolerance=0)))
 check(identical(before,seed())&&identical(kind0,RNGkind()))
-cat(sprintf("C2.4 SCOPED NATIVE PROBABILITY LAW OPERATIONS PASS; %d focused assertions plus C2.3 inherited; eleven descriptors, exact parent replay, parameter and support controls, analytic references and explicit applicability gaps; no new law algorithm, RNG or scientific admission\n",nassert))
+cat(sprintf("C2.5 SCOPED NATIVE STOCHASTIC REALIZATION PASS; %d focused assertions plus C2.4 inherited; exact scalar and specialized contract replay, independent primitive recurrence and transforms, endpoint consumption, budget and mutation refusal; no new sampler, dispatch or scientific admission\n",nassert))

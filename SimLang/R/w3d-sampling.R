@@ -23,7 +23,7 @@ sl_w3d2_student3_transform <- function(u){
     list(value=if(x==0)0.0 else x)
 }
 sl_w3d2_t3_contract <- function(n){
-    n<-sl_5a_int(n,1L,50000L);a<-'student-t3-four-independent-normal-ratio-r1'
+    n<-sl_5a_int(n,1L,50000L);a<-sl_c2_sampler_profile('student_t3')$algorithm
     list(law='StudentT3',algorithm=a,component_algorithm=unname(sl_5c_algorithms[['Normal']]),shape=list(n),count=n,dimension=1L,
         contract=sl_i3_path('SimLang-W3D2-student-contract-v0.1',sl_5b_backend,sl_5c_backend,a,'3'),
         budget=as.integer(8L*n),ideal_law_exactness=FALSE)

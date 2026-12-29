@@ -7,7 +7,7 @@ sl_w3c2_normal_contract <- function(n,p,law){
     n<-sl_5a_int(n,1L,50000L);p<-sl_5a_int(p,1L,50000L)
     need(law %in% c('Normal','MVNormal')&&length(law)==1L&&as.double(n)*p<=50000&&(law!='Normal'||p==1L),'SUPPORT_NORMAL_SHAPE','bounded standard Normal shape required')
     shape<-if(law=='Normal')list(n)else list(n,p)
-    a<-if(law=='Normal')'standard-normal-scalar-r1'else'identity-mvnormal-independent-components-row-major-r1'
+    a<-sl_c2_sampler_profile(if(law=='Normal')'standard_normal'else'identity_mvnormal')$algorithm
     list(law=law,algorithm=a,component_algorithm=unname(sl_5c_algorithms[['Normal']]),shape=shape,count=n,dimension=p,
         contract=sl_i3_path('SimLang-W3C2-normal-contract-v0.1',sl_5b_backend,sl_5c_backend,a,as.character(p)),
         budget=as.integer(2*as.double(n)*p),ideal_law_exactness=FALSE)

@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9117
+
+- C2.5 internal sampler profile registry and existing contract integration. No new sampling algorithms or stream identity changes. Native pending.
+
 # SimLang 0.0.0.9116
 
 - C2.4 shared exact law descriptor realization and explicit law-operation discovery, without new algorithms or sampling grants. Native pending.

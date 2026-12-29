@@ -4,6 +4,43 @@ sl_5c_profile <- function()sl_installed_profile()
 sl_5c_algorithms <- c(Normal='normal-box-muller-cos-two-uniform-r1',Bernoulli='bernoulli-strict-grid-threshold-r1',PointMass='point-mass-scalar-zero-step-r1')
 sl_5c_backend <- 'R-scalar-law-sampling-r1'
 sl_5c_need <- sl_5a_need
+# C2.5: internal sampler profile registry, separate from mathematical laws.
+# Algorithm strings and consumption rules are the frozen existing contracts.
+# A profile record is not an allocation, parameter check, or dispatch grant.
+sl_c2_sampler_registry <- function(){
+  entry<-function(law,algorithm,scope,steps,route){
+    sig<-sl_c2_lookup('call',law,'r1','I3C')
+    list(key=sl_key('operation',sl_i3_path('call',law),sig$revision),
+      algorithm=algorithm,scope=scope,steps=steps,route=route,
+      dispatch_authorized=FALSE,scientific_admission=FALSE)
+  }
+  list(
+    scalar_normal=entry('Normal',unname(sl_5c_algorithms[['Normal']]),'scalar_exact_parameter_descriptor',2L,'I5C'),
+    scalar_bernoulli=entry('Bernoulli',unname(sl_5c_algorithms[['Bernoulli']]),'scalar_exact_parameter_descriptor','zero_at_endpoints_else_one','I5C'),
+    scalar_point_mass=entry('PointMass',unname(sl_5c_algorithms[['PointMass']]),'scalar_exact_parameter_descriptor',0L,'I5C'),
+    standard_normal=entry('Normal','standard-normal-scalar-r1','standard_scalar',2L,'W3C2'),
+    identity_mvnormal=entry('MVNormal','identity-mvnormal-independent-components-row-major-r1','zero_mean_identity_covariance',2L,'W3C2'),
+    student_t3=entry('StudentT','student-t3-four-independent-normal-ratio-r1','df_exactly_three',8L,'W3D2'),
+    empirical_indices=list(key=NULL,algorithm='W4B2-empirical-index-v0.1',
+      scope='registered_W4B_procedure_only',steps=4L,route='W4B2',
+      dispatch_authorized=FALSE,scientific_admission=FALSE))
+}
+sl_c2_sampler_profile <- function(id){
+  r<-sl_c2_sampler_registry()
+  sl_5c_need(is.character(id)&&length(id)==1L&&!is.na(id)&&id %in% names(r),
+    'UNSUPPORTED_SAMPLER_PROFILE','exact registered sampler profile required')
+  r[[id]]
+}
+sl_c2_scalar_sampler <- function(law){
+  id<-switch(law,Normal='scalar_normal',Bernoulli='scalar_bernoulli',PointMass='scalar_point_mass',NULL)
+  sl_5c_need(!is.null(id),'UNSUPPORTED_LAW','no registered sampler for this law')
+  sl_c2_sampler_profile(id)
+}
+sl_c2_scalar_steps <- function(law,p=NULL){
+  s<-sl_c2_scalar_sampler(law)
+  if(law=='Bernoulli')return(if(p==0||p==1)0L else 1L)
+  s$steps
+}
 # k/(m1+1) < p iff k <= ceil(p*(m1+1))-1. Compute the cutoff
 # exactly from p's dyadic significand and exponent, without rounding p*D.
 # Digit multiply by D < 2^32: temporary integer < 10*D < 2^36;
@@ -52,7 +89,7 @@ sl_5c_plan <- function(session,source,profile=sl_5c_profile()){
     parts<-c(parts,list(nm,o$type$domain,if(is.logical(x))if(x)'true'else'false'else sl_a4_hex(x)))
   }
   p<-if(t$law=='Bernoulli')sl_c4_items(l$parameters$p)[[1L]]else NULL
-  steps<-switch(t$law,Normal=2L,Bernoulli=if(p==0||p==1)0L else 1L,PointMass=0L)
+  steps<-sl_c2_scalar_steps(t$law,p)
   sl_i3_canonical(list(schema='SimLang-I5C-plan-v0.1',backend=sl_5c_backend,session=session,source=source,law=r,algorithm=unname(sl_5c_algorithms[[t$law]]),contract=do.call(sl_i3_path,parts),steps_per_sample=steps,scientific_admission='not_established'))
 }
 sl_5c_check_plan <- function(plan,profile=sl_5c_profile()){
