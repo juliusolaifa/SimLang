@@ -1,0 +1,13 @@
+law_or_family	source	entry_points	algorithm_profile	consumption	qualification_scope
+Normal	sampling.R;w3c-sampling.R	sl_5c_plan;sl_5c_normal;sl_5c_sample;sl_w3c2_normal_contract	normal-box-muller-cos-two-uniform-r1	2 steps per scalar	I5C/W3C standard Normal; no ideal law exactness
+Bernoulli	sampling.R	sl_5c_plan;sl_5c_sample	bernoulli-strict-grid-threshold-r1	fixed registered grid; preserve exact consumption	I5C represented grid decision, not generic exact ideal draw
+PointMass	sampling.R	sl_5c_plan;sl_5c_sample	point-mass-scalar-zero-step-r1	0 primitive steps per sample	I5C scalar only; allocation contract still explicit
+MVNormal	w3c-sampling.R	sl_w3c2_normal_contract;sl_w3c2_sample_local	standard Normal components, identity covariance profile	2*n*p	W3C identity covariance only; general PSD covariance sampling open
+StudentT	w3d-sampling.R	sl_w3d2_t3_contract;sl_w3d2_student3_transform	four independent Normal components, df=3	8*n	W3D StudentT3 only; general df open
+Binomial	operations.R;statistical.R	sl_c_catalog;sl_d4_evaluate	descriptor only	no qualified sampler identified	OPEN; explicit refusal, no host RNG fallback
+Poisson	operations.R;statistical.R	sl_c_catalog;sl_d4_evaluate	descriptor only	no qualified sampler identified	OPEN; explicit refusal, no host RNG fallback
+Uniform	operations.R;statistical.R	sl_c_catalog;sl_d4_evaluate	descriptor only	no qualified sampler identified	OPEN; explicit refusal, no host RNG fallback
+Gamma	operations.R;statistical.R	sl_c_catalog;sl_d4_evaluate	descriptor only	no qualified sampler identified	OPEN; explicit refusal, no host RNG fallback
+Exponential	operations.R;statistical.R	sl_c_catalog;sl_d4_evaluate	descriptor only	no qualified sampler identified	OPEN; explicit refusal, no host RNG fallback
+IndependentPoisson	operations.R;statistical.R	sl_c_catalog;sl_d4_evaluate	descriptor only	no qualified sampler identified	OPEN; explicit refusal, no host RNG fallback
+Empirical resampling	w4b-contracts.R;w4b-sampling.R	sl_w4b1_procedure;sl_w4b2_indices_local;sl_w4b2_resample_local	fixed disjoint child blocks, rejection grid	999*n*4 reserved steps	W4B n=2..100, 999 resamples, 4 attempts/index, failure retained; no generic empirical-law API
