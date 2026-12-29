@@ -1,0 +1,10 @@
+id	authority	implementation	planned_native_evidence	remaining_boundary
+LC23	Book II ch8 encoding	lexer.R sl_decode/sl_lex	UTF8 malformed, BOM, forbidden source controls	Exhaustive input and cross-platform qualification open
+LC24	Book II ch8 Unicode 15.1	lexer.R sl_profile/sl_prop/sl_lex	Pinned tables; selected identifier and domain boundaries	Full UCD parity and namespace confusables open
+LC25	Book II ch8 NFC only	lexer.R sl_normalize	Canonical equivalence and original string preservation	Full normalization corpus and elaborator duplicate binding open
+LC26	Book II ch8 spans	lexer.R sl_pos/sl_lex; parser.R span	Exact byte and line/column examples; CRLF and BOM	Cross-platform parity open
+LC27	Book II ch8–9 callable/notation aliases	lexer.R alias/math; parser.R primary/power	ASCII/glyph equivalence; U+2119 regression	Callable identity admission separate; bare alias ambiguity retained
+LC29	Book II ch8–9,14 precedence	parser.R expr/tier/power	Independent AST signatures; chained/mixed/detached rejection	Full clause/property coverage not claimed
+LC30	Book II ch8,14 logical newlines	parser.R keep/block/rhs	Whitespace/CRLF metamorphic, braces and after-equals controls	No arbitrary continuation
+LC31	Book II ch14 declarations	parser.R declaration/validate_study	39 exact source blocks and module parity; structural rejection	Elaboration and execution separate
+LC32	Book II ch8,14 contextual words	parser.R ctx/kw/report_mode	Named contextual values; declaration and quoted terminal controls	Context-sensitive identity resolution C1.2–C1.5

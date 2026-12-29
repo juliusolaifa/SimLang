@@ -1,0 +1,1040 @@
+# Representative Scientific Programs
+
+This chapter illustrates the composition of the language through thirteen representative studies. Each program expresses a scientific design, methods and an evaluation, together with separate execution and reporting declarations. These examples specify scientific intentions and obligations; they are not reports of executed experiments.
+
+## Motivation
+
+A program is best read in relation to the mathematical question it expresses. The examples in this chapter progress from elementary estimation to testing, prediction, nested computation, precision and reuse. For each, identify the population, target, method and evaluation before considering its execution request. The analytical calculations supply reference points for interpretation; the displayed programs are specifications, not evidence of completed simulations.
+
+## Study families and scientific requirements {#coverage-register}
+
+The thirteen studies span twelve families, including two revisions of the extension example. The scenario counts follow from the declared designs. The final column identifies conditions required to interpret the programs scientifically; none of the examples is presented as an executed or admitted study.
+
+| Study | Scenarios | Scientific and computational requirements |
+|---|---:|---|
+| `NormalMean` | 6 | Quantile, sample SD, interval level/procedure and exact reference contracts need admission. |
+| `RegressionComparison` | 12 | Qualified R adapter registry, convergence, target justification and fourth-moment requirements. A robust interval would require its own specified procedure. |
+| `MeanTests` | 6 | Size and power require distinct null/alternative populations and empty-cohort diagnostics; test level and decision admission. |
+| `SupportRecovery` | 4 | Proposed support_loss symmetric-difference cardinality contract; sparse vector, top-index tie policy, matrix carriers, set-valued target and reference admission. |
+| `FuturePrediction` | 6 | Proposed prediction_mse contract and unit-scoped target/horizon; future observation must stay private. |
+| `BootstrapMean` | 6 | The bootstrap variant, quantile convention and inner randomization contract require admission. |
+| `QuadraticOptimization` | 6 | `sum_squared_error` and `select_unique` require admitted contracts, not merely symbolic recognition. For $n>0$ exact unique minimizer is the sample mean. |
+| `FailureAware` | 6 | Proposed require_spread adapter must return explicit terminal scientific failure, not missing reference or false coverage. |
+| `PrecisionStudy` | 6 | A stopping request is not an anytime-valid implementation; epochs, Bernoulli completeness and multiplicity must be qualified. |
+| `ExtensionBase` | 2 | Reuse requires a qualified persistent store and canonical cross-revision matching. |
+| `ExtensionNext` | 3 | Cross-revision compatibility must be proved per task; same seed or names alone do not justify reuse. |
+| `ComposedMean` | 6 | Typed auxiliary-port resolution, authorization and shared realization require qualification. |
+| `CustomMetric` | 6 | General metric elaboration, population expectation and reference evidence require admission. |
+
+## Scientific reading guide
+
+1. Normal mean: for independent normal observations with variance 4, the sample mean has MSE $4/n$ and RMSE $2/\sqrt n$. The Student interval has exact $0.95$ coverage under the stated ideal model and level; the normal interval using the estimated sample SD generally does not. Its finite-sample coverage is $\Pr(|T_{n-1}|\leq z_{0.975})$. The normal-approximation interval has coverage $2F_{t_{n-1}}(z_{0.975})-1$, strictly below 0.95 for these finite sample sizes. These are analytical references, not simulated outcomes. Each interval contract must carry level 0.95, membership and procedure identity.
+2. Regression: normal and Student $t_3$ errors deliberately differ in variance as well as tail shape; this design does not isolate tail shape at equal variance. Under independent centered errors and covariates, the population regression slope is $\beta$. A robust estimating equation needs its own admissibility and target justification. The $t_3$ law has a finite second but infinite fourth moment, so squared-error MCSE needs estimator-specific moment analysis. Shared input pairing is intended, not certified by seed equality.
+3. Tests: the Student statistic uses sample SD and the known-variance statistic uses fixed unit variance. The two-sided nominal threshold is 0.975 quantile. The `size` metric in these studies denotes pointwise null rejection probability and uses null-true populations; power uses null-false populations. Global size is a supremum over a declared null domain and is not established by these finite scenarios. A scenario with no eligible units has no valid estimate. This is pointwise null performance, not a composite-null supremum.
+4. Support recovery: the row-wise independent multivariate-normal draws intend an $n\times p$ matrix. The known signal has two nonzero coordinates; selecting two indices is a specified sparsity assumption of this screening procedure, not a hidden read of the realized support. Proposed `support_loss` means cardinality of the symmetric difference of the estimated and true supports. Ties require a deterministic or explicitly randomized policy. It is not a qualified metric.
+5. Prediction: The future response $Y_{\rm new}$ is a fresh independent draw conditional on scenario; it is private and has unit-specific target scope. For the sample mean predictor, the theoretical squared prediction error is $4(1+1/n)$, versus $4/n$ for estimating the population mean. These differ because the prediction loss includes variability in the future observation. `prediction_mse` is a proposed target-indexed loss, not `mse` relabeled. A horizon/conditioning contract is required.
+6. Bootstrap: the intended procedure is the percentile bootstrap, 999 inner resamples and a 0.95 interval, with declared quantile convention, separate logical randomization and outer replication. The registered library contract must define this procedure; a free function reference cannot be mistaken for an observed value. Inner draws are not independent outer observations.
+7. Optimization: `sum_squared_error(X,t)` denotes sum of squared residuals over the observed sample. For $n>0$, the minimizer set is the singleton containing the sample mean, via completing the square. `select_unique` is a proposed registered operation requiring singleton evidence; its name is not a proof of uniqueness or a numerical certificate. General typed binder elaboration and numerical realization require qualification.
+8. Failure: `require_spread` is a proposed deterministic adapter returning a valid supplied interval if the sample SD is at least 2 and a terminal scientific refusal otherwise. The example specifies the outcome rule without asserting its realized frequency. Joint success-coverage, available coverage and completion bounds are distinct. All comparisons must align logical replicate IDs and eligible populations.
+9. Precision: the confidence-sequence request is not an anytime-valid result. A real implementation needs a qualified Bernoulli contribution law, handling of missing outcomes, logical epochs, and an error allocation for simultaneous claims across scenarios. Budget exhaustion does not guarantee precision.
+10. Extension: base $2\times 2000=4000$ datasets; revised $3\times 3000=9000$. If every original dataset is compatible, 5000 new datasets and 14000 new method evaluations are required (18000 total minus 4000 old). This is conditional on canonical identities, RNG, dependencies, artifacts and scientific contracts. No persistent reuse is performed.
+11. Composition: `Statistics` ports explicitly identify shared computations. No sharing from textual equality, nor access to private truth. Shared execution requires compatible typed ports, information access and joint randomization.
+12. Custom metric: module-level template defines an exact-truth interface and a contextual population expectation; it must be elaborated into scientific operands of Chapters 3–5 rather than executing arbitrary code. `targets.center` is intended to refer to identity in a target binding position. It does not grant access to the numerical truth or establish general metric elaboration.
+
+The additional callable names in these examples denote proposed library contracts rather than parser keywords or a qualified API. In particular `support_loss`, `prediction_mse`, `select_unique`, `sum_squared_error`, `require_spread`, sparse matrix/selection helpers and bootstrap behavior require their own admitted contracts and realization evidence.
+
+## Representative source programs {#complete-candidate-source-programs}
+
+### NormalMean
+
+Compare Student and normal intervals for an unknown normal mean. The sample mean and the two intervals address the same population target, but the interval procedures have different finite-sample coverage.
+
+If $X_1,\ldots,X_n$ are independent $N(\mu,4)$ observations, then
+
+$$
+\mathbb E(\bar X)=\mu,\qquad
+\operatorname{Var}(\bar X)=\frac{4}{n}.
+$$ {#eq-normal-mean-reference}
+
+The squared-error risk is consequently $4/n$. The exact Student interval uses the pivot $(\bar X-\mu)/(S/\sqrt n)$, which follows a $t_{n-1}$ law under this model. Replacing its quantile by the standard normal quantile produces a different procedure. The study declaration below uses the scenario parameters
+
+$$
+n\in\{20,50,100\},\qquad \mu\in\{0,1\},
+$$
+
+rather than the two sample-size scenarios in Chapter 1. The same coverage formulas in @eq-core-interval-coverage apply. The analytical differences at level $0.95$ are approximately $0.0148$, $0.0057$ and $0.0028$, respectively. The target and method declarations distinguish the procedures; the relevant confidence level and membership semantics must be retained in their admitted contracts. The paired comparison uses the shared generated samples and the uncertainty contract of Chapter 11.
+
+**Study declaration**
+
+```simlang
+study NormalMean {
+    aims {
+        "Compare Student and normal intervals for an unknown normal mean."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Student {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    method NormalApprox {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(Normal(0, 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    evaluate {
+        R = rmse(Student.μ̂)
+        C₁ = coverage(Student.C)
+        C₂ = coverage(NormalApprox.C)
+        Δ = paired_difference(C₁, C₂)
+        U = mcse(Δ)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+**Execute declaration**
+
+```simlang
+execute NormalMean {
+    store = "results/01-normal"
+}
+```
+
+**Report declaration**
+
+```simlang
+report NormalMean {
+    store = "results/01-normal"
+    snapshot = "snapshot-001"
+    table(R, C₁, C₂, Δ, U)
+}
+```
+
+**Conditions for realization.** Quantile, sample SD, interval level/procedure and exact reference contracts need admission.
+
+### RegressionComparison
+
+Compare OLS and robust slope estimation under normal and heavy-tailed errors.
+
+**Study declaration**
+
+```simlang
+study RegressionComparison {
+    aims {
+        "Compare OLS and robust slope estimation under normal and heavy-tailed errors."
+    }
+    design {
+        n : ℕ₊ = [50, 100]
+        β : ℝ = [0, 0.5, 1]
+        D : Distribution = [Normal(0, 1), StudentT(3)]
+    }
+    generate {
+        x ~ Normal(0, 1) : n
+        ε ~ D : n
+        y = β × x + ε
+        observe(x, y)
+    }
+    targets {
+        slope : ℝ = β
+    }
+    method OLS {
+        fit = stats::lm(RFormula("y ~ x"), data = data(x, y))
+        output β̂ : Estimate(slope) = coef(fit)["x"]
+    }
+    method Robust {
+        fit = MASS::rlm(RFormula("y ~ x"), data = data(x, y))
+        output β̂ : Estimate(slope) = coef(fit)["x"]
+    }
+    evaluate {
+        R = rmse(OLS.β̂)
+        S = rmse(Robust.β̂)
+        Δ = paired_difference(R, S)
+        U = mcse(Δ)
+        F = failure_rate(Robust.β̂)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+**Execute declaration**
+
+```simlang
+execute RegressionComparison {
+    store = "results/02-regression"
+}
+```
+
+**Report declaration**
+
+```simlang
+report RegressionComparison {
+    store = "results/02-regression"
+    snapshot = "snapshot-001"
+    table(R, S, Δ, U, F)
+}
+```
+
+**Conditions for realization.** Qualified R adapter registry, convergence, target justification and fourth-moment requirements. A robust interval would require its own specified procedure.
+
+For the regression design, the ordinary least-squares slope with an intercept can be written
+
+$$
+\widehat\beta_{\rm OLS}=\beta+
+\frac{\sum_{i=1}^{n}(x_i-\bar x)\varepsilon_i}{\sum_{i=1}^{n}(x_i-\bar x)^2}.
+$$
+
+When the denominator is positive and the errors are centered conditional on the observed covariates, its conditional expectation equals $\beta$. This conditional argument does not establish every moment needed for a Monte Carlo uncertainty calculation. In particular, a comparison of RMSEs is a comparison of transformed risks, with the joint dependence retained because the two fits use the same generated dataset. The robust procedure must be justified for the declared target independently of the OLS identity.
+
+### MeanTests
+
+Compare two-sided tests; known unit variance is a fixed methodological assumption.
+
+**Study declaration**
+
+```simlang
+study MeanTests {
+    aims {
+        "Compare two-sided tests; known unit variance is a fixed methodological assumption."
+    }
+    design {
+        n : ℕ₊ = [20, 100]
+        μ : ℝ = [0, 0.2, 0.5]
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, 1) : n
+        observe(X)
+    }
+    targets {
+        H₀ : Hypothesis = (μ == 0)
+    }
+    method Student {
+        t = sqrt(n) × mean(X) / sd(X)
+        output δ : TestDecision(H₀) = abs(t) > quantile(StudentT(n - 1), 0.975)
+    }
+    method KnownVariance {
+        z = sqrt(n) × mean(X)
+        output δ : TestDecision(H₀) = abs(z) > quantile(Normal(0, 1), 0.975)
+    }
+    evaluate {
+        R = rejection_rate(Student.δ)
+        S = size(Student.δ)
+        P = power(Student.δ)
+        Q = rejection_rate(KnownVariance.δ)
+        Δ = paired_difference(R, Q)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+**Execute declaration**
+
+```simlang
+execute MeanTests {
+    store = "results/03-testing"
+}
+```
+
+**Report declaration**
+
+```simlang
+report MeanTests {
+    store = "results/03-testing"
+    snapshot = "snapshot-001"
+    table(R, S, P, Q, Δ)
+}
+```
+
+**Conditions for realization.** Size and power require distinct null/alternative populations and empty-cohort diagnostics; test level and decision admission.
+
+Under the normal unit-variance model the known-variance statistic $Z=\sqrt n\bar X$ has law $N(\sqrt n\mu,1)$. Writing $c=\Phi^{-1}(0.975)$, its ideal two-sided rejection probability is
+
+$$
+\Pr_\mu(|Z|>c)=\Phi(-c-\sqrt n\mu)+1-\Phi(c-\sqrt n\mu).
+$$
+
+At $\mu=0$ this equals $0.05$; away from zero it is a pointwise power function. For the Student test, $T=\sqrt n\bar X/S$ has a noncentral $t$-distribution with $\nu=n-1$ degrees of freedom and noncentrality $\lambda=\sqrt n\mu$. If $G_{\nu,\lambda}$ is its distribution function and $c_t=t_{\nu,0.975}$, the corresponding rejection probability is
+
+$$
+\Pr_\mu(|T|>c_t)=G_{\nu,\lambda}(-c_t)+1-G_{\nu,\lambda}(c_t).
+$$
+
+At $\lambda=0$, the distribution is central Student's $t$ and the rejection probability is also $0.05$. Thus the two procedures can agree in null rejection probability while having different power functions. Under a common generated sample their rejection indicators are generally dependent. A comparison of the two procedures must retain their identities and the null or alternative status of each scenario. The finite set of registered means is not a proof about a supremum over a larger null domain.
+
+### SupportRecovery
+
+Consider support recovery in a linear regression model, including scenarios in which $p\geq n$. The observed response vector is generated as
+
+$$
+\boldsymbol y=\boldsymbol X\boldsymbol\beta+\boldsymbol\varepsilon,
+\qquad
+\boldsymbol\beta=(1,-1,0,\ldots,0)^\top,
+$$
+
+where the rows of $\boldsymbol X\in\mathbb R^{n\times p}$ are independent $\mathcal N_p(\boldsymbol 0,\boldsymbol I_p)$ draws and the errors are independent standard normal draws, independent of the design. The target is the finite set $A=\{j:\beta_j\neq 0\}=\{1,2\}$. The screening procedure forms $|\boldsymbol X^\top\boldsymbol y|$ (absolute value coordinatewise) and selects two indices using the registered selection and tie rule. Write $\widehat A$ for the selected set.
+
+The proposed loss is the cardinality of the symmetric difference,
+
+$$
+L(\widehat A,A)=|\widehat A\triangle A|
+=|\widehat A\setminus A|+|A\setminus\widehat A|.
+$$ {#eq-support-loss}
+
+For instance, $\widehat A=\{1,3\}$ gives loss $2$: one false inclusion and one missed signal. Selecting two indices is a declared method assumption, not access to the private truth set. The example shows why an estimate can have a set-valued rather than a scalar carrier. The evaluator needs the admitted target reference; the screening procedure only needs the observed design and response.
+
+**Study declaration**
+
+```simlang
+study SupportRecovery {
+    aims {
+        "Assess structured support recovery, including p ≥ n."
+    }
+    design {
+        n : ℕ₊ = [50, 100]
+        p : ℕ₊ = [20, 100]
+        public(n, p)
+    }
+    generate {
+        β = sparse_vector(p, indices = [1, 2], values = [1, -1])
+        X ~ MVNormal(zero(p), identity(p)) : n
+        ε ~ Normal(0, 1) : n
+        y = X @ β + ε
+        observe(X, y)
+    }
+    targets {
+        support : Set(ℕ₊) = nonzero_indices(β)
+    }
+    method MarginalScreen {
+        output S : Estimate(support) = top_indices(abs(transpose(X) @ y), count = 2)
+    }
+    evaluate {
+        R = support_loss(MarginalScreen.S)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+**Execute declaration**
+
+```simlang
+execute SupportRecovery {
+    store = "results/04-highdim"
+}
+```
+
+**Report declaration**
+
+```simlang
+report SupportRecovery {
+    store = "results/04-highdim"
+    snapshot = "snapshot-001"
+    table(R)
+}
+```
+
+**Conditions for realization.** Proposed support_loss symmetric-difference cardinality contract; sparse vector, top-index tie policy, matrix carriers, set-valued target and reference admission.
+
+### FuturePrediction
+
+For the independent future response $Y_{\rm new}$, the target is indexed by the scientific unit rather than by the scenario alone. In the stated normal model, independence of the observed sample and future response gives
+
+$$
+\mathbb E[(\bar X-Y_{\rm new})^2]
+=\operatorname{Var}(\bar X)+\operatorname{Var}(Y_{\rm new})
+=\frac{4}{n}+4.
+$$ {#eq-prediction-reference}
+
+The difference from @eq-normal-mean-reference is irreducible future-response variation, not an error in computing the sample mean. The program distinguishes estimation of a population quantity from prediction of a realized future response through the target and output contracts.
+
+Evaluate prediction of a new response from the same scenario.
+
+**Study declaration**
+
+```simlang
+study FuturePrediction {
+    aims {
+        "Evaluate prediction of a new response from the same scenario."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        Ynew ~ Normal(μ, σ²)
+        observe(X)
+    }
+    targets {
+        future : ℝ = Ynew
+    }
+    method MeanPredictor {
+        output Ŷ : Prediction(future) = mean(X)
+    }
+    evaluate {
+        R = prediction_mse(MeanPredictor.Ŷ)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+**Execute declaration**
+
+```simlang
+execute FuturePrediction {
+    store = "results/05-prediction"
+}
+```
+
+**Report declaration**
+
+```simlang
+report FuturePrediction {
+    store = "results/05-prediction"
+    snapshot = "snapshot-001"
+    table(R)
+}
+```
+
+**Conditions for realization.** Proposed prediction_mse contract and unit-scoped target/horizon; future observation must stay private.
+
+### BootstrapMean
+
+Compare percentile-bootstrap coverage with its nominal level.
+
+**Study declaration**
+
+```simlang
+study BootstrapMean {
+    aims {
+        "Compare percentile-bootstrap coverage with its nominal level."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Bootstrap {
+        output C : ConfidenceSet(center) = bootstrap_interval(X, estimator = mean, replicates = 999, level = 0.95)
+    }
+    evaluate {
+        R = coverage(Bootstrap.C)
+        F = failure_rate(Bootstrap.C)
+        U = mcse(R)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+**Execute declaration**
+
+```simlang
+execute BootstrapMean {
+    store = "results/06-bootstrap"
+}
+```
+
+**Report declaration**
+
+```simlang
+report BootstrapMean {
+    store = "results/06-bootstrap"
+    snapshot = "snapshot-001"
+    table(R, F, U)
+}
+```
+
+**Conditions for realization.** The bootstrap variant, quantile convention and inner randomization contract require admission.
+
+For a realized sample $\boldsymbol x=(x_1,\ldots,x_n)^\top$, the nonparametric resampling law for one bootstrap observation is the empirical probability measure
+
+$$
+\widehat P_n=\frac{1}{n}\sum_{i=1}^{n}\delta_{x_i},
+$$
+
+where $\delta_x$ denotes unit mass at $x$. Under independent sampling with replacement from $\widehat P_n$, the bootstrap mean $\bar X^*$ has conditional moments
+
+$$
+\mathbb E_*(\bar X^*)=\bar x,\qquad
+\operatorname{Var}_*(\bar X^*)=\frac{1}{n^2}\sum_{i=1}^n(x_i-\bar x)^2
+=\frac{n-1}{n^2}s^2,
+$$
+
+where $s^2$ is the sample variance with divisor $n-1$, and the asterisk denotes conditioning on $\boldsymbol x$. The ideal percentile interval uses the conditional $0.025$ and $0.975$ quantiles of the bootstrap mean. A finite implementation replaces those quantiles by sample quantiles of the 999 inner means, with a declared quantile convention. The finite procedure is not identical to the ideal conditional interval.
+
+The bootstrap introduces two distinct levels of randomization. An outer unit generates the observed sample; the bootstrap procedure then generates its conditional resamples from that sample. A single interval results from those inner computations. For an outer coverage experiment with $R$ registered units and 999 bootstrap draws per completed method invocation, there are $R$ outer coverage contributions when all are resolved, not $999R$. The inner resampling affects the procedure and potentially its outer sampling law; it does not provide additional independent observations of outer coverage.
+
+### QuadraticOptimization
+
+The objective function is a mathematical declaration rather than an instruction to invoke an arbitrary optimizer. For $n>0$, expanding around the sample mean yields
+
+$$
+\sum_{i=1}^{n}(X_i-t)^2
+=\sum_{i=1}^{n}(X_i-\bar X)^2+n(t-\bar X)^2.
+$$ {#eq-quadratic-decomposition}
+
+The second term is nonnegative and vanishes exactly at $t=\bar X$. Thus the mathematical minimizer set is the singleton $\{\bar X\}$. The language still requires an admitted realization of the optimization and singleton-selection contracts.
+
+Describe a least-squares estimator through mathematical minimization.
+
+**Study declaration**
+
+```simlang
+study QuadraticOptimization {
+    aims {
+        "Describe a least-squares estimator through mathematical minimization."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method LeastSquares {
+        A = argmin(sum_squared_error(X, t), over = t, domain = ℝ)
+        output μ̂ : Estimate(center) = select_unique(A)
+    }
+    evaluate {
+        R = rmse(LeastSquares.μ̂)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+**Execute declaration**
+
+```simlang
+execute QuadraticOptimization {
+    store = "results/07-optimization"
+}
+```
+
+**Report declaration**
+
+```simlang
+report QuadraticOptimization {
+    store = "results/07-optimization"
+    snapshot = "snapshot-001"
+    table(R)
+}
+```
+
+**Conditions for realization.** `sum_squared_error` and `select_unique` require admitted contracts, not merely symbolic recognition. For $n>0$ exact unique minimizer is the sample mean.
+
+### FailureAware
+
+Stress-test evidence accounting with deliberately refused intervals when the sample SD is below 2.
+
+**Study declaration**
+
+```simlang
+study FailureAware {
+    aims {
+        "Stress-test evidence accounting with deliberately refused intervals when the sample SD is below 2."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Regular {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    method Restricted {
+        s = sd(X)
+        m = mean(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output C : ConfidenceSet(center) = require_spread(interval(m - c × s / sqrt(n), m + c × s / sqrt(n)), spread = s, minimum = 2)
+    }
+    evaluate {
+        C = coverage(Restricted.C)
+        A = coverage(Restricted.C, cohort = available)
+        J = joint_success_coverage(Restricted.C)
+        F = failure_rate(Restricted.C)
+        B = completion_bounds(C)
+        Δ = paired_difference(coverage(Regular.C), C, cohort = available)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+**Execute declaration**
+
+```simlang
+execute FailureAware {
+    store = "results/08-failure"
+}
+```
+
+**Report declaration**
+
+```simlang
+report FailureAware {
+    store = "results/08-failure"
+    snapshot = "snapshot-001"
+    table(C, A, J, F, B, Δ)
+    summarize(failures)
+}
+```
+
+**Conditions for realization.** Proposed require_spread adapter must return explicit terminal scientific failure, not missing reference or false coverage.
+
+Suppose reference membership is resolved on every successful unit. Let $S$ indicate successful realization of the required interval, and let $C$ denote coverage on the successful part of the eligible population. The joint success-coverage probability is the probability of the event of both success and coverage, denoted $\Pr(S=1,C=1)$. The successful-cohort coverage probability is $\Pr(C=1\mid S=1)$ when that conditional probability is defined. Thus
+
+$$
+\Pr(S=1,C=1)=\Pr(S=1)\Pr(C=1\mid S=1).
+$$
+
+This identity does not assign a fabricated coverage outcome to failed procedures. It relates a joint event to a conditional event. With unresolved references or pending outcomes, neither quantity may be inferred from an incomplete record without the appropriate evidence contract. Reporting only the conditional fraction can conceal a substantial failure probability.
+
+In this particular design, $\sigma=2$ and the restricted procedure succeeds when the sample standard deviation $s$ is at least $2$. Under the ideal normal sampling model, with no additional computational failures,
+
+$$
+V=\frac{(n-1)s^2}{4}\sim\chi^2_{n-1},
+\qquad
+\Pr(\text{success})=\Pr(V\geq n-1).
+$$
+
+The resulting success probabilities are approximately $0.4568$, $0.4731$ and $0.4811$ for $n=20,50,100$, respectively. These are analytical reference values for the stated refusal mechanism, not realized success rates. Since the same sample standard deviation enters the interval width, success and coverage must not be assumed independent. Their joint probability is not generally obtained by multiplying the marginal success probability by nominal coverage.
+
+### PrecisionStudy
+
+Suppose that independent outer units provide resolved Bernoulli coverage contributions with common probability $p$. At a fixed count $R$, the empirical coverage $\widehat p_R$ has variance
+
+$$
+\operatorname{Var}(\widehat p_R)=\frac{p(1-p)}{R}.
+$$
+
+A fixed-count standard error of $0.002$ at $p=0.95$, for example, corresponds to
+
+$$
+R=\frac{0.95(0.05)}{(0.002)^2}=11\,875.
+$$ This is a planning calculation under the stated assumptions, not a guarantee for a stopped experiment.
+
+The program instead requests a confidence sequence. Let $\mathcal L=\{1000,2000,\ldots,100000\}$ be the prescribed logical looks and let $J_R$ denote an admitted confidence sequence for $p$ at these looks, satisfying
+
+$$
+\Pr_p\{p\in J_R\ \text{for every }R\in\mathcal L\}\geq0.95.
+$$
+
+If the monitoring inputs are resolved, the requested stopping condition is first attained at the smallest $R\in\mathcal L$ for which $\operatorname{width}(J_R)\leq0.01$, if such a look exists. Otherwise the cap is reached without an established width goal. The confidence property is a condition on the uncertainty procedure, not a consequence of the stopping expression itself. The preceding fixed-count calculation and the confidence-sequence width criterion address different questions.
+
+**Study declaration**
+
+```simlang
+study PrecisionStudy {
+    aims {
+        "Request a qualified confidence sequence for coverage with a width goal."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Student {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    evaluate {
+        C = coverage(Student.C)
+        U = mcse(C)
+    }
+    replication {
+        seed = 2026
+        minimum = 1000
+        maximum = 100000
+        monitor = every(1000, unit = replicates)
+        scope = per_scenario
+        until width(confidence_sequence(C, level = 0.95)) ≤ 0.01
+    }
+}
+```
+
+**Execute declaration**
+
+```simlang
+execute PrecisionStudy {
+    store = "results/09-precision"
+}
+```
+
+**Report declaration**
+
+```simlang
+report PrecisionStudy {
+    store = "results/09-precision"
+    snapshot = "snapshot-001"
+    table(C, U)
+    summarize(precision)
+}
+```
+
+**Conditions for realization.** A stopping request is not an anytime-valid implementation; epochs, Bernoulli completeness and multiplicity must be qualified.
+
+### ExtensionBase
+
+Base fixed-count study for explicit compatible reuse.
+
+**Study declaration**
+
+```simlang
+study ExtensionBase {
+    aims {
+        "Base fixed-count study for explicit compatible reuse."
+    }
+    design {
+        n : ℕ₊ = [20, 50]
+        μ : ℝ = 0
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Student {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    evaluate {
+        R = rmse(Student.μ̂)
+        C = coverage(Student.C)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+**Execute declaration**
+
+```simlang
+execute ExtensionBase {
+    store = "results/10-extension-base"
+    checkpoint = every(100, unit = replicates)
+    retain = replicate_results
+}
+```
+
+**Report declaration**
+
+```simlang
+report ExtensionBase {
+    store = "results/10-extension-base"
+    snapshot = "snapshot-001"
+    table(R, C)
+}
+```
+
+**Conditions for realization.** Reuse requires a qualified persistent store and canonical cross-revision matching.
+
+### ExtensionNext
+
+Add a scenario, replicates and a method while requesting reuse of compatible evidence.
+
+**Study declaration**
+
+```simlang
+study ExtensionNext {
+    aims {
+        "Add a scenario, replicates and a method while requesting reuse of compatible evidence."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = 0
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Student {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    method NormalApprox {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(Normal(0, 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    evaluate {
+        R = rmse(Student.μ̂)
+        C = coverage(Student.C)
+        D = coverage(NormalApprox.C)
+    }
+    replication {
+        seed = 2026
+        replicates = 3000
+    }
+}
+```
+
+**Execute declaration**
+
+```simlang
+execute ExtensionNext {
+    store = "results/10-extension-next"
+    backend = parallel
+    workers = 8
+    reuse_from = "results/10-extension-base"
+}
+```
+
+**Report declaration**
+
+```simlang
+report ExtensionNext {
+    store = "results/10-extension-next"
+    snapshot = "snapshot-001"
+    table(R, C, D)
+}
+```
+
+**Conditions for realization.** Cross-revision compatibility must be proved per task; same seed or names alone do not justify reuse.
+
+### ComposedMean
+
+Exercise explicit shared deterministic operation declarations.
+
+**Study declaration**
+
+```simlang
+study ComposedMean {
+    aims {
+        "Exercise explicit shared deterministic operation declarations."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    operation Statistics {
+        output center : ℝ = mean(X)
+        output spread : ℝ₀₊ = sd(X)
+    }
+    method Student {
+        m = Statistics.center
+        s = Statistics.spread
+        c = quantile(StudentT(n - 1), 0.975)
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    evaluate {
+        R = coverage(Student.C)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+**Execute declaration**
+
+```simlang
+execute ComposedMean {
+    store = "results/11-composition"
+}
+```
+
+**Report declaration**
+
+```simlang
+report ComposedMean {
+    store = "results/11-composition"
+    snapshot = "snapshot-001"
+    table(R)
+}
+```
+
+**Conditions for realization.** Typed auxiliary-port resolution, authorization and shared realization require qualification.
+
+### CustomMetric
+
+For an estimate $\widehat\theta$ of a scalar target $\theta$, define the contribution $H=(\widehat\theta-\theta)^2$ and the population functional
+
+$$
+\operatorname{RMSE}=\sqrt{\mathbb E(H)}.
+$$
+
+For the normal-mean scenario, $\widehat\theta=\bar X$ and $\theta=\mu$, so the theoretical value is $2/\sqrt n$. For $R$ independent outer units with resolved compatible operands, the natural plug-in estimate is
+
+$$
+\widehat{\operatorname{RMSE}}=\sqrt{\bar H},
+\qquad \bar H=\frac{1}{R}\sum_{r=1}^{R}H_r.
+$$
+
+When the risk is positive and the contribution has finite variance, the first-order delta-method variance is $\operatorname{Var}(H)/(4R\mathbb E(H))$. In this particular normal example $\mathbb E(H)=4/n$ and $\operatorname{Var}(H)=32/n^2$, giving first-order variance $2/(nR)$, not an exact finite-sample variance of the square root. A zero-risk boundary or missing reference requires its own treatment. The template separates the per-unit contribution from the population functional; the uncertainty request requires a compatible estimator and uncertainty contract.
+
+**Module declaration**
+
+```simlang
+metric RootMeanSquaredError {
+    target T : ℝ
+    input estimate : Estimate(T)
+    input truth : Truth(T)
+    contribution = error(estimate, truth)²
+    value = sqrt(𝔼(contribution))
+}
+
+study CustomMetric {
+    aims {
+        "Exercise target-indexed metric template and explicit exact reference binding."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Mean {
+        output μ̂ : Estimate(center) = mean(X)
+    }
+    evaluate {
+        R = RootMeanSquaredError(T = targets.center, estimate = Mean.μ̂, truth = reference(targets.center))
+        U = mcse(R)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+**Execute declaration**
+
+```simlang
+execute CustomMetric {
+    store = "results/12-custom-metric"
+}
+```
+
+**Report declaration**
+
+```simlang
+report CustomMetric {
+    store = "results/12-custom-metric"
+    snapshot = "snapshot-001"
+    table(R, U)
+}
+```
+
+**Conditions for realization.** General metric elaboration, population expectation and reference evidence require admission.
+
+## Interpreting the examples {#historical-integration-evidence}
+
+The programs combine study declarations with execution and reporting requests. A numerical result is not implied by the presence of a program. In particular, report axes must correspond to actual admitted result schemas, and interval levels, test rules and predictive horizons must be supplied by the relevant procedure contracts. Sequential requests specify logical monitoring and scope, but require a justified uncertainty procedure. The `size` metric in these examples describes pointwise null rejection performance rather than a supremum over a composite null domain.
+
+## Synthesis
+
+The examples provide a practical vocabulary for interpreting a study, but their syntax is not a substitute for the formal grammar. Chapter 14 collects that grammar and its resolution judgments.
