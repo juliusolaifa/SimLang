@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9061
+
+- W3D.4 paired regression risks, numerical joint delta preview and terminal failure reduction; scientific MCSE withheld pending applicability; native pending.
+
 # SimLang 0.0.0.9060
 
 - W3D.3 scoped external lm/rlm registry, observed-only slope realization, dependency and convergence evidence, native pending.

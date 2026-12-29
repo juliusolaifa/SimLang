@@ -1,3 +1,3 @@
-# W3D.3 — external statistical adapters
+# W3D.4 — paired regression performance
 
-Literal x/y formula and coefficient extraction only; explicit default lm and Huber M rlm options, runtime dependency fingerprints, rank and convergence disposition, observed-only shared data and strict replay. Twelve supplied paired fixtures, direct native and analytical references, synthetic failure disposition controls. MASS optional package dependency but required for this suite. Native pending.
+Complete eligible transformed risk contrast, numerical covariance-preserving delta preview separate from withheld scientific MCSE, shared terminal failure reducer, independent supplied cohorts and inherited W2F3 regression. Native pending.

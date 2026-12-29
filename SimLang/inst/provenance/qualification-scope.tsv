@@ -69,4 +69,5 @@ W3C3	Linux scoped native PASS, 1894 assertions; 324 ranking and 256 set-pair ref
 W3C4	Linux scoped native PASS, 1154 assertions and 113 inherited W2C3; run 52421264555
 W3D1	Linux scoped native PASS, 278 assertions; twelve scenarios, two adapters; run 52422150874
 W3D2	Linux scoped native PASS, 211 assertions and 139 inherited W3C2; run 52422931647
-W3D3	Scoped external lm/rlm supplied-observation realization candidate; native pending; no registered fitting or population moment qualification
+W3D3	Linux scoped native PASS, 177 assertions, 24 supplied fits; stats 4.5.2, MASS 7.3.65; run 52423839998
+W3D4	Paired supplied-observation RMSE, joint delta preview and failure candidate; native pending; scientific MCSE withheld

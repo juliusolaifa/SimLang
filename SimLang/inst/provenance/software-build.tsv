@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9060
-profile	W3D3 external adapter realization candidate
+version	0.0.0.9061
+profile	W3D4 paired regression performance candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -68,3 +68,4 @@ parent_w3c3_git_commit	f2cafecfd9b7f09dfa31eb70b70ac8acc9d29262
 parent_w3c4_git_commit	a09e5cf5dcca741018d17f706da4cdcdfcde5bde
 parent_w3d1_git_commit	568549aec19e5ad3696d0e3bfcc2118c8562d98b
 parent_w3d2_git_commit	37cfb1fac262193dffebfbd7bd88b32c9e7f2e07
+parent_w3d3_git_commit	963c5b3d81267e9a2f5f746b65ce1ddc7447ad25

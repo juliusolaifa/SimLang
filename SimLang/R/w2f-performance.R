@@ -59,6 +59,14 @@ sl_w2f3_operand_local <- function(q,plan,p){
 # ValidReferenceUnavailable means a resolved protocol refusal of exact reference
 # (not a pending lookup). Thus its availability classification is known false.
 # Unresolved and Pending cannot establish the available population membership.
+# Shared required-port failure rate, independent of reference availability.
+sl_fixed_terminal_failure_local <- function(B,P,U,F){
+    sl_w1b_need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&
+        all(vapply(list(P,U,F),function(x)is.integer(x)&&length(x)==1L&&!is.na(x)&&x>=0L,logical(1)))&&
+        as.double(P)+U+F<=B,'FAIL_POPULATION','valid fixed eligible failure counts required')
+    if(P+U==0L)list(status='Available',denominator=B,value=F/B,reason=NULL)
+    else list(status='Withheld',denominator=NULL,value=NULL,reason=if(P>0L)'incomplete_declared_roster'else'unresolved_method_outcomes')
+}
 sl_w2f3_reduce_local <- function(states,B){
     need<-sl_w1b_need
     labels<-c('Pending','Unresolved','TerminalScientificFailure','ValidReferenceUnavailable','Covered','Uncovered')
@@ -73,7 +81,7 @@ sl_w2f3_reduce_local <- function(states,B){
     eligible<-if(A==B)result('Available',B,K/B)else result('Withheld',reason=why)
     available<-if(!known)result('Withheld',reason=why)else if(A==0L)result('UndefinedEmptyCohort',reason='no_resolved_available_memberships')else result('Available',A,K/A)
     joint<-if(A+F==B)result('Available',B,K/B)else result('Withheld',reason=why)
-    fail<-if(known)result('Available',B,F/B)else result('Withheld',reason=why)
+    fail<-sl_fixed_terminal_failure_local(B,P,U,F)
     # The outer completion set is the full binary cube of unresolved
     # memberships, including refusal and unexecuted units. It is not an
     # assertion that a valid counterfactual interval exists.
