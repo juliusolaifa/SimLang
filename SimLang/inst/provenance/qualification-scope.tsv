@@ -96,4 +96,5 @@ W5A	Linux scoped native PASS, 60 assertions; run 52489466128; six source blocks
 W5B1	Linux scoped native PASS, 74 assertions; run 52490539284
 W5B2	Linux scoped native PASS, 71 assertions; run 52492769457
 W5C1	Linux scoped native PASS, 56 assertions; run 52494175177
-W5C2	Method receipt replay and linkage candidate; native pending; no scientific admission or saved computation
+W5C2	Linux scoped native PASS, 33 assertions; run 52495026217
+W5D1	Bounded in-call incremental execution candidate; native pending; no persistence or admission

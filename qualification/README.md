@@ -1,3 +1,3 @@
-# W5C.2 — method receipt verification
+# W5D.1 — bounded in-call incremental execution
 
-Same installed software and prospective reserved lineage. Verify origin observation and method receipt by deterministic replay. Compare represented outputs with independently elaborated destination roles; no role transplant. Independent R Student and Normal interval checks and tamper controls. No saved computation or scientific admission. Native pending.
+Actual selected origin and destination executions in one lexical custody boundary. Skip compatible generator and method invocations; verify by full independent recomputation. Explicit missing-origin refusal, source-specific roles, no persisted reuse, scientific admission, or parallel dispatch. Native pending.

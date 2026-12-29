@@ -1,0 +1,94 @@
+# W5D1: actual incremental execution in one trusted call, bounded selected
+# roster. No caller-supplied receipts are trusted, no persistence or dispatch.
+# Full external replay remains W5C. Counts concern actual local invocations.
+sl_w5d1_execute <- function(old_source,new_source,profile,namespace,old_revision,new_revision,origin_slots,destination_slots){
+    need<-sl_w1b_need
+    plan<-sl_w5b2_plan(old_source,new_source,profile,namespace,old_revision,new_revision)
+    ctx<-sl_w5c1_context(plan,old_source,new_source,profile,namespace,old_revision,new_revision)
+    h<-plan$identity
+    validate<-function(x,n){
+        need(is.integer(x)&&is.null(attributes(x))&&length(x)<=24L&&!anyNA(x)&&
+            !anyDuplicated(x)&&all(x>=0L&x<n),'EXT_EXEC_SLOTS','at most 24 distinct bounded integer slots required')
+        sort(x)
+    }
+    origin_slots<-validate(origin_slots,h$origin_units)
+    destination_slots<-validate(destination_slots,h$destination_units)
+    counts<-c(origin_data=0L,origin_methods=0L,destination_data=0L,destination_methods=0L,
+        reused_data=0L,reused_methods=0L,blocked_units=0L)
+    tick<-function(n,k=1L)counts[[n]]<<-as.integer(counts[[n]]+k)
+    compute<-function(p,source,u,obs,selected){
+        if(!length(selected)||obs$identity$status!='Available')return(NULL)
+        v<-sl_w5c2_values_local(p,source,profile,u$scenario,u$replicate,obs,unname(selected))
+        need(setequal(names(v$methods),selected),'EXT_EXEC_METHODS','selected execution inventory mismatch')
+        v
+    }
+    projections<-function(p,u,v){
+        if(is.null(v))return(list())
+        setNames(lapply(names(v$methods),function(m)sl_w5c2_projection_local(p,u$scenario,m,v)),names(v$methods))
+    }
+    # Only freshly generated receipts enter this lexical local cache.
+    old<-setNames(lapply(origin_slots,function(k){
+        tick('origin_data');obs<-sl_w5c1_origin_local(ctx,k);u<-obs$identity$unit
+        ms<-names(ctx$origin$rows[[u$scenario]]$methods)
+        v<-compute(ctx$origin,old_source,u,obs,ms)
+        tick('origin_methods',as.integer(length(v$methods)))
+        list(observation=obs,candidate=v,projections=projections(ctx$origin,u,v))
+    }),as.character(origin_slots))
+    dest<-setNames(lapply(destination_slots,function(k){
+        B<-h$destination_replicates;sid<-names(h$rows)[[k%/%B+1L]];j<-as.integer(k%%B+1L)
+        t<-sl_w5b2_task_local(plan,sid,j);rec<-t$identity$allocation_record
+        u<-list(study=ctx$destination$identity$study,scenario=sid,replicate=j)
+        inherited<-identical(t$identity$allocation_status,'OriginAllocationCandidate')
+        cached<-if(inherited)old[[as.character(rec$slot)]]else NULL
+        r<-list(task=t,unit=u,observation=NULL,data_status=NULL,methods=list(),status='Blocked')
+        if(inherited&&is.null(cached)){
+            tick('blocked_units');r$data_status<-'OriginNotRetained';return(r)
+        }
+        if(inherited){
+            obs<-cached$observation
+            need(identical(obs$identity$record,rec)&&identical(obs$identity$config,h$config)&&
+                identical(obs$identity$data_signature_sha256,ctx$destination$rows[[sid]]$data_sha256)&&
+                identical(obs$identity$sample_sha256,sl_w1e4_hash(obs$sample)),
+                'EXT_EXEC_DATA_CUSTODY','in-call origin record and signature required')
+            tick('reused_data');r$data_status<-'ReusedOrigin'
+        }else{
+            tick('destination_data');obs<-sl_w5c1_new_local(ctx,sid,j);r$data_status<-'NewObservation'
+        }
+        r$observation<-obs
+        if(obs$identity$status!='Available'){
+            tick('blocked_units');r$status<-'ObservationUnavailable';return(r)
+        }
+        dm<-ctx$destination$rows[[sid]]$methods;fresh<-character();reuse<-list()
+        for(m in names(dm)){
+            om<-if(inherited)ctx$origin$rows[[obs$identity$unit$scenario]]$methods else list()
+            ix<-which(vapply(om,function(x)identical(x$signature,dm[[m]]$signature),logical(1)))
+            need(length(ix)<=1L,'EXT_EXEC_AMBIGUOUS','unique compatible method required')
+            q<-if(length(ix))cached$projections[[names(om)[[ix]]]]else NULL
+            if(!is.null(q)&&all(vapply(q,function(x)x$status=='Available',logical(1)))){
+                need(identical(names(q),names(dm[[m]]$roles)),'EXT_EXEC_PORTS','aligned output names required')
+                reuse[[m]]<-list(projection=q,origin_method=names(om)[[ix]],origin_candidate_sha256=sl_w1e4_hash(cached$candidate))
+                tick('reused_methods')
+            }else fresh<-c(fresh,m)
+        }
+        v<-compute(ctx$destination,new_source,u,obs,fresh)
+        tick('destination_methods',as.integer(length(v$methods)))
+        qnew<-projections(ctx$destination,u,v)
+        r$methods<-setNames(lapply(names(dm),function(m){
+            roles<-dm[[m]]$roles
+            for(role in roles)sl_d_role_check(ctx$destination$procedures$static$ir$rho,role)
+            if(!is.null(reuse[[m]])){
+                z<-reuse[[m]]
+                list(status='ReusedMethod',projection=z$projection,roles=roles,origin_method=z$origin_method,
+                    origin_candidate_sha256=z$origin_candidate_sha256,local_candidate=NULL)
+            }else list(status='NewMethod',projection=qnew[[m]],roles=roles,origin_method=NULL,
+                origin_candidate_sha256=NULL,local_candidate=v$methods[[m]])
+        }),names(dm))
+        r$status<-if(all(vapply(r$methods,function(m)all(vapply(m$projection,function(x)x$status=='Available',logical(1))),logical(1))))'CompletePreview'else'PartiallyWithheld'
+        r
+    }),as.character(destination_slots))
+    id<-list(schema='SimLang-W5D1-in-call-extension-v0.1',plan_id=plan$plan_id,
+        origin_slots=origin_slots,destination_slots=destination_slots,counts=counts,
+        origin_sha256=sl_w1e4_hash(old),destination_sha256=sl_w1e4_hash(dest))
+    list(identity=id,execution_id=sl_w1e4_hash(id),origin=old,destination=dest,
+        scientific_admission=FALSE,aggregation_authorized=FALSE,persistence_qualified=FALSE,dispatch_authorized=FALSE)
+}

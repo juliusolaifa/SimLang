@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9088
+
+- W5D.1 bounded in-call incremental execution with actual data and method reuse; native pending.
+
 # SimLang 0.0.0.9087
 
 - W5C.2 same-build method receipt replay and revision-bound linkage; native pending.

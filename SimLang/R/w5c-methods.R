@@ -1,7 +1,7 @@
 # W5C2: same-build deterministic verification of retained method results.
 # Replaying the method is qualification, not an efficiency claim. Destination
 # roles are separately elaborated; no transplant, evaluation or admission.
-sl_w5c2_values_local <- function(p,source,profile,scenario,replicate,observation){
+sl_w5c2_values_local <- function(p,source,profile,scenario,replicate,observation,selected_methods=NULL){
     need<-sl_w1b_need
     need(identical(observation$identity$status,'Available')&&
         identical(observation$identity$data_signature_sha256,p$rows[[scenario]]$data_sha256),
@@ -11,7 +11,7 @@ sl_w5c2_values_local <- function(p,source,profile,scenario,replicate,observation
     need(length(x)==p$rows[[scenario]]$count&&all(is.finite(x))&&
         identical(vapply(x,sl_a4_hex,character(1),USE.NAMES=FALSE),bits),
         'EXT_METHOD_BITS','canonical finite observation required')
-    z<-sl_w1d2_realize_validated(p$procedures,source,profile,scenario,replicate,x)
+    z<-sl_w1d2_realize_validated(p$procedures,source,profile,scenario,replicate,x,selected_methods)
     need(identical(z$observation$bits,as.list(bits)),'EXT_METHOD_CUSTODY','method observation mismatch')
     z
 }

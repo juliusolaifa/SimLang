@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9087
-profile	W5C2 method receipt candidate
+version	0.0.0.9088
+profile	W5D1 incremental execution candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -95,3 +95,4 @@ parent_w5a_git_commit	ec1654583ad2ae0752568a23ca9126e508d4e2e5
 parent_w5b1_git_commit	bcd32083b2eefdd22b4658c56eb3ad1c34f50d82
 parent_w5b2_git_commit	3e7c63f761ef01fa00cf4330a905e20df1388636
 parent_w5c1_git_commit	4ef734bf03cf0684d0b8437c036905c26c0f8d12
+parent_w5c2_git_commit	09d2824a13f960473bbc0e6fdda6e9e594c2bc09

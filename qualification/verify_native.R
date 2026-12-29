@@ -6,41 +6,48 @@ err<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
 seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
 before<-seed();kind<-RNGkind();hash<-fn('sl_w1e4_hash')
 src<-lapply(c('ExtensionBase','ExtensionNext'),function(n)sl_read(file.path(root,'wave5',paste0(n,'.study.siml'))))
+run<-function(a,b)fn('sl_w5d1_execute')(src[[1]],src[[2]],profile,'wave5','r1','r2',a,b)
+os<-c(0L,2000L);ds<-c(0L,1L,2000L,3000L,6000L)
+cat('W5D1 ACTUAL IN-CALL SELECTIVE EXECUTION\n');flush.console()
+z<-run(os,ds)
+check(identical(unname(z$identity$counts),c(2L,2L,2L,6L,2L,2L,1L)))
+check(identical(z$execution_id,hash(z$identity))&&identical(z$identity$origin_sha256,hash(z$origin))&&identical(z$identity$destination_sha256,hash(z$destination)))
+check(!z$scientific_admission&&!z$aggregation_authorized&&!z$persistence_qualified&&!z$dispatch_authorized)
+check(z$destination[['1']]$status=='Blocked'&&z$destination[['1']]$data_status=='OriginNotRetained'&&is.null(z$destination[['1']]$observation))
+for(i in c('0','3000')){
+    r<-z$destination[[i]]
+    check(r$status=='CompletePreview'&&r$data_status=='ReusedOrigin')
+    check(r$methods$Student$status=='ReusedMethod'&&is.null(r$methods$Student$local_candidate))
+    check(r$methods$NormalApprox$status=='NewMethod'&&!is.null(r$methods$NormalApprox$local_candidate))
+    o<-z$origin[[as.character(r$task$identity$allocation_record$slot)]]
+    check(identical(r$observation,o$observation)&&identical(r$methods$Student$projection,o$projections$Student))
+    check(!identical(r$methods$Student$roles,lapply(o$candidate$methods$Student$outputs,function(x)x$role)))
+}
+for(i in c('2000','6000')){
+    r<-z$destination[[i]]
+    check(r$status=='CompletePreview'&&r$data_status=='NewObservation')
+    check(all(vapply(r$methods,function(m)m$status=='NewMethod'&&!is.null(m$local_candidate),logical(1))))
+}
+cat('W5D1 INDEPENDENT FULL RECOMPUTATION AND R REFERENCES\n');flush.console()
 p<-fn('sl_w5b2_plan')(src[[1]],src[[2]],profile,'wave5','r1','r2')
 ctx<-fn('sl_w5c1_context')(p,src[[1]],src[[2]],profile,'wave5','r1','r2')
-ids<-names(p$identity$rows)
-origin<-function(slot)fn('sl_w5c2_origin_local')(ctx,src[[1]],profile,slot,'Student')
-link<-function(i,j,r,m='Student')fn('sl_w5c2_link_local')(ctx,src[[1]],src[[2]],profile,ids[[i]],j,m,r)
 decode<-fn('sl_a4_unhex')
-cat('W5C2 ACTUAL METHOD RECEIPTS AND REVISION-BOUND LINKS\n');flush.console()
-r1<-origin(0L);r2<-origin(2000L);z1<-link(1L,1L,r1);z2<-link(2L,1L,r2)
-for(z in list(z1,z2)){
-    r<-z$receipt
-    check(z$method_link_verified&&z$identity$status=='VerifiedMethodLink'&&!z$scientific_admission&&!z$aggregation_authorized&&!z$dispatch_authorized)
-    check(identical(r$receipt_id,hash(r$identity))&&identical(r$identity$candidate_sha256,hash(r$candidate)))
-    check(identical(z$link_id,hash(z$identity))&&identical(r$projection,z$destination_projection))
-    check(identical(r$identity$observation_receipt_id,r$observation$receipt_id)&&identical(z$identity$observation_link_id,z$observation_link$link_id))
-    check(!identical(z$identity$origin_unit$study,z$identity$destination_unit$study))
-    old_roles<-lapply(r$candidate$methods$Student$outputs,function(a)a$role)
-    check(!identical(old_roles,z$identity$destination_roles))
-    for(n in names(z$identity$destination_roles))check(identical(z$identity$destination_roles[[n]],z$destination_candidate$methods$Student$outputs[[n]]$role))
-    x<-vapply(r$observation$sample$payload$items,function(a)decode(a$bits),numeric(1))
-    m<-mean(x);se<-sd(x)/sqrt(length(x))
-    ref<-function(q)c(m-q*se,m+q*se)
-    vals<-unname(r$projection)
-    check(abs(decode(vals[[1]]$value$bits)-m)<1e-12)
-    check(max(abs(c(decode(vals[[2]]$value$lower_bits),decode(vals[[2]]$value$upper_bits))-ref(qt(.975,length(x)-1))))<1e-12)
-    # NormalApprox is newly computed on the same data, not linked to Student.
-    nv<-fn('sl_w5c2_projection_local')(ctx$destination,z$identity$destination_unit$scenario,'NormalApprox',z$destination_candidate)
-    vv<-unname(nv)
-    check(all(vapply(vv,function(a)a$status=='Available',logical(1))))
-    check(max(abs(c(decode(vv[[2]]$value$lower_bits),decode(vv[[2]]$value$upper_bits))-ref(qnorm(.975))))<1e-12)
+for(i in c('0','2000','3000','6000')){
+    r<-z$destination[[i]];u<-r$unit;slot<-r$task$identity$allocation_record$slot
+    obs<-if(r$data_status=='ReusedOrigin')fn('sl_w5c1_origin_local')(ctx,slot)else fn('sl_w5c1_new_local')(ctx,u$scenario,u$replicate)
+    check(identical(obs,r$observation))
+    all_methods<-fn('sl_w5c2_values_local')(ctx$destination,src[[2]],profile,u$scenario,u$replicate,obs)
+    x<-vapply(obs$sample$payload$items,function(a)decode(a$bits),numeric(1))
+    for(m in names(r$methods)){
+        a<-r$methods[[m]]
+        check(identical(a$projection,fn('sl_w5c2_projection_local')(ctx$destination,u$scenario,m,all_methods)))
+        vv<-unname(a$projection);q<-if(m=='Student')qt(.975,length(x)-1L)else qnorm(.975)
+        ref<-mean(x)+c(-1,1)*q*sd(x)/sqrt(length(x))
+        check(abs(decode(vv[[1]]$value$bits)-mean(x))<1e-12)
+        check(max(abs(c(decode(vv[[2]]$value$lower_bits),decode(vv[[2]]$value$upper_bits))-ref))<1e-12)
+    }
 }
-cat('W5C2 REFUSAL AND EXTERNAL REPLAY CONTROLS\n');flush.console()
-err(link(1L,1L,r1,'NormalApprox'));err(link(2L,1L,r1));err(link(1L,2L,r1));err(link(1L,2001L,r1))
-bad<-r1;bad$projection[[1]]$value$bits<-fn('sl_a4_hex')(999.0);bad$identity$projection_sha256<-hash(bad$projection);bad$receipt_id<-hash(bad$identity);err(link(1L,1L,bad))
-bad<-r1;bad$identity$method_signature_sha256<-paste(rep('0',64),collapse='');bad$receipt_id<-hash(bad$identity);err(link(1L,1L,bad))
-bad<-r1;bad$candidate$methods$Student$outputs[[1]]$role<-z1$identity$destination_roles[[1]];bad$identity$candidate_sha256<-hash(bad$candidate);bad$receipt_id<-hash(bad$identity);err(link(1L,1L,bad))
-z<-fn('sl_w5c2_verify')(p,src[[1]],src[[2]],profile,'wave5','r1','r2',ids[[1]],1L,'Student',r1)
-check(identical(z,z1));check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W5C2 SCOPED NATIVE METHOD RECEIPT PASS; %d assertions; two actual Student links, two newly evaluated NormalApprox procedures, independent R output checks and mutation refusals; replay qualification only, no scientific admission or saved computation\n',k))
+check(identical(z,run(rev(os),rev(ds))))
+err(run(c(0L,0L),ds));err(run(os,9000L));err(run(os,1))
+check(identical(before,seed())&&identical(kind,RNGkind()))
+cat(sprintf('W5D1 SCOPED NATIVE IN-CALL INCREMENTAL EXECUTION PASS; %d assertions; two origin datasets and methods reused without destination replay; two new datasets, six new method calls, one missing-origin refusal; independent recomputation parity; no persistence or admission\n',k))

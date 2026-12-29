@@ -4,7 +4,7 @@ sl_w1d2_realize <- function(source,profile,namespace,revision,metadata,scenario,
     sl_w1d2_realize_validated(p,source,profile,scenario,replicate,sample)
 }
 # Internal only: p must be constructed in the current trusted call.
-sl_w1d2_realize_validated <- function(p,source,profile,scenario,replicate,sample) {
+sl_w1d2_realize_validated <- function(p,source,profile,scenario,replicate,sample,selected_methods=NULL) {
     need <- sl_w1b_need
     testing <- identical(p$schema,'SimLang-W2B1-hypothesis-contracts-v0.1')
     profile_kind <- if(testing)'hypothesis'else'estimation'
@@ -32,7 +32,15 @@ sl_w1d2_realize_validated <- function(p,source,profile,scenario,replicate,sample
     methods <- list()
     source_text <- rawToChar(source); Encoding(source_text) <- "UTF-8"
     ds <- structure$ast$tree$declarations[[1L]]$body
-    for(m in Filter(function(x)x$tag=='inline_method',ds)) {
+    declarations <- Filter(function(x)x$tag=='inline_method',ds)
+    if(!is.null(selected_methods)){
+        inventory <- vapply(declarations,function(m)m$name,character(1))
+        need(!testing&&is.character(selected_methods)&&is.null(attributes(selected_methods))&&
+             length(selected_methods)>=1L&&!anyNA(selected_methods)&&!anyDuplicated(selected_methods)&&
+             all(selected_methods %in% inventory),'METHOD_SELECTION','explicit distinct estimation methods required')
+        declarations <- Filter(function(m)m$name %in% selected_methods,declarations)
+    }
+    for(m in declarations) {
         s <- sl_w1c4_start(base,profile); outputs <- list(); failure <- NULL
         for(stmt in m$body) {
             if(stmt$tag=='binding'&&!is.null(failure))next
@@ -57,7 +65,7 @@ sl_w1d2_realize_validated <- function(p,source,profile,scenario,replicate,sample
         }
         methods[[m$name]] <- list(key=structure$methods[[m$name]]$key,session=s,outputs=outputs)
     }
-    list(schema=if(testing)'SimLang-W2B2-method-candidate-v0.1'else'SimLang-W1D2-method-candidate-v0.1',unit=unit,source_sha256=p$source_sha256,observation=obs,methods=methods,admission='not_established',runnable=FALSE,dispatch_authorized=FALSE)
+    list(schema=if(!is.null(selected_methods))'SimLang-W5D1-selected-method-candidate-v0.1'else if(testing)'SimLang-W2B2-method-candidate-v0.1'else'SimLang-W1D2-method-candidate-v0.1',unit=unit,source_sha256=p$source_sha256,observation=obs,methods=methods,admission='not_established',runnable=FALSE,dispatch_authorized=FALSE)
 }
 sl_w1d2_check <- function(candidate,source,profile,namespace,revision,metadata,scenario,replicate,sample) {
     sl_w1b_need(identical(candidate,sl_w1d2_realize(source,profile,namespace,revision,metadata,scenario,replicate,sample)),'METHOD_REPLAY','method candidate differs from reconstruction')
