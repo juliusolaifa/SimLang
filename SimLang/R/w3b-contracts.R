@@ -12,25 +12,9 @@ sl_w3b1_contracts <- function(source,profile,namespace,revision){
     block<-function(t)bs[[match(t,tags)]]$body
     name_is<-function(a,n){a<-sl_b_ungroup(a);identical(a$tag,'name')&&identical(a$name,n)}
     args<-function(a)lapply(sl_b_ungroup(a)$arguments,function(q)sl_b_ungroup(q$expression))
-    de<-block('design');fs<-Filter(function(a)a$tag=='binding',de);pub<-Filter(function(a)a$tag=='public',de)
-    need(length(fs)==3L&&length(pub)==1L&&length(de)==4L,'QUAD_DESIGN','three factors and one public directive required')
-    fn<-vapply(fs,function(a)a$name,character(1));need(!anyDuplicated(fn),'QUAD_NAMES','distinct factors required')
-    factors<-setNames(lapply(fs,function(a){
-        t<-sl_b_type(a$type);z<-sl_b_ungroup(a$expression)
-        v<-lapply(if(z$tag=='sequence')z$items else list(z),sl_f_literal)
-        need(length(v)>0L&&all(vapply(v,function(x)sl_b_membership(t,x)$status=='satisfied',logical(1)))&&!anyDuplicated(lapply(v,function(x)x$exact)),'QUAD_FACTOR','exact distinct typed factors required')
-        list(type=t,values=v)
-    }),fn)
-    g<-block('generate')
-    need(length(g)==2L&&identical(vapply(g,function(a)a$tag,character(1)),c('draw','observe')),'QUAD_GENERATOR','one observed draw required')
-    x<-g[[1L]];n<-x$count$name
-    need(identical(x$count$tag,'name')&&length(n)==1L&&n %in% fn&&identical(factors[[n]]$type$domain,'PositiveInteger')&&identical(pub[[1L]]$names,list(n))&&identical(g[[2L]]$names,list(x$name))&&!length(x$parents),'QUAD_OBSERVATION','one unconditioned observed vector and public positive count required')
-    need(sl_f_call(x$law,'Normal',2L),'QUAD_LAW','Normal law required')
-    aa<-args(x$law);mu<-aa[[1L]]$name;sd<-aa[[2L]]$base$name
-    need(identical(aa[[1L]]$tag,'name')&&identical(aa[[2L]]$tag,'superscript_power')&&identical(aa[[2L]]$exponent,'2')&&length(mu)==1L&&length(sd)==1L&&setequal(c(n,mu,sd),fn)&&identical(factors[[mu]]$type$domain,'Real')&&identical(factors[[sd]]$type$domain,'PositiveReal'),'QUAD_LAW','private mean and squared positive scale required')
-    tt<-block('targets')
-    need(length(tt)==1L&&identical(tt[[1L]]$tag,'target'),'QUAD_TARGET','one target required');tt<-tt[[1L]]
-    need(identical(sl_b_type(tt$type),sl_c_type('Real'))&&name_is(tt$expression,mu),'QUAD_TARGET','private generating mean target required')
+    front<-sl_fixed_normal_design_local(block)
+    factors<-front$factors;fn<-front$factor_names;x<-front$draw;n<-front$count
+    mu<-front$mean;sd<-front$sd;tt<-front$target
     m<-bs[[match('inline_method',tags)]];st<-m$body
     need(length(st)==2L&&identical(st[[1L]]$tag,'binding')&&is.null(st[[1L]]$type)&&identical(st[[2L]]$tag,'output'),'QUAD_METHOD','one minimizer binding and one estimate output required')
     a<-st[[1L]];o<-st[[2L]];q<-sl_b_ungroup(a$expression)
@@ -90,4 +74,31 @@ sl_w3b1_contracts <- function(source,profile,namespace,revision){
 sl_w3b1_check <- function(candidate,source,profile,namespace,revision){
     sl_w1b_need(identical(candidate,sl_w3b1_contracts(source,profile,namespace,revision)),'QUAD_REPLAY','quadratic contract differs from source replay')
     invisible(TRUE)
+}
+
+# Shared static observed Normal design/target front end; no numerical realization.
+sl_fixed_normal_design_local <- function(block,prefix='QUAD'){
+    need<-function(ok,code,message)sl_w1b_need(ok,sub('^QUAD',prefix,code),message)
+    name_is<-function(a,n){a<-sl_b_ungroup(a);identical(a$tag,'name')&&identical(a$name,n)}
+    args<-function(a)lapply(sl_b_ungroup(a)$arguments,function(q)sl_b_ungroup(q$expression))
+    de<-block('design');fs<-Filter(function(a)a$tag=='binding',de);pub<-Filter(function(a)a$tag=='public',de)
+    need(length(fs)==3L&&length(pub)==1L&&length(de)==4L,'QUAD_DESIGN','three factors and one public directive required')
+    fn<-vapply(fs,function(a)a$name,character(1));need(!anyDuplicated(fn),'QUAD_NAMES','distinct factors required')
+    factors<-setNames(lapply(fs,function(a){
+        t<-sl_b_type(a$type);z<-sl_b_ungroup(a$expression)
+        v<-lapply(if(z$tag=='sequence')z$items else list(z),sl_f_literal)
+        need(length(v)>0L&&all(vapply(v,function(x)sl_b_membership(t,x)$status=='satisfied',logical(1)))&&!anyDuplicated(lapply(v,function(x)x$exact)),'QUAD_FACTOR','exact distinct typed factors required')
+        list(type=t,values=v)
+    }),fn)
+    g<-block('generate')
+    need(length(g)==2L&&identical(vapply(g,function(a)a$tag,character(1)),c('draw','observe')),'QUAD_GENERATOR','one observed draw required')
+    x<-g[[1L]];n<-x$count$name
+    need(identical(x$count$tag,'name')&&length(n)==1L&&n %in% fn&&identical(factors[[n]]$type$domain,'PositiveInteger')&&identical(pub[[1L]]$names,list(n))&&identical(g[[2L]]$names,list(x$name))&&!length(x$parents),'QUAD_OBSERVATION','one unconditioned observed vector and public positive count required')
+    need(sl_f_call(x$law,'Normal',2L),'QUAD_LAW','Normal law required')
+    aa<-args(x$law);mu<-aa[[1L]]$name;sd<-aa[[2L]]$base$name
+    need(identical(aa[[1L]]$tag,'name')&&identical(aa[[2L]]$tag,'superscript_power')&&identical(aa[[2L]]$exponent,'2')&&length(mu)==1L&&length(sd)==1L&&setequal(c(n,mu,sd),fn)&&identical(factors[[mu]]$type$domain,'Real')&&identical(factors[[sd]]$type$domain,'PositiveReal'),'QUAD_LAW','private mean and squared positive scale required')
+    tt<-block('targets')
+    need(length(tt)==1L&&identical(tt[[1L]]$tag,'target'),'QUAD_TARGET','one target required');tt<-tt[[1L]]
+    need(identical(sl_b_type(tt$type),sl_c_type('Real'))&&name_is(tt$expression,mu),'QUAD_TARGET','private generating mean target required')
+    list(factors=factors,factor_names=fn,draw=x,count=n,mean=mu,sd=sd,target=tt)
 }

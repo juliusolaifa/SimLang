@@ -77,4 +77,5 @@ W3E2	Linux scoped native PASS, 168 assertions and 252 inherited W2G2; run 524276
 W3E3	Linux scoped native PASS, 117 assertions and 202 inherited W2G3; run 52428708619
 W3E4	Linux scoped native PASS, 173 assertions; run 52430377080; scientific MCSE withheld
 W3F	Linux scoped native PASS, 462 assertions; 44 units, 22 scenarios, 76 streams; run 52431404274
-W4A	BootstrapMean and PrecisionStudy original source recognition candidate; native pending; no numerical realization
+W4A	Linux scoped native PASS, 53 assertions; run 52432604363
+W4B1	Finite percentile bootstrap contracts candidate; native pending; no sampling or numerical interval realization

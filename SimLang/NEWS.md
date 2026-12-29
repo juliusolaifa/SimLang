@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9069
+
+- W4B.1 finite percentile bootstrap contracts, explicit empirical quantile and bounded nested index policy; shared Normal design front end; native pending.
+
 # SimLang 0.0.0.9068
 
 - W4A source authority and dependency mapping for BootstrapMean and PrecisionStudy; native recognition pending, no R implementation changes.
