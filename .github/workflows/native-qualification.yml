@@ -39,7 +39,7 @@ jobs:
 
       - name: Install and record required dependency
         run: |
-          Rscript --vanilla -e 'stopifnot(as.character(getRversion()) == "4.5.2"); install.packages("digest", repos="https://cloud.r-project.org"); stopifnot(requireNamespace("digest", quietly=TRUE)); print(sessionInfo()); print(packageVersion("digest"))'
+          Rscript --vanilla -e 'stopifnot(as.character(getRversion()) == "4.5.2"); install.packages(c("digest","MASS"), repos="https://cloud.r-project.org"); stopifnot(requireNamespace("digest", quietly=TRUE), requireNamespace("MASS", quietly=TRUE)); print(sessionInfo()); print(packageVersion("digest"))'
 
       - name: Run current focused native suite
         timeout-minutes: 13

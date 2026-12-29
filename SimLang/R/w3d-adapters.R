@@ -6,16 +6,16 @@ sl_w3d3_registry <- function(){
     need(requireNamespace('MASS',quietly=TRUE),'REG_DEPENDENCY','MASS dependency unavailable')
     fingerprint<-function(f)sl_w1e4_hash(list(formals=paste(deparse(formals(f)),collapse='\n'),body=paste(deparse(body(f)),collapse='\n')))
     entries<-list(
-        list(id='stats::lm',package='stats',version=as.character(utils::packageVersion('stats')),
+        list(id=sl_c2_algorithm_profile('ols')$id,package='stats',version=as.character(utils::packageVersion('stats')),
             implementation=list(lm=fingerprint(stats::lm),lm.fit=fingerprint(stats::lm.fit)),
             formula='y ~ x',columns=list('x','y'),coefficient='x',options=list(method='qr',singular.ok=FALSE,na.action='na.fail'),
-            acceptance='full_rank_finite_coefficients_no_warnings'),
-        list(id='MASS::rlm',package='MASS',version=as.character(utils::packageVersion('MASS')),
+            acceptance=sl_c2_algorithm_profile('ols')$evidence),
+        list(id=sl_c2_algorithm_profile('robust')$id,package='MASS',version=as.character(utils::packageVersion('MASS')),
             implementation=list(rlm=fingerprint(MASS::rlm),formula=fingerprint(get('rlm.formula',asNamespace('MASS'))),
                 default=fingerprint(get('rlm.default',asNamespace('MASS'))),psi=fingerprint(MASS::psi.huber)),
             formula='y ~ x',columns=list('x','y'),coefficient='x',
             options=list(method='M',psi='psi.huber',k=1.345,scale.est='MAD',init='ls',wt.method='inv.var',maxit=20L,acc=1e-4,test.vec='resid',na.action='na.fail'),
-            acceptance='full_rank_finite_coefficients_positive_scale_reported_convergence_no_warnings'))
+            acceptance=sl_c2_algorithm_profile('robust')$evidence))
     h<-list(schema='SimLang-W3D3-adapter-registry-v0.1',environment=list(R=R.version.string,platform=R.version$platform,arch=R.version$arch),
         entries=entries,target_scope='centered_independent_symmetric_error_population_location',dispatch_authorized=FALSE)
     list(identity=h,registry_id=sl_w1e4_hash(h))

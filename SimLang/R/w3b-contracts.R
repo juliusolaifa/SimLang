@@ -37,7 +37,7 @@ sl_w3b1_contracts <- function(source,profile,namespace,revision){
     tc<-sl_d_target_contract('estimand',sl_c_type('Real'),sl_ast_payload(tt$expression),setNames(list(factors[[mu]]$type),mu),'scenario','original','scalar')
     objective<-list(operation='sum_squared_error',syntax=sl_ast_payload(qa[[1L]]),observed=x$name,binder=t,binder_type=sl_c_type('Real'),result_type=sl_c_type('NonnegativeReal'),scope='nonempty_real_vector')
     minimizer<-list(operation='argmin',syntax=sl_ast_payload(q),domain=sl_c_type('Real'),carrier=sl_d_set_type(sl_c_type('Real')),local=a$name,
-        theorem='quadratic_decomposition_positive_n_unique_mean',mathematical_cardinality=1L,numerical_realization='pending',numerical_singleton_evidence='pending')
+        theorem=sl_c2_algorithm_profile('quadratic')$id,mathematical_cardinality=1L,numerical_realization='pending',numerical_singleton_evidence='pending')
     selection<-list(operation='select_unique',syntax=sl_ast_payload(o$expression),input_local=a$name,input_type=minimizer$carrier,result_type=sl_c_type('Real'),requires='validated_singleton_minimizer_evidence',status='ContractCandidate')
     reg<-sl_registry(namespace);put<-function(k,p,edges=list())reg<<-sl_reg_add(reg,sl_record(k,p,edges))
     put(gk,list(observed=x$name,law=sl_ast_payload(x$law)));put(tk,tc,list(sl_edge('data',gk)))
@@ -101,4 +101,33 @@ sl_fixed_normal_design_local <- function(block,prefix='QUAD'){
     need(length(tt)==1L&&identical(tt[[1L]]$tag,'target'),'QUAD_TARGET','one target required');tt<-tt[[1L]]
     need(identical(sl_b_type(tt$type),sl_c_type('Real'))&&name_is(tt$expression,mu),'QUAD_TARGET','private generating mean target required')
     list(factors=factors,factor_names=fn,draw=x,count=n,mean=mu,sd=sd,target=tt)
+}
+
+# C2.7: exact named algorithm profiles; discovery does not authorize dispatch.
+# Mathematical optimality, numerical projection and adapter acceptance are
+# distinct evidence categories. No generic integration or optimization.
+sl_c2_algorithm_registry <- function(){
+    entry<-function(id,route,operation,scope,evidence,globality){
+        list(id=id,revision='r1',route=route,operation=operation,scope=scope,
+            evidence=evidence,globality=globality,dispatch_authorized=FALSE,scientific_admission=FALSE)
+    }
+    list(quadratic=entry('quadratic_decomposition_positive_n_unique_mean','W3B2','argmin',
+        'positive_extent_real_quadratic_observed_sample','exact_dyadic_rational_singleton_and_binary64_projection','mathematical_singleton_only'),
+        ols=entry('stats::lm','W3D3','external_fit','fixed_y_on_x_intercept_full_rank',
+        'full_rank_finite_coefficients_no_warnings','not_certified_by_adapter'),
+        robust=entry('MASS::rlm','W3D3','external_fit','fixed_y_on_x_intercept_huber_M',
+        'full_rank_finite_coefficients_positive_scale_reported_convergence_no_warnings','not_certified_by_adapter'))
+}
+sl_c2_algorithm_profile <- function(id,revision='r1'){
+    r<-sl_c2_algorithm_registry()
+    sl_w1b_need(is.character(id)&&length(id)==1L&&!is.na(id)&&id %in% names(r)&&identical(revision,'r1'),
+        'ALGORITHM_PROFILE','exact registered numerical algorithm profile and revision required')
+    r[[id]]
+}
+# Common evidence gate only; never converts iterative convergence into an
+# optimality proof, and never expands supported inputs.
+sl_c2_algorithm_evidence <- function(id,revision='r1'){
+    p<-sl_c2_algorithm_profile(id,revision)
+    list(profile=p$id,evidence=p$evidence,globality=p$globality,
+        dispatch_authorized=FALSE,scientific_admission=FALSE)
 }

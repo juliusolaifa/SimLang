@@ -1,64 +1,49 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-nassert<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C2.6 assertion %d failed: %s",nassert+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);nassert<<-nassert+1L}
+nassert<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C2.7 assertion %d failed: %s",nassert+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);nassert<<-nassert+1L}
+err<-function(x,code)check(identical(tryCatch(force(x),error=function(e)e$code),code))
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
 before<-seed();kind0<-RNGkind()
-check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,"c2-5-verify_native.R")),shQuote(root),shQuote(lib))),0L))
+run<-function(f)check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f)),shQuote(root),shQuote(lib))),0L))
+run("c2-6-verify_native.R")
 old<-new.env(parent=ns)
-hashes<-c("w1c-sd.R"="674455a58e40a25675457e0995254a44984c3fee9ddb4e186a3a24e804482c97","w1c-quantile.R"="785fb73baacb5c65faafc814a7e3ff75459e20a3442f07b587b35f10b4bee9a3","w1c-composition.R"="7c3677705023b7c4db87cf3dab90e6cbd917481b42c9bfcf41b86c62472ebf06","w1c-contracts.R"="4fe3e58be3e3006b3e34b50d19bc991174d9082b54a95d5490f755b031680e45")
-for(p in names(hashes)){f<-file.path(root,"c2-6-reference",p);check(identical(digest::digest(file=f,algo="sha256",serialize=FALSE),unname(hashes[[p]])));sys.source(f,envir=old)}
-sig<-fn("sl_c2_stat_signature");proof<-fn("sl_c2_stat_proof")
-for(op in c("sd","quantile","interval")){
- s<-sig(op);check(identical(s,fn("sl_c_lookup")(fn("sl_w1c_catalog")(),"call",op)))
- check(identical(proof(s),list(signature=s,input_scope="represented_binary64",accuracy="uncertified")))
+hashes<-c("w3b-contracts.R"="9092373059e37e7aa92d50af4c9cbe9e14d62d39a87f3e20f15aa0a17990a012","w3b-realization.R"="b638ab6fd8f5b3494acfbed001871e71e26e45b0e78285f2d69446dca74d67bf","w3d-adapters.R"="10b6df7a690048485c7d0cad03b0fd9d57459d3b4919b8b6caccf5195d70bb9f")
+for(p in names(hashes)){f<-file.path(root,"c2-7-reference",p);check(identical(digest::digest(file=f,algo="sha256",serialize=FALSE),unname(hashes[[p]])));sys.source(f,envir=old)}
+reg<-fn("sl_c2_algorithm_registry");lookup<-fn("sl_c2_algorithm_profile");evidence<-fn("sl_c2_algorithm_evidence")
+r<-reg();check(identical(names(r),c("quadratic","ols","robust")))
+for(id in names(r)){
+ p<-lookup(id);e<-evidence(id);check(identical(p,r[[id]]));check(!p$dispatch_authorized&&!p$scientific_admission)
+ check(identical(e,list(profile=p$id,evidence=p$evidence,globality=p$globality,dispatch_authorized=FALSE,scientific_admission=FALSE)))
+ err(lookup(id,"r2"),"ALGORITHM_PROFILE")
 }
-check(identical(proof(sig("interval"),TRUE),list(signature=sig("interval"),accuracy="uncertified",scientific_admission="not_established")))
-check(identical(tryCatch(sig("variance"),error=function(e)e$code),"STATISTICAL_PROFILE"))
-kernel<-fn("sl_w1c_sd_kernel")
-for(a in -10:10)for(b in -10:10){
- z<-kernel(as.double(c(a,b)));check(identical(z,old$sl_w1c_sd_kernel(as.double(c(a,b)))))
- check(isTRUE(all.equal(z$value,abs(a-b)/sqrt(2),tolerance=2e-15)))
- check(identical(z$constant,a==b))
-}
-for(x in list(c(-1e308,1e308),c(1e308,1e308),c(1e-300,2e-300),c(-.Machine$double.xmax,.Machine$double.xmax),c(0,2^-1074))){
- z<-kernel(x);check(identical(z,old$sl_w1c_sd_kernel(x)))
-}
-profile<-fn("sl_installed_profile")();session<-fn("sl_e4_start")()
-sd<-fn("sl_w1c_sd");quantile<-fn("sl_w1c_quantile");decode<-fn("sl_a4_unhex")
-for(s in c("quantile(Normal(2,4),0.5)","quantile(StudentT(1),0.5)","quantile(StudentT(3),0.5)","quantile(Normal(0,1),0)","quantile(Normal(0,1),1)","quantile(Normal(0,1),0.25)","quantile(StudentT(1),0.25)")){
- r<-quantile(session,s,profile);check(identical(r,old$sl_w1c_quantile(session,s,profile)))
-}
-for(df in c(1,2,3,10))for(p in c(.125,.25,.5,.75,.875)){
- s<-sprintf("quantile(StudentT(%d),%s)",df,p);r<-quantile(session,s,profile)
- check(r$status=="Available");check(identical(r,old$sl_w1c_quantile(session,s,profile)))
- check(isTRUE(all.equal(decode(r$outcome$payload$items[[1]]$bits),stats::qt(p,df),tolerance=2e-12)))
- if(df==1)check(isTRUE(all.equal(decode(r$outcome$payload$items[[1]]$bits),tan(pi*(p-.5)),tolerance=2e-12)))
-}
-for(mu in -3:3)for(v in c(1,4,9)){
- s<-sprintf("quantile(Normal(%d,%d),0.5)",mu,v);r<-quantile(session,s,profile)
- check(r$status=="Available");check(identical(r,old$sl_w1c_quantile(session,s,profile)))
- check(decode(r$outcome$payload$items[[1]]$bits)==mu&&isTRUE(r$element_exactness[[1]]))
-}
-ty<-fn("sl_c_type");dm<-fn("sl_c_dim");realize<-fn("sl_c4_realize");binding<-fn("sl_c4_binding")
-for(x in list(numeric(),1,c(2,2),c(1,3),c(-1e308,1e308),c(1e-300,2e-300))){
- n<-as.integer(length(x));t<-ty("Real",list(dm(n)))
- ss<-fn("sl_e4_start")(list(X=binding(t,TRUE)),list(X=realize(t,as.list(x),"native","X",n)),profile)
- r<-sd(ss,"sd(X)",profile);check(identical(r,old$sl_w1c_sd(ss,"sd(X)",profile)))
- if(n<2)check(r$status=="Diagnostic")else check(r$status=="Available")
-}
-state<-fn("sl_e4_replay")(session,profile);core<-fn("sl_w1c4_core")
-for(a in -4:4)for(b in -4:4){
- s<-sprintf("interval(%d,%d)",a,b);r<-core(session,state,s,profile,"interval")
- check(identical(r,old$sl_w1c4_core(session,state,s,profile,"interval")))
- if(a>b)check(r$status=="Diagnostic")else{
-  check(r$status=="Available");check(decode(r$outcome$payload$lower_bits)==a&&decode(r$outcome$payload$upper_bits)==b)
-  check(r$outcome$payload$order_scope=="exact_on_inputs")
-  check(r$scientific_admission=="not_established"&&!r$dispatch_authorized)
+for(id in c("integrate","argmax","general_argmin","optim","arbitrary_R"))err(lookup(id),"ALGORITHM_PROFILE")
+check(lookup("quadratic")$globality=="mathematical_singleton_only")
+check(all(vapply(r[c("ols","robust")],function(p)p$globality=="not_certified_by_adapter",logical(1))))
+profile<-fn("sl_installed_profile")()
+s<-sl_read(file.path(root,"wave3","QuadraticOptimization.study.siml"))
+p<-fn("sl_w3b1_contracts")(s,profile,"wave3","r1");check(identical(p,old$sl_w3b1_contracts(s,profile,"wave3","r1")))
+for(i in seq_along(p$scenarios)){
+ sc<-p$scenarios[[i]];n<-sc$count
+ for(j in 1:3){
+  x<-as.double((seq_len(n)*7L+j*11L)%%31L-15L)/8
+  a<-fn("sl_w3b2_realize_local")(p,sc$id,as.integer(j),x)
+  check(identical(a,old$sl_w3b2_realize_local(p,sc$id,as.integer(j),x)))
+  check(a$record$minimizer$cardinality==1L&&!a$record$scientific_admission&&!a$record$dispatch_authorized)
+  check(identical(a$record$selection$bits,fn("sl_a4_hex")(sum(x)/n)))
  }
 }
-for(s in c("interval(0.1,0.2)","interval(0.2,0.1)","interval(1/3,1/3)")){
- r<-core(session,state,s,profile,"interval");check(identical(r,old$sl_w1c4_core(session,state,s,profile,"interval")))
+bad<-p;bad$minimizer$theorem<-"unregistered";err(fn("sl_w3b2_realize_local")(bad,p$scenarios[[1]]$id,1L,rep(0,p$scenarios[[1]]$count)),"QUAD_THEOREM")
+registry<-fn("sl_w3d3_registry")();check(identical(registry,old$sl_w3d3_registry()))
+for(e in registry$identity$entries){
+ for(n in c(10L,20L,50L)){
+  x<-seq(-2,2,length.out=n);y<-2*x+sin(seq_len(n)*1.71)+.15*cos(seq_len(n)*.23)
+  a<-fn("sl_w3d3_fit_local")(e,x,y);check(identical(a,old$sl_w3d3_fit_local(e,x,y)))
+  check(!a$dispatch_authorized&&!a$scientific_admission)
+  if(e$id=="stats::lm")check(isTRUE(all.equal(fn("sl_a4_unhex")(a$estimate_bits),sum((x-mean(x))*(y-mean(y)))/sum((x-mean(x))^2),tolerance=1e-10)))
+ }
 }
+# Replay existing independent and source-bound specialized qualification suites.
+run("w3b2-verify_native.R");run("w3d3-verify_native.R")
 check(identical(before,seed())&&identical(kind0,RNGkind()))
-cat(sprintf("C2.6 SCOPED NATIVE FOUNDATIONAL STATISTICAL OPERATIONS PASS; %d focused assertions plus C2.5 inherited; exact parent replay, independent two-point SD and Cauchy quantile references, represented interval and numerical evidence; no new kernel, variance registration, or scientific admission\n",nassert))
+cat(sprintf("C2.7 SCOPED NATIVE NUMERICAL ALGORITHMS AND ADAPTERS PASS; %d focused assertions plus C2.6, W3B2 and W3D3 inherited; exact parent contract and fit replay, algorithm scope refusal, separate mathematical singleton and iterative convergence evidence; no generic optimizer, integration, or admission\n",nassert))

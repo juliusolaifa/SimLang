@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9119
+
+- C2.7 common numerical algorithm profile discovery and evidence categories for exact quadratic and fixed external fitting adapters. No new solver or globality claim. Native pending.
+
 # SimLang 0.0.0.9118
 
 - C2.6 common foundational statistical signatures, numerical evidence and operand failure propagation. No change to kernels or interval semantics. Native pending.

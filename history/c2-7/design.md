@@ -1,0 +1,3 @@
+# C2.7 — numerical algorithms and adapters
+
+Parent 86044e70b3bb4634bf0cfdf0bf949c248663e22f; C2.6 native run 52611977494 PASS. CG18/ML9. Common exact named profile discovery and evidence categories, used by W3B theorem construction and W3D fixed adapter registry. W3B local realization refuses unregistered theorem identity. No changes to numerical kernels, fit options, receipt schemas, exactness, or scientific admission. Explicit refusal of arbitrary integration, optimization and external R. Existing W3B2 and W3D3 independent suites replayed in current qualification, MASS dependency explicitly installed. Native pending.

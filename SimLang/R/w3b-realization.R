@@ -80,6 +80,7 @@ sl_w3b2_realize_local <- function(p,scenario,replicate,sample){
     ac<-sl_d_access(p$policy,p$method,sl_d_information(p$policy,p$observed_token))
     need(identical(ac$status,'authorized')&&!ac$oracle,'QUAD_ACCESS','observed method input required')
     sl_d_role_check(p$registry,sc$role)
+    need(identical(p$minimizer$theorem,sl_c2_algorithm_profile('quadratic')$id),'QUAD_THEOREM','registered exact quadratic theorem required')
     q<-sl_w3b2_sum(sample);z<-sl_w3b2_round(q,mean(sample))
     obs<-list(draw=p$observed,bits=as.list(vapply(sample,sl_a4_hex,character(1),USE.NAMES=FALSE)),custody='caller_supplied_not_generator_verified')
     unit<-list(study=p$study,scenario=scenario,replicate=replicate)
