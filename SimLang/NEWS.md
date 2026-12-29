@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9086
+
+- W5C.1 scoped observation receipt verification and source-bound linkage; native pending.
+
 # SimLang 0.0.0.9085
 
 - W5B.2 prospective append-only random stream allocation; native pending, no receipt admission.

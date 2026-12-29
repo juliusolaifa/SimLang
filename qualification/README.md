@@ -1,3 +1,3 @@
-# W5B.2 — prospective random-stream allocation
+# W5C.1 — observation receipt verification
 
-Exact source replay, immutable origin records under a prospectively reserved 24000-slot configuration, append-only extension, independent slot and R stream boundary tests. Changed seeds refused. No actual historical receipt admission or dispatch. Native pending.
+Same installed software and prospective reserved lineage. Six actual fixed-consumption samples, deterministic origin receipt replay, destination mapping, independent R stream/uniform/transform oracle and mutation tests. No method reuse or scientific admission. Native pending.

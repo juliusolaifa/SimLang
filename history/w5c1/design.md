@@ -1,0 +1,3 @@
+# W5C.1
+
+Parent 3e7c63f761ef01fa00cf4330a905e20df1388636; W5B2 native PASS 71 assertions, 127 hashes, 106 R files, run 52492769457 job 162394806608 artifact 18133066253 SHA256 c849d4ce1abe3ddb3eedb9432e66452fad2555db47752193f2c5d8a52693b18d. Reconstruct both sources and W5B2 allocation before externally verifying origin observations. Replay existing I5B/I5C exact primitive path and represented transform, preserve receipt and revision owner; do not transplant roles or claim historical cross-build equivalence. Replay is qualification, not an efficiency claim. No method receipt, study execution, admission or parallel dispatch. Native pending.
