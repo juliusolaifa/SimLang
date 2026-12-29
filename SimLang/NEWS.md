@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9092
+
+- C1.2A source-bound shared declaration collection over I3A; explicitly unelaborated and non-runnable; native pending.
+
 # SimLang 0.0.0.9091
 
-- W5E integrated scoped qualification candidate, no scientific engine source change; native pending.
+- W5E integrated scoped qualification PASS; 262 assertions, frozen scope.
 
 # SimLang 0.0.0.9090
 

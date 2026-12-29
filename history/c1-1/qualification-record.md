@@ -1,0 +1,2 @@
+# C1.1 scoped native qualification
+Qualified commit 681990ffb65d8517bf039ae0dda496e26660b343, run 52511339701 attempt 1, native job 162457605610. Both jobs success. Actual native log inspected: 131 package hashes, 110 R files; 305 assertions; 39 exact source blocks, 40 declarations; CRLF and public/internal parser parity; no scientific elaboration, execution or universal Unicode qualification. Artifact 18140576716 SHA256 75b78c1426cac6a8f1dd59b7af311bad06c69c989b78c323f40ff7aad0312464. Scope accepted; exact package unchanged. No new Unicode or scientific capability claimed.

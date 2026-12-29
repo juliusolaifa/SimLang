@@ -99,4 +99,6 @@ W5C1	Linux scoped native PASS, 56 assertions; run 52494175177
 W5C2	Linux scoped native PASS, 33 assertions; run 52495026217
 W5D1	Linux scoped native PASS, 57 assertions; run 52497873152
 W5D2	Linux scoped native PASS, 25 assertions; run 52499683118
-W5E	Integrated scoped freeze candidate; native pending; full campaign and public execute/report dispatch unqualified
+W5E	Linux scoped native PASS; 95 focused plus 167 inherited assertions; run 52500834210; scientific admission and public dispatch unqualified
+C1.1	Linux scoped native PASS; 305 assertions, 39 source blocks and 40 declarations; run 52511339701; syntax only
+C1.2A	Shared declaration collection candidate; native pending; no closed scientific IR or scientific admission
