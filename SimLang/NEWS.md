@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9105
+
+- C1.4C normalize scalar scenario target identities and reusable estimate ports using I3D; native pending.
+
 # SimLang 0.0.0.9104
 
-- C1.4B conditional per-scenario template input typing and dependent draw dimensions; native pending.
+- C1.4B conditional per-scenario template input typing and dependent draw dimensions; scoped native PASS, 58 focused plus 2707 inherited.
 
 # SimLang 0.0.0.9103
 

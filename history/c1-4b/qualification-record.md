@@ -1,0 +1,2 @@
+# C1.4B scoped native qualification
+Commit 156eeffc2f4e75fad31685305f4dea4c247747c7; version 0.0.0.9104; run 52527786970 attempt 1; native job 162513168928; both jobs success. Actual native log: 142 hashes, 121 R files, 58 focused plus 2707 inherited assertions. Artifact 18148280506 SHA256 464e54bade8dd50db70b70cd9d0c154cd5b9517b9768195ec1a912dbb2459ef1. Source-bound conditional input types, direct draw dependent dimensions, empty and unresolved cases. No authorization or execution.

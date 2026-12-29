@@ -114,4 +114,5 @@ C1.3E-R1	Linux scoped native PASS; 757 focused plus 1495 inherited; run 52523699
 C1.3F1	Linux scoped native PASS; 58 focused plus 2252 inherited; run 52524819156
 C1.3F2	Linux scoped native PASS; 349 focused plus 2310 inherited; 13 designs and 75 assignments; run 52525686762; LC46 open
 C1.4A	Linux scoped native PASS; 48 focused plus 2659 inherited; run 52526716871; no dependent typing or execution
-C1.4B	Conditional source-bound scalar input and dependent direct-draw shape candidate; native pending; no scientific authorization or execution
+C1.4B	Linux scoped native PASS; 58 focused plus 2707 inherited; run 52527786970; no scientific authorization or execution
+C1.4C	Source-bound I3D scalar scenario target and reusable Estimate port candidate; native pending; no reference admission or execution
