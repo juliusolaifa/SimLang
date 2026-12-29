@@ -1,0 +1,108 @@
+name: SimLang reference qualification
+
+on:
+  push:
+    branches:
+      - 'docs/stdlib-reference-*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simlang-reference-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  reference-render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      TZ: UTC
+    steps:
+      - name: Check out exact triggering commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Enforce documentation-only scope and verify source
+        run: |
+          python3 reference/verify_scope.py
+          python3 tools/run_qualification.py --verify-only
+          python3 reference/verify_reference.py
+      - name: Install pinned Quarto release
+        run: |
+          set -euo pipefail
+          f="$RUNNER_TEMP/quarto-1.11.10-linux-amd64.deb"
+          curl --fail --location --retry 3 --output "$f" https://github.com/quarto-dev/quarto-cli/releases/download/v1.11.10/quarto-1.11.10-linux-amd64.deb
+          printf '%s  %s\n' 30b1e4bda36aa55571c29c8d325f427d632e3a26108a017832e6a72ffc7b9d37 "$f" | sha256sum -c -
+          sudo apt-get install -y "$f"
+          quarto --version
+      - name: Render private reference locally
+        run: quarto render reference
+      - name: Check rendered navigation, anchors, mathematics and source
+        run: python3 reference/verify_rendered.py
+      - name: Retain private rendered review artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-reference-html-${{ github.sha }}-${{ github.run_attempt }}
+          path: reference/_site/
+          retention-days: 14
+          if-no-files-found: error
+
+  reference-native:
+    needs: reference-render
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      TZ: UTC
+    steps:
+      - name: Check out exact triggering commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify unchanged qualified implementation
+        run: |
+          python3 reference/verify_scope.py
+          python3 tools/run_qualification.py --verify-only
+      - name: Set up R 4.5.2
+        uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Install required dependency
+        run: |
+          Rscript --vanilla -e 'stopifnot(as.character(getRversion()) == "4.5.2"); install.packages("digest", repos="https://cloud.r-project.org"); stopifnot(requireNamespace("digest", quietly=TRUE)); print(sessionInfo()); print(packageVersion("digest"))'
+      - name: Build and install exact package; replay registered ComposedMean evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/reference-evidence/library"
+          ev="$RUNNER_TEMP/reference-evidence"
+          printf 'commit=%s\n' "$GITHUB_SHA" > "$ev/source-identity.txt"
+          sha256sum SimLang/inst/provenance/integrated-source.sha256 qualification/w2d3-verify_native.R qualification/wave2/ComposedMean.study.siml >> "$ev/source-identity.txt"
+          (
+            cd "$ev"
+            R CMD build "$GITHUB_WORKSPACE/SimLang"
+            R CMD INSTALL --library="$ev/library" SimLang_0.0.0.9049.tar.gz
+            cmp "$GITHUB_WORKSPACE/SimLang/inst/provenance/integrated-source.sha256" "$ev/library/SimLang/provenance/integrated-source.sha256"
+            Rscript --vanilla "$GITHUB_WORKSPACE/qualification/w2d3-verify_native.R" "$GITHUB_WORKSPACE/qualification" "$ev/library"
+          ) 2>&1 | tee "$ev/native.log"
+          grep -F 'W2D3 SCOPED NATIVE REGISTERED COMPOSED COVERAGE PASS;' "$ev/native.log"
+          printf 'Focused reference example native PASS; not whole-package or production qualification.\n' > "$ev/disposition.txt"
+      - name: Retain native reference evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-reference-native-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/reference-evidence/source-identity.txt
+            ${{ runner.temp }}/reference-evidence/native.log
+            ${{ runner.temp }}/reference-evidence/disposition.txt
+          retention-days: 14
+          if-no-files-found: warn
