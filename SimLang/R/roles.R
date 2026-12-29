@@ -93,7 +93,7 @@ sl_d_plain_binding <- function(type,value=NULL,authorized=FALSE,capability=NULL)
 # Exact-reference admission is a recorded external premise, never inferred from
 # an analytic label or from the availability of a numeric value.
 sl_d_reference <- function(r,identity,form,evidence_id,provenance,attributes=list()) {
-  sl_d_instance_check(r,identity);form<-sl_d_choice(form,c('Exact','Bounded','Approximate','Estimated','Unknown'),'REFERENCE_FORM')
+  sl_d_instance_check(r,identity);form<-sl_d_choice(form,names(sl_c3_reference_profiles()),'REFERENCE_FORM')
   sl_i3_canonical(list(schema='SimLang-I3D-reference-v0.1',identity=identity,form=form,evidence_id=sl_i3_id(evidence_id),provenance=sl_i3_id(provenance),attributes=sl_d_map(attributes),admission='unverified'))
 }
 sl_d_relation <- function(r,op,a,b,reference=NULL) {
@@ -118,4 +118,37 @@ sl_d_test_relation <- function(r,pvalue,decision) {
   q<-decision$qualifiers;expected<-switch(q$rule,p_le_alpha='reject_on_equality',p_lt_alpha='retain_on_equality',NULL)
   if(is.null(expected)||!identical(expected,q$boundary))sl_d_fail('DECISION_RULE','explicit compatible p-value comparator and boundary required')
   sl_i3_canonical(list(operation='pvalue_decision_association',identity=pvalue$identity,operands=list(pvalue,decision),obligations=list('test_configuration_admission','realized_port_validity'),status='scientific_relation_candidate',runnable=FALSE))
+}
+
+# C3.1: evidence form is not a grant. One reference vocabulary, with the
+# original descriptor and exact source-literal outcome kept separate.
+sl_c3_reference_profiles <- function(){
+  profile<-function(form,requirements){list(form=form,revision='r1',
+      required_evidence=requirements,admission_authorized=FALSE,dispatch_authorized=FALSE)}
+  list(Exact=profile('Exact','source_bound_exact_value_and_compatible_use'),
+       Bounded=profile('Bounded','validated_enclosure_and_compatible_propagation'),
+       Approximate=profile('Approximate','method_error_evidence_and_compatible_use'),
+       Estimated=profile('Estimated','estimator_uncertainty_and_compatible_use'),
+       Unknown=profile('Unknown','no_usable_reference_evidence'))
+}
+sl_c3_reference_check <- function(r,ref,identity){
+  sl_d_instance_check(r,identity)
+  sl_i3_fields(ref,c('schema','identity','form','evidence_id','provenance','attributes','admission'))
+  if(!identical(ref$identity,identity))sl_d_fail('REFERENCE_ALIGNMENT','reference identity differs')
+  if(!identical(ref,sl_d_reference(r,identity,ref$form,ref$evidence_id,ref$provenance,ref$attributes)))
+    sl_d_fail('REFERENCE_INTEGRITY','reference differs from canonical unverified descriptor')
+  ref
+}
+sl_c3_reference_discovery <- function(r,ref,identity){
+  ref<-sl_c3_reference_check(r,ref,identity)
+  list(descriptor=ref,profile=sl_c3_reference_profiles()[[ref$form]],
+       disposition=if(ref$form=='Exact')'ExactCandidateNeedsSourceEvidence'else'ReferenceUnavailable',
+       scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+# Internal common literal check. Callers own source/target/role and custody
+# verification; this helper cannot confer scientific admission.
+sl_c3_reference_literal <- function(carrier,literal,evidence_id){
+  o<-sl_a4_realize(carrier,list(literal),'literal',evidence_id)
+  list(outcome=o,exact=identical(o$status,'Available')&&length(o$payload$items)==1L&&
+       identical(o$payload$items[[1L]]$relation,'exact'))
 }

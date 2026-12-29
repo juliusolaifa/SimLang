@@ -16,7 +16,7 @@ concurrency:
 jobs:
   focused-native:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
@@ -42,7 +42,7 @@ jobs:
           Rscript --vanilla tools/install_qualification_dependencies.R
 
       - name: Run current focused native suite
-        timeout-minutes: 13
+        timeout-minutes: 23
         run: python3 tools/run_qualification.py --evidence-dir "$RUNNER_TEMP/simlang-evidence"
 
       - name: Retain scoped qualification evidence

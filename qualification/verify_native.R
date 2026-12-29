@@ -1,52 +1,54 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C2.8 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C3.1 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
 before<-seed();kind0<-RNGkind()
 run<-function(f)check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f)),shQuote(root),shQuote(lib))),0L))
-run("c2-7-verify_native.R")
-d<-file.path(root,"c2-8")
-hashes<-c("RECONCILIATION.tsv"="85dc7aaaa7e1ac9454e9b950d6891d586832bb72ce9430dd7bd7d59de6288226","SIGNATURES.tsv"="acbe9999351976c4a761804254a52aed6ff943bbe0022fcc4e1484d85de40576","SAMPLERS.tsv"="aa66b581f7bd220c3d3373eaf753394082908bc1aec75e861cfbfafd430b6717","REQUIREMENTS.tsv"="ba3ce1ad0c775976d6bca4cd9593b947945fcc22053549d7f7569fa5d05d14ba","EVIDENCE.tsv"="4178709fb0ea3e83d951e9092f199b847cd60692ccb3c2ab2611e0805a80efdb")
-for(p in names(hashes))check(identical(digest::digest(file=file.path(d,p),algo="sha256",serialize=FALSE),unname(hashes[[p]])))
-rd<-function(p)read.delim(file.path(d,p),colClasses="character",check.names=FALSE,quote="",comment.char="",na.strings=NULL)
-req<-rd("REQUIREMENTS.tsv");rec<-rd("RECONCILIATION.tsv");s<-rd("SIGNATURES.tsv");sam<-rd("SAMPLERS.tsv");ev<-rd("EVIDENCE.tsv")
-check(nrow(req)==84L&&nrow(rec)==84L&&!anyDuplicated(rec$id)&&identical(req$id,rec$id))
-check(identical(req$original_register,rec$original_register)&&identical(req$original_obligation,rec$obligation)&&identical(req$original_group,rec$group))
-check(all(nzchar(rec$qualified_scope_or_static_registration)&nzchar(rec$residual_gap)&nzchar(rec$source_mapping)&nzchar(rec$native_run_attempt)))
-check(all(rec$promotion=="NO_GENERAL_PROMOTION"))
-check(all(rec$disposition %in% c("SCOPED_SUPPORTED","REGISTERED_ONLY","DESCRIPTOR_ONLY","GENERAL_GAP_OPEN")))
-check(identical(rec$id[rec$disposition=="REGISTERED_ONLY"],c("OP49","OP50","OP52")))
-check(identical(rec$id[rec$disposition=="GENERAL_GAP_OPEN"],c("LC51","LC56")))
-check(identical(ev$increment,paste0("C2.",1:7))&&sum(as.integer(ev$new_assertions))==9617L)
-for(i in seq_len(nrow(rec))){
- idx<-match(strsplit(rec$increment[i],";",fixed=TRUE)[[1]],ev$increment);check(!anyNA(idx))
- check(identical(rec$native_run_attempt[i],paste(paste(ev$run[idx],ev$attempt[idx],sep="/"),collapse=";")))
- for(p in strsplit(rec$source_mapping[i],";",fixed=TRUE)[[1]])check(file.exists(file.path(root,"..","SimLang","R",p)))
+# Frozen C2 full suite once; additional focused reference compatibility.
+run("c2-8-verify_native.R")
+old<-new.env(parent=ns)
+for(p in c("roles.R","admission.R","w1d-admission.R"))sys.source(file.path(root,"c3-1-reference",p),old)
+for(p in c("roles.R","admission.R","w1d-admission.R")){
+  h<-readLines(file.path(root,"c3-1-reference","SHA256SUMS"))
+  check(paste(digest::digest(file=file.path(root,"c3-1-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
 }
-check(nrow(s)==55L&&nrow(sam)==12L)
-cat0<-fn("sl_c2_catalog")("canonical");dis<-fn("sl_c2_discover")("canonical")
-check(length(cat0)==55L&&length(dis$entries)==55L&&!dis$dispatch_authorized&&!dis$scientific_admission&&!dis$realization_authorized)
-for(i in seq_len(nrow(s))){
- q<-fn("sl_c2_lookup")(s$form[i],s$id[i],s$revision[i],"canonical")
- check(identical(q$rule,s$rule[i])&&identical(q$id,s$id[i]))
+profile<-fn("sl_installed_profile")();source<-sl_read(file.path(root,"NormalMean.study.siml"))
+key<-function(kind,id,rev="r1")fn("sl_key")(kind,fn("sl_i3_path")("wave1","NormalMean",id),rev)
+tab<-read.delim(file.path(root,"PROCEDURE_METADATA.tsv"),colClasses="character",check.names=FALSE)
+metadata<-list(schema="SimLang-W1D1-metadata-v0.1",source_sha256=tab$source_sha256[1],study=key("study","study"),entries=lapply(seq_len(nrow(tab)),function(i)list(port=list(producer=key("method",tab$method[i]),output=tab$output[i]),target=key("target",tab$target[i]),level=tab$level[i],representation=tab$representation[i],basis=tab$basis[i])))
+p<-fn("sl_w1d1_contracts")(source,profile,"wave1","r1",metadata);r<-p$static$ir$rho
+forms<-c("Exact","Bounded","Approximate","Estimated","Unknown")
+check(identical(names(fn("sl_c3_reference_profiles")()),forms))
+err<-function(x)inherits(tryCatch(force(x),error=function(e)e),"error")
+for(i in seq_along(p$scenarios)){
+ sc<-p$scenarios[[i]];identity<-p$static$scenarios[[i]]$target
+ for(form in forms){
+   ref<-fn("sl_d_reference")(r,identity,form,"source_factor","source_design")
+   check(identical(ref,old$sl_d_reference(r,identity,form,"source_factor","source_design")))
+   a<-fn("sl_c3_reference_discovery")(r,ref,identity)
+   check(identical(a$descriptor,ref)&&!a$scientific_admission&&!a$dispatch_authorized&&!a$profile$admission_authorized)
+   check(identical(a$disposition,if(form=="Exact")"ExactCandidateNeedsSourceEvidence"else"ReferenceUnavailable"))
+   q<-ref;q$admission<-"verified";check(err(fn("sl_c3_reference_discovery")(r,q,identity)))
+   q<-ref;q$schema<-"fake";check(err(fn("sl_c3_reference_discovery")(r,q,identity)))
+   q<-ref;q$form<-"UnknownForm";check(err(fn("sl_c3_reference_discovery")(r,q,identity)))
+   other<-p$static$scenarios[[if(i==1L)2L else 1L]]$target
+   check(err(fn("sl_c3_reference_discovery")(r,ref,other)))
+ }
+ n<-p$static$semantic$scenarios[[i]]$draw$count
+ x<-as.double(seq_len(n))/n
+ candidate<-fn("sl_w1d2_realize")(source,profile,"wave1","r1",metadata,sc$id,1L,x)
+ a<-fn("sl_w1d3_admit_validated")(candidate,p,sc$id)
+ check(identical(a,old$sl_w1d3_admit_validated(candidate,p,sc$id)))
+ check(!a$registered_stochastic_admission&&!a$dispatch_authorized&&!a$aggregation_authorized)
 }
-for(e in dis$entries)check(!e$dispatch_authorized&&!e$scientific_admission&&!e$realization_authorized)
-laws<-s$id[s$rule=="distribution"];check(length(laws)==11L)
-for(law in laws){
- q<-fn("sl_c2_law_capabilities")(law);check(q$descriptor=="exact_parameter_evidence_required"&&!q$sampling_authorized&&!q$scientific_admission&&!q$dispatch_authorized)
- check(q$density_mass=="not_realized"&&q$cdf=="not_realized")
- check(identical(q$quantile,if(law %in% c("Normal","StudentT"))"W1C_finite_real_interior_probability"else"not_realized"))
+t<-fn("sl_c_type")("Real")
+for(v in c("0","1","-1","0.5","0.125","0.1","0.3","9007199254740993","1e-400","1e400")){
+ a<-fn("sl_c3_reference_literal")(t,v,"source_factor")
+ b<-fn("sl_a4_realize")(t,list(v),"literal","source_factor")
+ check(identical(a$outcome,b))
+ check(identical(a$exact,v %in% c("0","1","-1","0.5","0.125")))
 }
-r<-fn("sl_c2_sampler_registry")();check(length(r)==7L)
-check(identical(names(r),c("scalar_normal","scalar_bernoulli","scalar_point_mass","standard_normal","identity_mvnormal","student_t3","empirical_indices")))
-for(q in r)check(!q$dispatch_authorized&&!q$scientific_admission)
-for(id in c("Binomial","Poisson","Uniform","Gamma","Exponential","IndependentPoisson"))check(identical(tryCatch(fn("sl_c2_scalar_sampler")(id),error=function(e)e$code),"UNSUPPORTED_LAW"))
-check(identical(tryCatch(fn("sl_c2_stat_signature")("variance"),error=function(e)e$code),"STATISTICAL_PROFILE"))
-a<-fn("sl_c2_algorithm_registry")();check(length(a)==3L)
-for(q in a)check(!q$dispatch_authorized&&!q$scientific_admission)
-check(a$quadratic$globality=="mathematical_singleton_only"&&a$robust$globality=="not_certified_by_adapter")
-# Recheck affected historical stochastic specialization suites, not full campaigns.
-run("w3d2-verify_native.R");run("w4b2-verify_native.R")
+run("verify_native_W1D3.R")
 check(identical(before,seed())&&identical(kind0,RNGkind()))
-cat(sprintf("C2.8 SCOPED NATIVE INTEGRATED MATHEMATICAL LIBRARY PASS; %d focused assertions; 84 requirement IDs, 55 signatures, 12 sampler/family records; C2.1-C2.7 and affected historical compatibility suites; residual gaps explicit; no general numerical promotion or scientific admission\n",k))
+cat(sprintf("C3.1 SCOPED NATIVE REFERENCE EVIDENCE PASS; %d focused assertions plus C2.8 and W1D3; five distinct evidence forms, canonical identity and descriptor refusal, exact source literal controls and fixture replay; no new scientific admission\n",k))

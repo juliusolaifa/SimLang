@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9121
+
+- C3.1 shared reference evidence vocabulary, non-admitting discovery and source literal checks; preserve fixture/registered custody, legacy outcome schemas and unsupported reference forms. Native pending.
+
 # SimLang 0.0.0.9120
 
 - C2.8 integrated mathematical-library reconciliation candidate; all 84 requirement IDs, 55 signatures, 12 sampler/family records, explicit residual gaps. No numerical or type source change. Native pending.

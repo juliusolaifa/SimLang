@@ -29,8 +29,8 @@ sl_w1d3_admit_validated <- function(candidate,p,scenario) {
     need(identical(identity$context[[factor]],sl_i3_canonical(list(kind='decimal',exact=v$exact))),'FIXTURE_REFERENCE','target context mismatch')
     truth <- sl_d_role(r,'Truth',identity,tc$carrier)
     ref <- sl_d_reference(r,identity,'Exact','source_factor','source_design')
-    o <- sl_a4_realize(tc$carrier,list(v$literal),'literal','source_factor')
-    exact <- identical(o$status,'Available')&&length(o$payload$items)==1L&&identical(o$payload$items[[1L]]$relation,'exact')
+    z <- sl_c3_reference_literal(tc$carrier,v$literal,'source_factor')
+    o <- z$outcome; exact <- z$exact
     reference <- list(role=truth,descriptor=ref,source_factor=factor,exact_decimal=v$exact,status=if(exact)'FixtureExactReference'else'ReferenceUnavailable',outcome=o)
     rows <- list()
     for(m in names(candidate$methods)) {

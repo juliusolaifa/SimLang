@@ -27,8 +27,8 @@ sl_6a_reference <- function(sc,q){
   sl_6a_need(identical(rel,sc$relation)&&identical(sc$truth$role,'Truth')&&identical(sc$estimate$role,'Estimate'),'ROLE_ALIGNMENT','reference and estimate must bind exact same target')
   t<-sc$truth$carrier;v<-sc$design[[q$factor]]
   sl_6a_need(length(sc$truth$identity$context)==1L&&identical(sc$truth$identity$context[[q$factor]],sl_i3_canonical(list(kind='decimal',exact=v$exact))),'REFERENCE_IDENTITY','source factor differs from target context')
-  o<-sl_a4_realize(t,list(v$literal),'literal',sc$reference$evidence_id)
-  exact<-identical(o$status,'Available')&&length(o$payload$items)==1L&&identical(o$payload$items[[1L]]$relation,'exact')
+  z<-sl_c3_reference_literal(t,v$literal,sc$reference$evidence_id)
+  o<-z$outcome;exact<-z$exact
   list(status=if(exact)'AdmittedExactReference'else'ReferenceUnavailable',descriptor=sc$reference,truth_role=sc$truth,source_factor=q$factor,exact_decimal=v$exact,outcome=if(exact)o else NULL,reason=if(exact)NULL else'exact_reference_representation_unavailable')
 }
 # Derived output is checked against the replayed port and realized carrier.
