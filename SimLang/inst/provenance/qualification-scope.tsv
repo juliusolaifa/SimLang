@@ -78,4 +78,5 @@ W3E3	Linux scoped native PASS, 117 assertions and 202 inherited W2G3; run 524287
 W3E4	Linux scoped native PASS, 173 assertions; run 52430377080; scientific MCSE withheld
 W3F	Linux scoped native PASS, 462 assertions; 44 units, 22 scenarios, 76 streams; run 52431404274
 W4A	Linux scoped native PASS, 53 assertions; run 52432604363
-W4B1	Finite percentile bootstrap contracts candidate; native pending; no sampling or numerical interval realization
+W4B1	Linux scoped native PASS, 844 new and 85 inherited W3B1; run 52434008694; fixture-only correction
+W4B2	Registered outer Normal and nested empirical index realization candidate; native pending; no means or interval evaluation

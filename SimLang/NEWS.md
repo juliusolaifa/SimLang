@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9070
+
+- W4B.2 registered nested empirical resampling with bounded fixed-offset streams, exact index references and replay; native pending.
+
 # SimLang 0.0.0.9069
 
 - W4B.1 finite percentile bootstrap contracts, explicit empirical quantile and bounded nested index policy; shared Normal design front end; native pending.

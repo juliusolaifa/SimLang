@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9069
-profile	W4B1 bootstrap contracts candidate
+version	0.0.0.9070
+profile	W4B2 registered nested resampling candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -77,3 +77,4 @@ parent_w3e3_git_commit	c98565ca668923fe302cf3865082c0aa9958dbfd
 parent_w3e4_git_commit	479890b33b34eefc8c173372e0eb373b9003bd44
 parent_w3f_freeze_git_commit	736c244fcee3e0ea8fbb6b91f0928578fe1c88a0
 parent_w4a_git_commit	5f0ad6a5b83debffa549fbce6a7d9b047a081f8e
+parent_w4b1_git_commit	d3d4c5b534cb98c280a086e5f0a25dcfaf22a1cc

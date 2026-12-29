@@ -120,13 +120,14 @@ sl_w2e2_finish_local <- function(p,s,h,u,sample,profile){
     out$evaluation_access<-access;out$error_bits<-z$error_bits;out$squared_error_bits<-z$squared_error_bits;out$status<-z$status
     out
 }
-sl_fixed_normal_sample_local <- function(plan,p,slot){
+sl_fixed_normal_sample_local <- function(plan,p,slot,stream_slot=slot){
     h<-plan$identity;need<-sl_w1b_need;slot<-sl_5a_int(slot,0L,h$declared_units-1L)
     i<-slot%/%h$replicates+1L;j<-slot%%h$replicates+1L;s<-p$scenarios[[i]];l<-h$laws[[i]]
     need(identical(l$scenario,s$id)&&identical(l$count,s$count),'METRIC_PLAN_ALIGN','scenario mismatch')
     u<-list(study=p$study,scenario=s$id,replicate=j)
     a<-sl_5a_address(h$namespace,s$id,j,'data',sl_i3_path(sl_key_token(p$study),p$observed))
-    rec<-sl_5a_record(sl_5a_request(a,l$law$contract,as.integer(2L*s$count)),slot)
+    stream_slot<-sl_5a_int(stream_slot,0L,h$config$capacity-1L)
+    rec<-sl_5a_record(sl_5a_request(a,l$law$contract,as.integer(2L*s$count)),stream_slot)
     c<-sl_5b_at(h$config,rec,0L);b<-sl_5b_draw_local(c,rec$request$budget)
     need(identical(b$cursor$record,rec)&&identical(b$cursor$used,rec$request$budget)&&identical(b$primitive_steps,rec$request$budget),'METRIC_STEPS','fixed primitive consumption required')
     sample<-sl_5c_sample_local(c,l$law,s$count,rec$request$budget,b)
