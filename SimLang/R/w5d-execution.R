@@ -9,7 +9,12 @@ sl_w5d1_execute <- function(old_source,new_source,profile,namespace,old_revision
     need<-sl_w1b_need
     plan<-sl_w5b2_plan(old_source,new_source,profile,namespace,old_revision,new_revision)
     ctx<-sl_w5c1_context(plan,old_source,new_source,profile,namespace,old_revision,new_revision)
-    h<-plan$identity
+    sl_w5d1_core_local(ctx,old_source,new_source,profile,origin_slots,destination_slots)
+}
+# Internal only: restored cache must be validated within this call by W5D2.
+sl_w5d1_core_local <- function(ctx,old_source,new_source,profile,origin_slots,destination_slots,restored=NULL){
+    need<-sl_w1b_need;plan<-ctx$plan;h<-plan$identity
+    persistent<-!is.null(restored)
     validate<-function(x,n){
         need(is.integer(x)&&is.null(attributes(x))&&length(x)<=24L&&!anyNA(x)&&
             !anyDuplicated(x)&&all(x>=0L&x<n),'EXT_EXEC_SLOTS','at most 24 distinct bounded integer slots required')
@@ -31,7 +36,7 @@ sl_w5d1_execute <- function(old_source,new_source,profile,namespace,old_revision
         setNames(lapply(names(v$methods),function(m)sl_w5c2_projection_local(p,u$scenario,m,v)),names(v$methods))
     }
     # Only freshly generated receipts enter this lexical local cache.
-    old<-setNames(lapply(origin_slots,function(k){
+    old<-if(persistent)restored else setNames(lapply(origin_slots,function(k){
         tick('origin_data');obs<-sl_w5c1_origin_local(ctx,k);u<-obs$identity$unit
         ms<-names(ctx$origin$rows[[u$scenario]]$methods)
         v<-compute(ctx$origin,old_source,u,obs,ms)
@@ -52,7 +57,7 @@ sl_w5d1_execute <- function(old_source,new_source,profile,namespace,old_revision
             obs<-cached$observation
             need(identical(obs$identity$record,rec)&&identical(obs$identity$config,h$config)&&
                 identical(obs$identity$data_signature_sha256,ctx$destination$rows[[sid]]$data_sha256)&&
-                identical(obs$identity$sample_sha256,sl_w1e4_hash(obs$sample)),
+                (persistent||identical(obs$identity$sample_sha256,sl_w1e4_hash(obs$sample))),
                 'EXT_EXEC_DATA_CUSTODY','in-call origin record and signature required')
             tick('reused_data');r$data_status<-'ReusedOrigin'
         }else{
@@ -70,7 +75,7 @@ sl_w5d1_execute <- function(old_source,new_source,profile,namespace,old_revision
             q<-if(length(ix))cached$projections[[names(om)[[ix]]]]else NULL
             if(!is.null(q)&&all(vapply(q,function(x)x$status=='Available',logical(1)))){
                 need(identical(names(q),names(dm[[m]]$roles)),'EXT_EXEC_PORTS','aligned output names required')
-                reuse[[m]]<-list(projection=q,origin_method=names(om)[[ix]],origin_candidate_sha256=sl_w1e4_hash(cached$candidate))
+                reuse[[m]]<-list(projection=q,origin_method=names(om)[[ix]],origin_candidate_sha256=if(persistent)sl_w5d1_hash(cached$candidate)else sl_w1e4_hash(cached$candidate))
                 tick('reused_methods')
             }else fresh<-c(fresh,m)
         }
@@ -90,7 +95,7 @@ sl_w5d1_execute <- function(old_source,new_source,profile,namespace,old_revision
         r$status<-if(all(vapply(r$methods,function(m)all(vapply(m$projection,function(x)x$status=='Available',logical(1))),logical(1))))'CompletePreview'else'PartiallyWithheld'
         r
     }),as.character(destination_slots))
-    id<-list(schema='SimLang-W5D1-in-call-extension-v0.2',hash_encoding='R-serialization-v2-local',plan_id=plan$plan_id,
+    id<-list(schema=if(persistent)'SimLang-W5D2-restored-extension-v0.1'else'SimLang-W5D1-in-call-extension-v0.2',hash_encoding='R-serialization-v2-local',plan_id=plan$plan_id,
         origin_slots=origin_slots,destination_slots=destination_slots,counts=counts,
         origin_sha256=sl_w5d1_hash(old),destination_sha256=sl_w5d1_hash(dest))
     list(identity=id,execution_id=sl_w5d1_hash(id),origin=old,destination=dest,

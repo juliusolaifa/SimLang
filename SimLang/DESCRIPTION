@@ -1,7 +1,7 @@
 Package: SimLang
 Type: Package
 Title: Scientific Simulation Language and Reference Interpreter
-Version: 0.0.0.9089
+Version: 0.0.0.9090
 Authors@R: person("Julius", "Olaifa", email = "julius.olaifa@okstate.edu", role = c("aut", "cre"))
 Description: Development reference interpreter for the native SimLang scientific
     simulation language. Implements a bounded scientific workflow and associated
@@ -121,3 +121,4 @@ Collate:
     'w5c-receipts.R'
     'w5c-methods.R'
     'w5d-execution.R'
+    'w5d-checkpoint.R'

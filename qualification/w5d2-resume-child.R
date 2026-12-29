@@ -1,0 +1,7 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==5L)
+root<-normalizePath(args[1]);library(SimLang,lib.loc=normalizePath(args[2]))
+fn<-function(x)get(x,asNamespace('SimLang'));profile<-fn('sl_installed_profile')()
+src<-lapply(c('ExtensionBase','ExtensionNext'),function(n)sl_read(file.path(root,'wave5',paste0(n,'.study.siml'))))
+z<-fn('sl_w5d2_resume')(args[3],args[4],src[[1]],src[[2]],profile,'wave5','r1','r2',c(0L,1L,2000L))
+saveRDS(z,args[5],version=2)
+cat('W5D2 FRESH PROCESS RESTORE COMPLETE\n')

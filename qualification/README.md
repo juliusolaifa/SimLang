@@ -1,3 +1,3 @@
-# W5D.1 — bounded in-call incremental execution
+# W5D.2 — anchored local checkpoint
 
-Actual selected origin and destination executions in one lexical custody boundary. Skip compatible generator and method invocations; verify by full independent recomputation. Explicit missing-origin refusal, source-specific roles, no persisted reuse, scientific admission, or parallel dispatch. Native pending.
+Same source pair, installed software, numerical environment, bounded selected origin roster. Trusted producer digest retained separately; bytes verified before deserialization. Fresh R process resumes without origin computation; independent replay audit and fresh execution parity. No untrusted ingestion, general persistence, scientific admission, or dispatch. Native pending.

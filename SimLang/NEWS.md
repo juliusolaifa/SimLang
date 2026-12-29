@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9090
+
+- W5D.2 bounded trusted-local anchored origin checkpoint and separate-process continuation; native pending.
+
 # SimLang 0.0.0.9089
 
 - W5D.1 aggregate identity stabilization: local version-2 serialization; native requalification pending.
