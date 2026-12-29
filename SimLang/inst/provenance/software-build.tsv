@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9095
-profile	C1.3A finite literal design candidate
+version	0.0.0.9096
+profile	C1.3B dependent scalar design candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -104,3 +104,4 @@ parent_c1_1_git_commit	681990ffb65d8517bf039ae0dda496e26660b343
 parent_c1_2a_git_commit	bea31fa864143fc3d12c68e14d08a110f394d431
 parent_c1_2b_git_commit	71996b0fdfea60e477815fefb158f26eea4ba294
 parent_c1_2c_git_commit	4885edebc18a9d8f6bdd45b41aafb00e0a7c5749
+parent_c1_3a_git_commit	316d5f3f8b4c40fe7408747c66f21904c406de9b

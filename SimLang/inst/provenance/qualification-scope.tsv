@@ -104,4 +104,5 @@ C1.1	Linux scoped native PASS; 305 assertions, 39 source blocks and 40 declarati
 C1.2A	Linux scoped native PASS, 248 focused plus 305 inherited; run 52512272879; no closed scientific IR or scientific admission
 C1.2B	Linux scoped native PASS; 119 focused plus 553 inherited; run 52513031488; no realization, target/port resolution or admission
 C1.2C	Linux scoped native PASS; 102 focused plus 672 inherited; run 52514088873; no realization or admission
-C1.3A	Finite typed literal Cartesian assignment candidate; native pending; no dependent designs, authorization or execution
+C1.3A	Linux scoped native PASS; 202 focused plus 774 inherited; run 52514944574; no dependent designs, authorization or execution
+C1.3B	Dependent scalar and sequence selection candidate; native pending; exact arithmetic fragment only

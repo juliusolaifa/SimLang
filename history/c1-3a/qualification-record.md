@@ -1,0 +1,2 @@
+# C1.3A scoped native qualification
+Commit 316d5f3f8b4c40fe7408747c66f21904c406de9b, run 52514944574, native job 162469680153, both jobs success. Actual native log inspected: 135 hashes, 114 R files, 202 focused plus 774 inherited assertions. Artifact 18142541389 SHA256 0e06c8ef56dc2d6de66d48a59593ff0a043cc0ccac7457d4f621c2789ffb994d. Scoped exact typed assignment identity, Cartesian enumeration, duplicate collapse, empty/resource distinction and source replay; no dependent designs, authorization or execution.

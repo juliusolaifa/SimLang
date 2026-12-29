@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9096
+
+- C1.3B dependent scalar and sequence selection using exact bounded rational arithmetic; native pending.
+
 # SimLang 0.0.0.9095
 
-- C1.3A finite typed literal design assignments and exact duplicate collapse; native pending.
+- C1.3A finite typed literal design assignments and exact duplicate collapse; scoped native PASS, 202 focused plus 774 inherited.
 
 # SimLang 0.0.0.9094
 
