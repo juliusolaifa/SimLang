@@ -23,3 +23,9 @@ R2 adds a separate scalar page, 20 registered forms (including the scalar sqrt f
 R2 commit b7a81936b7db9eb306088d5e95e230c0f5082e81 run 52421580427 attempt 1: 127 scalar assertions, 20 forms, 18 controls, 159 inherited W2D3 assertions, 5 HTML pages, 173 links, 24 scalar math elements. HTML artifact 18102407733 SHA256 89935279bb532be62c057a3f27bd0c37a6296ca191119c48efdad3f853ea991c; native artifact 18101059564 SHA256 eee89e1f0b93bf5a2a8249b7d7e189cc087b7fa3390d8115c0613886a4116929. Both jobs passed; human visual review still open.
 
 R3 candidate adds the 13 additional I4C catalog forms, 17 focused controls including a supplied rank-three tensor. The R1/R2 native checks are retained. No generic tensor constructor, arbitrary tensor contraction or new runtime implementation. R3 status pending actual CI evidence.
+
+## R3 evidence and R4 candidate
+
+R3 commit 22cb01d19b2f8a266a9b29e960f21e7dbe3b19c3, run 52422701682 attempt 1: 135 array assertions, 13 forms, 17 controls; inherited 127 scalar and 159 W2D3 assertions; 6 pages, 221 local links. HTML artifact 18104310496 SHA256 12f3d3ba52ba8bec091a15803f8b7070d8c58ada9f21122f6f67172dbf76fac2; native artifact 18102303641 SHA256 90e651caea9209d266c1392f130d95464f0ad5b337f6b7d38af8c641d23977b8. Both jobs passed. Operator reported private deployment of R3; signed-in verification was pending in the reported update.
+
+R4 candidate adds 11 law descriptors and 4 additional statistical forms, 10 control expressions and 6 bounded sampler batches. Native sampler and scientific qualification scope remain unchanged. No deployment until exact candidate is qualified and approved.

@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as d:
         raise SystemExit("negative link control failed: " + bad)
 
 site = (ROOT / "_site").resolve()
-pages = {name: Page(site / name) for name in ["index.html", "operations.html", "examples.html", "scalar.html", "arrays.html", "qualification-route.html"]}
+pages = {name: Page(site / name) for name in ["index.html", "operations.html", "examples.html", "scalar.html", "arrays.html", "probability.html", "qualification-route.html"]}
 count = sum(check_links(site, site / name, page) for name, page in pages.items())
 with (ROOT / "operation-register.tsv").open(encoding="utf-8", newline="") as f:
     rows = list(csv.DictReader(f, delimiter="\t"))
@@ -103,3 +103,12 @@ for row in arr:
     require(row["expression"] in "".join(pages["arrays.html"].data), "array expression missing")
 require(pages["arrays.html"].math >= 13, "array mathematical markup missing")
 print(f"ARRAY HTML PASS: {len(arr)} operation anchors and examples; {pages['arrays.html'].math} math elements")
+
+for file, key, prefix in [("law-register.tsv","law","law-"),("probability-register.tsv","id","prob-")]:
+    with (ROOT / file).open(encoding="utf-8",newline="") as f:
+        items=list(csv.DictReader(f,delimiter="\t"))
+    for row in items:
+        require(prefix+row[key] in pages["probability.html"].ids,"probability anchor missing")
+        require(row["expression"] in "".join(pages["probability.html"].data),"probability expression missing")
+require(pages["probability.html"].math>=15,"probability math missing")
+print(f"PROBABILITY HTML PASS: 15 operation anchors and examples; {pages['probability.html'].math} math elements")
