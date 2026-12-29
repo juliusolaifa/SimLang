@@ -47,7 +47,30 @@ for(i in c('0','2000','3000','6000')){
         check(max(abs(c(decode(vv[[2]]$value$lower_bits),decode(vv[[2]]$value$upper_bits))-ref))<1e-12)
     }
 }
-check(identical(z,run(rev(os),rev(ds))))
+zz<-run(rev(os),rev(ds))
+if(!identical(z,zz)){
+    cat('W5D1 ORDER DIAGNOSTIC (original assertion retained)\n')
+    report<-function(a,b,path,depth=0L){
+        if(identical(a,b))return(invisible(NULL))
+        cat('DIFF',path,':',paste(head(all.equal(a,b),4L),collapse='; '),'\n')
+        if(is.list(a)&&is.list(b)&&identical(names(a),names(b))&&length(a)==length(b)&&depth<4L){
+            for(i in seq_along(a)){
+                nm<-if(is.null(names(a)))as.character(i)else names(a)[[i]]
+                report(a[[i]],b[[i]],paste0(path,'/',nm),depth+1L)
+            }
+        }else if(is.atomic(a)&&is.atomic(b)&&length(a)<=8L&&length(b)<=8L){
+            cat('LEFT:',paste(as.character(a),collapse='|'),'RIGHT:',paste(as.character(b),collapse='|'),'\n')
+        }
+    }
+    report(z,zz,'execution')
+    for(n in c('identity','origin','destination')){
+        cat('HASH',n,'v3',hash(z[[n]]),hash(zz[[n]]),'v2',
+            digest::digest(serialize(z[[n]],NULL,version=2),algo='sha256',serialize=FALSE),
+            digest::digest(serialize(zz[[n]],NULL,version=2),algo='sha256',serialize=FALSE),'\n')
+    }
+    flush.console()
+}
+check(identical(z,zz))
 err(run(c(0L,0L),ds));err(run(os,9000L));err(run(os,1))
 check(identical(before,seed())&&identical(kind,RNGkind()))
 cat(sprintf('W5D1 SCOPED NATIVE IN-CALL INCREMENTAL EXECUTION PASS; %d assertions; two origin datasets and methods reused without destination replay; two new datasets, six new method calls, one missing-origin refusal; independent recomputation parity; no persistence or admission\n',k))
