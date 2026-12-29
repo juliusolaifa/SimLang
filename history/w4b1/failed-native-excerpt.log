@@ -1,0 +1,10 @@
+2026-12-29T02:30:23.0601247Z STATIC PASS: 114 package source hashes; 93 R files; commit 5d78e0f8f61122608f689606ca8a8ecd20615494
+2026-12-29T02:31:04.2185778Z STATIC PASS: 114 package source hashes; 93 R files; commit 5d78e0f8f61122608f689606ca8a8ecd20615494
+2026-12-29T02:31:19.7777914Z W4B1 SOURCE-BOUND PROCEDURE, ROLES AND NESTED ADDRESS BOUNDS
+2026-12-29T02:31:19.8245859Z Error in identical(a$role$identity, a$truth$identity) && a$role$role ==  : 
+2026-12-29T02:31:19.8246803Z   'length = 3' in coercion to 'logical(1)'
+2026-12-29T02:31:19.8248261Z Calls: check -> isTRUE
+2026-12-29T02:31:19.8249367Z Execution halted
+2026-12-29T02:31:19.8454880Z FAIL: native command failed; /home/runner/work/_temp/simlang-evidence/5d78e0f8f611_p3uclhbt/native.log
+2026-12-29T02:31:20.4208000Z SHA256 digest of uploaded artifact zip is c02411d4dffa702549f65a6ec3a2f081e663c85547d14eb42e3b2f150c3afa9d
+2026-12-29T02:31:20.7610652Z Artifact download URL: https://github.com/juliusolaifa/SimLang/actions/runs/52433558147/artifacts/18108222547

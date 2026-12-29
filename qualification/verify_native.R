@@ -25,7 +25,7 @@ cat('W4B1 SOURCE-BOUND PROCEDURE, ROLES AND NESTED ADDRESS BOUNDS\n');flush.cons
 for(i in 1:6){
     a<-p$scenarios[[i]];z<-a$procedure;n<-grid$n[i]
     check(a$count==n&&as.double(a$design[['μ']]$literal)==grid$mu[i])
-    check(identical(a$role$identity,a$truth$identity)&&a$role$role=='ConfidenceSet'&&a$role$qualifiers$level=='0.95')
+    check(identical(a$role$identity,a$truth$identity)&&a$role$role=='ConfidenceSet'&&identical(a$role$qualifiers$level,list(digits='95',exponent=-2L,sign=1L)))
     check(identical(a$relation,fn('sl_d_relation')(p$registry,'covers',a$role,a$truth,a$reference)))
     check(identical(a$observed_type,fn('sl_c_type')('Real',list(fn('sl_c_dim')(n)))))
     check(z$inner_replicates==999L&&identical(z$ranks,list(25L,975L))&&z$quantile=='inverse_empirical_cdf_type1')
