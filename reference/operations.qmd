@@ -1,0 +1,149 @@
+---
+title: "Mathematics, distributions and coverage"
+---
+
+These initial entries describe operations in the registered ComposedMean profile of version 0.0.0.9049. Signatures shown here describe positional native calls; they are not R function signatures or an exhaustive overload catalog. The examples use the declared study variables.
+
+## `mean` {#op-mean}
+
+Arithmetic mean.
+
+**Usage:** `mean(x)`
+
+For the supported nonempty observed real vector, $\bar x=\sum_{i=1}^n x_i/n$. The demonstrated profile uses a finite Normal sample; this is not a claim of arbitrary tensor or missing-data support.
+
+**Supported scope and outcomes.** Real vector → real scalar. The example publishes the shared operation's result to the method; authorization and the original typed result record are retained.
+
+**Native example:**
+
+```text
+mean(X)
+```
+
+[Complete source and execution evidence](examples.qmd). This expression is a fragment of the registered program, not a standalone script.
+
+## `sd` {#op-sd}
+
+Sample standard deviation.
+
+**Usage:** `sd(x)`
+
+$s=\sqrt{\sum_{i=1}^n(x_i-\bar x)^2/(n-1)}$. This is sample SD, not population SD and not Monte Carlo standard error.
+
+**Supported scope and outcomes.** Finite real vector, at least two elements; nonnegative real result. Nonfinite or unresolved zero/underflow outcomes can be withheld. The numerical kernel scales deviations and does not provide a universal error certificate.
+
+**Native example:**
+
+```text
+sd(X)
+```
+
+[Complete source and execution evidence](examples.qmd). This expression is a fragment of the registered program, not a standalone script.
+
+## `sqrt` {#op-sqrt}
+
+Square root.
+
+**Usage:** `sqrt(x)`
+
+$\sqrt{x}$ denotes the nonnegative square root for $x\geq0$. In the example it scales the standard error by the public positive sample size.
+
+**Supported scope and outcomes.** The example qualifies a positive scalar argument in a composed expression. Domain and representability checks apply; no universal correctly rounded transcendental guarantee.
+
+**Native example:**
+
+```text
+sqrt(n)
+```
+
+[Complete source and execution evidence](examples.qmd). This expression is a fragment of the registered program, not a standalone script.
+
+## `Normal` {#op-Normal}
+
+Normal distribution.
+
+**Usage:** `Normal(mean, variance)`
+
+$X\sim\mathcal N(\mu,v)$ with $v>0$ and $\operatorname{Var}(X)=v$. The second argument is variance, not standard deviation.
+
+**Supported scope and outcomes.** Real mean, positive real variance; law descriptor. The registered Normal sampling path uses two uniform draws per represented observation in its Box–Muller cosine implementation. A law descriptor alone does not authorize sampling.
+
+**Native example:**
+
+```text
+Normal(μ, σ²)
+```
+
+[Complete source and execution evidence](examples.qmd). This expression is a fragment of the registered program, not a standalone script.
+
+## `StudentT` {#op-StudentT}
+
+Student t distribution.
+
+**Usage:** `StudentT(df)`
+
+Student t law with degrees of freedom $\nu>0$. Its lower quantile is used for the Student interval.
+
+**Supported scope and outcomes.** Positive real degrees of freedom; scalar law descriptor. This entry demonstrates quantile use only, not random Student t sampling.
+
+**Native example:**
+
+```text
+StudentT(n - 1)
+```
+
+[Complete source and execution evidence](examples.qmd). This expression is a fragment of the registered program, not a standalone script.
+
+## `quantile` {#op-quantile}
+
+Distribution quantile.
+
+**Usage:** `quantile(D, p)`
+
+The lower generalized inverse is $F_D^{-1}(p)=\inf\{x:F_D(x)\geq p\}$.
+
+**Supported scope and outcomes.** The registered finite-real profile supports scalar Normal and StudentT descriptors with interior probability $0<p<1$. Backend warnings, unresolved probabilities or nonfinite results may withhold the value. Numerical accuracy is not universally certified.
+
+**Native example:**
+
+```text
+quantile(StudentT(n - 1), 0.975)
+```
+
+[Complete source and execution evidence](examples.qmd). This expression is a fragment of the registered program, not a standalone script.
+
+## `interval` {#op-interval}
+
+Closed interval.
+
+**Usage:** `interval(a, b)`
+
+Constructs $[a,b]=\{x:a\leq x\leq b\}$ for real ordered endpoints.
+
+**Supported scope and outcomes.** Real endpoints with $a\leq b$; represented closed set of reals. Construction alone does not establish confidence coverage or scientific admission. The example binds it to a declared ConfidenceSet target.
+
+**Native example:**
+
+```text
+interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+```
+
+[Complete source and execution evidence](examples.qmd). This expression is a fragment of the registered program, not a standalone script.
+
+## `coverage` {#op-coverage}
+
+Empirical confidence-set coverage.
+
+**Usage:** `coverage(C)`
+
+For a fully admitted cohort of size $B$, $\widehat C=B^{-1}\sum_{r=1}^B\mathbf{1}\{\theta_r\in C_r\}$.
+
+**Supported scope and outcomes.** In ComposedMean, the output must match the declared target and represented closed-interval reference. The default reduction withholds coverage for incomplete admitted operands; it does not silently drop failures. This entry does not claim support for every confidence set or alternative cohort policy.
+
+**Native example:**
+
+```text
+coverage(Student.C)
+```
+
+[Complete source and execution evidence](examples.qmd). This expression is a fragment of the registered program, not a standalone script.
