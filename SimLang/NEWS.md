@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9053
+
+- W3B.3 scoped registered quadratic stochastic execution and fixed-cohort RMSE, shared Normal plan and sampler, native pending.
+
 # SimLang 0.0.0.9052
 
 - W3B.2 scoped analytical quadratic minimizer and exact dyadic rational evidence, verified binary64 rounding and unique selection; native pending.

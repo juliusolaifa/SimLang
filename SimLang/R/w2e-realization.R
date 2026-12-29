@@ -1,6 +1,11 @@
 # W2E2: bounded, registered represented contributions. No cohort reduction.
 sl_w2e2_plan <- function(source,profile,namespace,revision){
-    p<-sl_w2e1_contracts(source,profile,namespace,revision);need<-sl_w1b_need
+    p<-sl_w2e1_contracts(source,profile,namespace,revision)
+    sl_fixed_normal_scalar_plan_local(p,source,profile,namespace,revision,'SimLang-W2E2-plan-v0.1',TRUE)
+}
+# Shared fixed scalar Normal plan; only validated source-specific contracts enter.
+sl_fixed_normal_scalar_plan_local <- function(p,source,profile,namespace,revision,schema,mean_expression=FALSE){
+    need<-sl_w1b_need
     ds<-Filter(function(a)a$tag=='study_declaration',sl_parse(source,profile,'module')$tree$declarations)[[1L]]$body
     block<-function(t)Filter(function(a)a$tag==t,ds)[[1L]]$body
     g<-block('generate')[[1L]];m<-block('inline_method')[[1L]]
@@ -36,10 +41,10 @@ sl_w2e2_plan <- function(source,profile,namespace,revision){
     })
     ids<-vapply(p$scenarios,function(s)s$id,character(1),USE.NAMES=FALSE)
     B<-p$replication$replicates;total<-as.integer(length(ids)*B)
-    h<-list(schema='SimLang-W2E2-plan-v0.1',study=p$study,source_sha256=p$source_sha256,
+    h<-list(schema=schema,study=p$study,source_sha256=p$source_sha256,
         software_manifest_sha256=digest::digest(file=sl_installed_manifest(),algo='sha256',serialize=FALSE),
         namespace=namespace,revision=revision,scenario_order=ids,replicates=B,declared_units=total,
-        config=sl_5a_config(namespace,p$replication$seed,total),laws=laws,estimate_source=sl_5d_text(text,m$expression),
+        config=sl_5a_config(namespace,p$replication$seed,total),laws=laws,estimate_source=if(mean_expression)sl_5d_text(text,m$expression)else NULL,
         policy=policy,observed_token=obs,truth_token=truth,allocation='scenario_then_replication_r1')
     list(identity=h,plan_id=sl_w1e4_hash(h),status='ProspectiveCompleteRoster',aggregation_authorized=FALSE,dispatch_authorized=FALSE)
 }
@@ -115,7 +120,7 @@ sl_w2e2_finish_local <- function(p,s,h,u,sample,profile){
     out$evaluation_access<-access;out$error_bits<-z$error_bits;out$squared_error_bits<-z$squared_error_bits;out$status<-z$status
     out
 }
-sl_w2e2_unit_local <- function(plan,p,profile,slot){
+sl_fixed_normal_sample_local <- function(plan,p,slot){
     h<-plan$identity;need<-sl_w1b_need;slot<-sl_5a_int(slot,0L,h$declared_units-1L)
     i<-slot%/%h$replicates+1L;j<-slot%%h$replicates+1L;s<-p$scenarios[[i]];l<-h$laws[[i]]
     need(identical(l$scenario,s$id)&&identical(l$count,s$count),'METRIC_PLAN_ALIGN','scenario mismatch')
@@ -125,8 +130,12 @@ sl_w2e2_unit_local <- function(plan,p,profile,slot){
     c<-sl_5b_at(h$config,rec,0L);b<-sl_5b_draw_local(c,rec$request$budget)
     need(identical(b$cursor$record,rec)&&identical(b$cursor$used,rec$request$budget)&&identical(b$primitive_steps,rec$request$budget),'METRIC_STEPS','fixed primitive consumption required')
     sample<-sl_5c_sample_local(c,l$law,s$count,rec$request$budget,b)
-    r<-sl_w2e2_finish_local(p,s,h,u,sample,profile)
-    list(schema='SimLang-W2E2-unit-contribution-v0.1',plan_id=plan$plan_id,slot=slot,receipt=r,receipt_sha256=sl_w1e4_hash(r))
+    list(slot=slot,scenario=s,unit=u,sample=sample)
+}
+sl_w2e2_unit_local <- function(plan,p,profile,slot){
+    z<-sl_fixed_normal_sample_local(plan,p,slot)
+    r<-sl_w2e2_finish_local(p,z$scenario,plan$identity,z$unit,z$sample,profile)
+    list(schema='SimLang-W2E2-unit-contribution-v0.1',plan_id=plan$plan_id,slot=z$slot,receipt=r,receipt_sha256=sl_w1e4_hash(r))
 }
 sl_w2e2_execute <- function(plan,source,profile,namespace,revision,slots){
     sl_w1b_need(is.integer(slots)&&is.null(attributes(slots))&&length(slots)>=1L&&length(slots)<=24L&&!anyNA(slots)&&!anyDuplicated(slots),'METRIC_BATCH','one to 24 distinct slots required')

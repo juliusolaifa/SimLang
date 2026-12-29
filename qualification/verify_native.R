@@ -4,72 +4,77 @@ fn<-function(x)get(x,asNamespace('SimLang'));profile<-fn('sl_installed_profile')
 k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf('Assertion %d failed: %s',k+1L,paste(deparse(substitute(ok)),collapse=' ')),call.=FALSE);k<<-k+1L}
 err<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
 seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
-before<-seed();kind<-RNGkind()
-s<-sl_read(file.path(root,'wave3','QuadraticOptimization.study.siml'))
-sr<-read.delim(file.path(root,'wave3','SOURCE_REGISTER.tsv'),colClasses='character',check.names=FALSE)
-sha<-function(x)digest::digest(x,algo='sha256',serialize=FALSE)
-check(identical(sha(s),sr$sha256[sr$program=='QuadraticOptimization'&sr$kind=='study']))
-compile<-function(s)fn('sl_w3b1_contracts')(s,profile,'wave3','r1')
-verify<-function(p,s)fn('sl_w3b1_check')(p,s,profile,'wave3','r1')
-p<-compile(s)
-realize<-function(i,j,x)fn('sl_w3b2_realize')(s,profile,'wave3','r1',p$scenarios[[i]]$id,j,x)
-audit<-function(q,i,j,x)fn('sl_w3b2_check')(q,s,profile,'wave3','r1',p$scenarios[[i]]$id,j,x)
-sum_exact<-fn('sl_w3b2_sum');round_exact<-fn('sl_w3b2_round');hex<-fn('sl_a4_hex');decode<-fn('sl_a4_unhex');hash<-fn('sl_w1e4_hash')
-check(identical(p$source_sha256,sha(s))&&verify(p,s))
-cat('W3B2 INDEPENDENT SMALL INTEGER RATIONAL REFERENCES\n');flush.console()
-# Independent integer numerator/denominator cases: small dyadics, integer
-# sums exact in binary64, one correctly rounded hardware division.
-for(n in 1:12)for(j in -3:3){
-    x<-as.double((seq_len(n)*7L+j*11L)%%31L-15L)/8
-    total<-sum(x);expected<-total/n;q<-sum_exact(x);r<-round_exact(q,0)
-    check(identical(hex(r$value),hex(if(expected==0)0.0 else expected)))
-    check(identical(q$denominator,as.integer(n))&&q$sign==sign(total))
-    check(identical(r$relation,if(expected*n==total&& n %in% c(1,2,4,8))'exact'else r$relation))
+prior<-seed();kind<-RNGkind();decode<-fn('sl_a4_unhex');hex<-fn('sl_a4_hex');hash<-fn('sl_w1e4_hash')
+close<-function(x,y)isTRUE(all.equal(x,y,tolerance=2e-12,check.attributes=FALSE))
+original<-sl_read(file.path(root,'wave3','QuadraticOptimization.study.siml'))
+reg<-read.delim(file.path(root,'wave3','SOURCE_REGISTER.tsv'),colClasses='character',check.names=FALSE)
+check(identical(digest::digest(original,algo='sha256',serialize=FALSE),reg$sha256[reg$program=='QuadraticOptimization'&reg$kind=='study']))
+txt<-rawToChar(original);Encoding(txt)<-'UTF-8';src<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',txt,fixed=TRUE)))
+make<-function(s=src)fn('sl_w3b3_plan')(s,profile,'wave3','r1')
+run<-function(p,slots,s=src)fn('sl_w3b3_run')(p,s,profile,'wave3','r1',slots)
+verify<-function(q,p,slots,s=src)fn('sl_w3b3_check')(q,p,s,profile,'wave3','r1',slots)
+static<-fn('sl_w3b1_contracts')(src,profile,'wave3','r1')
+p<-make();full<-make(original)
+check(full$identity$declared_units==12000L&&full$identity$config$capacity==12000L&&!full$dispatch_authorized)
+check(p$identity$declared_units==12L&&p$identity$config$capacity==12L&&!p$aggregation_authorized)
+grid<-expand.grid(mu=c(0,1),n=c(20,50,100),KEEP.OUT.ATTRS=FALSE)
+reference<-function(){
+    kind<-RNGkind();prior<-seed()
+    on.exit({do.call(RNGkind,as.list(kind));if(is.null(prior)){if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))rm('.Random.seed',envir=.GlobalEnv)}else assign('.Random.seed',prior,.GlobalEnv)},add=TRUE)
+    RNGkind("L'Ecuyer-CMRG");set.seed(2026L);state<-get('.Random.seed',.GlobalEnv);out<-vector('list',12L)
+    for(i in seq_len(12L)){
+        j<-(i-1L)%/%2L+1L;n<-grid$n[j];mu<-grid$mu[j]
+        assign('.Random.seed',state,.GlobalEnv);u<-runif(2L*n)
+        x<-mu+2*sqrt(-2*log(u[seq(1,2*n,2)]))*cos(2*pi*u[seq(2,2*n,2)])
+        state<-parallel::nextRNGStream(state);a<-mean(x)
+        out[[i]]<-list(x=x,mean=a,truth=mu,error=a-mu,square=(a-mu)^2)
+    };out
 }
-cat('W3B2 MIDPOINT, CANCELLATION AND EXTREME RANGE CONTROLS\n');flush.console()
-tiny<-decode('0000000000000001');mx<-.Machine$double.xmax
-cases<-list(
-    list(x=c(1,1+2^-52),expected=1,relation='correctly_rounded'),
-    list(x=c(1+2^-52,1+2*2^-52),expected=1+2*2^-52,relation='correctly_rounded'),
-    list(x=c(-1,-1-2^-52),expected=-1,relation='correctly_rounded'),
-    list(x=c(tiny,0),expected=0,relation='correctly_rounded'),
-    list(x=c(tiny,2*tiny),expected=2*tiny,relation='correctly_rounded'),
-    list(x=c(mx,mx),expected=mx,relation='exact'),
-    list(x=c(mx,-mx,3),expected=1,relation='exact'),
-    list(x=c(mx,1,-mx,1),expected=.5,relation='exact'),
-    list(x=c(mx,-mx,tiny),expected=0,relation='correctly_rounded'),
-    list(x=c(mx,-mx),expected=0,relation='exact'),
-    list(x=c(-0,0),expected=0,relation='exact'),
-    list(x=c(1,0,0),expected=1/3,relation='correctly_rounded'))
-for(a in cases){
-    q<-sum_exact(a$x)
-    for(v in c(0,mx,mean(a$x))){
-        z<-round_exact(q,v);check(identical(hex(z$value),hex(a$expected))&&identical(z$relation,a$relation))
-    }
-    check(identical(q,sum_exact(rev(a$x))))
+ref<-reference()
+cat('W3B3 REGISTERED TASK AND INDEPENDENT NUMERICAL REFERENCES\n');flush.console()
+r<-run(p,11:0)
+check(r$status=='PerformanceAvailable'&&r$declared==12L&&r$recorded==12L&&!r$uncertainty_authorized&&!r$dispatch_authorized)
+check(identical(r$identity$slots,0:11)&&identical(r$snapshot_id,hash(r$identity)))
+for(i in seq_len(12L)){
+    a<-r$operands[[i]];q<-r$receipts[[i]];z<-q$receipt;v<-ref[[i]];e<-z$estimate$result$record
+    check(identical(q$receipt_sha256,hash(z))&&z$status=='RegisteredAdmitted'&&a$status=='Available')
+    check(close(vapply(z$sample$payload$items,function(x)decode(x$bits),numeric(1)),v$x))
+    check(z$sample$start$record$slot==i-1L&&z$sample$primitive_steps==2L*length(v$x)&&identical(z$sample$cursor$record,z$sample$start$record))
+    check(e$minimizer$cardinality==1L&&e$selection$status=='Available'&&identical(e$selection$bits,z$estimate_bits)&&close(decode(z$estimate_bits),v$mean))
+    check(identical(e$minimizer$exact_element,fn('sl_w3b2_sum')(vapply(z$sample$payload$items,function(x)decode(x$bits),numeric(1)))) )
+    check(decode(z$truth_bits)==v$truth&&close(decode(a$error_bits),v$error)&&close(decode(a$squared_error_bits),v$square))
+    check(identical(z$estimate$custody,'registered_sample_bound_to_supplied_operand_realization')&&identical(a$identity,z$role$identity)&&identical(a$unit,z$unit))
+    check(z$estimate$access$status=='authorized'&&z$evaluation_access$status=='authorized'&&!z$estimate$access$oracle&&!z$evaluation_access$oracle)
 }
-err(sum_exact(numeric()));err(sum_exact(c(1,Inf)));err(sum_exact(c(1,NA_real_)));err(sum_exact(1:3));err(sum_exact(setNames(1.0,'x')))
-cat('W3B2 SOURCE-BOUND MINIMIZER AND UNIQUE SELECTION\n');flush.console()
-for(i in seq_along(p$scenarios)){
-    n<-p$scenarios[[i]]$count
-    for(j in 1:2){
-        x<-as.double(seq_len(n)-j)/8
-        q<-realize(i,j,x);r<-q$record
-        check(r$status=='Available'&&r$selection$status=='Available'&&!r$scientific_admission&&!r$dispatch_authorized)
-        check(identical(q$sha256,hash(r))&&identical(r$minimizer_sha256,hash(r$minimizer))&&identical(r$selection$minimizer_sha256,r$minimizer_sha256))
-        check(r$minimizer$cardinality==1L&&r$minimizer$represented_element_is_exact_minimizer&&r$selection$relation=='exact')
-        check(identical(r$selection$bits,hex(sum(x)/n)))
-        check(identical(r$role,p$scenarios[[i]]$role)&&identical(r$port,r$role$qualifiers$port)&&r$access$status=='authorized')
-        check(identical(r$observation$custody,'caller_supplied_not_generator_verified')&&identical(r$unit$replicate,as.integer(j)))
-        check(audit(q,i,j,x))
-        bad<-q;bad$record$minimizer$cardinality<-2L;bad$record$minimizer_sha256<-hash(bad$record$minimizer);bad$record$selection$minimizer_sha256<-bad$record$minimizer_sha256;bad$sha256<-hash(bad$record)
-        err(audit(bad,i,j,x));err(audit(q,i,j,x+1))
-    }
+builtin<-fn('sl_6b_reduce');contract<-list(metric='rmse',contribution='squared_error',transform='sqrt')
+for(i in seq_len(6L)){
+    a<-r$rows[[i]];ix<-(2L*i-1L):(2L*i)
+    v<-vapply(ref[ix],function(x)x$square,numeric(1));b<-builtin(vapply(r$operands[ix],function(x)decode(x$error_bits),numeric(1)),contract)
+    check(a$status=='Available'&&a$declared==2L&&a$recorded==2L&&a$available==2L&&a$denominator==2L)
+    check(close(a$mean_squared_error,mean(v))&&close(a$value,sqrt(mean(v)))&&close(a$value,b$value))
+    check(close(a$model_reference$value,2/sqrt(grid$n[i]))&&is.null(a$mcse)&&identical(a$target,static$scenarios[[i]]$role$identity))
+    cat('W3B3 SCENARIO:',grid$n[i],grid$mu[i],'RMSE',format(a$value,digits=16),'\n')
 }
-x<-c(1,rep(0,19));q<-realize(1L,1L,x)
-check(q$record$selection$relation=='correctly_rounded'&&!q$record$minimizer$represented_element_is_exact_minimizer&&identical(q$record$selection$bits,hex(1/20)))
-x<-c(tiny,rep(0,19));q<-realize(1L,1L,x)
-check(q$record$status=='Unavailable'&&q$record$selection$reason=='NONZERO_UNDERFLOW'&&is.null(q$record$selection$bits)&&q$record$minimizer$cardinality==1L)
-err(realize(1L,1L,rep(0,19)));err(realize(1L,1L,c(rep(0,19),Inf)));err(realize(1L,0L,rep(0,20)))
-check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W3B2 SCOPED NATIVE QUADRATIC REALIZATION PASS; %d assertions; 84 independent rational references, 12 extreme and midpoint fixtures, twelve source-bound supplied samples, exact singleton versus rounded projection, strict replay; no generator custody or scientific admission\n',k))
+cat('W3B3 COHORT, CUSTODY AND REPLAY CONTROLS\n');flush.console()
+z<-run(p,c(2L,0L,1L));check(z$status=='PerformanceIncomplete'&&z$recorded==3L&&z$rows[[1]]$status=='Available')
+check(z$rows[[2]]$status=='Withheld'&&z$rows[[2]]$available==1L&&is.null(z$rows[[2]]$denominator)&&is.null(z$rows[[2]]$value))
+check(identical(z,run(p,0:2))&&verify(z,p,0:2))
+bad<-z;bad$rows[[1]]$value<-0;err(verify(bad,p,0:2))
+err(run(p,c(0L,0L)));err(run(p,12L));err(run(p,0))
+bad<-p;bad$identity$replicates<-1L;err(run(bad,0L))
+op<-fn('sl_w3b3_operand_local')
+q<-r$receipts[[1]];q$receipt$squared_error_bits<-hex(0);q$receipt_sha256<-hash(q$receipt);err(op(q,p,static))
+q<-r$receipts[[1]];q$receipt$estimate<-r$receipts[[2]]$receipt$estimate;q$receipt_sha256<-hash(q$receipt);err(op(q,p,static))
+q<-r$receipts[[1]];q$receipt$sample$cursor$used<-0L;q$receipt_sha256<-hash(q$receipt);err(op(q,p,static))
+q<-r$receipts[[1]];q$receipt$reference<-r$receipts[[3]]$receipt$reference;q$receipt_sha256<-hash(q$receipt);err(op(q,p,static))
+nonexact<-charToRaw(enc2utf8(sub('[0, 1]','[0, 0.1]',rawToChar(src),fixed=TRUE)))
+np<-make(nonexact);nr<-run(np,2:3,nonexact)
+check(nr$rows[[2]]$recorded==2L&&nr$rows[[2]]$available==0L&&nr$rows[[2]]$status=='Withheld'&&is.null(nr$rows[[2]]$value))
+check(all(vapply(nr$operands,function(a)a$reason=='ReferenceUnavailable',logical(1))))
+check(all(vapply(nr$receipts,function(a)!is.null(a$receipt$estimate_bits)&&is.null(a$receipt$squared_error_bits),logical(1))))
+check(identical(prior,seed())&&identical(kind,RNGkind()))
+cat('W3B3 INHERITED W2E3 SCALAR PLAN, SAMPLE AND REDUCTION REGRESSION\n');flush.console()
+status<-system2(file.path(R.home('bin'),'Rscript'),c('--vanilla',shQuote(file.path(root,'w2e3-verify_native.R')),shQuote(root),shQuote(normalizePath(args[2]))))
+check(identical(status,0L)||identical(status,0))
+check(identical(prior,seed())&&identical(kind,RNGkind()))
+cat(sprintf('W3B3 SCOPED NATIVE REGISTERED QUADRATIC RMSE PASS; %d assertions; twelve actual reduced units, six independent RMSE references, missing references, registered stream custody, strict replay and inherited W2E3 regression; no full campaign or durable ledger\n',k))
