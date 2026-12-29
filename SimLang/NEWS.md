@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9101
+
+- C1.3E-R1: canonical empty-schema assignment identity and zero-coordinate cross/join closure; native requalification pending.
+
 # SimLang 0.0.0.9100
 
-- C1.3E exact common-schema union, intersection, difference and projection, including empty factor schema; native pending.
+- C1.3E exact common-schema union, intersection, difference and projection, including empty factor schema; native FAIL at empty-schema row token; evidence retained.
 
 # SimLang 0.0.0.9099
 

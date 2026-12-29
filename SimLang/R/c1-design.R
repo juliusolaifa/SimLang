@@ -20,7 +20,8 @@ sl_c13a_value_token <- function(v,t) {
 }
 sl_c13a_row_token <- function(row,types) {
     parts<-list("scenario")
-    for(n in sort(names(types),method="radix")){
+    # The empty schema has the unique zero-coordinate assignment key.
+    for(n in sort(as.character(names(types)),method="radix")){
         v<-row[[n]];t<-types[[n]]
         parts<-c(parts,list(n,t$domain))
         if(v$kind=="boolean")parts<-c(parts,list(if(v$value)"true"else"false"))

@@ -2,14 +2,15 @@
 # C1.3A canonical keys. Public requests are not scientific authorization.
 sl_c13d_combine <- function(op,left,right,max_rows) {
     need<-sl_c12a_need
-    ln<-names(left$types);rn<-names(right$types)
+    ln<-as.character(names(left$types));rn<-as.character(names(right$types))
     shared<-sort(intersect(ln,rn),method="radix")
     need(op %in% c("cross","join"),"DESIGN_OPERATOR","unsupported design operator")
     if(op=="cross")need(!length(shared),"DESIGN_SCHEMA","cross requires disjoint factor schemas")
     for(n in shared)need(identical(left$types[[n]],right$types[[n]]),
         "DESIGN_SCHEMA",paste("incompatible shared factor type:",n))
     types<-c(left$types,right$types[setdiff(rn,ln)])
-    types<-types[sort(names(types),method="radix")]
+    # Two zero-coordinate schemas compose to the canonical empty list.
+    types<-if(length(types))types[sort(names(types),method="radix")]else list()
     lp<-as.character(unlist(left$public_requested,use.names=FALSE))
     rp<-as.character(unlist(right$public_requested,use.names=FALSE))
     public<-sort(unique(c(setdiff(lp,shared),setdiff(rp,shared),intersect(lp,rp))),method="radix")
@@ -26,7 +27,7 @@ sl_c13d_combine <- function(op,left,right,max_rows) {
              "composition materialization budget exceeded")
         for(j in js){
             r<-c(la[[i]],ra[[j]][setdiff(rn,ln)])
-            r<-r[names(types)]
+            r<-if(length(types))r[names(types)]else list()
             id<-sl_c13a_row_token(r,types)
             need(!id %in% names(rows),"DESIGN_IDENTITY","unexpected duplicate composition assignment")
             rows[[id]]<-r

@@ -1,0 +1,15 @@
+2026-12-29T12:40:18.0405560Z STATIC PASS: 139 package source hashes; 118 R files; commit 684ee311c86c336d487eab8242bfac79d5f82a0c
+2026-12-29T12:40:58.2433540Z STATIC PASS: 139 package source hashes; 118 R files; commit 684ee311c86c336d487eab8242bfac79d5f82a0c
+2026-12-29T12:41:25.9528331Z C1.1 SCOPED NATIVE GRAMMAR RECONCILIATION PASS; 305 assertions; 39 exact source blocks, 40 declarations; selected lexical, AST, metamorphic and negative controls; no scientific elaboration, execution or universal Unicode qualification
+2026-12-29T12:41:30.0792508Z C1.2A SCOPED NATIVE DECLARATION COLLECTION PASS; 248 focused assertions plus inherited C1.1; 13 original study groups; seven responsibility collections, ordered owner-bound local syntax, replay and immutable revision controls; no scientific IR, typing, admission or execution
+2026-12-29T12:41:31.2546237Z C1.2B SCOPED NATIVE STATIC LOCAL BINDING PASS; 119 focused assertions plus inherited C1.2A/C1.1; conditional scalar premises, exact literal membership, retained unresolved and guarded obligations, immutable lexical scope and source replay; no scientific IR, realized values, admission or execution
+2026-12-29T12:41:34.4545282Z C1.2C SCOPED NATIVE GENERATOR BINDING PASS; 102 focused assertions plus inherited C1.2B/A and C1.1; source-bound inline/template candidates, deterministic alias frontier, scalar draw contracts and observation projection; no RNG, scientific IR, authorization or admission
+2026-12-29T12:41:36.9547053Z C1.3A SCOPED NATIVE LITERAL DESIGN PASS; 202 focused assertions plus inherited C1.2/C1.1; exact typed assignment identity, Cartesian enumeration, duplicate collapse, empty/resource distinctions and source replay; no dependent designs, authorization or execution
+2026-12-29T12:41:39.0850542Z C1.3B SCOPED NATIVE DEPENDENT DESIGN PASS; 127 focused assertions plus inherited C1.3A/C1.2/C1.1; exact finite scalar and outer sequence dependencies, canonical topological schedule, rational intermediates, decimal identity and refusal controls; no where, general carriers, authorization or execution
+2026-12-29T12:41:43.6371963Z C1.3C SCOPED NATIVE PURE DESIGN RESTRICTION PASS; 200 focused assertions plus inherited C1.3B/A C1.2 C1.1; exact Boolean selection, full preselection ledger, guarded evaluation, empty/unresolved distinction and source replay; no general carriers, authorization or execution
+2026-12-29T12:41:53.2119015Z C1.3D SCOPED NATIVE CROSS JOIN PASS; 192 focused assertions plus inherited C1.3C/B/A C1.2 C1.1; exact typed composition, operand and assignment lineage, conservative public requests, source replay; no authorization or execution
+2026-12-29T12:42:08.7655896Z Error in order(x, na.last = na.last, decreasing = decreasing, method = "radix") : 
+2026-12-29T12:42:08.7669921Z   argument 1 is not a vector
+2026-12-29T12:42:08.7670539Z Calls: resolve ... sl_c13a_row_token -> sort -> sort.default -> sort.int -> order
+2026-12-29T12:42:08.7670990Z Execution halted
+2026-12-29T12:42:08.8370133Z FAIL: native command failed; /home/runner/work/_temp/simlang-evidence/684ee311c86c_ektz1d7j/native.log

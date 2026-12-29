@@ -109,4 +109,5 @@ C1.3B	Linux scoped native PASS; 127 focused plus 976 inherited; run 52516223850;
 C1.3C	Linux scoped native PASS; 200 focused plus 1103 inherited; run 52517495359; no scientific authorization or execution
 C1.3D	Native FAIL run 52518442703 fixture newline; R1 run 52520590938 empty composition ordering; 1303 inherited assertions passed in both
 C1.3D-R2	Linux scoped native PASS; 192 focused plus 1303 inherited; run 52521765513; no authorization or execution
-C1.3E	Exact finite common-schema set algebra and projection candidate; native pending; no authorization or execution
+C1.3E	Native FAIL run 52522581043; empty-schema row token sort(NULL); 1495 inherited assertions passed
+C1.3E-R1	Targeted empty-schema identity and composition correction; native pending; no authorization or execution
