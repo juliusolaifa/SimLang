@@ -66,7 +66,7 @@ sl_w3e4_check <- function(candidate,path,plan,source,profile,namespace,revision)
 # Scoped native report request. Store and snapshot labels are logical names,
 # never evaluated as filesystem paths. Caller supplies an explicit trusted
 # checkpoint path, plan and expected binding; no arbitrary report evaluation.
-sl_w3e4_request <- function(execute_source,report_source,source,profile,plan,store,snapshot_label){
+sl_w3e4_request <- function(execute_source,report_source,source,profile,plan,store,snapshot_label,precision_summary=FALSE){
     need<-sl_w1b_need
     need(is.raw(execute_source)&&is.raw(report_source)&&is.raw(source)&&
         is.character(store)&&length(store)==1L&&!is.na(store)&&nzchar(store)&&
@@ -86,7 +86,8 @@ sl_w3e4_request <- function(execute_source,report_source,source,profile,plan,sto
         need(identical(a$tag,'binding')&&identical(a$name,n)&&is.null(a$type)&&
             identical(x$tag,'string')&&identical(x$value,v),'W3_REPORT_BINDING','exact logical request label required')
     }
-    need(length(ex$body)==1L&&length(r$body)==3L,'W3_REPORT_SCOPE','literal store, snapshot and table only')
+    need(identical(precision_summary,FALSE)||identical(precision_summary,TRUE),'W3_REPORT_SCOPE','explicit report scope required')
+    need(length(ex$body)==1L&&length(r$body)==(if(precision_summary)4L else 3L),'W3_REPORT_SCOPE','literal store, snapshot, table and registered optional summary only')
     bind(ex$body[[1L]],'store',store);bind(r$body[[1L]],'store',store);bind(r$body[[2L]],'snapshot',snapshot_label)
     a<-r$body[[3L]];v<-sl_b_ungroup(a$expression)
     need(identical(a$tag,'report_expression')&&sl_f_call(v,'table',length(plan$identity$evaluations)),
@@ -98,6 +99,13 @@ sl_w3e4_request <- function(execute_source,report_source,source,profile,plan,sto
     },character(1),USE.NAMES=FALSE)
     keys<-lapply(cols,function(n)sl_key('evaluation',sl_i3_path(plan$identity$namespace,study$name,n),plan$identity$revision))
     need(identical(keys,plan$identity$evaluations),'W3_REPORT_COLUMNS','registered evaluations in source order required')
+    if(precision_summary){
+        q<-r$body[[4L]];z<-sl_b_ungroup(q$expression)
+        need(identical(q$tag,'report_expression')&&sl_f_call(z,'summarize',1L),'W3_REPORT_SUMMARY','registered precision summary required')
+        arg<-z$arguments[[1L]];v0<-sl_b_ungroup(arg$expression)
+        need(is.null(arg$name)&&identical(v0$tag,'name')&&identical(v0$name,'precision'),
+            'W3_REPORT_SUMMARY','plain precision identifier required')
+    }
     list(schema='SimLang-W3E4-report-request-v0.1',plan_id=plan$plan_id,execute_sha256=digest::digest(execute_source,algo='sha256',serialize=FALSE),
         report_sha256=digest::digest(report_source,algo='sha256',serialize=FALSE),store=store,snapshot_label=snapshot_label,columns=cols,keys=keys,
         path_resolution='explicit_trusted_path_not_source_evaluation')

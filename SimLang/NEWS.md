@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9081
+
+- W4D.4 source-bound fixed and adaptive reports from trusted persistent evidence, with conditional precision history and withheld adaptive MCSE; native pending.
+
 # SimLang 0.0.0.9080
 
 - W4D.3B independent block-controller reconciliation of persistent monitor history and reportable conditional state; native pending.

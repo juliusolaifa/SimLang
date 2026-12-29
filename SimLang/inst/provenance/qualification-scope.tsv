@@ -89,4 +89,5 @@ W4C4	Linux scoped native PASS, 140 assertions; 12 actual units, run 52443800258;
 W4D1	Linux scoped native PASS, 408 new and 1024 inherited assertions; run 52444979867
 W4D2	Linux scoped native PASS, 84 assertions; run 52446249133; fixture-only correction; six actual units
 W4D3A	Linux scoped native PASS, 75 new and 1212 inherited assertions; run 52483687504; four actual records
-W4D3B	Persistent monitor reconciliation candidate; native pending; pure full paths and bounded actual prefix timing
+W4D3B	Linux scoped native PASS, 469 assertions; 208000 pure transitions, 208 pure looks, eight actual units; run 52486043519
+W4D4	Unified fixed and adaptive scientific reports candidate; native pending; no full actual look

@@ -1,3 +1,3 @@
-# W4D.3B — persistent monitor reconciliation
+# W4D.4 — unified scientific reporting
 
-Reconstruct C3 block controller and receipt prefix chain from trusted local compact ledger, compare every monitor field, expose reportable conditional point/MCSE/last look and termination. Six complete deterministic paths independently checked at all visited looks; unresolved boundaries; eight actual prefix records across two scenarios and native timing. No synthetic scientific receipts, actual complete monitoring look or production scalability claim. Native pending.
+Original fixed bootstrap table and sequential precision table/summary requests, shared request parser, restored local receipts only. Complete and incomplete reduced fixed cohort, original adaptive prefix, withheld adaptive MCSE, exact terminal summary projections on pure paths, report and snapshot identity, mutation controls, focused inherited binding regression. No actual full monitoring look, public dispatch, unconditional inference or production-scale claim. Native pending.
