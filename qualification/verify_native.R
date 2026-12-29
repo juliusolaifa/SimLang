@@ -4,7 +4,7 @@ fn<-function(n)get(n,asNamespace("SimLang"));profile<-fn("sl_installed_profile")
 k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C1.3D assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 raw<-function(s)charToRaw(enc2utf8(s))
 design<-function(n,lines)paste(c(paste("design",n,"{"),lines,"}"),collapse="\n")
-module<-function(...)paste(...,collapse="\n")
+module<-function(...)paste(...,sep="\n")
 resolve<-function(s,name="D",rev="r1",max_rows=256L,kind="template")fn("sl_c13d_resolve")(raw(s),profile,"c13d",rev,name,kind,max_rows)
 err<-function(expr,code){e<-tryCatch(force(expr),error=function(e)e);check(inherits(e,"error")&&identical(e$code,code))}
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
@@ -15,6 +15,19 @@ decode<-function(v)if(v$kind=="boolean")v$value else as.numeric(v$literal)
 tuple<-function(q,n)sort(vapply(q$assignments,function(r)paste(vapply(r[n],function(x)as.character(decode(x)),character(1)),collapse=":"),character(1),USE.NAMES=FALSE))
 src<-module("design D = cross(Sizes, Effects)",design("Sizes",c("n : PositiveInteger = [50,100,500]","public(n)")),
     design("Effects","beta : Real = [0,0.5,1]"))
+# Regression for the original fixture failure: paste(collapse=...) without
+# sep joins multiple scalar arguments with a space, not a logical newline.
+old_module<-function(...)paste(...,collapse="\n")
+bad_source<-old_module("design D = cross(Sizes, Effects)",
+    design("Sizes",c("n : PositiveInteger = [50,100,500]","public(n)")),
+    design("Effects","beta : Real = [0,0.5,1]"))
+bad_parse<-tryCatch(sl_parse_source(raw(bad_source),"module"),error=function(e)e)
+check(inherits(bad_parse,"simlang_parse_error")&&identical(bad_parse$code,"EXPECTED_TOKEN"))
+check(bad_parse$line==1L&&bad_parse$column==34L&&bad_parse$byte_start==33L)
+check(identical(bad_parse$actual_value,"design"))
+parsed<-sl_parse_source(raw(src),"module")
+check(length(parsed$tree$declarations)==3L)
+check(identical(vapply(parsed$tree$declarations,function(x)x$name,character(1)),c("D","Sizes","Effects")))
 q<-resolve(src)
 check(length(q$assignments)==9L)
 check(identical(tuple(q,c("n","beta")),sort(as.vector(outer(c(50,100,500),c(0,0.5,1),function(x,y)paste(x,y,sep=":"))))))
