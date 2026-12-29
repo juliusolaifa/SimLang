@@ -1,3 +1,3 @@
-# W4B.4 — integrated BootstrapMean
+# W4C.1 — precision scientific contracts
 
-All six scenarios, B=2 outer and unchanged 999 inner resamples per interval. Independent R stream, index, mean, quantile, membership and outer reduction references; partial cohort, duplicate/mutation controls and selected replay. Native pending. No general persistence or production run.
+Original RP09 Student outputs, coverage and MCSE, 100 per-scenario monitoring looks and exact width goal. Shared Student specification recognition, role/access and mutation checks, inherited W2F1 regression. No sampling, confidence sequence choice or stopping execution. Native pending.

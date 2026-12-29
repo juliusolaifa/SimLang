@@ -1,0 +1,83 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==2L)
+root<-normalizePath(args[1]);library(SimLang,lib.loc=normalizePath(args[2]))
+fn<-function(x)get(x,asNamespace('SimLang'));profile<-fn('sl_installed_profile')()
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf('Assertion %d failed: %s',k+1L,paste(deparse(substitute(ok)),collapse=' ')),call.=FALSE);k<<-k+1L}
+err<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
+seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
+before<-seed();kind<-RNGkind()
+original<-sl_read(file.path(root,'wave4','BootstrapMean.study.siml'))
+sr<-read.delim(file.path(root,'wave4','SOURCE_REGISTER.tsv'),colClasses='character',check.names=FALSE)
+sha<-function(x)digest::digest(x,algo='sha256',serialize=FALSE)
+check(identical(sha(original),sr$sha256[sr$program=='BootstrapMean'&sr$kind=='study']))
+txt<-rawToChar(original);Encoding(txt)<-'UTF-8'
+s<-charToRaw(enc2utf8(sub('replicates = 2000','replicates = 2',txt,fixed=TRUE)))
+plan<-function(s)fn('sl_w4b2_plan')(s,profile,'wave4','r1')
+p<-plan(s);full<-plan(original);h<-p$identity
+static<-fn('sl_w4b1_contracts')(s,profile,'wave4','r1')
+task<-fn('sl_w4b2_task_local');hash<-fn('sl_w1e4_hash');decode<-fn('sl_a4_unhex')
+close<-function(a,b)isTRUE(all.equal(a,b,tolerance=2e-12,check.attributes=FALSE))
+check(full$identity$declared_units==12000L&&full$identity$declared_streams==24000L&&full$identity$declared_inner==11988000L)
+check(h$declared_units==12L&&h$declared_inner==11988L&&h$declared_streams==24L)
+grid<-expand.grid(mu=c(0,1),n=c(20L,50L,100L),KEEP.OUT.ATTRS=FALSE)
+reference<-function(){
+    prior<-seed();kind<-RNGkind()
+    on.exit({do.call(RNGkind,as.list(kind));if(is.null(prior)){if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))rm('.Random.seed',envir=.GlobalEnv)}else assign('.Random.seed',prior,.GlobalEnv)},add=TRUE)
+    RNGkind("L'Ecuyer-CMRG");set.seed(2026L);state<-get('.Random.seed',.GlobalEnv)
+    lapply(0:11,function(k0){
+        j<-k0%/%2L+1L;n<-grid$n[j];mu<-grid$mu[j]
+        assign('.Random.seed',state,.GlobalEnv);u<-runif(2L*n)
+        x<-mu+2*sqrt(-2*log(u[seq.int(1L,2L*n,2L)]))*cos(2*pi*u[seq.int(2L,2L*n,2L)])
+        inner<-parallel::nextRNGStream(state);assign('.Random.seed',inner,.GlobalEnv)
+        a<-matrix(round(runif(999L*n*4L)*4294967088),ncol=4L,byrow=TRUE)
+        cut<-floor(4294967087/n)*n;ok<-rowSums(a<=cut)>0L
+        if(!all(ok))stop('independent reference index exhaustion; preserve disposition')
+        j0<-max.col(a<=cut,ties.method='first')
+        ix<-as.integer(1+(a[cbind(seq_len(nrow(a)),j0)]-1)%%n)
+        m<-apply(matrix(ix,nrow=999L,byrow=TRUE),1,function(v)mean(x[v]))
+        ep<-as.double(stats::quantile(m,c(.025,.975),type=1,names=FALSE))
+        state<<-parallel::nextRNGStream(inner)
+        list(x=x,indices=ix,means=m,endpoints=ep,membership=as.integer(ep[1]<=mu&&mu<=ep[2]),mu=mu,n=n)
+    })
+}
+cat('W4B4 INDEPENDENT COMPLETE REDUCED REFERENCE\n');flush.console()
+ref<-reference();check(identical(before,seed())&&identical(kind,RNGkind()))
+run<-function(slots)fn('sl_w4b4_run')(p,s,profile,'wave4','r1',slots)
+cat('W4B4 EXECUTE TWELVE OUTER UNITS WITH 999 INNER EACH\n');flush.console()
+q<-run(11:0)
+check(q$status=='RosterRecorded'&&q$declared==12L&&q$recorded==12L&&identical(q$identity$slots,0:11))
+check(identical(q$snapshot_id,hash(q$identity))&&identical(q$identity$rows_sha256,hash(q$rows)))
+check(!q$ideal_law_exactness&&!q$scientific_mcse_authorized&&!q$dispatch_authorized)
+for(i in 1:12){
+    a<-q$units[[i]];g<-a$generation$receipt;c0<-a$contribution;v<-ref[[i]]
+    check(a$slot==i-1L&&identical(a$contribution_sha256,hash(c0))&&identical(a$generation$receipt_sha256,hash(g)))
+    check(identical(q$identity$contribution_hashes[[i]],a$contribution_sha256)&&identical(c0$generation_sha256,a$generation$receipt_sha256))
+    check(g$status=='ResamplingAvailable'&&g$resampling$primitive_steps==999L*v$n*4L&&identical(g$resampling$indices,v$indices))
+    check(g$sample$start$record$slot==2L*(i-1L)&&g$resampling$start$record$slot==2L*(i-1L)+1L)
+    x<-vapply(g$sample$payload$items,function(z)decode(z$bits),numeric(1),USE.NAMES=FALSE)
+    check(close(x,v$x)&&close(c0$interval$inner$means,v$means)&&c0$interval$inner$completed==999L)
+    check(close(c(decode(c0$interval$lower_bits),decode(c0$interval$upper_bits)),v$endpoints))
+    check(c0$membership==v$membership&&decode(c0$reference$bits)==v$mu&&c0$state==if(v$membership==1L)'Covered'else'Uncovered')
+    check(identical(c0$role,static$scenarios[[(i-1L)%/%2L+1L]]$role)&&!c0$scientific_admission)
+}
+for(i in 1:6){
+    row<-q$rows[[i]];v<-vapply(ref[(2L*i-1L):(2L*i)],function(z)z$membership,integer(1))
+    check(row$declared==2L&&row$recorded==2L&&row$inner_replicates==999L&&identical(names(row$results),c('R','F','U')))
+    check(row$results$R$status=='Available'&&row$results$R$value==mean(v)&&row$results$R$denominator==2L)
+    check(row$results$F$status=='Available'&&row$results$F$value==0&&row$results$F$denominator==2L)
+    check(row$results$U$status=='NumericalMCSEAvailable'&&close(row$results$U$value,sd(v)/sqrt(2))&&row$results$U$denominator==2L&&!row$results$U$uncertainty_admitted)
+    check(identical(row$results$R$contract,static$scenarios[[i]]$evaluations$R)&&identical(row$results$U$contract$operand,static$evaluations$R))
+    cat('W4B4 SCENARIO:',grid$n[i],grid$mu[i],'coverage',row$results$R$value,'failure',row$results$F$value,'numerical MCSE',row$results$U$value,'\n')
+}
+rows<-fn('sl_w4b4_rows_local')
+check(identical(rows(p,static,rev(q$units)),q$rows))
+partial<-rows(p,static,q$units[c(1L,3L,4L)])
+check(partial[[1]]$recorded==1L&&partial[[1]]$results$R$status=='Withheld'&&partial[[1]]$results$F$status=='Withheld'&&partial[[1]]$results$U$status=='Withheld')
+check(identical(partial[[2]],q$rows[[2]])&&partial[[3]]$recorded==0L)
+err(rows(p,static,q$units[c(1L,1L)]))
+bad<-q$units[1];bad[[1]]$contribution$membership<-1L-bad[[1]]$contribution$membership
+bad[[1]]$contribution_sha256<-hash(bad[[1]]$contribution);err(rows(p,static,bad))
+bad<-q$units[1];bad[[1]]$contribution$port<-NULL;bad[[1]]$contribution_sha256<-hash(bad[[1]]$contribution);err(rows(p,static,bad))
+err(run(c(0L,0L)));err(run(12L))
+check(fn('sl_w4b3_check')(q$units[1],p,s,profile,'wave4','r1',0L))
+check(identical(before,seed())&&identical(kind,RNGkind()))
+cat(sprintf('W4B4 SCOPED NATIVE COMPLETE REDUCED BOOTSTRAP PASS; %d assertions; 12 outer units, 6 scenarios, 11988 inner resamples, 24 streams, 18 evaluation references, independent full reference, complete eligible cohorts and selected replay; conditional numerical MCSE only; no production campaign\n',k))

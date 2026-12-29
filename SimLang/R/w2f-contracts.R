@@ -31,42 +31,7 @@ sl_w2f1_contracts <- function(source,profile,namespace,revision){
     need(identical(sl_b_type(tt$type),sl_c_type('Real'))&&name_is(tt$expression,mu),'FAIL_TARGET','private mean target required')
     methods<-bs[tags=='inline_method'];mn<-vapply(methods,function(a)a$name,character(1))
     need(!anyDuplicated(c(fn,x$name,tt$name,mn)),'FAIL_NAMES','distinct interfaces required')
-    norm<-function(a){
-        walk<-function(v){if(!is.list(v))return(if(is.character(v)&&identical(v,'×'))'*'else v);lapply(v,walk)}
-        walk(sl_ast_payload(a))
-    }
-    spec<-lapply(methods,function(m){
-        st<-m$body;need(length(st) %in% c(4L,5L)&&all(vapply(st[1:3],function(a)a$tag=='binding'&&is.null(a$type),logical(1)))&&all(vapply(st[-(1:3)],function(a)a$tag=='output',logical(1))),'FAIL_METHOD','three locals and scoped output inventory required')
-        nn<-vapply(st,function(a)a$name,character(1));need(!anyDuplicated(c(nn,fn,x$name,tt$name,mn)),'FAIL_LOCAL','distinct local and output names required')
-        kinds<-vapply(st[1:2],function(a){
-            for(k in c('mean','sd'))if(sl_f_call(a$expression,k,1L)&&name_is(args(a$expression)[[1L]],x$name))return(k)
-            need(FALSE,'FAIL_METHOD_INFORMATION','mean and sd of observed sample only')
-        },character(1))
-        need(setequal(kinds,c('mean','sd')),'FAIL_METHOD','one mean and one sd required')
-        ml<-nn[match('mean',kinds)];sl<-nn[match('sd',kinds)];ql<-nn[3L]
-        q<-st[[3L]]$expression
-        need(sl_f_call(q,'quantile',2L)&&sl_f_call(args(q)[[1L]],'StudentT',1L)&&identical(sl_f_literal(args(q)[[2L]])$exact,sl_b_scalar('0.975')$exact),'FAIL_QUANTILE','registered Student quantile required')
-        df<-args(args(q)[[1L]])[[1L]]
-        need(identical(df$tag,'binary')&&identical(df$operator,'-')&&name_is(df$left,n)&&identical(sl_f_literal(df$right)$exact,sl_b_scalar('1')$exact),'FAIL_DF','n minus one required')
-        o<-st[[length(st)]]
-        need(sl_f_call(o$type,'ConfidenceSet',1L)&&name_is(args(o$type)[[1L]],tt$name),'FAIL_ROLE','aligned confidence role required')
-        ci<-sl_b_ungroup(o$expression);guard<-NULL;estimate<-NULL
-        if(length(st)==4L){
-            need(call_is(ci,'require_spread',3L)&&identical(argnames(ci),list(NULL,'spread','minimum')),'FAIL_GUARD','explicit spread adapter required')
-            a<-args(ci)
-            need(name_is(a[[2L]],sl)&&identical(sl_f_literal(a[[3L]])$exact,sl_b_scalar('2')$exact),'FAIL_THRESHOLD','registered threshold 2 on sample SD required')
-            guard<-list(operation='require_spread',spread=sl,minimum=sl_b_scalar('2')$exact,boundary='success_on_equality',refusal='TerminalScientificFailure',reason='sample_spread_below_minimum')
-            ci<-a[[1L]]
-        }else{
-            e<-st[[4L]]
-            need(sl_f_call(e$type,'Estimate',1L)&&name_is(args(e$type)[[1L]],tt$name)&&name_is(e$expression,ml),'FAIL_ESTIMATE','aligned mean estimate required')
-            estimate<-e$name
-        }
-        template<-paste0('interval(',ml,'-',ql,'*',sl,'/sqrt(',n,'),',ml,'+',ql,'*',sl,'/sqrt(',n,'))')
-        need(identical(norm(ci),norm(sl_parse(charToRaw(enc2utf8(template)),profile,'expression')$tree)),'FAIL_INTERVAL','registered symmetric Student interval required')
-        list(name=m$name,mean=ml,spread=sl,quantile=ql,output=o$name,estimate=estimate,guard=guard,
-            locals=setNames(lapply(st[1:3],function(a)sl_ast_payload(a$expression)),nn[1:3]),interval=sl_ast_payload(ci),syntax=sl_ast_payload(m))
-    })
+    spec<-sl_fixed_student_specs_local(methods,profile,fn,x,n,tt,mn)
     guarded<-vapply(spec,function(a)!is.null(a$guard),logical(1));need(sum(guarded)==1L,'FAIL_METHOD_PAIR','one regular and one restricted procedure required')
     left<-spec[[which(!guarded)]];right<-spec[[which(guarded)]]
     es<-block('evaluate');need(length(es)==6L&&all(vapply(es,function(a)a$tag=='evaluation'&&!is.null(a$name),logical(1))),'FAIL_EVALUATIONS','six named evaluation requests required')
@@ -162,4 +127,49 @@ sl_w2f1_contracts <- function(source,profile,namespace,revision){
 sl_w2f1_check <- function(p,source,profile,namespace,revision){
     sl_w1b_need(identical(p,sl_w2f1_contracts(source,profile,namespace,revision)),'FAIL_REPLAY','failure-aware contracts differ from source replay')
     invisible(TRUE)
+}
+
+# Shared source-bound Student procedure recognition (ordinary or explicit spread guard).
+sl_fixed_student_specs_local <- function(methods,profile,fn,x,n,tt,mn){
+    need<-sl_w1b_need
+    name_is<-function(a,n){a<-sl_b_ungroup(a);identical(a$tag,'name')&&identical(a$name,n)}
+    call_is<-function(a,n,arity){a<-sl_b_ungroup(a);identical(a$tag,'call')&&name_is(a$callee,n)&&length(a$arguments)==arity}
+    args<-function(a)lapply(sl_b_ungroup(a)$arguments,function(q)sl_b_ungroup(q$expression))
+    argnames<-function(a)lapply(sl_b_ungroup(a)$arguments,function(q)q$name)
+    norm<-function(a){
+        walk<-function(v){if(!is.list(v))return(if(is.character(v)&&identical(v,'×'))'*'else v);lapply(v,walk)}
+        walk(sl_ast_payload(a))
+    }
+    lapply(methods,function(m){
+        st<-m$body;need(length(st) %in% c(4L,5L)&&all(vapply(st[1:3],function(a)a$tag=='binding'&&is.null(a$type),logical(1)))&&all(vapply(st[-(1:3)],function(a)a$tag=='output',logical(1))),'FAIL_METHOD','three locals and scoped output inventory required')
+        nn<-vapply(st,function(a)a$name,character(1));need(!anyDuplicated(c(nn,fn,x$name,tt$name,mn)),'FAIL_LOCAL','distinct local and output names required')
+        kinds<-vapply(st[1:2],function(a){
+            for(k in c('mean','sd'))if(sl_f_call(a$expression,k,1L)&&name_is(args(a$expression)[[1L]],x$name))return(k)
+            need(FALSE,'FAIL_METHOD_INFORMATION','mean and sd of observed sample only')
+        },character(1))
+        need(setequal(kinds,c('mean','sd')),'FAIL_METHOD','one mean and one sd required')
+        ml<-nn[match('mean',kinds)];sl<-nn[match('sd',kinds)];ql<-nn[3L]
+        q<-st[[3L]]$expression
+        need(sl_f_call(q,'quantile',2L)&&sl_f_call(args(q)[[1L]],'StudentT',1L)&&identical(sl_f_literal(args(q)[[2L]])$exact,sl_b_scalar('0.975')$exact),'FAIL_QUANTILE','registered Student quantile required')
+        df<-args(args(q)[[1L]])[[1L]]
+        need(identical(df$tag,'binary')&&identical(df$operator,'-')&&name_is(df$left,n)&&identical(sl_f_literal(df$right)$exact,sl_b_scalar('1')$exact),'FAIL_DF','n minus one required')
+        o<-st[[length(st)]]
+        need(sl_f_call(o$type,'ConfidenceSet',1L)&&name_is(args(o$type)[[1L]],tt$name),'FAIL_ROLE','aligned confidence role required')
+        ci<-sl_b_ungroup(o$expression);guard<-NULL;estimate<-NULL
+        if(length(st)==4L){
+            need(call_is(ci,'require_spread',3L)&&identical(argnames(ci),list(NULL,'spread','minimum')),'FAIL_GUARD','explicit spread adapter required')
+            a<-args(ci)
+            need(name_is(a[[2L]],sl)&&identical(sl_f_literal(a[[3L]])$exact,sl_b_scalar('2')$exact),'FAIL_THRESHOLD','registered threshold 2 on sample SD required')
+            guard<-list(operation='require_spread',spread=sl,minimum=sl_b_scalar('2')$exact,boundary='success_on_equality',refusal='TerminalScientificFailure',reason='sample_spread_below_minimum')
+            ci<-a[[1L]]
+        }else{
+            e<-st[[4L]]
+            need(sl_f_call(e$type,'Estimate',1L)&&name_is(args(e$type)[[1L]],tt$name)&&name_is(e$expression,ml),'FAIL_ESTIMATE','aligned mean estimate required')
+            estimate<-e$name
+        }
+        template<-paste0('interval(',ml,'-',ql,'*',sl,'/sqrt(',n,'),',ml,'+',ql,'*',sl,'/sqrt(',n,'))')
+        need(identical(norm(ci),norm(sl_parse(charToRaw(enc2utf8(template)),profile,'expression')$tree)),'FAIL_INTERVAL','registered symmetric Student interval required')
+        list(name=m$name,mean=ml,spread=sl,quantile=ql,output=o$name,estimate=estimate,guard=guard,
+            locals=setNames(lapply(st[1:3],function(a)sl_ast_payload(a$expression)),nn[1:3]),interval=sl_ast_payload(ci),syntax=sl_ast_payload(m))
+    })
 }
