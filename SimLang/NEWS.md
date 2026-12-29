@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9110
+
+- C1.6A common scoped normalized scientific root and explicit selected-study compile path; native pending. Legacy default unchanged.
+
 # SimLang 0.0.0.9109
 
-- C1.5C source-bound scientific obligation inventory and existing I3E staged gate; native pending.
+- C1.5C source-bound scientific obligation inventory and existing I3E staged gate; scoped native PASS, 87 focused plus 3124 inherited.
 
 # SimLang 0.0.0.9108
 

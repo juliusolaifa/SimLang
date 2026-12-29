@@ -37,7 +37,9 @@ sl_parse_source <- function(source, mode = c("module", "expression"), max_depth 
     if (!is.raw(source)) stop("SimLang raw source required; use sl_read()", call. = FALSE)
     sl_parse(source, sl_installed_profile(), match.arg(mode), max_depth)
 }
-sl_compile <- function(source, namespace, revision) {
+sl_compile <- function(source, namespace, revision, study = NULL) {
     if (!is.raw(source)) stop("SimLang raw source required; use sl_read()", call. = FALSE)
-    sl_f_elaborate(source, sl_installed_profile(), namespace, revision)
+    if (is.null(study)) return(sl_f_elaborate(source, sl_installed_profile(), namespace, revision))
+    # Explicit opt-in; never fall back after a common elaboration refusal.
+    sl_c16a_elaborate(source, sl_installed_profile(), namespace, revision, study)
 }
