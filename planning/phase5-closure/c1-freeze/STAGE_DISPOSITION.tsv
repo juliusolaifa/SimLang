@@ -1,0 +1,11 @@
+stage	disposition	evidence_or_remaining_scope
+C1.0	REGISTER_ESTABLISHED	Original closure register unchanged; not 287 requirements discharged
+C1.1	SCOPED_PASS	39 source blocks and 40 declarations; general grammar conformance open
+C1.2	SCOPED_PASS	Declaration, local and generator contracts; realization open
+C1.3	SCOPED_PASS	Exact bounded finite design algebra, 13 original designs and 75 assignments; LC46 remains open
+C1.4	SCOPED_PASS	Scoped reusable named bindings, scalar target and RMSE template; general structured roles and admission open
+C1.5	SCOPED_PASS	Graph, direct observation and declared-interface authorization, staged unresolved obligations; no sandbox or admission
+C1.6	SCOPED_PASS	Common static elaboration and mandatory five-item gate; 13-program migration crosswalk; final native 3313 assertions
+C2	NEXT	CG12–18 mathematical and statistical library consolidation; registered catalog before realization
+C3–C7	OPEN	Common admission, evaluation, lifecycle, public migration and final conformance
+Phase6	DEFERRED	CG36 native/scalable/parallel qualification after C7
