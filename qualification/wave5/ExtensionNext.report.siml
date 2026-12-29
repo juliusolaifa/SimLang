@@ -1,0 +1,5 @@
+report ExtensionNext {
+    store = "results/10-extension-next"
+    snapshot = "snapshot-001"
+    table(R, C, D)
+}

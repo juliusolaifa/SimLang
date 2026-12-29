@@ -1,0 +1,5 @@
+report ExtensionBase {
+    store = "results/10-extension-base"
+    snapshot = "snapshot-001"
+    table(R, C)
+}

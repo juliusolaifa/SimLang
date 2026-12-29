@@ -1,0 +1,7 @@
+program	contract	inherited_source	status	acceptance
+RP10	Normal and Student estimate/interval	w2e-realization.R;w2f-realization.R;w4c-integrated.R	reuse_candidate	aligned source law and role; represented estimate and interval
+RP11	NormalApprox and Student method outputs	w1e-realization.R;w2f-realization.R	reuse_candidate	qualified separate method contracts and shared observations
+RP10	retention and checkpoint	w1g-ledger.R;w4d-ledger.R	partial_reuse	retain per-unit operands and exact stream identity; original checkpoint cadence explicit
+RP11	cross_revision_compatibility	w1g-plan.R;w4d-plan.R	new_contract	proof per data and method; version and dependencies; changed roster does not remap reused streams
+RP11	incremental execution and reporting	w4d-task.R;w4d-report.R	partial_reuse	no double count; complete eligible cohorts; reused/new provenance; no silent parallel fallback
+RP11	parallel eight workers	Phase 6	deferred	preserve original request; explicit distinct serial qualification profile

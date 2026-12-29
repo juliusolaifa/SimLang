@@ -1,0 +1,6 @@
+execute ExtensionNext {
+    store = "results/10-extension-next"
+    backend = parallel
+    workers = 8
+    reuse_from = "results/10-extension-base"
+}

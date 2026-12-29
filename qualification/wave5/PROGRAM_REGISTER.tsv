@@ -1,0 +1,3 @@
+id	program	declared_scenarios	outer_min	outer_max	gap_ids	evaluations	methods
+RP10	ExtensionBase	2	4000	4000	CG09;CG10;CG20;CG21;CG32	R;C	Student
+RP11	ExtensionNext	3	9000	9000	CG09;CG10;CG20;CG21;CG32;CG36	R;C;D	Student;NormalApprox

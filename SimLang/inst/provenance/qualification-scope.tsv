@@ -91,4 +91,5 @@ W4D2	Linux scoped native PASS, 84 assertions; run 52446249133; fixture-only corr
 W4D3A	Linux scoped native PASS, 75 new and 1212 inherited assertions; run 52483687504; four actual records
 W4D3B	Linux scoped native PASS, 469 assertions; 208000 pure transitions, 208 pure looks, eight actual units; run 52486043519
 W4D4	Linux scoped native PASS, 106 assertions; run 52487226425; six actual records, native reports
-W4E	Final scoped Wave 4 integration candidate; native pending; actual first adaptive look and full campaigns remain unqualified
+W4E	Linux scoped native PASS, 262 assertions; run 52488368032; Wave 4 frozen; actual first adaptive look unqualified
+W5A	Extension source authority and recognition candidate; native pending; no reuse admission or execution

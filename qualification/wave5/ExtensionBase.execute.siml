@@ -1,0 +1,5 @@
+execute ExtensionBase {
+    store = "results/10-extension-base"
+    checkpoint = every(100, unit = replicates)
+    retain = replicate_results
+}
