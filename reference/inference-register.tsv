@@ -1,0 +1,7 @@
+id	role	anchor	expression	fixture	git_blob_sha1	runner
+estimate	Estimate	inference-estimate	output μ̂ : Estimate(center) = m	qualification/NormalMean.study.siml	169ac12a243f248bfdbde29d7abfe83f032eaf84	qualification/w2b3-verify_native.R
+confidence	ConfidenceSet	inference-confidence	output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))	qualification/NormalMean.study.siml	169ac12a243f248bfdbde29d7abfe83f032eaf84	qualification/w2d3-verify_native.R
+hypothesis	Hypothesis	inference-hypothesis	H₀ : Hypothesis = (μ == 0)	qualification/wave2/MeanTests.study.siml	8b6482cb22fdf34ddcc8c106701f863f5c8a07e0	qualification/w2b3-verify_native.R
+student-decision	TestDecision	inference-student-decision	output δ : TestDecision(H₀) = abs(t) > quantile(StudentT(n - 1), 0.975)	qualification/wave2/MeanTests.study.siml	8b6482cb22fdf34ddcc8c106701f863f5c8a07e0	qualification/w2b3-verify_native.R
+known-decision	TestDecision	inference-known-decision	output δ : TestDecision(H₀) = abs(z) > quantile(Normal(0, 1), 0.975)	qualification/wave2/MeanTests.study.siml	8b6482cb22fdf34ddcc8c106701f863f5c8a07e0	qualification/w2b3-verify_native.R
+prediction	Prediction	inference-prediction	output Ŷ : Prediction(future) = mean(X)	qualification/wave2/FuturePrediction.study.siml	a69d4d2c5d71765fe66178163255a625f37c7a2b	qualification/w2c3-verify_native.R

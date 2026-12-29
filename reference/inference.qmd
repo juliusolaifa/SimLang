@@ -1,0 +1,217 @@
+---
+title: "Estimation, testing and prediction"
+---
+
+**Scope:** SimLang 0.0.0.9049, registered NormalMean, MeanTests and FuturePrediction profiles and the inherited ComposedMean coverage procedure. These are scientific roles and procedures, not a new mathematical function catalog. A role annotation does not establish scientific admission, calibration or arbitrary study dispatch.
+
+All native fragments below are taken from exact registered source programs. A full study is shown separately below; its 2000 declared replications are prospective, not a demonstration of a production run. The focused tests reuse the existing frozen W2B3 hypothesis (including inherited estimation replay), W2C3 prediction and W2D3 composed confidence coverage runners, with small reduced cohorts and independent mathematical references. The reference does not treat two replications as sufficient statistical calibration.
+
+## Estimate(center) {#inference-estimate}
+
+An estimator is a data-dependent quantity targeting a declared scientific parameter. In NormalMean, the target is the scenario mean $\mu$, the observed sample is $X$, and $m=\bar X$. The estimate has an explicit target identity and method output port; a numeric scalar alone is not a scientific estimate. The registered source uses only the observed sample and public design information.
+
+```text
+output μ̂ : Estimate(center) = m
+```
+
+[Registered full program](#program-normalmean).
+
+## ConfidenceSet(center) {#inference-confidence}
+
+The Student procedure constructs the closed interval
+$$
+\left[\bar X-t_{n-1,0.975}\frac{s}{\sqrt n},\quad
+\bar X+t_{n-1,0.975}\frac{s}{\sqrt n}\right].
+$$
+The normal approximation uses $z_{0.975}$ in place of the Student quantile. Under independent ideal Normal observations, positive variance and the usual Student assumptions, the first has nominal 95% coverage; the second is not generally exact at finite sample size with estimated SD. The registered procedure metadata separately binds the nominal level, target and closed representation to the exact source and output. See [interval](operations.qmd#op-interval), [quantile](operations.qmd#op-quantile) and [coverage](operations.qmd#op-coverage). The reduced qualification is a numerical/reference replay, not a new coverage experiment.
+
+```text
+output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+```
+
+[Registered full program](#program-normalmean).
+
+## Hypothesis {#inference-hypothesis}
+
+The hypothesis truth is scenario-specific, not an observation available to the method. Here the null is $H_0:\mu=0$. It is used to classify eligible rejection contributions for size and power; the method has access to $X$ and public $n$, not private $\mu$.
+
+```text
+H₀ : Hypothesis = (μ == 0)
+```
+
+[Registered full program](#program-meantests).
+
+## TestDecision(H₀) — Student {#inference-student-decision}
+
+The registered two-sided Student decision is
+$$
+\delta_t=\mathbf 1\left\{\left|\sqrt n\,\bar X/s\right|>t_{n-1,0.975}\right\}.
+$$
+The explicit nominal metadata binds level 0.05, the strict threshold rule and retention on equality. Zero spread and unavailable numerical operands cannot be silently interpreted as nonrejection. The threshold comparison is the registered hypothesis procedure profile, distinct from the conservative generic scalar comparisons in R2.
+
+```text
+output δ : TestDecision(H₀) = abs(t) > quantile(StudentT(n - 1), 0.975)
+```
+
+[Registered full program](#program-meantests).
+
+## TestDecision(H₀) — KnownVariance {#inference-known-decision}
+
+For the stated known unit variance model,
+$$
+\delta_z=\mathbf 1\left\{|\sqrt n\,\bar X|>z_{0.975}\right\}.
+$$
+The unit variance is a fixed methodological assumption, not an oracle disclosure of private simulation truth. Both decisions use the same observed sample, supporting paired comparison. No general testing engine, arbitrary p-value procedure or multiple-testing correction is claimed.
+
+```text
+output δ : TestDecision(H₀) = abs(z) > quantile(Normal(0, 1), 0.975)
+```
+
+[Registered full program](#program-meantests).
+
+## Prediction(future) {#inference-prediction}
+
+The target is the private future response $Y_{\mathrm{new}}$, not the population mean. The registered predictor is $\widehat Y=\bar X$. The future response has a distinct logical draw address and is not provided to the predictor. For independent ideal Normal training observations and a new observation with common variance $\sigma^2$,
+$$
+\mathbb E[(\bar X-Y_{\mathrm{new}})^2]=\sigma^2(1+1/n).
+$$
+This is a model reference, not the observed Monte Carlo MSE. Prediction admission requires the matched unit-specific truth and role. No arbitrary prediction model or predictive interval is qualified by this example.
+
+```text
+output Ŷ : Prediction(future) = mean(X)
+```
+
+[Registered full program](#program-futureprediction).
+
+## Complete native study programs
+
+The original bytes are registered against Git blob fingerprints. Source snippets are not independent executable scripts; use the registered native harness in the software repository. The full programs below are intentionally not edited to make them look simpler.
+
+### NormalMean {#program-normalmean}
+
+```text
+study NormalMean {
+    aims {
+        "Compare Student and normal intervals for an unknown normal mean."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Student {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    method NormalApprox {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(Normal(0, 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    evaluate {
+        R = rmse(Student.μ̂)
+        C₁ = coverage(Student.C)
+        C₂ = coverage(NormalApprox.C)
+        Δ = paired_difference(C₁, C₂)
+        U = mcse(Δ)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+### MeanTests {#program-meantests}
+
+```text
+study MeanTests {
+    aims {
+        "Compare two-sided tests; known unit variance is a fixed methodological assumption."
+    }
+    design {
+        n : ℕ₊ = [20, 100]
+        μ : ℝ = [0, 0.2, 0.5]
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, 1) : n
+        observe(X)
+    }
+    targets {
+        H₀ : Hypothesis = (μ == 0)
+    }
+    method Student {
+        t = sqrt(n) × mean(X) / sd(X)
+        output δ : TestDecision(H₀) = abs(t) > quantile(StudentT(n - 1), 0.975)
+    }
+    method KnownVariance {
+        z = sqrt(n) × mean(X)
+        output δ : TestDecision(H₀) = abs(z) > quantile(Normal(0, 1), 0.975)
+    }
+    evaluate {
+        R = rejection_rate(Student.δ)
+        S = size(Student.δ)
+        P = power(Student.δ)
+        Q = rejection_rate(KnownVariance.δ)
+        Δ = paired_difference(R, Q)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+### FuturePrediction {#program-futureprediction}
+
+```text
+study FuturePrediction {
+    aims {
+        "Evaluate prediction of a new response from the same scenario."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        Ynew ~ Normal(μ, σ²)
+        observe(X)
+    }
+    targets {
+        future : ℝ = Ynew
+    }
+    method MeanPredictor {
+        output Ŷ : Prediction(future) = mean(X)
+    }
+    evaluate {
+        R = prediction_mse(MeanPredictor.Ŷ)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+## Evidence and scope
+
+The tests preserve nominal procedure metadata, matched target and unit identity, private truth restrictions, complete versus incomplete cohorts, and explicit failure dispositions. Only the registered procedures above are covered. See [Performance measures](performance.qmd) and [Monte Carlo uncertainty and comparisons](uncertainty.qmd) for their evaluation contracts.
+
+Source authority: [NormalMean](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/NormalMean.study.siml), [MeanTests](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/MeanTests.study.siml), [FuturePrediction](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/FuturePrediction.study.siml).

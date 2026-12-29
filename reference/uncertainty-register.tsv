@@ -1,0 +1,6 @@
+id	operation	anchor	expression	fixture	git_blob_sha1	runner
+paired-coverage	paired_difference	uncertainty-paired-coverage	paired_difference(C₁, C₂)	qualification/NormalMean.study.siml	169ac12a243f248bfdbde29d7abfe83f032eaf84	qualification/w1f4-verify_native.R
+paired-rejection	paired_difference	uncertainty-paired-rejection	paired_difference(R, Q)	qualification/wave2/MeanTests.study.siml	8b6482cb22fdf34ddcc8c106701f863f5c8a07e0	qualification/w2b3-verify_native.R
+jointly-available	paired_difference	uncertainty-jointly-available	paired_difference(coverage(Regular.C), C, cohort = available)	qualification/wave2/FailureAware.study.siml	4dca32f9bbfe60ce1342eca81e056ef8846ac14c	qualification/w2f4-verify_native.R
+paired-mcse	mcse	uncertainty-paired-mcse	mcse(Δ)	qualification/NormalMean.study.siml	169ac12a243f248bfdbde29d7abfe83f032eaf84	qualification/w1f4-verify_native.R
+root-mcse	mcse	uncertainty-root-mcse	mcse(R)	qualification/wave2/CustomMetric.study.siml	c82391acf0f45047faa9ce3c489e17d5242ec020	qualification/w2e4-verify_native.R

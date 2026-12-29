@@ -1,0 +1,15 @@
+id	name	expression	fixture	git_blob_sha1	scope
+w4-01	bootstrap_interval	bootstrap_interval(X, estimator = mean, replicates = 999, level = 0.95)	qualification/wave4/BootstrapMean.study.siml	875f9bdfb3d31c64a2261058125bd30f3622891f	Finite percentile interval for the registered Normal-mean profile.
+w4-02	coverage	coverage(Bootstrap.C)	qualification/wave4/BootstrapMean.study.siml	875f9bdfb3d31c64a2261058125bd30f3622891f	Complete eligible outer coverage.
+w4-03	failure_rate	failure_rate(Bootstrap.C)	qualification/wave4/BootstrapMean.study.siml	875f9bdfb3d31c64a2261058125bd30f3622891f	Classified terminal procedure failure rate.
+w4-04	mcse	mcse(R)	qualification/wave4/BootstrapMean.study.siml	875f9bdfb3d31c64a2261058125bd30f3622891f	Numerical fixed-cohort MCSE conditional on ideal iid binary outer contributions.
+w4-05	coverage	coverage(Student.C)	qualification/wave4/PrecisionStudy.study.siml	2f41d3b608e338daefb4366fdf68257c974bdca4	Point coverage at conditional terminal prefix; withheld before terminal.
+w4-06	mcse	mcse(C)	qualification/wave4/PrecisionStudy.study.siml	2f41d3b608e338daefb4366fdf68257c974bdca4	Adaptive fixed-count MCSE withheld.
+w4-07	minimum	minimum = 1000	qualification/wave4/PrecisionStudy.study.siml	2f41d3b608e338daefb4366fdf68257c974bdca4	First registered monitoring look.
+w4-08	maximum	maximum = 100000	qualification/wave4/PrecisionStudy.study.siml	2f41d3b608e338daefb4366fdf68257c974bdca4	Per-scenario cap, not precision attainment.
+w4-09	every	every(1000, unit = replicates)	qualification/wave4/PrecisionStudy.study.siml	2f41d3b608e338daefb4366fdf68257c974bdca4	Registered monitoring schedule.
+w4-10	per_scenario	scope = per_scenario	qualification/wave4/PrecisionStudy.study.siml	2f41d3b608e338daefb4366fdf68257c974bdca4	Separate scenario-level precision scope.
+w4-11	confidence_sequence	confidence_sequence(C, level = 0.95)	qualification/wave4/PrecisionStudy.study.siml	2f41d3b608e338daefb4366fdf68257c974bdca4	Finite-look conditional model confidence set.
+w4-12	width	width(confidence_sequence(C, level = 0.95))	qualification/wave4/PrecisionStudy.study.siml	2f41d3b608e338daefb4366fdf68257c974bdca4	Exact rational-grid width.
+w4-13	until	until width(confidence_sequence(C, level = 0.95)) ≤ 0.01	qualification/wave4/PrecisionStudy.study.siml	2f41d3b608e338daefb4366fdf68257c974bdca4	Registered stopping rule; actual first look unqualified.
+w4-14	summarize	summarize(precision)	qualification/wave4/PrecisionStudy.report.siml	51c5ff1f077cdd9be1d0b8e160a58467809e4f6b	Trusted local adaptive report request.

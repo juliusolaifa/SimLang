@@ -1,0 +1,179 @@
+---
+title: "Vectors, matrices and tensors"
+---
+
+**Scope:** SimLang 0.0.0.9049, I3C contracts and I4C pure array evaluator. The 13 additional registered forms below supplement the scalar catalog. The existing array evaluator supports resolved ordinary numeric array shapes, row-major payloads, selected structured matrix proofs and scalar expansion; equal-shaped operands are required for array-array elementwise operations. No implicit recycling, arbitrary tensor contraction, general tensor constructor or general matrix inversion is claimed.
+
+All examples are native expressions and their displayed outcomes are mathematical reference expectations, verified by the focused native replay. Shapes and values are shown separately. The harness uses the frozen interpreter, not host evaluation of SimLang text. Inferred result carriers and availability depend on static type, realized domain, numerical representation and exactness evidence.
+
+[Array implementation](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/SimLang/R/arrays.R) · [Static contracts](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/SimLang/R/expressions.R) · [Scalar mathematics](scalar.qmd).
+
+## `vector` {#array-vector}
+
+$x=(x_1,\ldots,x_n)$. Constructs a real vector from an explicit numeric sequence.
+
+**Native expression**
+
+```text
+vector([1, 2, 3])
+```
+
+Expected shape: `(3)`; expected row-major values: `1,2,3`.
+
+## `matrix` {#array-matrix}
+
+$A\in\mathbb R^{m\times n}$. Constructs a real matrix from rectangular numeric rows. Values are represented in row-major order.
+
+**Native expression**
+
+```text
+matrix([[1, 2], [3, 4]])
+```
+
+Expected shape: `(2,2)`; expected row-major values: `1,2,3,4`.
+
+## `zero` {#array-zero}
+
+$0_n=(0,\ldots,0)$. Constructs a real zero vector of an exact nonnegative integer extent.
+
+**Native expression**
+
+```text
+zero(3)
+```
+
+Expected shape: `(3)`; expected row-major values: `0,0,0`.
+
+## `index` {#array-index}
+
+$x_i$ with $1\le i\le n$. One exact positive integer selector per axis selects a coordinate. Out-of-bounds coordinates are diagnostics. Full-axis selectors retain that axis.
+
+**Native expression**
+
+```text
+vector([1, 2, 3])[2]
+```
+
+Expected shape: scalar; expected row-major values: `2`.
+
+## `@` {#array-matmul}
+
+$(AB)_{ij}=\sum_k A_{ik}B_{kj}$. Contracts compatible vectors or matrices along the inner dimension. Does not define arbitrary tensor contraction.
+
+**Native expression**
+
+```text
+matrix([[1, 2], [3, 4]]) @ vector([1, 2])
+```
+
+Expected shape: `(2)`; expected row-major values: `5,11`.
+
+## `transpose` {#array-transpose}
+
+$(A^\mathsf T)_{ij}=A_{ji}$. Matrix transpose interchanges the two axes.
+
+**Native expression**
+
+```text
+transpose(matrix([[1, 2, 3], [4, 5, 6]]))
+```
+
+Expected shape: `(3,2)`; expected row-major values: `1,4,2,5,3,6`.
+
+## `sum` {#array-sum}
+
+$\sum_i x_i$. Reduces represented numeric array elements by addition. Empty sum is zero.
+
+**Native expression**
+
+```text
+sum(vector([1, 2, 3]))
+```
+
+Expected shape: scalar; expected row-major values: `6`.
+
+## `product` {#array-product}
+
+$\prod_i x_i$. Reduces represented numeric array elements by multiplication. Empty product is one.
+
+**Native expression**
+
+```text
+product(vector([2, 3, 4]))
+```
+
+Expected shape: scalar; expected row-major values: `24`.
+
+## `mean` {#array-mean}
+
+$\bar x=\sum_i x_i/n$. Arithmetic mean of a nonempty represented numeric array. No implicit missing-value removal.
+
+**Native expression**
+
+```text
+mean(vector([1, 2, 3]))
+```
+
+Expected shape: scalar; expected row-major values: `2`.
+
+## `norm` {#array-norm}
+
+$\|x\|_2=\sqrt{\sum_i x_i^2}$. Euclidean vector norm only in this profile. No matrix or tensor norm convention is silently chosen.
+
+**Native expression**
+
+```text
+norm(vector([3, 4]))
+```
+
+Expected shape: scalar; expected row-major values: `5`.
+
+## `trace` {#array-trace}
+
+$\operatorname{tr}(A)=\sum_i A_{ii}$. Sum of diagonal entries of a square matrix.
+
+**Native expression**
+
+```text
+trace(matrix([[1, 2], [3, 4]]))
+```
+
+Expected shape: scalar; expected row-major values: `5`.
+
+## `det` {#array-det}
+
+$\det(A)$. Determinant; the current exact proof profile requires square order 1–4 and exact integer entries of absolute value at most 1000. Outside that scope the result can be withheld.
+
+**Native expression**
+
+```text
+det(matrix([[1, 2], [3, 4]]))
+```
+
+Expected shape: scalar; expected row-major values: `-2`.
+
+## `inverse` {#array-inverse}
+
+$AA^{-1}=I$. Inverse in the same small exact-integer matrix proof profile; singular matrices are diagnostics. Represented inverse entries need not be exact.
+
+**Native expression**
+
+```text
+inverse(matrix([[2, 0], [0, 4]]))
+```
+
+Expected shape: `(2,2)`; expected row-major values: `0.5,0,0,0.25`.
+
+## Elementwise operations and tensor scope
+
+```text
+2 × vector([1, 2, 3])
+sqrt(vector([1, 4, 9]))
+A3[2, 1, 2]
+sum(A3)
+A3 + 1
+```
+
+The first two expressions return vectors (2,4,6) and (1,2,3). For the final three, the native harness supplies an authorized typed real array named A3, shape (2,2,2), with row-major entries 1 through 8. Expected results are 6, 36 and a tensor of the same shape with entries 2 through 9. This demonstrates a supplied tensor binding, not a native standalone tensor constructor. The reference does not imply a general CLI or general scientific dispatch.
+
+The independent fixture also checks empty reductions, invalid indices, incompatible shapes, singular inverse, restricted determinant proof scope and rejection of matrix norm. Diagnostic and Unavailable are distinct from a numeric zero. See the executable register and controls for exact tested operands and outputs.

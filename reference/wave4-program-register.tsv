@@ -1,0 +1,7 @@
+program	kind	anchor	fixture	git_blob_sha1
+BootstrapMean	study	w4-bootstrapmean-study	qualification/wave4/BootstrapMean.study.siml	875f9bdfb3d31c64a2261058125bd30f3622891f
+BootstrapMean	execute	w4-bootstrapmean-execute	qualification/wave4/BootstrapMean.execute.siml	7165b2366d16476a7cda5d0f757618205ceaf7d6
+BootstrapMean	report	w4-bootstrapmean-report	qualification/wave4/BootstrapMean.report.siml	d11cee0f886b711086daf7278b5bb8b0841a5f8a
+PrecisionStudy	study	w4-precisionstudy-study	qualification/wave4/PrecisionStudy.study.siml	2f41d3b608e338daefb4366fdf68257c974bdca4
+PrecisionStudy	execute	w4-precisionstudy-execute	qualification/wave4/PrecisionStudy.execute.siml	4e200299a7eae5bb9cdfffb717bf35aaf80b0bcb
+PrecisionStudy	report	w4-precisionstudy-report	qualification/wave4/PrecisionStudy.report.siml	51c5ff1f077cdd9be1d0b8e160a58467809e4f6b

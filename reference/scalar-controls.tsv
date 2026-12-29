@@ -1,0 +1,19 @@
+id	expression	status	kind	value	evidence_or_event
+guard-and	false and (1 / 0 > 0)	Available	boolean	false	short_circuit
+guard-or	true or (1 / 0 > 0)	Available	boolean	true	short_circuit
+static-guard	false and 1	Diagnostic	none		
+zero-divisor	1 / 0	Diagnostic	none		
+negative-sqrt	sqrt(-1)	Diagnostic	none		
+zero-log	log(0)	Diagnostic	none		
+zero-power	0^0	Diagnostic	none		
+negative-fractional-power	(-2)^0.5	Diagnostic	none		
+rounded-comparison	0.1 < 0.2	Unavailable	none		
+overflow	exp(1000)	Unavailable	none		
+underflow	exp(-1000)	Unavailable	none		
+rounded-sqrt	sqrt(2)	Available	numeric	1.4142135623730951	rounded_unbounded
+rounded-log	log(2)	Available	numeric	0.6931471805599453	rounded_unbounded
+rounded-exp	exp(1)	Available	numeric	2.718281828459045	rounded_unbounded
+ascii-multiply	2 * 3	Available	numeric	6	
+ascii-le	2 <= 2	Available	boolean	true	
+ascii-ge	3 >= 3	Available	boolean	true	
+ascii-ne	2 != 3	Available	boolean	true	

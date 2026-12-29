@@ -1,0 +1,60 @@
+---
+title: "Example: ComposedMean"
+---
+
+The following is the exact registered source (not a newly invented program).
+
+```text
+study ComposedMean {
+    aims {
+        "Exercise explicit shared deterministic operation declarations."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    operation Statistics {
+        output center : ℝ = mean(X)
+        output spread : ℝ₀₊ = sd(X)
+    }
+    method Student {
+        m = Statistics.center
+        s = Statistics.spread
+        c = quantile(StudentT(n - 1), 0.975)
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    evaluate {
+        R = coverage(Student.C)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+[Canonical source at the frozen commit](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/ComposedMean.study.siml). Git blob: `f2750f3ae091540f656979ab24e66127504c6516`.
+
+## Reproduce the registered execution
+
+The following commands reproduce the historical Wave 2 suite **only from a clean checkout of the frozen W2H commit** `d3e62000d963caf50487301219d2b985d97f4909`, using R 4.5.2 and the required digest package. The same command on the Wave 3 baseline instead runs the Wave 3 integration suite. The focused current ComposedMean runner is `qualification/w2d3-verify_native.R`; the [integrated reference run](https://github.com/juliusolaifa/SimLang/actions/runs/52435316101) replayed it against 0.0.0.9067.
+
+```bash
+python3 tools/run_qualification.py --verify-only
+python3 tools/run_qualification.py
+```
+
+The second command runs the existing W2H native suite, not just this example. It verifies source identities, builds and installs the package, parses the full registered programs and executes reduced copies in which only the replication count is changed from 2000 to 2. ComposedMean has six scenarios and twelve recorded scientific units in that reduced run. It compares coverage to independently reconstructed Normal samples and represented intervals. The complete run comprises five reduced studies and an inherited checkpoint regression. See [run 52412226760](https://github.com/juliusolaifa/SimLang/actions/runs/52412226760).
+
+The 2000-replication source is a prospective roster, not a demonstrated production run. Native execute/report declarations were parsed only; do not infer that a generic `simlang ComposedMean.siml` command is available. Two replications per scenario demonstrate functionality, not reliable statistical precision.
+
+The snippets on the operation pages are expressions within this source. They are not independent executable files. This reference reuses the canonical executable fixture and existing native harness rather than maintaining a second divergent simulation implementation.

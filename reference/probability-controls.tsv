@@ -1,0 +1,11 @@
+id	expression	status	value
+normal-second	𝔼(X^2, over = X, law = Normal(2, 4))	Available	8
+normal-symmetry	ℙ(X < 2, over = X, law = Normal(2, 4))	Available	0.5
+bernoulli-mean	𝔼(X, over = X, law = Bernoulli(0.25))	Available	0.25
+point-mass	𝔼(X^2, over = X, law = PointMass(3))	Available	9
+unsupported-normal-moment	𝔼(X^3, over = X, law = Normal(2, 4))	Unavailable	
+rounded-law	Bernoulli(0.1)	Unavailable	
+invalid-variance	Normal(0, 0)	Diagnostic	
+invalid-probability	Bernoulli(2)	Diagnostic	
+invalid-uniform	Uniform(2, 1)	Diagnostic	
+invalid-covariance	MVNormal(vector([0, 1]), matrix([[1, 2], [2, 1]]))	Diagnostic	

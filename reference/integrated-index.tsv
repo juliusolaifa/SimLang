@@ -1,0 +1,114 @@
+name	group	kind	link	expression	register	version
++	Scalar expression	binary	scalar.qmd#scalar-add	2 + 3	scalar-register.tsv	0.0.0.9049
++	Scalar expression	unary	scalar.qmd#scalar-plus	+3	scalar-register.tsv	0.0.0.9049
+-	Scalar expression	unary	scalar.qmd#scalar-minus	-3	scalar-register.tsv	0.0.0.9049
+-	Scalar expression	binary	scalar.qmd#scalar-subtract	5 - 3	scalar-register.tsv	0.0.0.9049
+/	Scalar expression	binary	scalar.qmd#scalar-divide	6 / 2	scalar-register.tsv	0.0.0.9049
+<	Scalar expression	binary	scalar.qmd#scalar-lt	2 < 3	scalar-register.tsv	0.0.0.9049
+==	Scalar expression	binary	scalar.qmd#scalar-eq	2 == 2	scalar-register.tsv	0.0.0.9049
+>	Scalar expression	binary	scalar.qmd#scalar-gt	3 > 2	scalar-register.tsv	0.0.0.9049
+@	Array expression	binary	arrays.qmd#array-matmul	matrix([[1, 2], [3, 4]]) @ vector([1, 2])	array-register.tsv	0.0.0.9049
+^	Scalar expression	binary	scalar.qmd#scalar-power	2^3	scalar-register.tsv	0.0.0.9049
+abs	Scalar expression	call	scalar.qmd#scalar-abs	abs(-3)	scalar-register.tsv	0.0.0.9049
+and	Scalar expression	binary	scalar.qmd#scalar-and	true and false	scalar-register.tsv	0.0.0.9049
+argmin	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-argmin	argmin(sum_squared_error(X, t), over = t, domain = ℝ)	wave3-operation-register.tsv	0.0.0.9067
+Bernoulli	Distribution descriptor	Distribution descriptor	probability.qmd#law-Bernoulli	Bernoulli(0.25)	law-register.tsv	0.0.0.9049
+bias	Performance contract	Performance contract	performance.qmd#performance-bias	bias(SampleMean.μ̂)	performance-register.tsv	0.0.0.9049
+Binomial	Distribution descriptor	Distribution descriptor	probability.qmd#law-Binomial	Binomial(4, 0.5)	law-register.tsv	0.0.0.9049
+bootstrap_interval	Wave 4 profile	Registered profile	wave4.qmd#w4-01	bootstrap_interval(X, estimator = mean, replicates = 999, level = 0.95)	wave4-operation-register.tsv	0.0.0.9082
+coef	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-coef	coef(fit)["x"]	wave3-operation-register.tsv	0.0.0.9067
+completion_bounds	Performance contract	Performance contract	performance.qmd#performance-completion-bounds	completion_bounds(C)	performance-register.tsv	0.0.0.9049
+confidence_sequence	Wave 4 profile	Registered profile	wave4.qmd#w4-11	confidence_sequence(C, level = 0.95)	wave4-operation-register.tsv	0.0.0.9082
+ConfidenceSet	Scientific role	Scientific role	inference.qmd#inference-confidence	output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))	inference-register.tsv	0.0.0.9049
+coverage	Registered statistical operation	Registered statistical operation	operations.qmd#op-coverage	coverage(Student.C)	operation-register.tsv	0.0.0.9049
+coverage	Performance contract	Performance contract	performance.qmd#performance-available-coverage	coverage(Restricted.C, cohort = available)	performance-register.tsv	0.0.0.9049
+coverage	Performance contract	Performance contract	performance.qmd#performance-coverage	coverage(Student.C)	performance-register.tsv	0.0.0.9049
+coverage	Performance contract	Performance contract	performance.qmd#performance-eligible-coverage	coverage(Restricted.C)	performance-register.tsv	0.0.0.9049
+coverage	Wave 4 profile	Registered profile	wave4.qmd#w4-02	coverage(Bootstrap.C)	wave4-operation-register.tsv	0.0.0.9082
+coverage	Wave 4 profile	Registered profile	wave4.qmd#w4-05	coverage(Student.C)	wave4-operation-register.tsv	0.0.0.9082
+data	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-data	data(x, y)	wave3-operation-register.tsv	0.0.0.9067
+det	Array expression	call	arrays.qmd#array-det	det(matrix([[1, 2], [3, 4]]))	array-register.tsv	0.0.0.9049
+Estimate	Scientific role	Scientific role	inference.qmd#inference-estimate	output μ̂ : Estimate(center) = m	inference-register.tsv	0.0.0.9049
+every	Wave 4 profile	Registered profile	wave4.qmd#w4-09	every(1000, unit = replicates)	wave4-operation-register.tsv	0.0.0.9082
+exp	Scalar expression	call	scalar.qmd#scalar-exp	exp(0)	scalar-register.tsv	0.0.0.9049
+Exponential	Distribution descriptor	Distribution descriptor	probability.qmd#law-Exponential	Exponential(2)	law-register.tsv	0.0.0.9049
+failure_rate	Performance contract	Performance contract	performance.qmd#performance-failure-rate	failure_rate(Restricted.C)	performance-register.tsv	0.0.0.9049
+failure_rate	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-robust-failure	failure_rate(Robust.β̂)	wave3-operation-register.tsv	0.0.0.9067
+failure_rate	Wave 4 profile	Registered profile	wave4.qmd#w4-03	failure_rate(Bootstrap.C)	wave4-operation-register.tsv	0.0.0.9082
+Gamma	Distribution descriptor	Distribution descriptor	probability.qmd#law-Gamma	Gamma(2, 3)	law-register.tsv	0.0.0.9049
+Hypothesis	Scientific role	Scientific role	inference.qmd#inference-hypothesis	H₀ : Hypothesis = (μ == 0)	inference-register.tsv	0.0.0.9049
+identity	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-identity	identity(p)	wave3-operation-register.tsv	0.0.0.9067
+IndependentPoisson	Distribution descriptor	Distribution descriptor	probability.qmd#law-IndependentPoisson	IndependentPoisson(vector([1, 2]))	law-register.tsv	0.0.0.9049
+index	Array expression	postfix	arrays.qmd#array-index	vector([1, 2, 3])[2]	array-register.tsv	0.0.0.9049
+indices	Probability/index expression	call	probability.qmd#prob-indices	indices(vector([1, 2, 3]))	probability-register.tsv	0.0.0.9049
+interval	Registered statistical operation	Registered statistical operation	operations.qmd#op-interval	interval(m - c × s / sqrt(n), m + c × s / sqrt(n))	operation-register.tsv	0.0.0.9049
+inverse	Array expression	call	arrays.qmd#array-inverse	inverse(matrix([[2, 0], [0, 4]]))	array-register.tsv	0.0.0.9049
+joint_success_coverage	Performance contract	Performance contract	performance.qmd#performance-joint-success	joint_success_coverage(Restricted.C)	performance-register.tsv	0.0.0.9049
+log	Scalar expression	call	scalar.qmd#scalar-log	log(1)	scalar-register.tsv	0.0.0.9049
+MASS::rlm	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-rlm	MASS::rlm(RFormula("y ~ x"), data = data(x, y))	wave3-operation-register.tsv	0.0.0.9067
+matrix	Array expression	call	arrays.qmd#array-matrix	matrix([[1, 2], [3, 4]])	array-register.tsv	0.0.0.9049
+maximum	Wave 4 profile	Registered profile	wave4.qmd#w4-08	maximum = 100000	wave4-operation-register.tsv	0.0.0.9082
+mcse	Comparison/uncertainty	Comparison/uncertainty	uncertainty.qmd#uncertainty-paired-mcse	mcse(Δ)	uncertainty-register.tsv	0.0.0.9049
+mcse	Comparison/uncertainty	Comparison/uncertainty	uncertainty.qmd#uncertainty-root-mcse	mcse(R)	uncertainty-register.tsv	0.0.0.9049
+mcse	Wave 3 profile	Numerical preview; scientific MCSE withheld	wave3.qmd#w3-op-regression-mcse	mcse(Δ)	wave3-operation-register.tsv	0.0.0.9067
+mcse	Wave 4 profile	Conditional numerical MCSE	wave4.qmd#w4-04	mcse(R)	wave4-operation-register.tsv	0.0.0.9082
+mcse	Wave 4 profile	Adaptive MCSE withheld	wave4.qmd#w4-06	mcse(C)	wave4-operation-register.tsv	0.0.0.9082
+mean	Array expression	call	arrays.qmd#array-mean	mean(vector([1, 2, 3]))	array-register.tsv	0.0.0.9049
+mean	Registered statistical operation	Registered statistical operation	operations.qmd#op-mean	mean(X)	operation-register.tsv	0.0.0.9049
+minimum	Wave 4 profile	Registered profile	wave4.qmd#w4-07	minimum = 1000	wave4-operation-register.tsv	0.0.0.9082
+MVNormal	Distribution descriptor	Distribution descriptor	probability.qmd#law-MVNormal	MVNormal(vector([0, 1]), matrix([[1, 1], [1, 1]]))	law-register.tsv	0.0.0.9049
+MVNormal	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-mvnormal-identity	MVNormal(zero(p), identity(p))	wave3-operation-register.tsv	0.0.0.9067
+nonzero_indices	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-nonzero_indices	nonzero_indices(β)	wave3-operation-register.tsv	0.0.0.9067
+norm	Array expression	call	arrays.qmd#array-norm	norm(vector([3, 4]))	array-register.tsv	0.0.0.9049
+Normal	Registered statistical operation	Registered statistical operation	operations.qmd#op-Normal	Normal(μ, σ²)	operation-register.tsv	0.0.0.9049
+Normal	Distribution descriptor	Distribution descriptor	probability.qmd#law-Normal	Normal(2, 4)	law-register.tsv	0.0.0.9049
+not	Scalar expression	unary	scalar.qmd#scalar-not	not true	scalar-register.tsv	0.0.0.9049
+or	Scalar expression	binary	scalar.qmd#scalar-or	false or true	scalar-register.tsv	0.0.0.9049
+paired_difference	Comparison/uncertainty	Comparison/uncertainty	uncertainty.qmd#uncertainty-jointly-available	paired_difference(coverage(Regular.C), C, cohort = available)	uncertainty-register.tsv	0.0.0.9049
+paired_difference	Comparison/uncertainty	Comparison/uncertainty	uncertainty.qmd#uncertainty-paired-coverage	paired_difference(C₁, C₂)	uncertainty-register.tsv	0.0.0.9049
+paired_difference	Comparison/uncertainty	Comparison/uncertainty	uncertainty.qmd#uncertainty-paired-rejection	paired_difference(R, Q)	uncertainty-register.tsv	0.0.0.9049
+paired_difference	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-rmse-difference	paired_difference(R, S)	wave3-operation-register.tsv	0.0.0.9067
+per_scenario	Wave 4 profile	Registered profile	wave4.qmd#w4-10	scope = per_scenario	wave4-operation-register.tsv	0.0.0.9082
+PointMass	Distribution descriptor	Distribution descriptor	probability.qmd#law-PointMass	PointMass(3)	law-register.tsv	0.0.0.9049
+Poisson	Distribution descriptor	Distribution descriptor	probability.qmd#law-Poisson	Poisson(2)	law-register.tsv	0.0.0.9049
+power	Performance contract	Performance contract	performance.qmd#performance-power	power(Student.δ)	performance-register.tsv	0.0.0.9049
+Prediction	Scientific role	Scientific role	inference.qmd#inference-prediction	output Ŷ : Prediction(future) = mean(X)	inference-register.tsv	0.0.0.9049
+prediction_mse	Performance contract	Performance contract	performance.qmd#performance-prediction-mse	prediction_mse(MeanPredictor.Ŷ)	performance-register.tsv	0.0.0.9049
+product	Array expression	call	arrays.qmd#array-product	product(vector([2, 3, 4]))	array-register.tsv	0.0.0.9049
+quantile	Registered statistical operation	Registered statistical operation	operations.qmd#op-quantile	quantile(StudentT(n - 1), 0.975)	operation-register.tsv	0.0.0.9049
+rejection_rate	Performance contract	Performance contract	performance.qmd#performance-rejection	rejection_rate(Student.δ)	performance-register.tsv	0.0.0.9049
+require_spread	Performance contract	Performance contract	performance.qmd#performance-spread-guard	require_spread(interval(m - c × s / sqrt(n), m + c × s / sqrt(n)), spread = s, minimum = 2)	performance-register.tsv	0.0.0.9049
+RFormula	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-rformula	RFormula("y ~ x")	wave3-operation-register.tsv	0.0.0.9067
+rmse	Performance contract	Performance contract	performance.qmd#performance-rmse	rmse(Student.μ̂)	performance-register.tsv	0.0.0.9049
+RootMeanSquaredError	Performance contract	Performance contract	performance.qmd#performance-custom-rmse	RootMeanSquaredError(T = targets.center, estimate = Mean.μ̂, truth = reference(targets.center))	performance-register.tsv	0.0.0.9049
+sd	Registered statistical operation	Registered statistical operation	operations.qmd#op-sd	sd(X)	operation-register.tsv	0.0.0.9049
+select_unique	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-select_unique	select_unique(A)	wave3-operation-register.tsv	0.0.0.9067
+size	Performance contract	Performance contract	performance.qmd#performance-size	size(Student.δ)	performance-register.tsv	0.0.0.9049
+sparse_vector	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-sparse_vector	sparse_vector(p, indices = [1, 2], values = [1, -1])	wave3-operation-register.tsv	0.0.0.9067
+sqrt	Registered statistical operation	Registered statistical operation	operations.qmd#op-sqrt	sqrt(n)	operation-register.tsv	0.0.0.9049
+sqrt	Scalar expression	call	scalar.qmd#scalar-sqrt	sqrt(9)	scalar-register.tsv	0.0.0.9049
+stats::lm	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-lm	stats::lm(RFormula("y ~ x"), data = data(x, y))	wave3-operation-register.tsv	0.0.0.9067
+StudentT	Registered statistical operation	Registered statistical operation	operations.qmd#op-StudentT	StudentT(n - 1)	operation-register.tsv	0.0.0.9049
+StudentT	Distribution descriptor	Distribution descriptor	probability.qmd#law-StudentT	StudentT(5)	law-register.tsv	0.0.0.9049
+StudentT	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-student-t3	StudentT(3)	wave3-operation-register.tsv	0.0.0.9067
+sum	Array expression	call	arrays.qmd#array-sum	sum(vector([1, 2, 3]))	array-register.tsv	0.0.0.9049
+sum	Probability/index expression	binder	probability.qmd#prob-sum	sum(i^2, over = i, domain = indices(vector([1, 2, 3])))	probability-register.tsv	0.0.0.9049
+sum_squared_error	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-sum_squared_error	sum_squared_error(X, t)	wave3-operation-register.tsv	0.0.0.9067
+summarize	Wave 4 profile	Registered profile	wave4.qmd#w4-14	summarize(precision)	wave4-operation-register.tsv	0.0.0.9082
+support_loss	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-support_loss	support_loss(MarginalScreen.S)	wave3-operation-register.tsv	0.0.0.9067
+TestDecision	Scientific role	Scientific role	inference.qmd#inference-known-decision	output δ : TestDecision(H₀) = abs(z) > quantile(Normal(0, 1), 0.975)	inference-register.tsv	0.0.0.9049
+TestDecision	Scientific role	Scientific role	inference.qmd#inference-student-decision	output δ : TestDecision(H₀) = abs(t) > quantile(StudentT(n - 1), 0.975)	inference-register.tsv	0.0.0.9049
+top_indices	Wave 3 profile	Wave 3 profile	wave3.qmd#w3-op-top_indices	top_indices(abs(transpose(X) @ y), count = 2)	wave3-operation-register.tsv	0.0.0.9067
+trace	Array expression	call	arrays.qmd#array-trace	trace(matrix([[1, 2], [3, 4]]))	array-register.tsv	0.0.0.9049
+transpose	Array expression	call	arrays.qmd#array-transpose	transpose(matrix([[1, 2, 3], [4, 5, 6]]))	array-register.tsv	0.0.0.9049
+Uniform	Distribution descriptor	Distribution descriptor	probability.qmd#law-Uniform	Uniform(0, 2)	law-register.tsv	0.0.0.9049
+until	Wave 4 profile	Registered profile	wave4.qmd#w4-13	until width(confidence_sequence(C, level = 0.95)) ≤ 0.01	wave4-operation-register.tsv	0.0.0.9082
+vector	Array expression	call	arrays.qmd#array-vector	vector([1, 2, 3])	array-register.tsv	0.0.0.9049
+width	Wave 4 profile	Registered profile	wave4.qmd#w4-12	width(confidence_sequence(C, level = 0.95))	wave4-operation-register.tsv	0.0.0.9082
+zero	Array expression	call	arrays.qmd#array-zero	zero(3)	array-register.tsv	0.0.0.9049
+× / *	Scalar expression	binary	scalar.qmd#scalar-multiply	2 × 3	scalar-register.tsv	0.0.0.9049
+ℙ / probability	Probability/index expression	binder	probability.qmd#prob-probability	ℙ(X == 1, over = X, law = Bernoulli(0.25))	probability-register.tsv	0.0.0.9049
+≠ / !=	Scalar expression	binary	scalar.qmd#scalar-ne	2 ≠ 3	scalar-register.tsv	0.0.0.9049
+≤ / <=	Scalar expression	binary	scalar.qmd#scalar-le	2 ≤ 2	scalar-register.tsv	0.0.0.9049
+≥ / >=	Scalar expression	binary	scalar.qmd#scalar-ge	3 ≥ 3	scalar-register.tsv	0.0.0.9049
+𝔼 / expectation	Probability/index expression	binder	probability.qmd#prob-expectation	𝔼(X, over = X, law = Normal(2, 4))	probability-register.tsv	0.0.0.9049

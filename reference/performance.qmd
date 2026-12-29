@@ -1,0 +1,282 @@
+---
+title: "Performance measures"
+---
+
+**Scope:** SimLang 0.0.0.9049. Registered I6B bias/RMSE, W1E point performance, W2B hypothesis performance, W2C prediction, W2D composed coverage, W2E custom metric and W2F failure-aware reductions. The formulas below describe empirical population functionals with explicit scientific operands. They do not authorize arbitrary input arrays, caller-chosen denominators or general scientific dispatch. See [Monte Carlo uncertainty and comparisons](uncertainty.qmd) for paired differences and model-based uncertainty.
+
+An outer scientific unit is a declared scenario and replication with matching source, method, target and reference identities. The fixed eligible roster is established by the study, not retrospectively by which methods returned a result. Distinguish recorded outcomes, admitted contributions, unavailable evidence and terminal scientific failure.
+
+## `bias` {#performance-bias}
+
+Signed estimation error $e_r=\widehat\theta_r-\theta_r$. For a complete admitted scenario, $\widehat{\mathrm{Bias}}=B^{-1}\sum_{r=1}^B e_r$. Positive bias means overestimation on the declared scale. The I6B profile requires matched estimate and truth identities and a complete eligible cohort. The native expression belongs to the installed InitialNormalMean fixture; the reference qualification checks its reducer on independent deterministic error vectors, not an end-to-end I6 campaign.
+
+```text
+bias(SampleMean.μ̂)
+```
+
+Source: [normal-baseline.sim](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/SimLang/inst/examples/normal-baseline.sim).
+
+## `rmse` {#performance-rmse}
+
+$\widehat{\mathrm{RMSE}}=\sqrt{B^{-1}\sum_{r=1}^B e_r^2}$. Uses the same target and scale as the estimate. Nonnegative; not the sample standard deviation of the estimates. The built-in reduction uses scaling to avoid directly forming overflow-prone squares. Complete eligible operands are required; no implicit available-case denominator. The custom metric replay checks built-in parity.
+
+```text
+rmse(Student.μ̂)
+```
+
+Source: [NormalMean.study.siml](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/NormalMean.study.siml).
+
+## `coverage` — coverage {#performance-coverage}
+
+$B^{-1}\sum_{r=1}^B I_r$, where $I_r=\mathbf1\{\theta_r\in C_r\}$. Closed interval membership uses inclusive endpoints and matched target identity. The default eligible-cohort estimate is withheld if any required membership is unavailable. This is empirical coverage, not a guarantee of nominal calibration.
+
+```text
+coverage(Student.C)
+```
+
+Source: [NormalMean.study.siml](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/NormalMean.study.siml).
+
+## `rejection_rate` {#performance-rejection}
+
+$B^{-1}\sum_r\delta_r$ in a complete declared scenario. $\delta_r=1$ denotes rejection; missing decisions are not false. The denominator is the eligible roster, not just successful computations.
+
+```text
+rejection_rate(Student.δ)
+```
+
+Source: [MeanTests.study.siml](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/MeanTests.study.siml).
+
+## `size` {#performance-size}
+
+The rejection proportion restricted to units where the source-bound null is true. This is pointwise size in the registered null scenario, not a supremum over a composite null. A scenario outside the eligible null population returns EmptyEligibleCohort, not zero.
+
+```text
+size(Student.δ)
+```
+
+Source: [MeanTests.study.siml](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/MeanTests.study.siml).
+
+## `power` {#performance-power}
+
+The rejection proportion restricted to units where the source-bound null is false. A null scenario has an empty power cohort. Incomplete eligible decisions withhold the estimate. No theoretical power curve is inferred from two replications.
+
+```text
+power(Student.δ)
+```
+
+Source: [MeanTests.study.siml](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/MeanTests.study.siml).
+
+## `prediction_mse` {#performance-prediction-mse}
+
+$B^{-1}\sum_r(\widehat Y_r-Y_{\mathrm{new},r})^2$. Each future response is matched to the unit-specific prediction, and is not method input. This is mean squared prediction error, not RMSE or squared error against the population mean. For the registered ideal independent Normal model the analytical reference is $\sigma^2(1+1/n)$; it cannot substitute for missing empirical contributions.
+
+```text
+prediction_mse(MeanPredictor.Ŷ)
+```
+
+Source: [FuturePrediction.study.siml](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/FuturePrediction.study.siml).
+
+## `RootMeanSquaredError` {#performance-custom-rmse}
+
+The registered target-indexed metric template has estimate and truth slots for the same target, a squared error contribution, and a root-expectation population functional. The reference request must match the target; no arbitrary callback, arbitrary user metric or implicit oracle access is implied. Nonexact reference evidence can withhold contributions. The native declaration is reproduced below.
+
+```text
+RootMeanSquaredError(T = targets.center, estimate = Mean.μ̂, truth = reference(targets.center))
+```
+
+Source: [CustomMetric.study.siml](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/CustomMetric.study.siml).
+
+## `coverage` — eligible coverage {#performance-eligible-coverage}
+
+Let $B$ be fixed eligible units, $K$ covered, $L$ uncovered and $A=K+L$. Default eligible coverage is $K/B$ only when $A=B$; otherwise withheld. A terminal procedure refusal is not a resolved membership.
+
+```text
+coverage(Restricted.C)
+```
+
+Source: [FailureAware.study.siml](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/FailureAware.study.siml).
+
+## `coverage` — available coverage {#performance-available-coverage}
+
+$K/A$ only after all units have resolved availability classification and $A>0$. If $A=0$ the result is UndefinedEmptyCohort; pending or unresolved classification withholds the estimate. This is a different population, not a fallback for eligible coverage.
+
+```text
+coverage(Restricted.C, cohort = available)
+```
+
+Source: [FailureAware.study.siml](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/FailureAware.study.siml).
+
+## `joint_success_coverage` {#performance-joint-success}
+
+Let $F$ count terminal scientific failures. The joint event of procedural success and coverage is estimated by $K/B$ when $A+F=B$. Terminal failures contribute zero to this joint event only; unresolved or reference-unavailable outcomes are not automatically zero.
+
+```text
+joint_success_coverage(Restricted.C)
+```
+
+Source: [FailureAware.study.siml](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/FailureAware.study.siml).
+
+## `failure_rate` {#performance-failure-rate}
+
+$F/B$ once classification is complete (no Pending or Unresolved units). A valid confidence port with unavailable reference is not a terminal procedure failure. No truth reference is required by this failure indicator.
+
+```text
+failure_rate(Restricted.C)
+```
+
+Source: [FailureAware.study.siml](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/FailureAware.study.siml).
+
+## `completion_bounds` {#performance-completion-bounds}
+
+For fixed eligible count $B>0$, $[K/B,(K+B-A)/B]$ is the outer set of hypothetical binary completions of unknown memberships. Pending, unresolved, refused, and reference-unavailable units may all widen this set. It is not a sampling confidence interval and does not assert that a valid counterfactual interval exists.
+
+```text
+completion_bounds(C)
+```
+
+Source: [FailureAware.study.siml](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/FailureAware.study.siml).
+
+## `require_spread` {#performance-spread-guard}
+
+Registered FailureAware procedure adapter: when sample SD is below 2, explicitly refuse the candidate interval as TerminalScientificFailure; equality succeeds. Unresolved numerical operands remain unresolved. This is a specific scientific procedure guard, not a general control-flow or generic validation API.
+
+```text
+require_spread(interval(m - c × s / sqrt(n), m + c × s / sqrt(n)), spread = s, minimum = 2)
+```
+
+Source: [FailureAware.study.siml](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/qualification/wave2/FailureAware.study.siml).
+
+## Complete examples
+
+The installed InitialNormalMean fixture declares two replications per scenario. NormalMean, MeanTests and FuturePrediction are reproduced in [Estimation, testing and prediction](inference.qmd). The two complete registered Wave 2 sources below have prospective 2000 replications per scenario; the qualification uses bounded reduced copies, never a full production campaign.
+
+### InitialNormalMean {#performance-baseline}
+
+```text
+study InitialNormalMean {
+    aims {
+        "Evaluate a sample mean under independent Normal sampling."
+    }
+    design {
+        n : ℕ₊ = [20, 50]
+        μ : ℝ = [-1, 0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method SampleMean {
+        m = mean(X)
+        output μ̂ : Estimate(center) = m
+    }
+    evaluate {
+        B = bias(SampleMean.μ̂)
+        R = rmse(SampleMean.μ̂)
+    }
+    replication {
+        seed = 2026
+        replicates = 2
+    }
+}
+```
+
+### CustomMetric {#performance-custom-program}
+
+```text
+metric RootMeanSquaredError {
+    target T : ℝ
+    input estimate : Estimate(T)
+    input truth : Truth(T)
+    contribution = error(estimate, truth)²
+    value = sqrt(𝔼(contribution))
+}
+
+study CustomMetric {
+    aims {
+        "Exercise target-indexed metric template and explicit exact reference binding."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Mean {
+        output μ̂ : Estimate(center) = mean(X)
+    }
+    evaluate {
+        R = RootMeanSquaredError(T = targets.center, estimate = Mean.μ̂, truth = reference(targets.center))
+        U = mcse(R)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+### FailureAware {#performance-failure-program}
+
+```text
+study FailureAware {
+    aims {
+        "Stress-test evidence accounting with deliberately refused intervals when the sample SD is below 2."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Regular {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    method Restricted {
+        s = sd(X)
+        m = mean(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output C : ConfidenceSet(center) = require_spread(interval(m - c × s / sqrt(n), m + c × s / sqrt(n)), spread = s, minimum = 2)
+    }
+    evaluate {
+        C = coverage(Restricted.C)
+        A = coverage(Restricted.C, cohort = available)
+        J = joint_success_coverage(Restricted.C)
+        F = failure_rate(Restricted.C)
+        B = completion_bounds(C)
+        Δ = paired_difference(coverage(Regular.C), C, cohort = available)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+## Cohort accounting example
+
+For a synthetic fixed roster of six units with states Covered, Covered, Uncovered, TerminalScientificFailure, ValidReferenceUnavailable, Pending: $B=6$, $K=2$, $A=3$, $F=1$. Eligible coverage, available coverage, joint-success coverage and failure rate are withheld; completion bounds are $[1/3,5/6]$. These bounds concern hypothetical binary completion, not a confidence interval. After the pending unit is classified Uncovered, available coverage is $2/4$, failure rate is $1/6$, and joint-success coverage remains withheld because the valid-reference-unavailable unit has no membership. This illustrative deterministic fixture is verified by the focused reducer test.
+
+The evidence suite reuses the already scoped R1–R5 runners, adds the frozen W2E3 custom metric and W2F3 failure-aware runners, and verifies a small deterministic bias/RMSE and cohort-accounting reference. It does not establish general user-defined metric execution, unrestricted missing-data handling, nominal calibration or durable production execution. Source implementations: [I6B reduction](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/SimLang/R/performance.R), [W2F3 reduction](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/SimLang/R/w2f-performance.R).
