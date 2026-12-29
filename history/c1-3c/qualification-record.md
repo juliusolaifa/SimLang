@@ -1,0 +1,2 @@
+# C1.3C scoped native qualification
+Commit 36683352bed4db1b6a949a60b3be7ae67adcc063, run 52517495359, native job 162478289693; both jobs success. Actual native log inspected: 137 hashes, 116 R files, 200 focused plus 1103 inherited assertions. Artifact 18143456813 SHA256 60a5ace7ff261899ece8e243db3ed9e40f0ea5180e75e56cbbcd87bdc370864c. Exact Boolean selection, full preselection ledger, guarded evaluation, empty/unresolved distinction and source replay; no general carriers, authorization or execution.

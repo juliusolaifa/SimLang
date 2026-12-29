@@ -1,0 +1,73 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==2L)
+root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
+fn<-function(n)get(n,asNamespace("SimLang"));profile<-fn("sl_installed_profile")()
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C1.3C assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+raw<-function(s)charToRaw(enc2utf8(s));make<-function(lines)paste(c("design D {",lines,"}"),collapse="\n")
+resolve<-function(s,rev="r1",max_rows=256L)fn("sl_c13c_resolve")(raw(s),profile,"c13c",rev,"D","template",max_rows)
+err<-function(expr,code){e<-tryCatch(force(expr),error=function(e)e);check(inherits(e,"error")&&identical(e$code,code))}
+seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
+before<-seed();kind0<-RNGkind()
+status<-system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,"c1-3b-verify_native.R")),shQuote(root),shQuote(lib)))
+check(identical(status,0L))
+decode<-function(v)if(v$kind=="boolean")v$value else as.numeric(v$literal)
+tuple<-function(q,n)sort(vapply(q$assignments,function(r)paste(vapply(r[n],function(x)as.character(decode(x)),character(1)),collapse=":"),character(1),USE.NAMES=FALSE))
+src<-make(c("n : PositiveInteger = [50,100,500]","p : PositiveInteger = [10,50,100,200]","ratio : Real = p/n","where p < n","public(n,p)"))
+q<-resolve(src)
+check(length(q$unrestricted_assignments)==12L&&length(q$assignments)==7L)
+check(identical(tuple(q,c("n","p")),sort(c("50:10","100:10","100:50","500:10","500:50","500:100","500:200"))))
+check(length(q$selection_ledger)==12L)
+check(sum(vapply(q$selection_ledger,function(x)x$selected,logical(1)))==7L)
+check(identical(names(q$assignments),names(Filter(function(x)x$selected,q$selection_ledger))))
+check(identical(q$public_requested,list("n","p")))
+check(!q$scientific_ir&&!q$scientific_admission&&!q$authorization_granted&&!q$runnable&&!q$dispatch_authorized)
+check(isTRUE(fn("sl_c13c_check")(q,raw(src),profile,"c13c","r1","D")))
+# Independent enumerated filter reference; no dependence on candidate predicates.
+for(a in 1:8)for(b in 1:7){
+    z<-resolve(make(c(paste0("n : PositiveInteger = [",paste(seq_len(a),collapse=","),"]"),
+        paste0("p : PositiveInteger = [",paste(seq_len(b),collapse=","),"]"),
+        "where p <= n","where n+p > 3")))
+    tab<-expand.grid(n=seq_len(a),p=seq_len(b))
+    tab<-tab[tab$p<=tab$n&tab$n+tab$p>3,,drop=FALSE]
+    ex<-sort(if(nrow(tab))paste(tab$n,tab$p,sep=":")else character())
+    check(identical(tuple(z,c("n","p")),ex))
+    check(length(z$selection_ledger)==a*b)
+    check(all(vapply(z$selection_ledger,function(x)length(x$decisions)==2L&&identical(x$selected,all(unlist(x$decisions))),logical(1))))
+}
+# Reorder source and restrictions without changing assignment set.
+z<-resolve(make(c("where n+p > 3","p : Natural = [3,2,1]","where p <= n","n : Natural = [1,2,3]")))
+w<-resolve(make(c("n : Natural = [3,2,1]","p : Natural = [1,2,3]","where p <= n","where n+p > 3")))
+check(identical(z$assignments,w$assignments))
+z<-resolve(make(c("n : Natural = [0,1,2]","where n != 0 and 1/n >= 0.5")))
+check(identical(tuple(z,"n"),c("1","2")))
+z<-resolve(make(c("n : Natural = [0,1,2]","where n == 0 or 1/n > 0.5")))
+check(identical(tuple(z,"n"),c("0","1")))
+z<-resolve(make(c("flag : Boolean = [false,true]","where not flag")))
+check(identical(tuple(z,"flag"),"FALSE"))
+z<-resolve(make(c("n : Real = [1,2,3]","where 1/3 < n/2","where 0.1+0.2 == 0.3")))
+check(length(z$assignments)==3L)
+z<-resolve(make(c("n : Real = [1,1.00000000000000000000001]","where n != 1")))
+check(length(z$assignments)==1L)
+check(identical(z$assignments[[1L]]$n$exact,fn("sl_b_scalar")("1.00000000000000000000001")$exact))
+z<-resolve(make(c("n : Real = []","where n>0")))
+check(length(z$selection_ledger)==0L&&identical(z$status,"empty_assignment_set"))
+z<-resolve(make(c("n : Real = [1,2]","where false")))
+check(length(z$unrestricted_assignments)==2L&&length(z$assignments)==0L&&identical(z$status,"empty_assignment_set"))
+z<-resolve(make("n : Real = [1,2]"))
+check(identical(z$assignments,z$unrestricted_assignments))
+check(all(vapply(z$selection_ledger,function(x)length(x$decisions)==0L&&x$selected,logical(1))))
+# Refuse unknown, unsupported or non-Boolean predicates even on empty designs
+# or in statically unreachable Boolean branches.
+err(resolve(make(c("n : Real = []","where missing > 1"))),"DESIGN_REFERENCE")
+err(resolve(make(c("n : Real = []","where n+1"))),"DESIGN_PREDICATE_TYPE")
+err(resolve(make(c("n : Real = [1]","where false and missing>0"))),"DESIGN_REFERENCE")
+err(resolve(make(c("n : Real = [1]","where true or 1"))),"BOOLEAN_TYPE")
+err(resolve(make(c("n : Real = [1]","where log(n)>0"))),"DESIGN_PREDICATE_PROFILE")
+err(resolve(make(c("n : Real = [0,1]","where 1/n>0"))),"DESIGN_DOMAIN")
+err(resolve(make(c("n : Real = [0,1]","where false","where 1/n>0"))),"DESIGN_DOMAIN")
+err(resolve(make(c("n : Real = [1.00000000000000000000001]","where n>1"))),"DESIGN_EXACT_UNRESOLVED")
+err(resolve(make(c("n : Real = [1,2,3]","where false")),max_rows=2L),"DESIGN_RESOURCE")
+bad<-q;bad$selection_ledger[[1L]]$selected<-!bad$selection_ledger[[1L]]$selected
+err(fn("sl_c13c_check")(bad,raw(src),profile,"c13c","r1","D"),"DESIGN_REPLAY")
+err(fn("sl_c13c_check")(q,raw(src),profile,"c13c","r2","D"),"DESIGN_REPLAY")
+check(identical(before,seed())&&identical(kind0,RNGkind()))
+cat(sprintf("C1.3C SCOPED NATIVE PURE DESIGN RESTRICTION PASS; %d focused assertions plus inherited C1.3B/A C1.2 C1.1; exact Boolean selection, full preselection ledger, guarded evaluation, empty/unresolved distinction and source replay; no general carriers, authorization or execution\n",k))

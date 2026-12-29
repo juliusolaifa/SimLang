@@ -106,4 +106,5 @@ C1.2B	Linux scoped native PASS; 119 focused plus 553 inherited; run 52513031488;
 C1.2C	Linux scoped native PASS; 102 focused plus 672 inherited; run 52514088873; no realization or admission
 C1.3A	Linux scoped native PASS; 202 focused plus 774 inherited; run 52514944574; no dependent designs, authorization or execution
 C1.3B	Linux scoped native PASS; 127 focused plus 976 inherited; run 52516223850; exact arithmetic fragment only
-C1.3C	Pure scalar Boolean restriction candidate; native pending; no scientific authorization or execution
+C1.3C	Linux scoped native PASS; 200 focused plus 1103 inherited; run 52517495359; no scientific authorization or execution
+C1.3D	Source-bound reusable cross/join candidate; native pending; no authorization or execution

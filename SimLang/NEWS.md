@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9098
+
+- C1.3D reusable finite scalar design cross and join; exact typed shared keys and conservative public-request lineage; native pending.
+
 # SimLang 0.0.0.9097
 
-- C1.3C pure exact Boolean design restrictions with complete selection ledger; native pending.
+- C1.3C pure exact Boolean design restrictions with complete selection ledger; scoped native PASS, 200 focused plus 1103 inherited.
 
 # SimLang 0.0.0.9096
 

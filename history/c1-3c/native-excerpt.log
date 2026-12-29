@@ -1,0 +1,2 @@
+2026-12-29T12:09:46.9605646Z STATIC PASS: 137 package source hashes; 116 R files; commit 36683352bed4db1b6a949a60b3be7ae67adcc063
+2026-12-29T12:10:45.3553049Z C1.3C SCOPED NATIVE PURE DESIGN RESTRICTION PASS; 200 focused assertions plus inherited C1.3B/A C1.2 C1.1; exact Boolean selection, full preselection ledger, guarded evaluation, empty/unresolved distinction and source replay; no general carriers, authorization or execution
