@@ -1,0 +1,11 @@
+2026-12-29T02:13:57.0094445Z STATIC PASS: 113 package source hashes; 92 R files; commit 8ae63d11ba5e553c4f5b40903a678d95e4442bf1
+2026-12-29T02:14:30.8646260Z STATIC PASS: 113 package source hashes; 92 R files; commit 8ae63d11ba5e553c4f5b40903a678d95e4442bf1
+2026-12-29T02:14:38.4004488Z W3F SOURCE AUTHORITY AND PROSPECTIVE ROSTERS
+2026-12-29T02:14:40.2475945Z W3F PROSPECTIVE: 44000 units; 76000 streams; nine original source blocks
+2026-12-29T02:14:40.2477113Z W3F COMPLETE REDUCED INTEGRATION
+2026-12-29T02:14:50.3422552Z W3F PROFILE: QuadraticOptimization 12 recorded units; 6 scenario references; 12 streams; complete reduced roster
+2026-12-29T02:15:10.2198705Z W3F PROFILE: SupportRecovery 8 recorded units; 4 scenario references; 16 streams; complete reduced roster
+2026-12-29T02:15:27.0674997Z W3F PROFILE: RegressionComparison 24 recorded units; 12 scenario references; 48 streams; complete reduced roster
+2026-12-29T02:15:27.0684445Z W3F SCOPED NATIVE WAVE 3 INTEGRATION PASS; 462 assertions; 44 actual reduced units, 22 scenarios, 76 streams, 70 evaluation/disposition references, 48 primary regression fits; robust available 24 terminal failures 0 unresolved 0; 44000 prospective units and 76000 streams, nine source blocks; scientific MCSE withheld; no full campaign or general dispatch
+2026-12-29T02:15:27.7668906Z SHA256 digest of uploaded artifact zip is c4825b7329dca135a002d611085317ca3460fbc610ddfd74068e36037cfdbcd7
+2026-12-29T02:15:28.0744036Z Artifact download URL: https://github.com/juliusolaifa/SimLang/actions/runs/52431404274/artifacts/18106357726
