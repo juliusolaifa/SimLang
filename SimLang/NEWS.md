@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9075
+
+- W4C.3 ordered-prefix conditional stopping controller with exact look, first-attainment, cap and unresolved dispositions; native pending.
+
 # SimLang 0.0.0.9074
 
 - W4C.2 finite-look variance-sensitive Bernstein confidence sets with exact rational-grid width decisions; conditional ideal IID scope, native pending.

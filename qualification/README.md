@@ -1,3 +1,3 @@
-# W4C.2 — finite-look confidence sequence
+# W4C.3 — ordered prefix and conditional termination
 
-Variance-sensitive Bernstein inversion at the exact 100 registered looks, conservative exponent 9, exact rational-grid outward brackets and integer width comparison. Independent real-valued root references, exhaustive selected grid comparisons, boundary/equality and deterministic attainable-width cases. Conditional ideal iid outer contributions only; no scientific stopping or production simulation. Native pending.
+Preserve the original 100-look schedule and qualified W4C2 rational grid decisions. Source-bound controller, contiguous scenario-specific blocks, prefix replay, conditional first attainment/cap/blocked dispositions, withheld adaptive MCSE. Six deterministic paths, independent full-grid references, partial look and mutation/restart controls. No actual simulation, scientific admission or durable persistence. Native pending.

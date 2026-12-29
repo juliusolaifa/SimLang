@@ -83,4 +83,5 @@ W4B2	Linux scoped native PASS, 2501 new and 242 inherited assertions; run 524347
 W4B3	Linux scoped native PASS, 1045 assertions; run 52435661779; conditional numerical MCSE only
 W4B4	Linux scoped native PASS, 143 assertions; 12 outer units, 11988 inner; run 52437548776
 W4C1	Linux scoped native PASS, 123 new and 118 inherited W2F1; run 52438416486
-W4C2	Conditional finite-look Bernstein confidence set candidate; native pending; exact grid width decisions; no stopping authorization
+W4C2	Linux scoped native PASS, 5788 assertions, 1100 root references; run 52439560724; conditional finite-look guarantee; fixture-only correction
+W4C3	Ordered conditional prefix and stopping controller candidate; native pending; no scientific evidence admission or adaptive execution
