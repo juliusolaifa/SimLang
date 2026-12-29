@@ -67,4 +67,5 @@ W3C1	Linux scoped native PASS, 91 assertions and 85 inherited W3B1; run 52418138
 W3C2	Linux scoped native PASS, 139 assertions; eight reduced units, sixteen streams; run 52418926482
 W3C3	Linux scoped native PASS, 1894 assertions; 324 ranking and 256 set-pair references; run 52420062608
 W3C4	Linux scoped native PASS, 1154 assertions and 113 inherited W2C3; run 52421264555
-W3D1	Scoped source regression and external adapter declarations candidate; native pending; no sampling or fitting
+W3D1	Linux scoped native PASS, 278 assertions; twelve scenarios, two adapters; run 52422150874
+W3D2	Registered Normal and StudentT3 regression generation candidate; native pending; no external fitting or full campaign

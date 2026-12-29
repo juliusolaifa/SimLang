@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9059
+
+- W3D.2 registered Normal and StudentT(3) regression generation; shared two-component allocation and fixed-transform engine; native pending.
+
 # SimLang 0.0.0.9058
 
 - W3D.1 source-bound regression, distribution factors and external adapter declarations, paired transformed risk and uncertainty obligations; native pending.

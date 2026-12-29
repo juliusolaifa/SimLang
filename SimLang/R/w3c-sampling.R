@@ -46,7 +46,9 @@ sl_w3c2_plan_check <- function(plan,source,profile,namespace,revision){
     sl_w1b_need(identical(plan,sl_w3c2_plan(source,profile,namespace,revision)),'SUPPORT_PLAN_REPLAY','plan differs from source replay')
     invisible(TRUE)
 }
-sl_w3c2_task_local <- function(plan,slot){
+sl_w3c2_task_local <- function(plan,slot)sl_fixed_two_component_task_local(plan,slot)
+# Shared two-component allocation; no law- or study-name dispatch.
+sl_fixed_two_component_task_local <- function(plan,slot){
     h<-plan$identity;slot<-sl_5a_int(slot,0L,h$declared_units-1L)
     i<-slot%/%h$replicates+1L;j<-slot%%h$replicates+1L;b<-h$blocks[[i]]
     records<-lapply(seq_along(b$streams),function(k){
@@ -63,15 +65,24 @@ sl_w3c2_task_local <- function(plan,slot){
 sl_w3c2_sample_local <- function(config,s){
     need<-sl_w1b_need;l<-s$law;r<-s$record
     need(identical(l,sl_w3c2_normal_contract(l$count,l$dimension,l$law))&&identical(r$request$contract,l$contract)&&identical(r$request$budget,l$budget),'SUPPORT_STREAM','aligned standard Normal contract required')
+    sl_fixed_transform_batch_local(config,s,as.integer(l$count*l$dimension),2L,
+        function(u)sl_5c_normal(0.0,1.0,u[[1L]],u[[2L]]),'SimLang-W3C2-normal-sample-v0.1')
+}
+# Shared fixed-consumption transform engine. Only source-validated adapters
+# provide the transform and contract; no caller-defined public sampler.
+sl_fixed_transform_batch_local <- function(config,s,m,steps,transform,schema){
+    need<-sl_w1b_need;l<-s$law;r<-s$record
+    need(identical(r$request$contract,l$contract)&&identical(r$request$budget,l$budget)&&
+        identical(as.integer(m*steps),l$budget),'FIXED_TRANSFORM_BUDGET','aligned fixed transform budget required')
     c<-sl_5b_at(config,r,0L);b<-sl_5b_draw_local(c,l$budget)
     need(identical(b$cursor$record,r)&&identical(b$cursor$used,l$budget)&&identical(b$primitive_steps,l$budget),'SUPPORT_STEPS','exact fixed primitive consumption required')
-    m<-as.integer(l$count*l$dimension);items<-vector('list',m);code<-NULL;failed<-NULL
+    items<-vector('list',m);code<-NULL;failed<-NULL
     for(i in seq_len(m)){
-        z<-sl_5c_normal(0.0,1.0,b$uniforms[[2L*i-1L]],b$uniforms[[2L*i]])
+        z<-transform(b$uniforms[(i-1L)*steps+seq_len(steps)])
         if(!is.null(z$code)){code<-z$code;failed<-i;break}
         items[[i]]<-list(kind='binary64',bits=sl_a4_hex(z$value))
     }
-    list(schema='SimLang-W3C2-normal-sample-v0.1',status=if(is.null(code))'Available'else'Unavailable',code=code,failed_index=failed,
+    list(schema=schema,status=if(is.null(code))'Available'else'Unavailable',code=code,failed_index=failed,
         backend=sl_5c_backend,algorithm=l$algorithm,component_algorithm=l$component_algorithm,contract=l$contract,
         count=l$count,type=sl_c_type('Real',lapply(l$shape,sl_c_dim)),primitive_steps=l$budget,
         payload=if(is.null(code))sl_i3_canonical(list(kind='sample_batch',shape=l$shape,order='row-major',items=items))else NULL,

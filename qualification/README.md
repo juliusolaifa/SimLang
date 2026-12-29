@@ -1,3 +1,3 @@
-# W3D.1 — regression contracts
+# W3D.2 — mixed regression generation
 
-Twelve original scenarios, exact distribution factor descriptors, literal formula/data/coef interface, two declared external adapters, common target and eligible paired transformed risk, uncertainty obligations and terminal required-port failure event. Source replay and information denial. No external fits, dependencies installed or sampling. Native pending.
+Fixed StudentT(3) ratio of four independent Normal components; eight primitive uniforms per draw. Reuse standard Normal transform, two-component allocation and shared atomic fixed-transform batch. Separate design/error streams and common observed x/y, represented slope response, independent reduced references, replay and inherited W3C2 regression. Native pending.
