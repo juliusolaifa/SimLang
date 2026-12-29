@@ -1,0 +1,9 @@
+gate	disposition	evidence
+CG12	SCOPED_PASS	C2.1 exact 52+3 registry and compatibility
+CG13	SCOPED_PASS	C2.2 bounded scalar array and structured realization
+CG14	SCOPED_PASS_WITH_OPEN_GAPS	C2.3 supported reductions and binders only
+CG15	SCOPED_PASS_WITH_OPEN_GAPS	C2.4 eleven descriptors and selected law operations
+CG16	SCOPED_PASS_WITH_OPEN_GAPS	C2.5 exact scoped sampler contracts and replay
+CG17	SCOPED_PASS_WITH_OPEN_GAPS	C2.6 SD quantile and interval; variance open
+CG18	SCOPED_PASS_WITH_OPEN_GAPS	C2.7 exact quadratic and fixed adapters only
+C2.8	SCOPED_PASS	700 native assertions and 84-ID reconciliation
