@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9084
+
+- W5B.1 source-derived scientific compatibility candidates using existing declaration, role and evaluation contracts; native pending.
+
 # SimLang 0.0.0.9083
 
 - W5A exact source authority for study extension and reuse, scoped recognition candidate; native pending.

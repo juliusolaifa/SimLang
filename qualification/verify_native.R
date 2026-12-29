@@ -5,61 +5,54 @@ k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf('Assertion %d failed: %s',
 err<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
 seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
 before<-seed();kind<-RNGkind()
-sr<-read.delim(file.path(root,'wave5','SOURCE_REGISTER.tsv'),colClasses='character',check.names=FALSE)
-pr<-read.delim(file.path(root,'wave5','PROGRAM_REGISTER.tsv'),colClasses='character',check.names=FALSE)
-sha<-function(x)digest::digest(x,algo='sha256',serialize=FALSE)
-check(nrow(sr)==6L&&nrow(pr)==2L&&!anyDuplicated(sr$path)&&!anyDuplicated(pr$id))
-check(all(sr$book_commit=='01b2ce76db129d47c4cc937dc9a6f8f6e287c9a3')&&identical(pr$id,c('RP10','RP11')))
-check(sum(as.integer(pr$outer_max))==13000L&&sum(as.integer(pr$declared_scenarios))==5L)
-block<-function(study,tag){a<-Filter(function(x)x$tag==tag,study$body);check(length(a)==1L);a[[1L]]$body}
-literal<-function(x)fn('sl_f_integer')(fn('sl_f_literal')(x))
-ungroup<-fn('sl_b_ungroup');payload<-fn('sl_ast_payload')
-studies<-list();methods<-list()
-cat('W5A EXACT SOURCE AND NATIVE RECOGNITION\n');flush.console()
-for(i in 1:2){
-    r<-pr[i,];ss<-sr[sr$program==r$program,]
-    check(identical(ss$kind,c('study','execute','report')))
-    raw<-lapply(seq_len(nrow(ss)),function(j){s<-sl_read(file.path(root,ss$path[j]));check(identical(sha(s),ss$sha256[j]));s})
-    ast<-lapply(raw,sl_parse_source);ds<-sl_parse_source(do.call(c,raw))$tree$declarations
-    check(identical(vapply(ds,function(d)d$tag,character(1)),c('study_declaration','execute_declaration','report_declaration')))
-    check(identical(lapply(ds,payload),lapply(unlist(lapply(ast,function(x)x$tree$declarations),recursive=FALSE,use.names=FALSE),payload)))
-    check(all(vapply(ds,function(d)identical(d$name,r$program),logical(1))))
-    study<-ds[[1L]];studies[[i]]<-study
-    ev<-block(study,'evaluate')
-    check(identical(vapply(ev,function(x)x$name,character(1)),strsplit(r$evaluations,';',fixed=TRUE)[[1L]]))
-    ms<-Filter(function(x)x$tag=='inline_method',study$body);methods[[i]]<-ms
-    check(identical(vapply(ms,function(x)x$name,character(1)),strsplit(r$methods,';',fixed=TRUE)[[1L]]))
-    design<-Filter(function(x)x$tag=='binding',block(study,'design'))
-    counts<-vapply(design,function(x){v<-ungroup(x$expression);if(v$tag=='sequence')length(v$items)else 1L},integer(1))
-    check(prod(counts)==as.integer(r$declared_scenarios))
-    n<-ungroup(design[[1L]]$expression);check(identical(vapply(n$items,literal,integer(1)),if(i==1L)c(20L,50L)else c(20L,50L,100L)))
-    rp<-block(study,'replication')
-    check(identical(vapply(rp,function(x)x$name,character(1)),c('seed','replicates'))&&literal(rp[[1L]]$expression)==2026L)
-    check(literal(rp[[2L]]$expression)==c(2000L,3000L)[i]&&prod(counts)*literal(rp[[2L]]$expression)==as.integer(r$outer_max))
-    ex<-ds[[2L]]$body
-    check(identical(vapply(ex,function(x)x$name,character(1)),if(i==1L)c('store','checkpoint','retain')else c('store','backend','workers','reuse_from')))
-    check(identical(ungroup(ex[[1L]]$expression)$value,c('results/10-extension-base','results/10-extension-next')[i]))
-    if(i==1L){
-        v<-ungroup(ex[[2L]]$expression);check(v$tag=='call'&&v$callee$name=='every'&&literal(v$arguments[[1L]]$expression)==100L)
-        check(v$arguments[[2L]]$name=='unit'&&v$arguments[[2L]]$expression$name=='replicates'&&ex[[3L]]$expression$name=='replicate_results')
-    }else{
-        check(ex[[2L]]$expression$name=='parallel'&&literal(ex[[3L]]$expression)==8L)
-        check(identical(ungroup(ex[[4L]]$expression)$value,'results/10-extension-base'))
+hash<-fn('sl_w1e4_hash')
+src<-lapply(c('ExtensionBase','ExtensionNext'),function(n)sl_read(file.path(root,'wave5',paste0(n,'.study.siml'))))
+compile<-function(s,r)fn('sl_w5b1_contracts')(s,profile,'wave5',r)
+compare<-function(a,b,s0=src[[1L]],s1=src[[2L]])fn('sl_w5b1_compare')(a,b,s0,s1,profile,'wave5','r1','r2')
+a<-compile(src[[1]],'r1');b<-compile(src[[2]],'r2')
+cat('W5B1 SOURCE-BOUND ROLE AND COHORT CONTRACTS\n');flush.console()
+for(p in list(a,b)){
+    h<-p$identity
+    check(identical(p$contract_id,hash(h))&&identical(h$rows_sha256,hash(p$rows))&&identical(h$metadata_sha256,hash(p$metadata)))
+    check(!p$reuse_authorized&&!p$scientific_admission&&!p$dispatch_authorized)
+    for(r in p$rows){
+        check(identical(r$data_sha256,hash(r$data_signature))&&r$count %in% c(20L,50L,100L))
+        for(m in r$methods){
+            check(identical(m$sha256,hash(m$signature))&&length(m$roles)==2L)
+            for(role in m$roles){fn('sl_d_role_check')(p$procedures$static$ir$rho,role);check(role$role %in% c('Estimate','ConfidenceSet'))}
+        }
+        for(e in r$evaluations)check(e$cohort$declared==h$replication$replicates&&e$status=='ContractCandidate'&&is.null(e$value))
     }
-    rr<-ds[[3L]]$body
-    check(length(rr)==3L&&identical(ungroup(rr[[2L]]$expression)$value,'snapshot-001'))
-    t<-ungroup(rr[[3L]]$expression)
-    check(t$tag=='call'&&t$callee$name=='table'&&identical(vapply(t$arguments,function(x)x$expression$name,character(1)),strsplit(r$evaluations,';',fixed=TRUE)[[1L]]))
-    err(fn('sl_w4d1_compile')(raw[[1L]],profile,'wave5','r1'))
-    cat('W5A RECOGNITION:',r$id,r$program,'scenarios',prod(counts),'prospective outer',r$outer_max,'\n')
 }
-# Structural compatibility candidates only; no cross-revision evidence admission.
-check(identical(payload(methods[[1L]][[1L]]),payload(methods[[2L]][[1L]])))
-for(tag in c('generate','targets'))check(identical(lapply(block(studies[[1L]],tag),payload),lapply(block(studies[[2L]],tag),payload)))
-check(!identical(payload(methods[[2L]][[1L]]),payload(methods[[2L]][[2L]])))
-# Conditional workload arithmetic and slot-shift counterexample.
-oldN<-2L*2000L;newN<-3L*3000L
-check(oldN==4000L&&newN==9000L&&newN-oldN==5000L&&2L*newN-oldN==14000L)
-check(2000L!=3000L) # n=50 first naive scenario-major slot changes: same seed is insufficient.
+check(length(a$rows)==2L&&length(b$rows)==3L&&length(a$specs)==1L&&length(b$specs)==2L)
+check(identical(vapply(b$specs,function(x)x$critical_family,character(1),USE.NAMES=FALSE),c('StudentT','Normal')))
+z<-compare(a,b);h<-z$identity
+check(identical(z$comparison_id,hash(h))&&h$seed_match&&h$data_candidates==4000L&&h$method_candidates==4000L)
+check(h$allocation_status=='NotCompared'&&h$receipt_status=='NotVerified'&&!z$reuse_authorized)
+for(i in 1:3){
+    r<-h$rows[[i]];check(r$overlap==if(i<=2L)2000L else 0L)
+    check(r$data_status==if(i<=2L)'ScientificCandidate'else'NewDataRequired')
+    check(r$methods[[1L]]$status==if(i<=2L)'ScientificCandidate'else'NewMethodRequired')
+    check(r$methods[[2L]]$status=='NewMethodRequired')
+    if(i<=2L)check(identical(a$rows[[i]]$data_signature,b$rows[[i]]$data_signature)&&
+        identical(a$rows[[i]]$methods[[1L]]$signature,b$rows[[i]]$methods[[1L]]$signature)&&
+        !identical(a$rows[[i]]$methods[[1L]]$roles,b$rows[[i]]$methods[[1L]]$roles))
+}
+mutate<-function(s,x,y){t<-rawToChar(s);Encoding(t)<-'UTF-8';charToRaw(enc2utf8(sub(x,y,t,fixed=TRUE)))}
+cat('W5B1 CROSS-REVISION NEGATIVE AND INVARIANCE CONTROLS\n');flush.console()
+for(v in list(c('σ : ℝ₊ = 2','σ : ℝ₊ = 3'),c('μ : ℝ = 0','μ : ℝ = 1'))){
+    s<-mutate(src[[2]],v[1],v[2]);bb<-compile(s,'r2');q<-compare(a,bb,src[[1]],s)
+    check(q$identity$data_candidates==0L&&q$identity$method_candidates==0L&&!q$reuse_authorized)
+}
+s<-mutate(src[[2]],'seed = 2026','seed = 2027');bb<-compile(s,'r2');q<-compare(a,bb,src[[1]],s)
+check(!q$identity$seed_match&&q$identity$data_candidates==4000L&&!q$reuse_authorized)
+s<-mutate(src[[2]],'[20, 50, 100]','[100, 50, 20]');bb<-compile(s,'r2');q<-compare(a,bb,src[[1]],s)
+check(q$identity$data_candidates==4000L&&identical(vapply(q$identity$rows,function(r)r$overlap,integer(1),USE.NAMES=FALSE),c(0L,2000L,2000L)))
+s<-mutate(src[[2]],'replicates = 3000','replicates = 1000');bb<-compile(s,'r2');q<-compare(a,bb,src[[1]],s)
+check(q$identity$data_candidates==2000L&&q$identity$method_candidates==2000L)
+err(compile(mutate(src[[2]],'0.975','0.95'),'r2'))
+err(compile(mutate(src[[2]],'m = mean(X)','m = mean(X) + μ'),'r2'))
+err(compile(mutate(src[[2]],'public(n)','public(n, μ)'),'r2'))
+bad<-b;bad$rows[[1L]]$methods[[1L]]$sha256<-paste(rep('a',64),collapse='');err(compare(a,bad))
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W5A SCOPED NATIVE SOURCE RECOGNITION PASS; %d assertions; six original blocks, five scenarios, 13000 prospective outer units; conditional 4000 reuse candidates, 5000 new data and 14000 new methods; no reuse admission, dispatch or execution\n',k))
+cat(sprintf('W5B1 SCOPED NATIVE SCIENTIFIC COMPATIBILITY CANDIDATES PASS; %d assertions; two source-bound contracts, five scenarios, 4000 data and 4000 Student candidates; seed and allocation separate, role identities not transplanted; no actual reuse or execution\n',k))

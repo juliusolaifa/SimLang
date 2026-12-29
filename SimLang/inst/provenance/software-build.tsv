@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9083
-profile	W5A extension source authority candidate
+version	0.0.0.9084
+profile	W5B1 scientific compatibility candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -91,3 +91,4 @@ parent_w4d3a_git_commit	9776d118722e398495f55609500a4a7e70467b8f
 parent_w4d3b_git_commit	abc6269ff0cc58f95db22feb648b914c9d95a762
 parent_w4d4_git_commit	7913c40ea5d8dc300e4187c6a563c022b4b54e0a
 parent_w4e_freeze_git_commit	1f8f3a9cd65567cbcc650d3034a0aa36c3cd8428
+parent_w5a_git_commit	ec1654583ad2ae0752568a23ca9126e508d4e2e5

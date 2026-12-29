@@ -1,3 +1,3 @@
-# W5A — ExtensionBase and ExtensionNext source authority
+# W5B.1 — scientific compatibility candidates
 
-Exact adopted Book II blocks, source fingerprints, parser recognition, fixed rosters, checkpoint/retention and parallel/reuse request preservation. Structural compatibility candidates and conditional workload arithmetic only. No data or method reuse, execution, parallel dispatch or scientific admission. Native pending.
+Reuse W1 declaration registry, procedure role and marginal evaluation contracts, shared Normal design and Student method recognition. Strict ordinary Normal-quantile interval recognition. Compare scenario-local exact scientific signatures independently of roster length and revision, but preserve revision-bound roles. Separate seed match from scientific compatibility, no allocation or receipt admission. Native pending.
