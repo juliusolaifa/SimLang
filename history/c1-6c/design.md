@@ -1,0 +1,3 @@
+# C1.6C scoped architectural reconciliation
+
+Parent 6bcbf0bcd6e8286b90fc8ef98e8d017467d5985d. C1.6B ownership and migration audit preserved. Explicit normalized IR authority, syntax custody and static projection distinction; full source replay on internal handoff. Check final registry closure, graph, policy reconstruction, access receipts, staged validation, target and port identities, and non-admission. Existing public signature and legacy default unchanged. No second compiler or executor. No claim of secure mutable R objects, general normalization or completed wave runtime migration. Native pending; no C1 freeze before actual scoped PASS and final reconciliation. All 3281 inherited assertions retained. Earlier failed evidence preserved.

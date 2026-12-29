@@ -1,0 +1,9 @@
+item	current_scope_action	remaining_obligation	status
+A01	Explicit ir.rho authority, source-bound full replay and final-registry checks	General normalization and revision compatibility	NATIVE_PENDING
+A02	Explicit common compile path unchanged; legacy parity and refusal controls	C6 public runtime migration	NATIVE_PENDING
+A03	Shared helpers preserved	C2-C7 function-level review	OPEN_LATER
+A04	Scoped normalization and refusal controls	CG02-06 and LC46 remain open as applicable	NATIVE_PENDING_SCOPED
+A05	Policy reconstructed against final registry; no admission	C3/C5 admission and runtime enforcement	OPEN_LATER
+A06	No wave runtime changed; preserve 13 RP migration records	C2-C5 shared realization and lifecycle	OPEN_LATER
+A07	Source custody and projections explicitly nonauthoritative	C5/C7 storage and portable interchange	NATIVE_PENDING_SCOPED
+A08	Retain 3281 inherited assertions and historical evidence	C7 full register reconciliation	OPEN_LATER

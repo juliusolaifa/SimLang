@@ -112,7 +112,8 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
     # Verify referenced registered operations against the actual contract registry.
     for(b in q$reported_expression_candidates)for(o in b$operations)
         sl_reg_get(reg,sl_key("operation",sl_i3_path(o$form,o$id),o$revision),"operation")
-    list(schema="SimLang-C1.6A-static-v0.1",status="normalized_scientific_candidate",
+    candidate<-list(schema="SimLang-C1.6A-static-v0.1",status="normalized_scientific_candidate",
+        authority=sl_c16c_authority(),
         ir=ir,source_custody=list(source_sha256=st$declaration$source_sha256,
             syntax_index=st$declaration$index,pending_requests=st$declaration$index$requests),
         scenarios=scenarios,computational=info$dependency$analysis,
@@ -126,6 +127,8 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
             "no_aggregation","no_execution","legacy_default_not_migrated"),
         scientific_admission=FALSE,authorization_granted=FALSE,
         runnable=FALSE,dispatch_authorized=FALSE)
+    sl_c16c_boundary(candidate)
+    candidate
 }
 sl_c16a_check <- function(candidate,source,profile,namespace,revision,study,max_rows=256L) {
     sl_c12a_need(identical(candidate,sl_c16a_elaborate(source,profile,namespace,revision,study,max_rows)),

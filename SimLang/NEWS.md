@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9112
+
+- C1.6C explicit normalized IR authority and source-bound handoff; recheck final-registry graph, policy, ports and blocked validation. Native pending; no legacy default or execution change.
+
 # SimLang 0.0.0.9111
 
 - C1.6A-R1 correct named target-slot dependency assembly at the registry boundary; native pending. No scientific contract or registry rule change.

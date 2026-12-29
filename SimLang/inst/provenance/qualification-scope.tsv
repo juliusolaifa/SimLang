@@ -122,3 +122,8 @@ C1.5B	Linux scoped native PASS; 57 focused plus 3067 inherited; run 52537867035
 C1.5C	Linux scoped native PASS; 87 focused plus 3124 inherited; run 52570527024
 C1.6A	Native FAIL run 52572132910; named dependencies at registry boundary; 3211 inherited assertions passed
 C1.6A-R1	Correct method target dependency sequence; native pending; architecture gate remains open
+C1.6A-R1-FINAL	Native FAIL run 52576069027; fixture counter collision; 3211 inherited assertions passed
+C1.6A-R2	Native FAIL run 52577251363; incorrect fixture validation identity; 3211 inherited and 60 focused assertions passed
+C1.6A-R3	Linux scoped native PASS; 70 focused plus 3211 inherited; run 52583120819
+C1.6B	Architecture audit only; 128 source ownership records and 13 RP migration records; eight open items
+C1.6C	Normalized IR boundary and replay-verified handoff; native pending; no execution
