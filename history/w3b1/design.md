@@ -1,0 +1,3 @@
+# W3B.1
+
+Parent 638bd56750a176effd31cb8f5f2a216b245a035b. RP07 and CG08/10/14/18/20. Match the exact source-derived quadratic sum-of-squares binder over Real; fresh bound variable; positive observed extent; mathematical decomposition implies a singleton minimizer, but no represented minimizer or numerical evidence is manufactured. Separate set carrier from scalar Estimate, bind exact source target/reference and complete eligible RMSE. Use existing scientific registry/roles/access contracts, fixed design and exact scenario identities. No name-based dispatch, arbitrary optimizer, execution, general binder semantics or calibration. W3B2 numerical evidence next; W3B3 stochastic execution/reduction. Native pending.

@@ -59,4 +59,5 @@ W2G2	Linux scoped native PASS, 252 assertions; twenty units and 24 streams; noti
 W2G3	Linux scoped native PASS, 202 assertions; twelve recorded units, explicit recovery and replay; run 52408108068
 W2G4	Linux scoped native PASS, 130 assertions; nineteen reduced units; in-call parity and no hidden sampling; run 52409599455
 W2H	Linux scoped native PASS, 179 plus 59 inherited assertions; integrated Wave 2 freeze; run 52412226760
-W3A	Wave 3 source recognition and dependency audit candidate; native pending; no scientific realization
+W3A	Linux scoped native PASS, 60 assertions; nine source blocks, 22 scenarios, 44000 prospective units; run 52414711240
+W3B1	Scoped quadratic objective, minimizer set and selection contracts candidate; native pending; no realization

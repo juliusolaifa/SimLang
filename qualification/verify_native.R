@@ -5,42 +5,50 @@ k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf('Assertion %d failed: %s',
 err<-function(x)check(inherits(tryCatch(force(x),error=function(e)e),'error'))
 seed<-function()if(exists('.Random.seed',.GlobalEnv,inherits=FALSE))get('.Random.seed',.GlobalEnv)else NULL
 before<-seed();kind<-RNGkind()
+s<-sl_read(file.path(root,'wave3','QuadraticOptimization.study.siml'))
 sr<-read.delim(file.path(root,'wave3','SOURCE_REGISTER.tsv'),colClasses='character',check.names=FALSE)
-pr<-read.delim(file.path(root,'wave3','PROGRAM_REGISTER.tsv'),colClasses='character',check.names=FALSE)
-check(nrow(sr)==9L&&nrow(pr)==3L&&!anyDuplicated(sr$path)&&!anyDuplicated(pr$id))
-check(all(sr$book_commit=='01b2ce76db129d47c4cc937dc9a6f8f6e287c9a3'))
-check(identical(pr$id,c('RP07','RP04','RP02'))&&sum(as.integer(pr$declared_scenarios))==22L&&sum(as.integer(pr$declared_units))==44000L)
-block<-function(study,tag){a<-Filter(function(x)x$tag==tag,study$body);check(length(a)==1L);a[[1L]]$body}
-cat('W3A EXACT SOURCE AND NATIVE RECOGNITION\n');flush.console()
-for(i in seq_len(nrow(pr))){
-    r<-pr[i,];ss<-sr[sr$program==r$program,]
-    check(identical(ss$kind,c('study','execute','report')))
-    raw<-lapply(seq_len(nrow(ss)),function(j){
-        s<-sl_read(file.path(root,ss$path[j]));check(identical(digest::digest(s,algo='sha256',serialize=FALSE),ss$sha256[j]));s
-    })
-    ast<-lapply(raw,sl_parse_source);ds<-sl_parse_source(do.call(c,raw))$tree$declarations
-    check(identical(vapply(ds,function(d)d$tag,character(1)),c('study_declaration','execute_declaration','report_declaration')))
-    check(identical(lapply(ds,fn('sl_ast_payload')),lapply(unlist(lapply(ast,function(x)x$tree$declarations),recursive=FALSE,use.names=FALSE),fn('sl_ast_payload'))))
-    check(all(vapply(ds,function(d)identical(d$name,r$program),logical(1))))
-    study<-ds[[1L]];ev<-block(study,'evaluate')
-    check(identical(vapply(ev,function(x)x$name,character(1)),strsplit(r$evaluations,';',fixed=TRUE)[[1L]]))
-    ms<-Filter(function(x)x$tag=='inline_method',study$body)
-    check(identical(vapply(ms,function(x)x$name,character(1)),strsplit(r$methods,';',fixed=TRUE)[[1L]]))
-    g<-block(study,'generate');check(sum(vapply(g,function(x)x$tag=='draw',logical(1)))==as.integer(r$draws))
-    rp<-block(study,'replication');check(identical(vapply(rp,function(x)x$name,character(1)),c('seed','replicates')))
-    check(identical(fn('sl_f_integer')(fn('sl_f_literal')(rp[[2L]]$expression)),2000L))
-    design<-Filter(function(x)x$tag=='binding',block(study,'design'))
-    counts<-vapply(design,function(x){v<-fn('sl_b_ungroup')(x$expression);if(v$tag=='sequence')length(v$items)else 1L},integer(1))
-    check(prod(counts)==as.integer(r$declared_scenarios)&&prod(counts)*2000==as.integer(r$declared_units))
-    # Existing Wave2 selector must refuse, not silently choose a scalar path.
-    err(fn('sl_w2g1_compile')(raw[[1L]],profile,'wave3','r1'))
-    cat('W3A RECOGNITION PASS:',r$id,r$program,r$declared_scenarios,'scenarios;',r$declared_units,'prospective units; W2 compile refused\n');flush.console()
+sha<-function(x)digest::digest(x,algo='sha256',serialize=FALSE)
+check(identical(sha(s),sr$sha256[sr$program=='QuadraticOptimization'&sr$kind=='study']))
+compile<-function(s)fn('sl_w3b1_contracts')(s,profile,'wave3','r1')
+verify<-function(p,s)fn('sl_w3b1_check')(p,s,profile,'wave3','r1')
+p<-compile(s)
+check(identical(p$source_sha256,sha(s))&&verify(p,s))
+check(!p$runnable&&!p$scientific_admission&&!p$aggregation_authorized&&!p$dispatch_authorized)
+check(length(p$scenarios)==6L&&p$replication$replicates==2000L&&p$replication$seed==2026L)
+check(p$objective$operation=='sum_squared_error'&&p$objective$observed=='X'&&p$objective$binder=='t')
+check(identical(p$objective$result_type,fn('sl_c_type')('NonnegativeReal')))
+check(p$minimizer$operation=='argmin'&&identical(p$minimizer$domain,fn('sl_c_type')('Real'))&&identical(p$minimizer$carrier,fn('sl_d_set_type')(fn('sl_c_type')('Real'))))
+check(p$minimizer$mathematical_cardinality==1L&&p$minimizer$numerical_realization=='pending')
+check(p$selection$operation=='select_unique'&&identical(p$selection$input_type,p$minimizer$carrier)&&identical(p$selection$result_type,fn('sl_c_type')('Real')))
+ac<-function(tok)fn('sl_d_access')(p$policy,p$method,fn('sl_d_information')(p$policy,tok))
+check(ac(p$observed_token)$status=='authorized')
+check(ac(p$truth_token)$status!='authorized')
+design<-expand.grid(mu=c(0,1),n=c(20L,50L,100L))
+for(i in seq_along(p$scenarios)){
+    a<-p$scenarios[[i]]
+    check(a$count==design$n[i]&&as.double(a$design[['μ']]$literal)==design$mu[i])
+    check(identical(a$observed_type,fn('sl_c_type')('Real',list(fn('sl_c_dim')(a$count)))))
+    check(a$objective_obligation$positive_extent==a$count&&a$objective_obligation$mathematical_singleton&&is.null(a$objective_obligation$represented_minimizer))
+    check(identical(a$role$identity,a$truth$identity)&&identical(a$evaluation$target,a$role$identity)&&identical(a$evaluation$port,a$role$qualifiers$port))
+    check(a$evaluation$operation=='rmse'&&a$evaluation$population=='eligible'&&a$evaluation$declared==2000L&&is.null(a$evaluation$value))
+    # Independent exact-integer quadratic identity, not numerical realization.
+    x<-seq_len(a$count);t<-sum(x)/length(x)+2
+    check(sum((x-t)^2)==sum((x-mean(x))^2)+a$count*(t-mean(x))^2)
+    check(sum((x-t)^2)>sum((x-mean(x))^2))
 }
-# Verify existing implemented sampler inventory, not descriptor registry.
-check(identical(names(fn('sl_5c_algorithms')),c('Normal','Bernoulli','PointMass')))
-# Inherited Wave 2 remains source-recognized with unchanged prospective behavior.
-s<-sl_read(file.path(root,'wave2','FuturePrediction.study.siml'))
-p<-fn('sl_w2g1_compile')(s,profile,'wave2','r1')
-check(p$identity$declared_units==12000L&&p$identity$declared_streams==24000L&&!p$dispatch_authorized)
+txt<-rawToChar(s);Encoding(txt)<-'UTF-8'
+replace<-function(a,b)charToRaw(enc2utf8(sub(a,b,txt,fixed=TRUE)))
+r<-replace('study QuadraticOptimization','study RenamedQuadratic')
+z<-compile(r);check(!identical(z$study,p$study)&&identical(z$objective,p$objective)&&identical(z$minimizer,p$minimizer))
+r<-replace('replicates = 2000','replicates = 2')
+z<-compile(r);check(z$replication$replicates==2L&&all(vapply(z$scenarios,function(a)a$evaluation$declared==2L,logical(1))))
+r<-replace('over = t','over = u');err(compile(r))
+for(v in list(c('argmin(','argmax('),c('sum_squared_error(X, t)','sum_squared_error(X, μ)'),c('sum_squared_error(X, t)','sum_squared_error(t, X)'),c('domain = ℝ','domain = ℝ₊'),c('select_unique(A)','mean(X)'),c('select_unique(A)','select_unique(μ)'),c('Estimate(center)','Estimate(μ)'),c('rmse(LeastSquares.μ̂)','coverage(LeastSquares.μ̂)'),c('[20, 50, 100]','[0, 50, 100]'),c('public(n)','public(n, μ)'),c('σ²','σ'),c('replicates = 2000','replicates = 0'))){
+    r<-replace(v[[1]],v[[2]]);check(!identical(r,s));err(compile(r))
+}
+bad<-p;bad$minimizer$mathematical_cardinality<-2L;err(verify(bad,s))
+bad<-p;bad$scenarios[[1]]$evaluation$declared<-1L;err(verify(bad,s))
+err(verify(p,replace('seed = 2026','seed = 2027')))
+err(fn('sl_w2g1_compile')(s,profile,'wave3','r1'))
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W3A SCOPED NATIVE SOURCE RECOGNITION PASS; %d assertions; nine exact source blocks, three programs, 22 scenarios and 44000 prospective units; no new elaboration or execution\n',k))
+cat(sprintf('W3B1 SCOPED NATIVE QUADRATIC CONTRACT PASS; %d assertions; six scenarios, analytical singleton obligation, aligned source targets and RMSE, private truth refusal, mutation controls; no numerical realization or execution\n',k))

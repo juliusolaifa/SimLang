@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9051
+
+- W3B.1 scoped static quadratic objective, minimizer-set and singleton selection contracts; native pending.
+
 # SimLang 0.0.0.9050
 
 - W3A Wave 3 exact source registration and dependency mapping; no R implementation changes; native pending.

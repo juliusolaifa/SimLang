@@ -1,3 +1,3 @@
-# W3A — Wave 3 source authority and recognition
+# W3B.1 — scoped quadratic static contracts
 
-Nine original source blocks, three programs, exact source hashes, structural recognition and prior W2 refusal; no new scientific realization. Dependency register in history/w3a. Native pending.
+Source-derived objective and binder, real minimizer set, singleton proof obligation, estimate port and complete eligible RMSE contract; exact replay and negative tests. No numerical minimization or execution. Native pending.
