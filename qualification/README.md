@@ -1,3 +1,3 @@
-# W3D.2 — mixed regression generation
+# W3D.3 — external statistical adapters
 
-Fixed StudentT(3) ratio of four independent Normal components; eight primitive uniforms per draw. Reuse standard Normal transform, two-component allocation and shared atomic fixed-transform batch. Separate design/error streams and common observed x/y, represented slope response, independent reduced references, replay and inherited W3C2 regression. Native pending.
+Literal x/y formula and coefficient extraction only; explicit default lm and Huber M rlm options, runtime dependency fingerprints, rank and convergence disposition, observed-only shared data and strict replay. Twelve supplied paired fixtures, direct native and analytical references, synthetic failure disposition controls. MASS optional package dependency but required for this suite. Native pending.
