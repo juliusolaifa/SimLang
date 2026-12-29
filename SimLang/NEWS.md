@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9114
+
+- C2.2 shared scalar/array primitive arithmetic and domain guards; unchanged type, evidence, trace and structured membership profiles. Native qualification pending.
+
 # SimLang 0.0.0.9113
 
 - C2.1 common mathematical signature registry with exact I3C/W1C compatibility projections, revision lookup and static backend discovery. No numerical dispatch or scientific admission changes. Native pending.

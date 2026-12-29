@@ -64,17 +64,14 @@ sl_c4_catalog <- function(c0=sl_c_catalog()){
 # A scalar leaf operation, using the frozen exactness witnesses. All represented
 # inputs are finite; domain evidence and finite-result checks precede admission.
 sl_c4_primitive <- function(form,op,x,exact){
-  a<-x[[1L]];b<-if(length(x)==2L)x[[2L]]else NULL
-  cmp<-form=='binary'&&op %in% c('<','<=','>','>=','==','!=')
-  if(cmp&&!all(exact))return(list(code='UNRESOLVED_COMPARISON'))
-  invalid<-(form=='binary'&&op=='/'&&b==0)||(form=='binary'&&op=='^'&&((a==0&&b<=0)||(a<0&&b!=trunc(b))))||(form=='call'&&op=='sqrt'&&a<0)||(form=='call'&&op=='log'&&a<=0)
-  if(invalid){if(all(exact))sl_c4_fail('MATHEMATICAL_DOMAIN',paste('undefined',op));return(list(code='UNRESOLVED_DOMAIN'))}
-  if(form=='binary'&&op=='^'&&a<=0&&!exact[2L])return(list(code='UNRESOLVED_DOMAIN'))
-  z<-suppressWarnings(if(form=='unary')switch(op,'+'=+a,'-'= -a,'not'=!a)else if(form=='call')switch(op,sqrt=sqrt(a),log=log(a),exp=exp(a),abs=abs(a))else switch(op,'+'=a+b,'-'=a-b,'*'=a*b,'/'=a/b,'^'=a^b,'<'=a<b,'<='=a<=b,'>'=a>b,'>='=a>=b,'=='=a==b,'!='=a!=b))
-  if(!is.finite(z))return(list(code='NONFINITE_REPRESENTATION'))
-  if(!is.logical(z)&&z==0&&((form=='call'&&op=='exp')||(form=='binary'&&op %in% c('*','/')&&a!=0&&b!=0)||(form=='binary'&&op=='^'&&a!=0)))return(list(code='NONZERO_UNDERFLOW'))
-  if(!is.logical(z)&&z==0)z<-0 # canonical computed mathematical zero
-  list(value=z,exact=cmp||is.logical(z)||sl_b4_exact_result(form,op,x,z,exact))
+  guard<-sl_c2_primitive_guard(form,op,x,exact)
+  if(!is.null(guard)){
+    if(guard$diagnostic)sl_c4_fail(guard$code,guard$detail)
+    return(list(code=guard$code))
+  }
+  result<-sl_c2_primitive_value(form,op,x,exact,canonical_zero=TRUE)
+  if(!is.null(result$code))return(list(code=result$code))
+  result
 }
 # Explicit row-major coordinates. Empty output has no coordinates.
 sl_c4_coords <- function(d){n<-sl_c4_count(d);if(n==0)return(list());if(!length(d))return(list(integer()));lapply(seq_len(n)-1,function(k){ix<-integer(length(d));for(j in rev(seq_along(d))){ix[j]<-as.integer(k%%d[j]+1);k<-floor(k/d[j])};ix})}

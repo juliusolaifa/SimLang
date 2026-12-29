@@ -92,6 +92,30 @@ sl_b4_exact_result <- function(form,id,x,z,exact){
   if(form=='call'&&id=='exp')return(x[[1]]==0&&z==1)
   FALSE
 }
+# C2.2: shared primitive guard and arithmetic; callers retain their trace,
+# carrier, provenance, and signed-zero conventions. Exactness remains sufficient,
+# not a general certified error bound. No registry or applicability expansion.
+sl_c2_primitive_guard <- function(form,op,x,exact){
+  a<-x[[1L]];b<-if(length(x)==2L)x[[2L]]else NULL
+  comparison<-form=='binary'&&op %in% c('<','<=','>','>=','==','!=')
+  if(comparison&&!all(exact))return(list(code='UNRESOLVED_COMPARISON',detail='no exact-on-inputs comparison witness',diagnostic=FALSE))
+  invalid<-(form=='binary'&&op=='/'&&b==0)||(form=='binary'&&op=='^'&&((a==0&&b<=0)||(a<0&&b!=trunc(b))))||(form=='call'&&op=='sqrt'&&a<0)||(form=='call'&&op=='log'&&a<=0)
+  if(invalid){
+    if(all(exact))return(list(code='MATHEMATICAL_DOMAIN',detail=paste('undefined',op),diagnostic=TRUE))
+    return(list(code='UNRESOLVED_DOMAIN',detail='represented operand violates domain; source-exactness not established',diagnostic=FALSE))
+  }
+  if(form=='binary'&&op=='^'&&a<=0&&!exact[2L])return(list(code='UNRESOLVED_DOMAIN',detail='nonpositive base requires exact exponent evidence',diagnostic=FALSE))
+  NULL
+}
+sl_c2_primitive_value <- function(form,op,x,exact,canonical_zero=FALSE){
+  a<-x[[1L]];b<-if(length(x)==2L)x[[2L]]else NULL
+  z<-suppressWarnings(if(form=='unary')switch(op,'+'=+a,'-'= -a,'not'=!a)else if(form=='call')switch(op,sqrt=sqrt(a),log=log(a),exp=exp(a),abs=abs(a))else switch(op,'+'=a+b,'-'=a-b,'*'=a*b,'/'=a/b,'^'=a^b,'<'=a<b,'<='=a<=b,'>'=a>b,'>='=a>=b,'=='=a==b,'!='=a!=b))
+  if(!is.finite(z))return(list(code='NONFINITE_REPRESENTATION',detail='primitive produced nonfinite payload'))
+  if(!is.logical(z)&&z==0&&((form=='call'&&op=='exp')||(form=='binary'&&op %in% c('*','/')&&a!=0&&b!=0)||(form=='binary'&&op=='^'&&a!=0)))return(list(code='NONZERO_UNDERFLOW',detail='nonzero represented-input result rounded to zero'))
+  if(canonical_zero&&!is.logical(z)&&z==0)z<-0
+  comparison<-form=='binary'&&op %in% c('<','<=','>','>=','==','!=')
+  list(value=z,exact=comparison||is.logical(z)||sl_b4_exact_result(form,op,x,z,exact))
+}
 sl_b4_result <- function(out,evidence='none') list(out=out,evidence=evidence)
 sl_b4_decode <- function(r){a<-r$out$payload$items[[1L]];if(a$kind=='boolean')a$value else sl_a4_unhex(a$bits)}
 sl_b4_evaluate <- function(text,profile,env=list(),store=list(),id='expression'){
@@ -155,17 +179,17 @@ sl_b4_evaluate <- function(text,profile,env=list(),store=list(),id='expression')
       x<-lapply(rs,sl_b4_decode);exact<-vapply(rs,function(r)r$evidence=='exact_on_inputs',logical(1));a<-x[[1L]];b<-if(length(x)==2L)x[[2L]]else NULL
       emit('operation_check',node,list(key=key,exact_source_violation=node$local_violation))
       if(node$local_violation)return(wrap(diag('MATHEMATICAL_DOMAIN',paste('exact source violates domain of',op))))
-      comparison<-form=='binary'&&op %in% c('<','<=','>','>=','==','!=')
-      if(comparison&&!all(exact))return(wrap(absent(t,'UNRESOLVED_COMPARISON','no exact-on-inputs comparison witness')))
-      invalid<- (form=='binary'&&op=='/'&&b==0)||(form=='binary'&&op=='^'&&((a==0&&b<=0)||(a<0&&b!=trunc(b))))||(form=='call'&&op=='sqrt'&&a<0)||(form=='call'&&op=='log'&&a<=0)
-      if(invalid){if(all(exact))return(wrap(diag('MATHEMATICAL_DOMAIN',paste('undefined',op))))else return(wrap(absent(t,'UNRESOLVED_DOMAIN','represented operand violates domain; source-exactness not established')))}
-      if(form=='binary'&&op=='^'&&a<=0&&!exact[2L])return(wrap(absent(t,'UNRESOLVED_DOMAIN','nonpositive base requires exact exponent evidence')))
+      guard<-sl_c2_primitive_guard(form,op,x,exact)
+      if(!is.null(guard)){
+        if(guard$diagnostic)return(wrap(diag(guard$code,guard$detail)))
+        return(wrap(absent(t,guard$code,guard$detail)))
+      }
       emit('invoke',node,list(key=key,backend=node$op$backend))
-      z<-suppressWarnings(if(form=='unary')switch(op,'+'=+a,'-'= -a,'not'=!a)else if(form=='call')switch(op,sqrt=sqrt(a),log=log(a),exp=exp(a),abs=abs(a))else switch(op,'+'=a+b,'-'=a-b,'*'=a*b,'/'=a/b,'^'=a^b,'<'=a<b,'<='=a<=b,'>'=a>b,'>='=a>=b,'=='=a==b,'!='=a!=b))
-      if(!is.finite(z))return(wrap(absent(t,'NONFINITE_REPRESENTATION','primitive produced nonfinite payload')))
-      if(!is.logical(z)&&z==0&&((form=='call'&&op=='exp')||(form=='binary'&&op %in% c('*','/')&&a!=0&&b!=0)||(form=='binary'&&op=='^'&&a!=0)))return(wrap(absent(t,'NONZERO_UNDERFLOW','nonzero represented-input result rounded to zero')))
+      result<-sl_c2_primitive_value(form,op,x,exact)
+      if(!is.null(result$code))return(wrap(absent(t,result$code,result$detail)))
+      z<-result$value
       if(!sl_a4_native_domain(t$domain,z))return(wrap(absent(t,'REALIZED_DOMAIN','primitive payload outside inferred result carrier')))
-      proof<-comparison||is.logical(z)||sl_b4_exact_result(form,op,x,z,exact)
+      proof<-result$exact
       value(node,z,if(proof)'exact_on_inputs'else'rounded_unbounded')
     }
     run(plan$plan)
