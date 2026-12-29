@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9116
+
+- C2.4 shared exact law descriptor realization and explicit law-operation discovery, without new algorithms or sampling grants. Native pending.
+
 # SimLang 0.0.0.9115
 
 - C2.3 shared ordered finite reductions and binder accumulation, preserving existing scopes and refusal records. Native pending.

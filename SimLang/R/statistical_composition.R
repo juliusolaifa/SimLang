@@ -11,33 +11,7 @@ sl_e4_statistical <- function(text,profile,env,store,id,ast){
   val<-function(t,z){if(!is.null(z$code))return(unavailable(t,z$code,'numerical binder operation'));exact<<-isTRUE(z$exact);o<-sl_a4_realize(t,list(z$value),'native',id);if(o$status=='Available')o$provenance$origin<-'statistical_operation';sl_i3_canonical(o)}
   law<-function(x){x<-sl_b_ungroup(x);st<-sl_c_infer(x,env);t<-st$type
     if(x$tag=='name'){r<-subeval(x);if(r$status!='Available')return(propagate(t,r));sl_d4_req(t$kind=='distribution'&&identical(r$outcome$payload$kind,'law_descriptor')&&sl_d4_exact(r),'UNRESOLVED_PARAMETER','law binding evidence required');proof<<-'replayed_law_descriptor';exact<<-TRUE;return(r$outcome)}
-    sl_d4_req(x$tag=='call'&&t$kind=='distribution'&&t$law %in% sl_d4_laws,'UNSUPPORTED_LAW','registered law call required')
-    s<-sl_c_lookup(sl_c_catalog(),'call',t$law);a<-sl_d4_args(x,s)
-    # Evaluate arguments in source order, retaining exact signature associations.
-    rs<-setNames(vector('list',length(a)),names(a));j<-1L
-    for(arg in x$arguments){k<-arg$name;if(is.null(k)){k<-names(a)[j];j<-j+1L};rs[[k]]<-subeval(arg$expression)}
-    for(r in rs)if(r$status=='Diagnostic')return(r$outcome)
-    for(r in rs)if(r$status!='Available')return(propagate(t,r))
-    # Deliberately conservative: a rounded parameter may be mathematically valid,
-    # but this initial realization requires exact-on-inputs evidence for all.
-    if(!all(vapply(rs,sl_d4_exact,logical(1))))return(unavailable(t,'UNRESOLVED_PARAMETER','exact-on-inputs parameter evidence required'))
-    for(j in seq_along(rs)){
-      r<-rs[[j]];d<-s$domains[[j]];v<-sl_c4_items(r$outcome);ty<-r$outcome$type;sh<-sl_c4_shape(ty)
-      if(d=='PSDMatrix'){
-        sl_d4_req(length(sh)==2L&&sh[1L]==sh[2L]&&sh[1L]>0L,'LAW_SHAPE','nonempty square covariance required')
-        status<-sl_c4_membership(sl_c_type('PSD',ty$dimensions),unlist(v,use.names=FALSE))
-        if(status=='violated')fail('MATHEMATICAL_DOMAIN','covariance not PSD')
-        if(status!='satisfied')return(unavailable(t,'UNRESOLVED_MEMBERSHIP','covariance outside exact proof profile'))
-      }else if(d %in% c('RealVector','NonnegativeVector')){
-        sl_d4_req(length(sh)==1L,'LAW_SHAPE','vector required');sl_d4_req(all(vapply(v,function(y)sl_a4_native_domain(if(d=='RealVector')'Real'else'NonnegativeReal',y),logical(1))),'MATHEMATICAL_DOMAIN','invalid vector parameter')
-      }else if(d=='AdmittedCarrier'){
-        sl_d4_req(ty$kind %in% c('scalar','array'),'UNSUPPORTED_CARRIER','point mass carrier outside profile')
-      }else sl_d4_req(ty$kind=='scalar'&&sl_a4_native_domain(d,v[[1L]]),'MATHEMATICAL_DOMAIN',paste('invalid',d,'parameter'))
-    }
-    if(t$law=='Uniform')sl_d4_req(scalar(rs$a)<scalar(rs$b),'MATHEMATICAL_DOMAIN','uniform endpoints not ordered')
-    if(t$law=='MVNormal')sl_d4_req(length(sl_c4_items(rs$mean$outcome))==sl_c4_shape(rs$covariance$outcome$type)[1L],'LAW_SHAPE','mean and covariance differ')
-    proof<<-'exact_on_represented_inputs_parameter_checks';exact<<-TRUE
-    sl_a4_available(t,list(kind='law_descriptor',key=sl_key('operation',sl_i3_path('call',t$law),s$revision),signature=s,parameters=lapply(rs,function(r)r$outcome),support=t$support,sample=t$sample,dependence=t$dependence,sampling_authorized=FALSE),sl_a4_provenance(id,'law_descriptor'))
+    sl_c2_law_descriptor(x,t,subeval,propagate,unavailable,function(){proof<<-'exact_on_represented_inputs_parameter_checks';exact<<-TRUE},id)
   }
   main<-function(){sl_i3_id(id);sl_i3_text(text);sl_b4_map(env);sl_b4_map(store)
     for(b in env){sl_i3_fields(b,c('type','value','authorized','capability'));sl_e4_type(b$type);sl_d4_req(is.null(b$value),'STATIC_VALUE','no caller supplied value premise');sl_c_binding(b$type,authorized=b$authorized,capability=b$capability)}

@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9115
-profile	C2.3 finite reductions and binders candidate
+version	0.0.0.9116
+profile	C2.4 probability-law operations candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -126,3 +126,4 @@ parent_c1_freeze_git_commit	fee6f9354d3e74cc5cfdfd33e65a9cab6ee3a831
 parent_c2_0_git_commit	09a232799c5ff9620ab1d3a498caa52eec1c1e3d
 parent_c2_1_git_commit	66956b6f33b65add858fb1dad30c77a7d4c19ec6
 parent_c2_2_git_commit	11fb7d5763059fd5d466d7b0db702ba7187b409d
+parent_c2_3_git_commit	9b5c1ac88820c84d65890b489257b08d6969d8b5

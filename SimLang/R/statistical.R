@@ -53,19 +53,13 @@ sl_c2_binder_fold <- function(xs,body,weights=NULL){
   }
   list(total=total,early=FALSE)
 }
-sl_d4_evaluate <- function(text,profile,env=list(),store=list(),id='expression'){
-  static<-NULL;records<-list();proof<-NULL;exact<-FALSE
-  fail<-function(code,msg)sl_d4_fail(code,msg)
-  unavailable<-function(t,code,msg)sl_a4_unavailable(t,code,sl_a4_provenance(id,'statistical_operation'),msg)
-  # Preserve the complete failed operand record, including reasons and origin.
-  propagate<-function(t,r){if(r$status=='Diagnostic')return(r$outcome);o<-unavailable(t,'OPERAND_UNAVAILABLE','required operand unavailable');o$reasons<-r$outcome$reasons;sl_i3_canonical(o)}
-  subeval<-function(x,e=env,v=store){r<-sl_c4_evaluate(sl_d4_subtext(text,x),profile,e,v,id);records[[length(records)+1L]]<<-r;r}
+# C2.4: shared descriptor realization; exact signature and source-order operands.
+# Internal callbacks preserve the distinct evaluator trace and failure records.
+sl_c2_law_descriptor <- function(x,t,subeval,propagate,unavailable,mark,id){
+  fail<-sl_d4_fail
   scalar<-function(r)sl_c4_items(r$outcome)[[1L]]
-  prim<-function(op,a,b)sl_c4_primitive('binary',op,list(a$value,b$value),c(a$exact,b$exact))
-  val<-function(t,z){if(!is.null(z$code))return(unavailable(t,z$code,'numerical binder operation'));exact<<-isTRUE(z$exact);o<-sl_a4_realize(t,list(z$value),'native',id);if(o$status=='Available')o$provenance$origin<-'statistical_operation';sl_i3_canonical(o)}
-  law<-function(x){x<-sl_b_ungroup(x);st<-sl_c_infer(x,env);t<-st$type
     sl_d4_req(x$tag=='call'&&t$kind=='distribution'&&t$law %in% sl_d4_laws,'UNSUPPORTED_LAW','registered law call required')
-    s<-sl_c_lookup(sl_c_catalog(),'call',t$law);a<-sl_d4_args(x,s)
+    s<-sl_c2_lookup('call',t$law,t$revision,'I3C');a<-sl_d4_args(x,s)
     # Evaluate arguments in source order, retaining exact signature associations.
     rs<-setNames(vector('list',length(a)),names(a));j<-1L
     for(arg in x$arguments){k<-arg$name;if(is.null(k)){k<-names(a)[j];j<-j+1L};rs[[k]]<-subeval(arg$expression)}
@@ -89,8 +83,35 @@ sl_d4_evaluate <- function(text,profile,env=list(),store=list(),id='expression')
     }
     if(t$law=='Uniform')sl_d4_req(scalar(rs$a)<scalar(rs$b),'MATHEMATICAL_DOMAIN','uniform endpoints not ordered')
     if(t$law=='MVNormal')sl_d4_req(length(sl_c4_items(rs$mean$outcome))==sl_c4_shape(rs$covariance$outcome$type)[1L],'LAW_SHAPE','mean and covariance differ')
-    proof<<-'exact_on_represented_inputs_parameter_checks';exact<<-TRUE
+    mark()
     sl_a4_available(t,list(kind='law_descriptor',key=sl_key('operation',sl_i3_path('call',t$law),s$revision),signature=s,parameters=lapply(rs,function(r)r$outcome),support=t$support,sample=t$sample,dependence=t$dependence,sampling_authorized=FALSE),sl_a4_provenance(id,'law_descriptor'))
+}
+# Law-specific capabilities are distinct from law identity and sampling.
+# This discovery record is not a numerical dispatch or scientific admission grant.
+sl_c2_law_capabilities <- function(id,revision='r1'){
+  s<-sl_c2_lookup('call',id,revision,'I3C')
+  sl_d4_req(identical(s$rule,'distribution'),'UNSUPPORTED_LAW','registered law required')
+  moment<-switch(id,Normal='first_and_second_raw_moments',Bernoulli='finite_support_scalar_binder',PointMass='scalar_point_mass_binder','not_realized')
+  probability<-switch(id,Normal='literal_threshold_at_mean',Bernoulli='finite_support_scalar_binder',PointMass='scalar_point_mass_binder','not_realized')
+  sl_i3_canonical(list(key=sl_key('operation',sl_i3_path('call',id),revision),signature=s,
+    descriptor='exact_parameter_evidence_required',support=s$metadata$support,
+    moment=moment,probability=probability,density_mass='not_realized',cdf='not_realized',
+    quantile=if(id %in% c('Normal','StudentT'))'W1C_finite_real_interior_probability'else'not_realized',
+    moment_existence=if(id=='StudentT')'mean_df_gt_1_variance_df_gt_2_not_evaluated'else'requires_applicable_operation_contract',
+    sampling_authorized=FALSE,dispatch_authorized=FALSE,scientific_admission=FALSE))
+}
+sl_d4_evaluate <- function(text,profile,env=list(),store=list(),id='expression'){
+  static<-NULL;records<-list();proof<-NULL;exact<-FALSE
+  fail<-function(code,msg)sl_d4_fail(code,msg)
+  unavailable<-function(t,code,msg)sl_a4_unavailable(t,code,sl_a4_provenance(id,'statistical_operation'),msg)
+  # Preserve the complete failed operand record, including reasons and origin.
+  propagate<-function(t,r){if(r$status=='Diagnostic')return(r$outcome);o<-unavailable(t,'OPERAND_UNAVAILABLE','required operand unavailable');o$reasons<-r$outcome$reasons;sl_i3_canonical(o)}
+  subeval<-function(x,e=env,v=store){r<-sl_c4_evaluate(sl_d4_subtext(text,x),profile,e,v,id);records[[length(records)+1L]]<<-r;r}
+  scalar<-function(r)sl_c4_items(r$outcome)[[1L]]
+  prim<-function(op,a,b)sl_c4_primitive('binary',op,list(a$value,b$value),c(a$exact,b$exact))
+  val<-function(t,z){if(!is.null(z$code))return(unavailable(t,z$code,'numerical binder operation'));exact<<-isTRUE(z$exact);o<-sl_a4_realize(t,list(z$value),'native',id);if(o$status=='Available')o$provenance$origin<-'statistical_operation';sl_i3_canonical(o)}
+  law<-function(x){x<-sl_b_ungroup(x);st<-sl_c_infer(x,env);t<-st$type
+    sl_c2_law_descriptor(x,t,subeval,propagate,unavailable,function(){proof<<-'exact_on_represented_inputs_parameter_checks';exact<<-TRUE},id)
   }
   main<-function(){sl_i3_id(id);sl_i3_text(text);sl_b4_map(env);sl_b4_map(store)
     for(b in env){sl_i3_fields(b,c('type','value','authorized','capability'));sl_c4_type(b$type);sl_d4_req(is.null(b$value),'STATIC_VALUE','no caller supplied value premise');sl_c4_binding(b$type,b$authorized,b$capability)}

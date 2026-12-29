@@ -131,4 +131,5 @@ C1.6C-FINAL	Linux scoped native PASS; 32 focused plus 3281 inherited; run 525870
 C2.0	Source inventory only; 55 signatures, 12 sampler/family records, 84 C2 requirements; no package change
 C2.1	Linux scoped native PASS; 705 focused assertions plus inherited C1 and W1C; run 52591148703; numerical dispatch unchanged
 C2.2	Linux scoped native PASS; 5351 focused assertions plus inherited C2.1; run 52599365298; structured limits retained
-C2.3	Shared ordered reduction and lexical binder accumulation; native pending; no new binder realization
+C2.3	Linux scoped native PASS; 1005 focused assertions plus inherited C2.2; run 52600976173; no new binder realization
+C2.4	Shared law descriptors and applicability discovery; native pending; no new law algorithms
