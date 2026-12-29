@@ -4,9 +4,16 @@ sl_c_contract <- function(id,form,rule,parameters=list(),domains=list(),metadata
   sl_i3_canonical(list(id=id,revision='r1',form=form,rule=rule,parameters=parameters,domains=domains,metadata=metadata,
     realization='unqualified',disposition=list(domain='diagnostic_at_applicable_stage',numeric='unqualified_backend_contract',unsupported='withhold_realization',integrity='withhold_affected_claims')))
 }
-sl_c_catalog <- function() {
+# The canonical declaration constructor is shared by all static projections.
+# Profile selection changes discovery visibility, never numerical dispatch.
+sl_c2_catalog <- function(profile="canonical") {
+  if(!is.character(profile)||length(profile)!=1L||is.na(profile)||
+     !profile %in% c("canonical","I3C","W1C"))
+    sl_c_fail("CATALOG_PROFILE","exact registered catalog profile required")
   out<-list(); add<-function(id,form,rule,parameters=list(),domains=list(),metadata=list()) {
-    c<-sl_c_contract(id,form,rule,parameters,domains,metadata);out[[sl_i3_path(form,id)]]<<-c
+    k<-sl_i3_path(form,id)
+    if(k %in% names(out))sl_c_fail("CATALOG_COLLISION",id)
+    c<-sl_c_contract(id,form,rule,parameters,domains,metadata);out[[k]]<<-c
   }
   for(op in c('+','-','*','/','^'))add(op,'binary','elementwise',list('left','right'))
   add('@','binary','matmul',list('left','right'))
@@ -32,11 +39,59 @@ sl_c_catalog <- function() {
   law('IndependentPoisson','rate','NonnegativeVector','natural_vector','independent_nonidentical',support='nonnegative_integer_vector')
   law('PointMass','x','AdmittedCarrier','input_carrier',support='singleton')
   for(op in c('sum','product','expectation','probability','integrate','argmin','argmax')) add(op,'binder','binder',list('body','over',if(op %in% c('expectation','probability'))'law' else 'domain'))
+  # The three inherited W1C contracts retain the same exact r1 signatures.
+  if(profile!="I3C"){
+    add('sd','call','w1c_sample_sd',list('x'),list('RealVector'),
+        list(result='NonnegativeReal',minimum_count=2L,divisor='n_minus_one'))
+    add('quantile','call','w1c_quantile',list('D','p'),list('ScalarOrderedDistribution','InteriorProbability'),
+        list(result='Real',definition='lower_generalized_inverse',scoped_laws=list('Normal','StudentT'),endpoint_policy='outside_finite_real_profile'))
+    add('interval','call','w1c_interval',list('a','b'),list('Real','Real'),
+        list(result='SetOfReal',representation='closed_interval',order='lower_le_upper',scientific_admission='not_established'))
+  }
   out
 }
+sl_c_catalog <- function() sl_c2_catalog("I3C")
 sl_c_lookup <- function(catalog,form,id) {
   k<-sl_i3_path(form,id);if(!k %in% names(catalog))sl_c_fail('UNKNOWN_OPERATION',paste('unregistered',form,id));catalog[[k]]
 }
-sl_c_registry <- function() {
-  r<-sl_registry('SimLang-I3C-operations');for(c in sl_c_catalog()) r<-sl_reg_add(r,sl_record(sl_key('operation',sl_i3_path(c$form,c$id),c$revision),c));r
+sl_c2_registry <- function(profile="canonical") {
+  r<-sl_registry('SimLang-I3C-operations')
+  for(c in sl_c2_catalog(profile))r<-sl_reg_add(r,sl_record(sl_key('operation',sl_i3_path(c$form,c$id),c$revision),c))
+  r
+}
+sl_c_registry <- function() sl_c2_registry("I3C")
+
+# Exact revision lookup: no fallback from an unavailable revision or profile.
+sl_c2_lookup <- function(form,id,revision,profile="canonical") {
+  c<-sl_c_lookup(sl_c2_catalog(profile),form,id)
+  if(!identical(c$revision,revision))sl_c_fail("OPERATION_REVISION","exact operation revision required")
+  c
+}
+
+# This is a read-only discovery projection, not a numerical capability grant.
+# Backend registrations are inherited records, not a general applicability proof.
+sl_c2_discover <- function(profile="canonical") {
+  cat<-sl_c2_catalog(profile)
+  views<-list(scalar=sl_b4_catalog(cat),array=sl_c4_catalog(cat),statistical=sl_d4_catalog(cat))
+  for(v in views)for(k in names(v)){
+    c<-cat[[k]]
+    if(is.null(c)||!identical(v[[k]]$signature,c)||
+       !identical(v[[k]]$key,sl_i3_canonical(sl_key('operation',k,c$revision))))
+      sl_c_fail("CONTRACT_REVISION","backend registration differs from canonical signature")
+  }
+  entries<-lapply(names(cat),function(k){
+    c<-cat[[k]]
+    members<-names(views)[vapply(views,function(v)k %in% names(v),logical(1))]
+    extension<-!k %in% names(sl_c_catalog())
+    list(key=sl_key('operation',k,c$revision),
+         signature_profiles=if(extension)list("W1C","canonical")else list("I3C","W1C","canonical"),
+         inherited_backend_views=as.list(members),
+         legacy_w1c_entry=if(extension)switch(c$id,sd="sl_w1c_sd",quantile="sl_w1c_quantile",interval="sl_w1c4_core")else NULL,
+         applicability="requires_operation_specific_validation",
+         realization_authorized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
+  })
+  names(entries)<-names(cat)
+  list(schema="SimLang-C2.1-operation-discovery-v0.1",profile=profile,
+       registry=sl_c2_registry(profile),entries=entries,
+       realization_authorized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
 }

@@ -127,3 +127,6 @@ C1.6A-R2	Native FAIL run 52577251363; incorrect fixture validation identity; 321
 C1.6A-R3	Linux scoped native PASS; 70 focused plus 3211 inherited; run 52583120819
 C1.6B	Architecture audit only; 128 source ownership records and 13 RP migration records; eight open items
 C1.6C	Normalized IR boundary and replay-verified handoff; native pending; no execution
+C1.6C-FINAL	Linux scoped native PASS; 32 focused plus 3281 inherited; run 52587016461; frozen evidence-only main fee6f9354d3e74cc5cfdfd33e65a9cab6ee3a831
+C2.0	Source inventory only; 55 signatures, 12 sampler/family records, 84 C2 requirements; no package change
+C2.1	Canonical static signature registry and read-only discovery; native pending; numerical dispatch unchanged

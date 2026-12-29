@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9113
+
+- C2.1 common mathematical signature registry with exact I3C/W1C compatibility projections, revision lookup and static backend discovery. No numerical dispatch or scientific admission changes. Native pending.
+
 # SimLang 0.0.0.9112
 
 - C1.6C explicit normalized IR authority and source-bound handoff; recheck final-registry graph, policy, ports and blocked validation. Native pending; no legacy default or execution change.
