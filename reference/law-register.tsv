@@ -1,0 +1,12 @@
+law	expression	parameters	sampling
+Normal	Normal(2, 4)	mean, variance	scalar
+StudentT	StudentT(5)	df	none
+Bernoulli	Bernoulli(0.25)	p	scalar
+Binomial	Binomial(4, 0.5)	n, p	none
+Poisson	Poisson(2)	rate	none
+Uniform	Uniform(0, 2)	a, b	none
+Gamma	Gamma(2, 3)	shape, rate	none
+Exponential	Exponential(2)	rate	none
+MVNormal	MVNormal(vector([0, 1]), matrix([[1, 1], [1, 1]]))	mean, covariance	none
+IndependentPoisson	IndependentPoisson(vector([1, 2]))	rate	none
+PointMass	PointMass(3)	x	scalar

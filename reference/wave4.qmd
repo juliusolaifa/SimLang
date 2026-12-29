@@ -1,0 +1,305 @@
+---
+title: "Bootstrap inference and sequential precision"
+---
+
+**Supported profile:** SimLang 0.0.0.9082 (Wave 4). These are source-specific qualified routes, not general resampling, adaptive execution or scientific admission.
+
+## Finite percentile bootstrap {#w4-bootstrap}
+
+For an observed sample $x=(x_1,\ldots,x_n)$ with registered sizes $n\in\{20,50,100\}$, form 999 empirical resamples of length $n$ with replacement. For resample $j$, its mean is $T_j^*=n^{-1}\sum_i x_{I_{ji}}$. The closed percentile interval uses the inverse empirical CDF (type 1), with order-statistic ranks $\lceil999/40\rceil=25$ and $\lceil39\cdot999/40\rceil=975$:
+$$
+C=[T_{(25)}^*,T_{(975)}^*].
+$$
+The level 0.95 is a nominal procedure level, not a claim of exact finite-sample coverage. Only the registered mean estimator, 999 resamples and 0.95 level are supported. The means use exact dyadic weighted sums followed by nearest-even binary64 projection. A nonzero mean that underflows is unresolved.
+
+Outer data and nested resampling use separate role-qualified logical streams. For each empirical index the backend reserves four grid numerators, accepts the first within an equal-preimage region and maps it to a one-based index. The fixed budget is $4n\cdot999$ primitive steps; exhaustion yields Unresolved, not fallback or partial indices. All 999 means are required. Exact ideal iid grid sampling is not established.
+
+For $B$ declared outer replicates, one covered/uncovered indicator per complete outer unit contributes to coverage. Inner resamples are not extra outer units. With $K$ covered and all $B$ memberships available,
+$$
+\widehat C=K/B,\qquad \widehat{\operatorname{MCSE}}=\sqrt{\frac{K(B-K)}{B^2(B-1)}}\quad(B\ge2).
+$$
+The MCSE is a numerical estimate conditional on ideal iid complete outer Bernoulli contributions, not unconditional scientific uncertainty admission. At $K=0$ or $B$, zero observed variation does not prove zero population variance. Incomplete membership withholds coverage and its MCSE; classified terminal failure is distinct from unresolved or unavailable-reference evidence.
+
+### `bootstrap_interval` {#w4-01}
+
+Finite percentile interval for the registered Normal-mean profile.
+
+```text
+bootstrap_interval(X, estimator = mean, replicates = 999, level = 0.95)
+```
+
+[Registered source](#w4-bootstrapmean-study).
+
+### `coverage` {#w4-02}
+
+Complete eligible outer coverage.
+
+```text
+coverage(Bootstrap.C)
+```
+
+[Registered source](#w4-bootstrapmean-study).
+
+### `failure_rate` {#w4-03}
+
+Classified terminal procedure failure rate.
+
+```text
+failure_rate(Bootstrap.C)
+```
+
+[Registered source](#w4-bootstrapmean-study).
+
+### `mcse` {#w4-04}
+
+Numerical fixed-cohort MCSE conditional on ideal iid binary outer contributions.
+
+```text
+mcse(R)
+```
+
+[Registered source](#w4-bootstrapmean-study).
+
+## Sequential precision for coverage {#w4-precision}
+
+The registered PrecisionStudy uses the Student confidence interval and a per-scenario sequence of 100 declared looks at $N=1000,2000,\ldots,100000$. The first actual monitoring look and actual stopping are not qualified by the reduced integration run; the deterministic count and ordered-prefix controller paths have separate scoped evidence.
+
+Under the conditional model of complete ordered iid Bernoulli contributions with common probability $p$, invert the two-sided Bernstein inequality at each declared look:
+$$
+N(K/N-p)^2\le18p(1-p)+6|K/N-p|.
+$$
+Using the exponent 9 and a union bound over 200 tails gives $200e^{-9}<0.05$. The registered procedure therefore targets simultaneous per-scenario coverage at the 100 specified looks only; this is not an unrestricted anytime-valid or simultaneous-across-scenarios guarantee.
+
+For $N=1000m$, $p=j/10000$, and $d=10K-mj$, the exact integer comparison is
+$$
+1000d^2\le18mj(10000-j)+60000|d|.
+$$
+The accepted grid interval is enclosed using the adjacent outward grid points or domain endpoints. The authoritative endpoints have denominator 10000. The width goal is at most 100 ticks (0.01), compared exactly. Decimal display previews are not the authority for stopping.
+
+At a qualifying look, PrecisionAchieved takes precedence when the width goal is met; otherwise the cap yields BudgetExhausted, not precision attainment. An unresolved ordered prefix yields UncertaintyUnavailable; no skipped look or replacement dataset is permitted. Before a terminal prefix the point is withheld. At conditional termination the point is $K/N$; stopped-mean unbiasedness is not established and fixed-count MCSE is withheld. Backend iid applicability, unconditional stopping authorization and general scientific admission remain unestablished.
+
+### `coverage` {#w4-05}
+
+Point coverage at conditional terminal prefix; withheld before terminal.
+
+```text
+coverage(Student.C)
+```
+
+[Registered source](#w4-precisionstudy-study).
+
+### `mcse` {#w4-06}
+
+Adaptive fixed-count MCSE withheld.
+
+```text
+mcse(C)
+```
+
+[Registered source](#w4-precisionstudy-study).
+
+### `minimum` {#w4-07}
+
+First registered monitoring look.
+
+```text
+minimum = 1000
+```
+
+[Registered source](#w4-precisionstudy-study).
+
+### `maximum` {#w4-08}
+
+Per-scenario cap, not precision attainment.
+
+```text
+maximum = 100000
+```
+
+[Registered source](#w4-precisionstudy-study).
+
+### `every` {#w4-09}
+
+Registered monitoring schedule.
+
+```text
+every(1000, unit = replicates)
+```
+
+[Registered source](#w4-precisionstudy-study).
+
+### `per_scenario` {#w4-10}
+
+Separate scenario-level precision scope.
+
+```text
+scope = per_scenario
+```
+
+[Registered source](#w4-precisionstudy-study).
+
+### `confidence_sequence` {#w4-11}
+
+Finite-look conditional model confidence set.
+
+```text
+confidence_sequence(C, level = 0.95)
+```
+
+[Registered source](#w4-precisionstudy-study).
+
+### `width` {#w4-12}
+
+Exact rational-grid width.
+
+```text
+width(confidence_sequence(C, level = 0.95))
+```
+
+[Registered source](#w4-precisionstudy-study).
+
+### `until` {#w4-13}
+
+Registered stopping rule; actual first look unqualified.
+
+```text
+until width(confidence_sequence(C, level = 0.95)) ≤ 0.01
+```
+
+[Registered source](#w4-precisionstudy-study).
+
+## Source-bound reporting {#w4-report}
+
+The registered report projection reconstructs a trusted local ledger without sampling or fitting. It binds source, store and snapshot labels explicitly. The precision summary retains the conditional monitor status, look history and exact width disposition. The label is not an immutable named snapshot registry; general public report dispatch, concurrent writing and power-loss durability remain unqualified.
+
+### `summarize` {#w4-14}
+
+Trusted local adaptive report request.
+
+```text
+summarize(precision)
+```
+
+[Registered source](#w4-precisionstudy-report).
+
+## Exact native source blocks
+
+The following are the six registered source blocks, not newly invented examples. The full declared roster is prospective.
+
+### BootstrapMean — study {#w4-bootstrapmean-study}
+
+```text
+study BootstrapMean {
+    aims {
+        "Compare percentile-bootstrap coverage with its nominal level."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Bootstrap {
+        output C : ConfidenceSet(center) = bootstrap_interval(X, estimator = mean, replicates = 999, level = 0.95)
+    }
+    evaluate {
+        R = coverage(Bootstrap.C)
+        F = failure_rate(Bootstrap.C)
+        U = mcse(R)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+### BootstrapMean — execute {#w4-bootstrapmean-execute}
+
+```text
+execute BootstrapMean {
+    store = "results/06-bootstrap"
+}
+```
+
+### BootstrapMean — report {#w4-bootstrapmean-report}
+
+```text
+report BootstrapMean {
+    store = "results/06-bootstrap"
+    snapshot = "snapshot-001"
+    table(R, F, U)
+}
+```
+
+### PrecisionStudy — study {#w4-precisionstudy-study}
+
+```text
+study PrecisionStudy {
+    aims {
+        "Request a qualified confidence sequence for coverage with a width goal."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Student {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    evaluate {
+        C = coverage(Student.C)
+        U = mcse(C)
+    }
+    replication {
+        seed = 2026
+        minimum = 1000
+        maximum = 100000
+        monitor = every(1000, unit = replicates)
+        scope = per_scenario
+        until width(confidence_sequence(C, level = 0.95)) ≤ 0.01
+    }
+}
+```
+
+### PrecisionStudy — execute {#w4-precisionstudy-execute}
+
+```text
+execute PrecisionStudy {
+    store = "results/09-precision"
+}
+```
+
+### PrecisionStudy — report {#w4-precisionstudy-report}
+
+```text
+report PrecisionStudy {
+    store = "results/09-precision"
+    snapshot = "snapshot-001"
+    table(C, U)
+    summarize(precision)
+}
+```
+
+## Qualification and limits
+
+The [Wave 4 freeze record](https://github.com/juliusolaifa/SimLang/blob/1f8f3a9cd65567cbcc650d3034a0aa36c3cd8428/history/w4e/qualification-record.md) and [native run](https://github.com/juliusolaifa/SimLang/actions/runs/52488368032) record 262 integrated assertions, 24 outer units, 12 scenarios, 36 streams, 11988 inner resamples and 30 evaluation/disposition references. The full prospective roster has minimum 18000 and capacity 612000 outer units, 624000 streams and 11988000 inner resamples. None of those full campaigns was executed. The bootstrap reduced roster has two outer units per scenario; PrecisionStudy records two units per scenario while retaining its original monitoring schedule. Every recorded interval covered in this fixture only, not a population calibration conclusion. See [qualification history](qualification-route.md) for exact evidence.

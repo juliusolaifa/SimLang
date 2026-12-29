@@ -1,0 +1,18 @@
+id	expression	status	shape	values	binding
+array-add	vector([1, 2]) + vector([3, 4])	Available	2	4,6	
+scalar-expansion	2 × vector([1, 2, 3])	Available	3	2,4,6	
+elementwise-sqrt	sqrt(vector([1, 4, 9]))	Available	3	1,2,3	
+dot	vector([1, 2]) @ vector([3, 4])	Available		11	
+matmul	matrix([[1, 2], [3, 4]]) @ matrix([[1, 0], [0, 1]])	Available	2,2	1,2,3,4	
+empty-zero	zero(0)	Available	0		
+empty-sum	sum(zero(0))	Available		0	
+empty-product	product(zero(0))	Available		1	
+empty-mean	mean(zero(0))	Diagnostic			
+bad-index	vector([1, 2])[3]	Diagnostic			
+shape-mismatch	vector([1, 2]) + vector([1, 2, 3])	Diagnostic			
+singular	inverse(matrix([[1, 2], [2, 4]]))	Diagnostic			
+det-proof-limit	det(matrix([[1001, 0], [0, 1]]))	Unavailable			
+matrix-norm	norm(matrix([[1, 2], [3, 4]]))	Diagnostic			
+tensor-index	A3[2, 1, 2]	Available		6	tensor
+tensor-sum	sum(A3)	Available		36	tensor
+tensor-expand	A3 + 1	Available	2,2,2	2,3,4,5,6,7,8,9	tensor

@@ -1,0 +1,40 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==2L)
+root<-normalizePath(args[1]);library(SimLang,lib.loc=normalizePath(args[2]))
+fn<-function(x)get(x,asNamespace("SimLang"))
+k<-0L;check<-function(ok,label){if(!isTRUE(ok))stop(sprintf("Uncertainty reference assertion %d: %s",k+1L,label),call.=FALSE);k<<-k+1L}
+close<-function(x,y)isTRUE(all.equal(unname(x),unname(y),tolerance=2e-14,check.attributes=FALSE))
+counts<-function(v)as.list(setNames(as.integer(v),c("n00","n01","n10","n11")))
+bin<-fn("sl_w1f3_binary_mcse");mom<-fn("sl_w1f2_binary_moments")
+for(v in list(c(1,1,2,0),c(1,2,1,0),c(2,0,0,2),c(0,4,0,0),c(1,1,1,1))){
+    l<-rep(c(0,0,1,1),v);r<-rep(c(0,1,0,1),v);d<-l-r;B<-length(d)
+    a<-bin(counts(v));s<-mom(counts(v))$sample_covariance
+    check(close(a$difference_mean,mean(d))&&close(a$mcse,sd(d)/sqrt(B)),"paired reference")
+    check(close(s,cov(cbind(l,r))),"joint covariance")
+    check(close(a$estimated_mean_variance,drop(c(1,-1)%*%s%*%c(1,-1))/B),"covariance projection")
+    check(!a$population_zero_variance_established,"no population zero claim")
+}
+a<-bin(counts(c(1,1,2,0)));b<-bin(counts(c(1,2,1,0)))
+check(close(a$estimated_mean_variance,11/48)&&close(a$mcse,sqrt(11/48)),"documented paired example")
+check(close(a$mcse,b$mcse)&&close(a$difference_mean,-b$difference_mean),"reverse orientation")
+err<-function(x)inherits(tryCatch(force(x),error=function(e)e),"error")
+check(err(bin(counts(c(1,0,0,0)))),"one pair refused")
+check(err(bin(counts(c(25,0,0,0)))),"bounded count profile")
+delta<-fn("sl_w2e4_delta_local");joint<-fn("sl_6c_moments")
+for(e in list(c(-2,0,4),c(1,2,3,4),c(-1,1,-1,1),c(2,2))){
+    B<-length(e);v<-e^2;J<-diag(c(1,1/(2*sqrt(mean(v)))))
+    V<-J%*%cov(cbind(e,v))%*%t(J)/B
+    a<-joint(e);b<-delta(v,as.integer(B),as.integer(B))
+    check(all(a$status=="Available")&&close(a$covariance$physical,V),"joint delta covariance")
+    check(close(a$mcse,sqrt(diag(V))),"joint marginal MCSE")
+    check(b$status=="ModelBasedMCSEAvailable"&&close(b$mcse,sd(v)/(2*sqrt(B*mean(v)))),"root delta reference")
+}
+a<-joint(c(0,0));check(a$status["bias"]=="Available"&&a$mcse["bias"]==0&&a$status["rmse"]=="NonregularObservedZeroRMSE"&&is.na(a$mcse["rmse"]),"joint zero risk")
+a<-delta(c(0,0),2L,2L);check(a$status=="NonregularZeroRisk"&&is.null(a$mcse),"root zero risk")
+a<-delta(c(1,1),2L,2L);check(a$status=="ModelBasedMCSEAvailable"&&a$mcse==0&&a$observed_zero_variation&&!a$population_zero_variance_established,"positive constant risk")
+check(delta(c(1),1L,1L)$status=="InsufficientReplications","root insufficient")
+check(all(joint(c(1))$status=="InsufficientReplications"),"joint insufficient")
+check(delta(c(1,NA_real_),2L,2L)$status=="Withheld","root incomplete")
+check(all(joint(c(1,Inf))$status=="NumericalUnavailable"),"joint nonfinite")
+a<-fn("sl_w2f4_pair_local")(c("Covered","Uncovered","Covered"),c("Uncovered","TerminalScientificFailure","ValidReferenceUnavailable"),3L)
+check(a$status=="Available"&&a$denominator==1L&&a$value==1,"documented joint availability")
+cat(sprintf("STL-R7 SCOPED NATIVE UNCERTAINTY REFERENCE PASS; %d assertions; 5 paired tables, 4 joint moment vectors, explicit boundaries; no new study execution\n",k))

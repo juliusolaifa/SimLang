@@ -1,0 +1,10 @@
+id	name	expression	fixture	git_blob_sha1	scope
+w5-01	checkpoint	checkpoint = every(100, unit = replicates)	qualification/wave5/ExtensionBase.execute.siml	6b76a31fac37d2eb5fd063eddde05b98ad0f05f2	Recognized checkpoint request; automatic native checkpoint scheduling is not qualified.
+w5-02	every	every(100, unit = replicates)	qualification/wave5/ExtensionBase.execute.siml	6b76a31fac37d2eb5fd063eddde05b98ad0f05f2	Recognized schedule with the replicate unit; not native schedule dispatch.
+w5-03	retain	retain = replicate_results	qualification/wave5/ExtensionBase.execute.siml	6b76a31fac37d2eb5fd063eddde05b98ad0f05f2	Recognized retention request; retained receipts in the qualified internal route, not general native retention dispatch.
+w5-04	backend	backend = parallel	qualification/wave5/ExtensionNext.execute.siml	abd5944eeabe24603303528b0a99286cba319898	Recognized source request only; parallel dispatch is unqualified.
+w5-05	workers	workers = 8	qualification/wave5/ExtensionNext.execute.siml	abd5944eeabe24603303528b0a99286cba319898	Recognized worker-count request only; no eight-worker execution claim.
+w5-06	reuse_from	reuse_from = "results/10-extension-base"	qualification/wave5/ExtensionNext.execute.siml	abd5944eeabe24603303528b0a99286cba319898	Recognized origin-store request; qualified internal same-build reuse is explicitly source-bound, not arbitrary native store resolution.
+w5-07	store	store = "results/10-extension-next"	qualification/wave5/ExtensionNext.execute.siml	abd5944eeabe24603303528b0a99286cba319898	Recognized destination-store request; not general native execute dispatch.
+w5-08	snapshot	snapshot = "snapshot-001"	qualification/wave5/ExtensionNext.report.siml	c438d356112c4d38e901a87fca152ff4f6dea370	Recognized report snapshot label; no immutable named snapshot registry or Wave 5 native report dispatch.
+w5-09	table	table(R, C, D)	qualification/wave5/ExtensionNext.report.siml	c438d356112c4d38e901a87fca152ff4f6dea370	Recognized table request; reductions in W5E are test-only, not a qualified report route.

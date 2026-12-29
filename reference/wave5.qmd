@@ -1,0 +1,258 @@
+---
+title: "Study extension, compatible reuse and checkpoint custody"
+---
+
+**Supported profile:** SimLang 0.0.0.9091 (Wave 5). The registered pair ExtensionBase and ExtensionNext is recognized from native source. The qualified execution route is an internal trusted local, same-build, serial route with source-bound plans and receipts. The execute and report declarations below are recognized requests, not qualified native dispatch. Parallel execution, cross-build migration and unconditional scientific admission remain unqualified.
+
+## Extending an experiment {#w5-extension}
+
+The base study has $n\in\{20,50\}$, $\mu=0$, $\sigma=2$, one Student procedure and 2000 outer replicates per scenario. The destination adds $n=100$, increases the count to 3000 per scenario and adds NormalApprox. Both observe a Normal sample, with private truth and the public sample size. A compatible method uses the same scientific formula and authorized inputs; nominal level 0.95 is not an exact coverage claim.
+
+The original prospective base has 4000 datasets and 4000 method results. The destination has 9000 datasets and 18000 method results. Conditional on complete eligible origin evidence, there are 4000 compatible observation candidates and 4000 Student method candidates, leaving 5000 new datasets and 14000 new methods. These are roster counts, not observed reuse or saved work.
+
+## Scientific compatibility and randomization {#w5-compatibility}
+
+The scientific signature is conservative exact structural equivalence, not general symbolic equivalence. It includes scenario design, generator and observe syntax, public/private information boundary, target definition/context, critical method syntax and family, and software manifest. Roster length and study/revision labels are not part of this scientific comparison, but each source and its registry, roles, target, port and evaluation cohort remain distinct. The seed and allocation identity are checked separately.
+
+A matching scientific signature is only a candidate. The registered reserved origin plan has its own allocation identity, not a migration of older fixed-capacity plans. Compatible destination units retain the origin request and slot; new slots follow the entire reserved origin roster, including unselected units. Changed seeds are refused by the registered allocation path, while changed science requires new allocation. No naive reseeding or positional remapping is permitted.
+
+## Source-bound receipts and computation {#w5-receipts}
+
+Observation verification reconstructs both source contracts and allocation, then replays the exact primitive path and represented sampling transform. Method receipt verification additionally requires the source-derived method signature and independently replayed destination output parity. Revision-specific roles are reconstructed, not transplanted. Unavailable outputs remain withheld; a new method cannot be linked to a nonexistent origin method.
+
+The integrated local path retains compatible available observations and methods and evaluates missing methods only. It explicitly blocks missing origin evidence. Qualification replay is an audit, not itself a computational saving. The separate fresh-process restoration test checks the path that uses the restored origin cache without rerunning origin computations in that path, and separately performs an origin replay audit.
+
+## Checkpoint custody and recognized execution forms {#w5-checkpoint}
+
+Trusted local checkpoint restoration is bound to the exact source pair, plan, software, R environment and selected origin roster. The producer digest is retained independently; bytes are verified before unserialization. Structural and output-projection checks and optional full deterministic origin audit are distinct. Local aggregate fingerprints use an explicitly versioned value representation; older sample digests are not silently reinterpreted. Same-directory rename is a single-writer mechanism, not a power-loss or concurrent-writer guarantee. Hostile files, malicious producer or forged checkpoint-plus-anchor, portable interchange and cross-build migration are outside the scope.
+
+### `checkpoint` {#w5-01}
+
+Recognized checkpoint request; automatic native checkpoint scheduling is not qualified.
+
+```text
+checkpoint = every(100, unit = replicates)
+```
+
+[Registered source](#w5-extensionbase-execute).
+
+### `every` {#w5-02}
+
+Recognized schedule with the replicate unit; not native schedule dispatch.
+
+```text
+every(100, unit = replicates)
+```
+
+[Registered source](#w5-extensionbase-execute).
+
+### `retain` {#w5-03}
+
+Recognized retention request; retained receipts in the qualified internal route, not general native retention dispatch.
+
+```text
+retain = replicate_results
+```
+
+[Registered source](#w5-extensionbase-execute).
+
+## Destination execution requests
+
+These forms are recognized by source qualification. They do not authorize general native execution or parallel dispatch. The qualified internal serial path uses explicit source-pair and plan binding.
+
+### `backend` {#w5-04}
+
+Recognized source request only; parallel dispatch is unqualified.
+
+```text
+backend = parallel
+```
+
+[Registered source](#w5-extensionnext-execute).
+
+### `workers` {#w5-05}
+
+Recognized worker-count request only; no eight-worker execution claim.
+
+```text
+workers = 8
+```
+
+[Registered source](#w5-extensionnext-execute).
+
+### `reuse_from` {#w5-06}
+
+Recognized origin-store request; qualified internal same-build reuse is explicitly source-bound, not arbitrary native store resolution.
+
+```text
+reuse_from = "results/10-extension-base"
+```
+
+[Registered source](#w5-extensionnext-execute).
+
+### `store` {#w5-07}
+
+Recognized destination-store request; not general native execute dispatch.
+
+```text
+store = "results/10-extension-next"
+```
+
+[Registered source](#w5-extensionnext-execute).
+
+## Report requests
+
+The source declares RMSE and coverage evaluations. The W5E oracle checks three test-only marginal cohort reductions, not a general scientific reduction or public report implementation. In the complete six-unit destination fixture the two replications per scenario are the denominators; the original 9000-unit roster is prospective.
+
+### `snapshot` {#w5-08}
+
+Recognized report snapshot label; no immutable named snapshot registry or Wave 5 native report dispatch.
+
+```text
+snapshot = "snapshot-001"
+```
+
+[Registered source](#w5-extensionnext-report).
+
+### `table` {#w5-09}
+
+Recognized table request; reductions in W5E are test-only, not a qualified report route.
+
+```text
+table(R, C, D)
+```
+
+[Registered source](#w5-extensionnext-report).
+
+## Exact native source blocks
+
+The following are the six registered source blocks. They are not a claim that the native execute/report requests run through a public CLI.
+
+### ExtensionBase — study {#w5-extensionbase-study}
+
+```text
+study ExtensionBase {
+    aims {
+        "Base fixed-count study for explicit compatible reuse."
+    }
+    design {
+        n : ℕ₊ = [20, 50]
+        μ : ℝ = 0
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Student {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    evaluate {
+        R = rmse(Student.μ̂)
+        C = coverage(Student.C)
+    }
+    replication {
+        seed = 2026
+        replicates = 2000
+    }
+}
+```
+
+### ExtensionBase — execute {#w5-extensionbase-execute}
+
+```text
+execute ExtensionBase {
+    store = "results/10-extension-base"
+    checkpoint = every(100, unit = replicates)
+    retain = replicate_results
+}
+```
+
+### ExtensionBase — report {#w5-extensionbase-report}
+
+```text
+report ExtensionBase {
+    store = "results/10-extension-base"
+    snapshot = "snapshot-001"
+    table(R, C)
+}
+```
+
+### ExtensionNext — study {#w5-extensionnext-study}
+
+```text
+study ExtensionNext {
+    aims {
+        "Add a scenario, replicates and a method while requesting reuse of compatible evidence."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = 0
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Student {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    method NormalApprox {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(Normal(0, 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    evaluate {
+        R = rmse(Student.μ̂)
+        C = coverage(Student.C)
+        D = coverage(NormalApprox.C)
+    }
+    replication {
+        seed = 2026
+        replicates = 3000
+    }
+}
+```
+
+### ExtensionNext — execute {#w5-extensionnext-execute}
+
+```text
+execute ExtensionNext {
+    store = "results/10-extension-next"
+    backend = parallel
+    workers = 8
+    reuse_from = "results/10-extension-base"
+}
+```
+
+### ExtensionNext — report {#w5-extensionnext-report}
+
+```text
+report ExtensionNext {
+    store = "results/10-extension-next"
+    snapshot = "snapshot-001"
+    table(R, C, D)
+}
+```
+
+## Qualification and limits
+
+The [Wave 5 freeze record](https://github.com/juliusolaifa/SimLang/blob/19dcaf43fb2c9f53b4ccc62e76af276787090e77/history/w5e/qualification-record.md) and [native run](https://github.com/juliusolaifa/SimLang/actions/runs/52500834210) record 95 focused and 167 inherited assertions rerun on the final build. Across the separately qualified milestones there were 471 distinct focused assertions, not all rerun on the final build. Final integrated evidence includes two actual origin datasets and methods, complete six-unit reduced destination, two retained datasets and methods, four new datasets, ten new methods, independent R references for all twelve destination method results, three test-only cohort reductions, separate-process anchored restoration, independent origin replay audit and corruption refusal. Original 9000 destination slots remain prospective only. No full campaign, scientific admission, public execute/report, parallel or cross-build reuse qualification is claimed. See [qualification history](qualification-route.md).

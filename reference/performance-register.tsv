@@ -1,0 +1,15 @@
+id	operation	anchor	expression	fixture	git_blob_sha1	runner
+bias	bias	performance-bias	bias(SampleMean.μ̂)	SimLang/inst/examples/normal-baseline.sim	7b7643403009c90dd63a0c138fdef805cbbd1e5c	reference/verify_performance.R
+rmse	rmse	performance-rmse	rmse(Student.μ̂)	qualification/NormalMean.study.siml	169ac12a243f248bfdbde29d7abfe83f032eaf84	qualification/w2e3-verify_native.R
+coverage	coverage	performance-coverage	coverage(Student.C)	qualification/NormalMean.study.siml	169ac12a243f248bfdbde29d7abfe83f032eaf84	qualification/w2d3-verify_native.R
+rejection	rejection_rate	performance-rejection	rejection_rate(Student.δ)	qualification/wave2/MeanTests.study.siml	8b6482cb22fdf34ddcc8c106701f863f5c8a07e0	qualification/w2b3-verify_native.R
+size	size	performance-size	size(Student.δ)	qualification/wave2/MeanTests.study.siml	8b6482cb22fdf34ddcc8c106701f863f5c8a07e0	qualification/w2b3-verify_native.R
+power	power	performance-power	power(Student.δ)	qualification/wave2/MeanTests.study.siml	8b6482cb22fdf34ddcc8c106701f863f5c8a07e0	qualification/w2b3-verify_native.R
+prediction-mse	prediction_mse	performance-prediction-mse	prediction_mse(MeanPredictor.Ŷ)	qualification/wave2/FuturePrediction.study.siml	a69d4d2c5d71765fe66178163255a625f37c7a2b	qualification/w2c3-verify_native.R
+custom-rmse	RootMeanSquaredError	performance-custom-rmse	RootMeanSquaredError(T = targets.center, estimate = Mean.μ̂, truth = reference(targets.center))	qualification/wave2/CustomMetric.study.siml	c82391acf0f45047faa9ce3c489e17d5242ec020	qualification/w2e3-verify_native.R
+eligible-coverage	coverage	performance-eligible-coverage	coverage(Restricted.C)	qualification/wave2/FailureAware.study.siml	4dca32f9bbfe60ce1342eca81e056ef8846ac14c	qualification/w2f3-verify_native.R
+available-coverage	coverage	performance-available-coverage	coverage(Restricted.C, cohort = available)	qualification/wave2/FailureAware.study.siml	4dca32f9bbfe60ce1342eca81e056ef8846ac14c	qualification/w2f3-verify_native.R
+joint-success	joint_success_coverage	performance-joint-success	joint_success_coverage(Restricted.C)	qualification/wave2/FailureAware.study.siml	4dca32f9bbfe60ce1342eca81e056ef8846ac14c	qualification/w2f3-verify_native.R
+failure-rate	failure_rate	performance-failure-rate	failure_rate(Restricted.C)	qualification/wave2/FailureAware.study.siml	4dca32f9bbfe60ce1342eca81e056ef8846ac14c	qualification/w2f3-verify_native.R
+completion-bounds	completion_bounds	performance-completion-bounds	completion_bounds(C)	qualification/wave2/FailureAware.study.siml	4dca32f9bbfe60ce1342eca81e056ef8846ac14c	qualification/w2f3-verify_native.R
+spread-guard	require_spread	performance-spread-guard	require_spread(interval(m - c × s / sqrt(n), m + c × s / sqrt(n)), spread = s, minimum = 2)	qualification/wave2/FailureAware.study.siml	4dca32f9bbfe60ce1342eca81e056ef8846ac14c	qualification/w2f3-verify_native.R

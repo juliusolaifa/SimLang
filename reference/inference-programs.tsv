@@ -1,0 +1,4 @@
+name	anchor	fixture	git_blob_sha1
+NormalMean	program-normalmean	qualification/NormalMean.study.siml	169ac12a243f248bfdbde29d7abfe83f032eaf84
+MeanTests	program-meantests	qualification/wave2/MeanTests.study.siml	8b6482cb22fdf34ddcc8c106701f863f5c8a07e0
+FuturePrediction	program-futureprediction	qualification/wave2/FuturePrediction.study.siml	a69d4d2c5d71765fe66178163255a625f37c7a2b

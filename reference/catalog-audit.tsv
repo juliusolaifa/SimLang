@@ -1,0 +1,61 @@
+id	form	operation	status	link	scope
+OP01	binary	+	RealizedCore	scalar.qmd#scalar-add	Scoped realization; domain and evidence gates apply.
+OP02	binary	-	RealizedCore	scalar.qmd#scalar-subtract	Scoped realization; domain and evidence gates apply.
+OP03	binary	*	RealizedCore	scalar.qmd#scalar-multiply	Scoped realization; domain and evidence gates apply.
+OP04	binary	/	RealizedCore	scalar.qmd#scalar-divide	Scoped realization; domain and evidence gates apply.
+OP05	binary	^	RealizedCore	scalar.qmd#scalar-power	Scoped realization; domain and evidence gates apply.
+OP06	binary	@	RealizedCore	arrays.qmd#array-matmul	Scoped realization; domain and evidence gates apply.
+OP07	postfix	index	RealizedCore	arrays.qmd#array-index	Scoped realization; domain and evidence gates apply.
+OP08	binary	<	RealizedCore	scalar.qmd#scalar-lt	Scoped realization; domain and evidence gates apply.
+OP09	binary	<=	RealizedCore	scalar.qmd#scalar-le	Scoped realization; domain and evidence gates apply.
+OP10	binary	>	RealizedCore	scalar.qmd#scalar-gt	Scoped realization; domain and evidence gates apply.
+OP11	binary	>=	RealizedCore	scalar.qmd#scalar-ge	Scoped realization; domain and evidence gates apply.
+OP12	binary	==	RealizedCore	scalar.qmd#scalar-eq	Scoped realization; domain and evidence gates apply.
+OP13	binary	!=	RealizedCore	scalar.qmd#scalar-ne	Scoped realization; domain and evidence gates apply.
+OP14	binary	and	RealizedCore	scalar.qmd#scalar-and	Scoped realization; domain and evidence gates apply.
+OP15	binary	or	RealizedCore	scalar.qmd#scalar-or	Scoped realization; domain and evidence gates apply.
+OP16	unary	+	RealizedCore	scalar.qmd#scalar-plus	Scoped realization; domain and evidence gates apply.
+OP17	unary	-	RealizedCore	scalar.qmd#scalar-minus	Scoped realization; domain and evidence gates apply.
+OP18	unary	not	RealizedCore	scalar.qmd#scalar-not	Scoped realization; domain and evidence gates apply.
+OP19	call	sqrt	RealizedCore	scalar.qmd#scalar-sqrt	Scoped realization; domain and evidence gates apply.
+OP20	call	log	RealizedCore	scalar.qmd#scalar-log	Scoped realization; domain and evidence gates apply.
+OP21	call	exp	RealizedCore	scalar.qmd#scalar-exp	Scoped realization; domain and evidence gates apply.
+OP22	call	abs	RealizedCore	scalar.qmd#scalar-abs	Scoped realization; domain and evidence gates apply.
+OP23	call	sum	RealizedCore	arrays.qmd#array-sum	Scoped realization; domain and evidence gates apply.
+OP24	call	product	RealizedCore	arrays.qmd#array-product	Scoped realization; domain and evidence gates apply.
+OP25	call	mean	RealizedCore	arrays.qmd#array-mean	Scoped realization; domain and evidence gates apply.
+OP26	call	transpose	RealizedCore	arrays.qmd#array-transpose	Scoped realization; domain and evidence gates apply.
+OP27	call	trace	RealizedCore	arrays.qmd#array-trace	Scoped realization; domain and evidence gates apply.
+OP28	call	det	RealizedCore	arrays.qmd#array-det	Scoped realization; domain and evidence gates apply.
+OP29	call	inverse	RealizedCore	arrays.qmd#array-inverse	Scoped realization; domain and evidence gates apply.
+OP30	call	norm	RealizedCore	arrays.qmd#array-norm	Scoped realization; domain and evidence gates apply.
+OP31	call	vector	RealizedCore	arrays.qmd#array-vector	Scoped realization; domain and evidence gates apply.
+OP32	call	matrix	RealizedCore	arrays.qmd#array-matrix	Scoped realization; domain and evidence gates apply.
+OP33	call	zero	RealizedCore	arrays.qmd#array-zero	Scoped realization; domain and evidence gates apply.
+OP34	call	indices	RealizedCore	probability.qmd#prob-indices	Scoped realization; domain and evidence gates apply.
+OP35	distribution	Normal	Descriptor	probability.qmd#law-Normal	Checked descriptor; sampling scope separate.
+OP36	distribution	StudentT	Descriptor	probability.qmd#law-StudentT	Checked descriptor; sampling scope separate.
+OP37	distribution	Bernoulli	Descriptor	probability.qmd#law-Bernoulli	Checked descriptor; sampling scope separate.
+OP38	distribution	Binomial	Descriptor	probability.qmd#law-Binomial	Checked descriptor; sampling scope separate.
+OP39	distribution	Poisson	Descriptor	probability.qmd#law-Poisson	Checked descriptor; sampling scope separate.
+OP40	distribution	Uniform	Descriptor	probability.qmd#law-Uniform	Checked descriptor; sampling scope separate.
+OP41	distribution	Gamma	Descriptor	probability.qmd#law-Gamma	Checked descriptor; sampling scope separate.
+OP42	distribution	Exponential	Descriptor	probability.qmd#law-Exponential	Checked descriptor; sampling scope separate.
+OP43	distribution	MVNormal	Descriptor	probability.qmd#law-MVNormal	Checked descriptor; sampling scope separate.
+OP44	distribution	IndependentPoisson	Descriptor	probability.qmd#law-IndependentPoisson	Checked descriptor; sampling scope separate.
+OP45	distribution	PointMass	Descriptor	probability.qmd#law-PointMass	Checked descriptor; sampling scope separate.
+OP46	binder	sum	RealizedCore	probability.qmd#prob-sum	Scoped realization; domain and evidence gates apply.
+OP47	binder	expectation	RealizedCore	probability.qmd#prob-expectation	Scoped realization; domain and evidence gates apply.
+OP48	binder	probability	RealizedCore	probability.qmd#prob-probability	Scoped realization; domain and evidence gates apply.
+OP49	binder	product	StaticOnly	catalog-audit.qmd#static-binders	No generic binder product realization; array product is separate.
+OP50	binder	integrate	StaticOnly	catalog-audit.qmd#static-binders	No general numerical integration realization.
+OP51	binder	argmin	RegisteredProfileOnly	wave3.qmd#w3-op-argmin	Generic binder not realized; scoped quadratic minimizer.
+OP52	binder	argmax	StaticOnly	catalog-audit.qmd#static-binders	No general argmax realization.
+OP53	role operation	error	ConditionalPreviewAndProfile	performance.qmd#performance-custom-rmse	I4D preview and registered custom metric error contribution.
+OP54	role operation	covers	ConditionalPreview	catalog-audit.qmd#role-previews	I4D covers preview is distinct from scenario-level coverage.
+OP55	role operation	se_association	ConditionalPreview	catalog-audit.qmd#role-previews	Matched standard-error association only.
+OP56	role operation	decision	ConditionalPreview	catalog-audit.qmd#role-previews	Restricted p-value/decision association; direct test decisions separate.
+OP57	performance	bias	RegisteredProfile	performance.qmd#performance-bias	I6B complete scenario; focused reducer evidence.
+OP58	performance	rmse	RegisteredProfile	performance.qmd#performance-rmse	Complete cohort registered RMSE.
+OP59	uncertainty	fixed_iid_normal_mean_delta_v1	RegisteredProfile	uncertainty.qmd#uncertainty-joint-bias-rmse	Explicit I6C opt-in model-based delta procedure.
+OP60	randomization	MRG32k3a	RegisteredBackend	probability.qmd	Deterministic logical streams; no proof of independence.

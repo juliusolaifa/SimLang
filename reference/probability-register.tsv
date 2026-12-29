@@ -1,0 +1,5 @@
+form	id	expression	kind	values
+call	indices	indices(vector([1, 2, 3]))	sequence	1,2,3
+binder	sum	sum(i^2, over = i, domain = indices(vector([1, 2, 3])))	numeric	14
+binder	expectation	𝔼(X, over = X, law = Normal(2, 4))	numeric	2
+binder	probability	ℙ(X == 1, over = X, law = Bernoulli(0.25))	numeric	0.25

@@ -1,0 +1,311 @@
+---
+title: "Scalar mathematics and logic"
+---
+
+**Scope:** SimLang 0.0.0.9049, I3C registered contracts and I4B pure scalar realization, with focused documentation-example replay. This is the scalar profile, not the array overloads or a general study execution interface. Numeric scalars use supported computational carriers; Boolean is a distinct scalar carrier. The inferred result carrier depends on the operands and registered type rule. The displayed values below are mathematical reference expectations tested by the native harness, verified against the native evaluator in the qualified reference replay.
+
+The native expressions are evaluated by the existing scalar expression interpreter. The R test harness is an implementation adapter only, not user-facing SimLang syntax. There is no assumption of a standalone expression CLI. A mathematical domain violation can yield a Diagnostic; unavailable representation or insufficient exactness evidence can yield Unavailable. Rounded values do not automatically become exact mathematical values. All operands must satisfy the static type and authorization rules, even when Boolean evaluation skips an inactive branch.
+
+Source authority: [operation catalog](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/SimLang/R/operations.R), [scalar evaluator](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/SimLang/R/scalar.R), [static expression typing](https://github.com/juliusolaifa/SimLang/blob/d3e62000d963caf50487301219d2b985d97f4909/SimLang/R/expressions.R). See also [the registered study example](examples.qmd) for a scientific workflow.
+
+## `+` — unary {#scalar-plus}
+
+$+x=x$. Retains the value of a numeric scalar.
+
+**Return:** Numeric scalar (inferred carrier) when available.
+
+**Native expression**
+
+```text
++3
+```
+
+Expected value: `3`.
+
+## `-` — unary {#scalar-minus}
+
+$-x$ is the additive inverse of $x$. Negates a numeric scalar.
+
+**Return:** Numeric scalar (inferred carrier) when available.
+
+**Native expression**
+
+```text
+-3
+```
+
+Expected value: `-3`.
+
+## `not` — unary {#scalar-not}
+
+$\neg p$. Requires a scalar Boolean; no numeric truthiness.
+
+**Return:** Boolean when available.
+
+**Native expression**
+
+```text
+not true
+```
+
+Expected value: `false`.
+
+## `+` — binary {#scalar-add}
+
+$x+y$. Numeric scalar addition.
+
+**Return:** Numeric scalar (inferred carrier) when available.
+
+**Native expression**
+
+```text
+2 + 3
+```
+
+Expected value: `5`.
+
+## `-` — binary {#scalar-subtract}
+
+$x-y$. Numeric scalar subtraction.
+
+**Return:** Numeric scalar (inferred carrier) when available.
+
+**Native expression**
+
+```text
+5 - 3
+```
+
+Expected value: `2`.
+
+## `*` — binary {#scalar-multiply}
+
+$xy$. Numeric scalar multiplication; ASCII `*` is also registered.
+
+**Return:** Numeric scalar (inferred carrier) when available.
+
+**Native expression**
+
+```text
+2 × 3
+```
+
+Expected value: `6`.
+
+## `/` — binary {#scalar-divide}
+
+$x/y$, $y\ne0$. Denominator must be nonzero.
+
+**Return:** Numeric scalar (inferred carrier) when available.
+
+**Native expression**
+
+```text
+6 / 2
+```
+
+Expected value: `3`.
+
+## `^` — binary {#scalar-power}
+
+$x^y$ on its supported real domain. Positive bases admit real exponents; negative bases need integer exponent evidence; zero base requires a positive exponent. No complex result is implied.
+
+**Return:** Numeric scalar (inferred carrier) when available.
+
+**Native expression**
+
+```text
+2^3
+```
+
+Expected value: `8`.
+
+## `<` — binary {#scalar-lt}
+
+$x<y$. Numeric operands; available comparison needs exact-on-inputs evidence.
+
+**Return:** Boolean when available.
+
+**Native expression**
+
+```text
+2 < 3
+```
+
+Expected value: `true`.
+
+## `<=` — binary {#scalar-le}
+
+$x\le y$. Numeric operands; exact-on-inputs evidence is required.
+
+**Return:** Boolean when available.
+
+**Native expression**
+
+```text
+2 ≤ 2
+```
+
+Expected value: `true`.
+
+## `>` — binary {#scalar-gt}
+
+$x>y$. Numeric operands; exact-on-inputs evidence is required.
+
+**Return:** Boolean when available.
+
+**Native expression**
+
+```text
+3 > 2
+```
+
+Expected value: `true`.
+
+## `>=` — binary {#scalar-ge}
+
+$x\ge y$. Numeric operands; exact-on-inputs evidence is required.
+
+**Return:** Boolean when available.
+
+**Native expression**
+
+```text
+3 ≥ 3
+```
+
+Expected value: `true`.
+
+## `==` — binary {#scalar-eq}
+
+$x=y$. Numeric operands; exact-on-inputs evidence is required. Not a tolerance-based comparison.
+
+**Return:** Boolean when available.
+
+**Native expression**
+
+```text
+2 == 2
+```
+
+Expected value: `true`.
+
+## `!=` — binary {#scalar-ne}
+
+$x\ne y$. Numeric operands; exact-on-inputs evidence is required.
+
+**Return:** Boolean when available.
+
+**Native expression**
+
+```text
+2 ≠ 3
+```
+
+Expected value: `true`.
+
+## `and` — binary {#scalar-and}
+
+$p\land q$. Both operands are statically checked Boolean expressions. Evaluate left first; false short-circuits the right.
+
+**Return:** Boolean when available.
+
+**Native expression**
+
+```text
+true and false
+```
+
+Expected value: `false`.
+
+## `or` — binary {#scalar-or}
+
+$p\lor q$. Both operands are statically checked Boolean expressions. Evaluate left first; true short-circuits the right.
+
+**Return:** Boolean when available.
+
+**Native expression**
+
+```text
+false or true
+```
+
+Expected value: `true`.
+
+## `sqrt` — call {#scalar-sqrt}
+
+$\sqrt{x}$, $x\ge0$. Nonnegative numeric scalar; result is nonnegative.
+
+**Return:** Numeric scalar (inferred carrier) when available.
+
+**Native expression**
+
+```text
+sqrt(9)
+```
+
+Expected value: `3`.
+
+## `log` — call {#scalar-log}
+
+$\log_e x$, $x>0$. Positive numeric scalar; natural logarithm, not base 10.
+
+**Return:** Numeric scalar (inferred carrier) when available.
+
+**Native expression**
+
+```text
+log(1)
+```
+
+Expected value: `0`.
+
+## `exp` — call {#scalar-exp}
+
+$e^x$. Real numeric scalar; mathematically positive output, subject to finite representation.
+
+**Return:** Numeric scalar (inferred carrier) when available.
+
+**Native expression**
+
+```text
+exp(0)
+```
+
+Expected value: `1`.
+
+## `abs` — call {#scalar-abs}
+
+$|x|$. Numeric scalar; nonnegative output.
+
+**Return:** Numeric scalar (inferred carrier) when available.
+
+**Native expression**
+
+```text
+abs(-3)
+```
+
+Expected value: `3`.
+
+## Domain and evidence controls
+
+A selected undefined operation is not silently mapped to a numeric sentinel. For example:
+
+```text
+1 / 0
+sqrt(-1)
+log(0)
+0^0
+```
+
+These are expected diagnostics. For an inactive branch, the runtime short-circuits after static checking:
+
+```text
+false and (1 / 0 > 0)
+true or (1 / 0 > 0)
+```
+
+Expected values are false and true respectively. In contrast, `false and 1` is statically invalid. The rounded comparison `0.1 < 0.2` is expected to be Unavailable in this deliberately conservative scalar profile, not false. Overflow and nonzero underflow can also withhold results.
+
+The example register and control fixture retain the complete inputs and mathematical expected outcomes. The focused native runner evaluates each expression through the installed frozen interpreter, compares against the fixture, and checks absence of scientific admission or dispatch authorization.

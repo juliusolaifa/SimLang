@@ -1,0 +1,7 @@
+program	kind	anchor	fixture	git_blob_sha1
+ExtensionBase	study	w5-extensionbase-study	qualification/wave5/ExtensionBase.study.siml	4186440564d1b2f8e1af856c95b733ca4e114c38
+ExtensionBase	execute	w5-extensionbase-execute	qualification/wave5/ExtensionBase.execute.siml	6b76a31fac37d2eb5fd063eddde05b98ad0f05f2
+ExtensionBase	report	w5-extensionbase-report	qualification/wave5/ExtensionBase.report.siml	c9fef9c92ffea7f269a63bc0acf8d1321a0925b8
+ExtensionNext	study	w5-extensionnext-study	qualification/wave5/ExtensionNext.study.siml	0787ab41f7674160c4e597c76a349b52a37231a2
+ExtensionNext	execute	w5-extensionnext-execute	qualification/wave5/ExtensionNext.execute.siml	abd5944eeabe24603303528b0a99286cba319898
+ExtensionNext	report	w5-extensionnext-report	qualification/wave5/ExtensionNext.report.siml	c438d356112c4d38e901a87fca152ff4f6dea370

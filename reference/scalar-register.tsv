@@ -1,0 +1,21 @@
+form	id	operation	anchor	expression	expected_kind	expected_value
+unary	plus	+	scalar-plus	+3	numeric	3
+unary	minus	-	scalar-minus	-3	numeric	-3
+unary	not	not	scalar-not	not true	boolean	false
+binary	add	+	scalar-add	2 + 3	numeric	5
+binary	subtract	-	scalar-subtract	5 - 3	numeric	2
+binary	multiply	*	scalar-multiply	2 × 3	numeric	6
+binary	divide	/	scalar-divide	6 / 2	numeric	3
+binary	power	^	scalar-power	2^3	numeric	8
+binary	lt	<	scalar-lt	2 < 3	boolean	true
+binary	le	<=	scalar-le	2 ≤ 2	boolean	true
+binary	gt	>	scalar-gt	3 > 2	boolean	true
+binary	ge	>=	scalar-ge	3 ≥ 3	boolean	true
+binary	eq	==	scalar-eq	2 == 2	boolean	true
+binary	ne	!=	scalar-ne	2 ≠ 3	boolean	true
+binary	and	and	scalar-and	true and false	boolean	false
+binary	or	or	scalar-or	false or true	boolean	true
+call	sqrt	sqrt	scalar-sqrt	sqrt(9)	numeric	3
+call	log	log	scalar-log	log(1)	numeric	0
+call	exp	exp	scalar-exp	exp(0)	numeric	1
+call	abs	abs	scalar-abs	abs(-3)	numeric	3
