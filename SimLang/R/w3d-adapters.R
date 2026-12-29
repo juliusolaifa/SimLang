@@ -86,13 +86,7 @@ sl_w3d3_realize_local <- function(p,registry,scenario,replicate,x,y){
     info<-sl_d_derive(p$policy,lapply(p$observed_tokens,function(t)sl_d_information(p$policy,t)))
     results<-lapply(seq_along(p$methods),function(i){
         spec<-p$method_specs[[i]];entry<-registry$identity$entries[[i]]
-        need(identical(spec$adapter,entry$id)&&identical(spec$formula,entry$formula)&&identical(spec$columns,entry$columns)&&
-            identical(spec$coefficient,entry$coefficient),'REG_ADAPTER_CONTRACT','source matches exact adapter interface')
-        ac<-sl_d_access(p$policy,p$methods[[i]],info)
-        deny<-lapply(p$private_tokens,function(t)sl_d_access(p$policy,p$methods[[i]],sl_d_information(p$policy,t)))
-        need(ac$status=='authorized'&&!ac$oracle&&all(vapply(deny,function(a)a$status=='denied',logical(1))),
-            'REG_ADAPTER_ACCESS','observed-only adapter input required')
-        sl_d_role_check(p$registry,s$roles[[i]])
+        ac<-sl_c3_external_binding(p,registry,s,i,info)
         f<-sl_w3d3_fit_local(entry,x,y)
         list(unit=u,role=s$roles[[i]],port=s$roles[[i]]$qualifiers$port,access=ac,observation_sha256=sl_w1e4_hash(obs),
             registry_id=registry$registry_id,fit=f,fit_sha256=sl_w1e4_hash(f))
@@ -113,4 +107,35 @@ sl_w3d3_check <- function(candidate,source,profile,namespace,revision,registry,s
     sl_w1b_need(identical(candidate,sl_w3d3_realize(source,profile,namespace,revision,registry,scenario,replicate,x,y)),
         'REG_ADAPTER_REPLAY','adapter evidence differs from exact local replay')
     invisible(TRUE)
+}
+
+# C3.7: one registered external interface validation, using canonical roles,
+# C2 algorithm identity, exact runtime registry and existing authorization.
+# Internal only: registry has been reconstructed and matched in current call.
+# No dynamic package loading, formula evaluation or user-defined callbacks.
+sl_c3_external_binding <- function(p,registry,s,i,info){
+    need<-sl_w1b_need
+    spec<-p$method_specs[[i]];entry<-registry$identity$entries[[i]]
+    need(identical(spec$adapter,entry$id)&&identical(spec$formula,entry$formula)&&identical(spec$columns,entry$columns)&&
+        identical(spec$coefficient,entry$coefficient),'REG_ADAPTER_CONTRACT','source matches exact adapter interface')
+    ac<-sl_d_access(p$policy,p$methods[[i]],info)
+    deny<-lapply(p$private_tokens,function(t)sl_d_access(p$policy,p$methods[[i]],sl_d_information(p$policy,t)))
+    need(ac$status=='authorized'&&!ac$oracle&&all(vapply(deny,function(a)a$status=='denied',logical(1))),
+        'REG_ADAPTER_ACCESS','observed-only adapter input required')
+    role<-s$roles[[i]]
+    port<-sl_i3_canonical(sl_d_port(p$registry,p$methods[[i]],spec$output))
+    sl_c3_output_port_check(p$registry,role,role,port,'REG_ADAPTER_CONTRACT','source matches exact adapter interface')
+    need(identical(role$role,'Estimate')&&identical(role$identity,s$truth$identity),
+        'REG_ADAPTER_CONTRACT','aligned slope estimate target required')
+    ac
+}
+# Read-only capability discovery over an exact, locally reconstructed registry.
+sl_c3_external_profiles <- function(registry=sl_w3d3_registry()){
+    sl_w1b_need(identical(registry,sl_w3d3_registry()),'REG_ADAPTER_REGISTRY','exact runtime adapter registry required')
+    lapply(registry$identity$entries,function(entry)
+        list(entry=entry,registry_id=registry$registry_id,
+             dependency_fingerprint=sl_w1e4_hash(entry),
+             input_scope='source_authorized_observed_vectors_only',
+             output_role='Estimate',scientific_admission=FALSE,
+             arbitrary_host_evaluation=FALSE,dispatch_authorized=FALSE))
 }

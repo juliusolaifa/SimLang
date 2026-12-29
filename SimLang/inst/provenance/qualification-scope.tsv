@@ -143,4 +143,5 @@ C3.2	Linux scoped native PASS; 232 focused assertions plus affected C3.1 and W1D
 C3.3	Linux scoped native PASS; 509 focused assertions; run 52628481730; no decision admission or calibration
 C3.4	Linux scoped native PASS; 1006 focused assertions; run 52630049433; no new numerical decision or confidence procedure
 C3.5	Linux scoped native PASS; 1061 focused assertions; run 52632453232; no new scientific admission
-C3.6	Shared scoped per-use disposition policy; native pending; no blanket admission
+C3.6	Linux scoped native PASS; 161 focused assertions plus W1D4/W2B3 and direct I6A; run 52635483047; no blanket admission
+C3.7	Shared registered external interface and canonical role binding; native pending; no arbitrary host evaluation

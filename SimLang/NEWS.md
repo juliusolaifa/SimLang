@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9127
+
+- C3.7 shared registered external interface and canonical output-port validation, non-dispatching exact dependency discovery. No new adapter or fit algorithm. Native pending.
+
 # SimLang 0.0.0.9126
 
 - C3.6 shared scoped per-use disposition policy across existing I6A, W1D3/D4 and W2B3 admission routes; no new admission grant, procedure, or custody semantics. Native pending.
