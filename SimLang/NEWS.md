@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9126
+
+- C3.6 shared scoped per-use disposition policy across existing I6A, W1D3/D4 and W2B3 admission routes; no new admission grant, procedure, or custody semantics. Native pending.
+
 # SimLang 0.0.0.9125
 
 - C3.5 shared canonical output-port association checks and per-port numerical disposition discovery. Preserve source replay, unit custody and scientific admission boundaries. Native pending.

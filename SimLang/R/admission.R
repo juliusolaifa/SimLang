@@ -52,7 +52,7 @@ sl_6a_row <- function(u,q){
   sl_6a_need(length(ix)==1L,'SCENARIO','unique exact scenario required');sc<-q$ir$scenarios[[ix]]
   ref<-sl_6a_reference(sc,q);conflict<-length(u$conflicts)>0L;r<-u$accepted
   preview<-if(conflict)'Conflict'else sl_5e_disposition(r)
-  status<-switch(preview,Pending='Pending',Conflict='Disputed',Unavailable='MethodUnavailable',Diagnostic='Diagnostic',Blocked='Blocked',ConditionalPreview=if(!q$supported)'UnsupportedMethod'else if(ref$status!='AdmittedExactReference')'ReferenceUnavailable'else'Admitted')
+  status<-sl_c3_admission_disposition('registered_scalar_error',preview,q$supported,identical(ref$status,'AdmittedExactReference'))
   sl_6a_need(!is.null(status),'DISPOSITION','unexpected preview disposition')
   # Sampling unavailability is never attributed to the method; diagnostics
   # are not terminal scientific failures. No blanket failure-policy admission.
@@ -78,4 +78,40 @@ sl_6a_admit <- function(ledger,profile=sl_6a_profile()){
 # ledger before any use; conflict/extension changes the applicable snapshot.
 sl_6a_check <- function(view,ledger,profile=sl_6a_profile()){
   z<-sl_6a_admit(ledger,profile);sl_6a_need(identical(view,z),'ADMISSION_INTEGRITY','view is stale or differs from current replay');z
+}
+
+# C3.6: common disposition policy, NOT an admission token or a replay boundary.
+# Only existing source-reconstructed call sites may interpret the returned
+# label as scoped admission after their operand/custody checks. No caller
+# flag, discovery result, or status string by itself establishes admission.
+sl_c3_admission_profiles <- function(){
+  list(registered_scalar_error=list(use='error',custody='I5E_replayed_ledger',reference='exact_source',success='Admitted'),
+       fixture_error=list(use='error',custody='W1D3_source_fixture',reference='exact_source',success='FixtureAdmitted'),
+       fixture_membership=list(use='covers',custody='W1D3_source_fixture',reference='exact_source',success='FixtureAdmitted'),
+       registered_fixture_error=list(use='error',custody='W1D4_reconstructed_sampler',reference='exact_source',success='RegisteredAdmitted'),
+       registered_fixture_membership=list(use='covers',custody='W1D4_reconstructed_sampler',reference='exact_source',success='RegisteredAdmitted'),
+       registered_decision=list(use='decision',custody='W2B3_reconstructed_sampler',reference='source_hypothesis',success='RegisteredAdmitted'))
+}
+sl_c3_admission_disposition <- function(profile,status,supported,reference_exact){
+  profiles<-sl_c3_admission_profiles()
+  sl_w1b_need(is.character(profile)&&length(profile)==1L&&!is.na(profile)&&profile %in% names(profiles),
+      'ADMISSION_PROFILE','explicit existing scoped admission profile required')
+  sl_w1b_need(is.character(status)&&length(status)==1L&&!is.na(status)&&
+      is.logical(supported)&&length(supported)==1L&&!is.na(supported)&&
+      is.logical(reference_exact)&&length(reference_exact)==1L&&!is.na(reference_exact),
+      'ADMISSION_DISPOSITION','scalar local evidence dispositions required')
+  p<-profiles[[profile]]
+  if(profile=='registered_scalar_error'){
+    z<-switch(status,Pending='Pending',Conflict='Disputed',Unavailable='MethodUnavailable',
+        Diagnostic='Diagnostic',Blocked='Blocked',
+        ConditionalPreview=if(!supported)'UnsupportedMethod'else if(!reference_exact)'ReferenceUnavailable'else p$success,NULL)
+  }else if(profile %in% c('registered_fixture_error','registered_fixture_membership')){
+    z<-switch(status,FixtureAdmitted=if(supported&&reference_exact)p$success else 'ReferenceUnavailable',
+        Unavailable='Unavailable',Blocked='Blocked',Diagnostic='Diagnostic',ReferenceUnavailable='ReferenceUnavailable',NULL)
+  }else{
+    z<-switch(status,Available=if(!supported)'UnsupportedMethod'else if(!reference_exact)'ReferenceUnavailable'else p$success,
+        Unavailable='Unavailable',Blocked='Blocked',Diagnostic='Diagnostic',NULL)
+  }
+  sl_w1b_need(!is.null(z),'ADMISSION_DISPOSITION','unknown disposition for scoped use')
+  z
 }

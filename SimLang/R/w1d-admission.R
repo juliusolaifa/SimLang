@@ -48,7 +48,7 @@ sl_w1d3_admit_validated <- function(candidate,p,scenario) {
                     row$representation <- z$payload$order_scope
                     if(exact) row$membership <- sl_w1d3_membership(z$payload$lower_bits,z$payload$upper_bits,o$payload$items[[1L]]$bits)
                 }
-                row$status <- if(exact)'FixtureAdmitted'else'ReferenceUnavailable'
+                row$status <- sl_c3_admission_disposition(if(role$role=='Estimate')'fixture_error'else'fixture_membership',a$status,TRUE,exact)
             }
             rows[[m]][[n]] <- row
         }

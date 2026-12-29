@@ -117,7 +117,7 @@ sl_w1d4_finish_validated <- function(p,source,profile,selector,task,l,sample) {
     fixture <- sl_w1d3_admit_validated(methods,p,selector$scenario)
     need(identical(unit,methods$unit)&&identical(unit,fixture$unit)&&identical(methods$observation$bits,as.list(vapply(sample$payload$items,function(a)a$bits,character(1),USE.NAMES=FALSE))),'GENERATOR_CUSTODY','observation or scientific unit mismatch')
     rows <- lapply(fixture$rows,function(m)lapply(m,function(r){
-        list(unit=r$unit,port=r$port,role=r$role,status=if(r$status=='FixtureAdmitted')'RegisteredAdmitted'else r$status,membership=r$membership,representation=r$representation,scope='represented_observation_procedure',custody='source_roster_sampler_reconstructed',ideal_law_exactness=FALSE)
+        list(unit=r$unit,port=r$port,role=r$role,status=sl_c3_admission_disposition(if(r$role$role=='Estimate')'registered_fixture_error'else'registered_fixture_membership',r$status,TRUE,identical(fixture$reference$status,'FixtureExactReference')),membership=r$membership,representation=r$representation,scope='represented_observation_procedure',custody='source_roster_sampler_reconstructed',ideal_law_exactness=FALSE)
     }))
     out$methods <- methods; out$fixture <- fixture; out$rows <- rows
     out$status <- if(all(vapply(rows,function(m)all(vapply(m,function(r)r$status=='RegisteredAdmitted',logical(1))),logical(1))))'RegisteredAdmitted'else'PartiallyWithheld'

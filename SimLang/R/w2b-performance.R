@@ -51,7 +51,7 @@ sl_w2b3_finish_local <- function(p,source,profile,selector,task,l,sample) {
                 q <- sl_w2b2_compare_bits(stat,crit)
                 need(identical(r$comparison,sl_i3_canonical(q))&&identical(r$decision,q$decision),
                      'TEST_ADMISSION','decision differs from retained operands')
-                value <- q$decision;status <- 'RegisteredAdmitted'
+                value <- q$decision;status <- sl_c3_admission_disposition('registered_decision',status,TRUE,TRUE)
             } else need(is.null(a$result$decision),'TEST_ADMISSION','failed result cannot carry a decision')
             rows[[n]][[k]] <- list(unit=unit,port=a$port,role=role,status=status,
                 decision=value,statistic_bits=stat,critical_bits=crit,
