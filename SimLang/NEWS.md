@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9106
+
+- C1.4D shared registered metric template validation and source-bound staged metric binding; native pending.
+
 # SimLang 0.0.0.9105
 
-- C1.4C normalize scalar scenario target identities and reusable estimate ports using I3D; native pending.
+- C1.4C normalize scalar scenario target identities and reusable estimate ports using I3D; scoped native PASS, 99 focused plus 2765 inherited after two fixture-only corrections.
 
 # SimLang 0.0.0.9104
 

@@ -115,4 +115,5 @@ C1.3F1	Linux scoped native PASS; 58 focused plus 2252 inherited; run 52524819156
 C1.3F2	Linux scoped native PASS; 349 focused plus 2310 inherited; 13 designs and 75 assignments; run 52525686762; LC46 open
 C1.4A	Linux scoped native PASS; 48 focused plus 2659 inherited; run 52526716871; no dependent typing or execution
 C1.4B	Linux scoped native PASS; 58 focused plus 2707 inherited; run 52527786970; no scientific authorization or execution
-C1.4C	Source-bound I3D scalar scenario target and reusable Estimate port candidate; native pending; no reference admission or execution
+C1.4C-R2	Linux scoped native PASS; 99 focused plus 2765 inherited; run 52532200636; no reference admission or execution
+C1.4D	Shared W2E metric definition validation and common source-bound staged metric candidate; native pending; no aggregation or admission

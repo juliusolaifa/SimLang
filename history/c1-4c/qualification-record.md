@@ -1,0 +1,2 @@
+# C1.4C-R2 scoped native qualification
+Commit 9125a58ed716cba76b8f4f7603ed7895c4805b8f, version 0.0.0.9105, run 52532200636 attempt 1, job 162528262735; both jobs success. Actual log: 143 hashes, 122 R files, 99 focused plus 2765 inherited assertions. Artifact 18150115449 SHA256 e73917bd490af344277d91270dd389e3d1c3d1ba6108e8f461c570bc7abf219c. Both fixture failures preserved. Scalar scenario target identity and reusable Estimate ports only; no admission, authorization or execution.
