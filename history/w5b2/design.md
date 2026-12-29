@@ -1,0 +1,3 @@
+# W5B.2
+
+Parent bcd32083b2eefdd22b4658c56eb3ad1c34f50d82; W5B1 Linux native PASS 74 assertions, 126 source hashes, 105 R files, run 52490539284 job 162387283936. Reuse I5A request/record/config and W1D4 source law templates, I5B stream jumps. Prospective reserved origin configuration deliberately differs from any earlier fixed-capacity plan: no migration or equivalence claim for prior receipts. Destination units retain their own source contract; compatible overlap points to origin request/slot. New slots follow all origin slots, including unselected ones. Changed seed refused, changed science allocated new slots. Native pending. No actual reuse or execution.

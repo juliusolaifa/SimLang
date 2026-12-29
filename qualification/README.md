@@ -1,3 +1,3 @@
-# W5B.1 — scientific compatibility candidates
+# W5B.2 — prospective random-stream allocation
 
-Reuse W1 declaration registry, procedure role and marginal evaluation contracts, shared Normal design and Student method recognition. Strict ordinary Normal-quantile interval recognition. Compare scenario-local exact scientific signatures independently of roster length and revision, but preserve revision-bound roles. Separate seed match from scientific compatibility, no allocation or receipt admission. Native pending.
+Exact source replay, immutable origin records under a prospectively reserved 24000-slot configuration, append-only extension, independent slot and R stream boundary tests. Changed seeds refused. No actual historical receipt admission or dispatch. Native pending.

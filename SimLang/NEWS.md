@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9085
+
+- W5B.2 prospective append-only random stream allocation; native pending, no receipt admission.
+
 # SimLang 0.0.0.9084
 
 - W5B.1 source-derived scientific compatibility candidates using existing declaration, role and evaluation contracts; native pending.

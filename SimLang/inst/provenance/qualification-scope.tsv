@@ -93,4 +93,5 @@ W4D3B	Linux scoped native PASS, 469 assertions; 208000 pure transitions, 208 pur
 W4D4	Linux scoped native PASS, 106 assertions; run 52487226425; six actual records, native reports
 W4E	Linux scoped native PASS, 262 assertions; run 52488368032; Wave 4 frozen; actual first adaptive look unqualified
 W5A	Linux scoped native PASS, 60 assertions; run 52489466128; six source blocks
-W5B1	Source-derived scientific compatibility candidates; native pending; allocation and receipt qualification absent
+W5B1	Linux scoped native PASS, 74 assertions; run 52490539284
+W5B2	Prospective reserved allocation compatibility; native pending; no receipt or reuse admission
