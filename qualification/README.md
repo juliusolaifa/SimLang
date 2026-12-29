@@ -1,3 +1,3 @@
-# W3B.1 — scoped quadratic static contracts
+# W3B.2 — analytical minimizer realization
 
-Source-derived objective and binder, real minimizer set, singleton proof obligation, estimate port and complete eligible RMSE contract; exact replay and negative tests. No numerical minimization or execution. Native pending.
+Exact dyadic sum / positive integer denominator, source-bound singleton evidence, binary64 nearest-even projection via exact integer comparisons, strict replay, nonzero underflow refusal. Independent bounded integer and extreme midpoint fixtures. No general optimizer, generator custody or scientific admission. Native pending.

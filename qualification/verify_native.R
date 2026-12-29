@@ -12,43 +12,64 @@ check(identical(sha(s),sr$sha256[sr$program=='QuadraticOptimization'&sr$kind=='s
 compile<-function(s)fn('sl_w3b1_contracts')(s,profile,'wave3','r1')
 verify<-function(p,s)fn('sl_w3b1_check')(p,s,profile,'wave3','r1')
 p<-compile(s)
+realize<-function(i,j,x)fn('sl_w3b2_realize')(s,profile,'wave3','r1',p$scenarios[[i]]$id,j,x)
+audit<-function(q,i,j,x)fn('sl_w3b2_check')(q,s,profile,'wave3','r1',p$scenarios[[i]]$id,j,x)
+sum_exact<-fn('sl_w3b2_sum');round_exact<-fn('sl_w3b2_round');hex<-fn('sl_a4_hex');decode<-fn('sl_a4_unhex');hash<-fn('sl_w1e4_hash')
 check(identical(p$source_sha256,sha(s))&&verify(p,s))
-check(!p$runnable&&!p$scientific_admission&&!p$aggregation_authorized&&!p$dispatch_authorized)
-check(length(p$scenarios)==6L&&p$replication$replicates==2000L&&p$replication$seed==2026L)
-check(p$objective$operation=='sum_squared_error'&&p$objective$observed=='X'&&p$objective$binder=='t')
-check(identical(p$objective$result_type,fn('sl_c_type')('NonnegativeReal')))
-check(p$minimizer$operation=='argmin'&&identical(p$minimizer$domain,fn('sl_c_type')('Real'))&&identical(p$minimizer$carrier,fn('sl_d_set_type')(fn('sl_c_type')('Real'))))
-check(p$minimizer$mathematical_cardinality==1L&&p$minimizer$numerical_realization=='pending')
-check(p$selection$operation=='select_unique'&&identical(p$selection$input_type,p$minimizer$carrier)&&identical(p$selection$result_type,fn('sl_c_type')('Real')))
-ac<-function(tok)fn('sl_d_access')(p$policy,p$method,fn('sl_d_information')(p$policy,tok))
-check(ac(p$observed_token)$status=='authorized')
-check(ac(p$truth_token)$status!='authorized')
-design<-expand.grid(mu=c(0,1),n=c(20L,50L,100L))
+cat('W3B2 INDEPENDENT SMALL INTEGER RATIONAL REFERENCES\n');flush.console()
+# Independent integer numerator/denominator cases: small dyadics, integer
+# sums exact in binary64, one correctly rounded hardware division.
+for(n in 1:12)for(j in -3:3){
+    x<-as.double((seq_len(n)*7L+j*11L)%%31L-15L)/8
+    total<-sum(x);expected<-total/n;q<-sum_exact(x);r<-round_exact(q,0)
+    check(identical(hex(r$value),hex(if(expected==0)0.0 else expected)))
+    check(identical(q$denominator,as.integer(n))&&q$sign==sign(total))
+    check(identical(r$relation,if(expected*n==total&& n %in% c(1,2,4,8))'exact'else r$relation))
+}
+cat('W3B2 MIDPOINT, CANCELLATION AND EXTREME RANGE CONTROLS\n');flush.console()
+tiny<-decode('0000000000000001');mx<-.Machine$double.xmax
+cases<-list(
+    list(x=c(1,1+2^-52),expected=1,relation='correctly_rounded'),
+    list(x=c(1+2^-52,1+2*2^-52),expected=1+2*2^-52,relation='correctly_rounded'),
+    list(x=c(-1,-1-2^-52),expected=-1,relation='correctly_rounded'),
+    list(x=c(tiny,0),expected=0,relation='correctly_rounded'),
+    list(x=c(tiny,2*tiny),expected=2*tiny,relation='correctly_rounded'),
+    list(x=c(mx,mx),expected=mx,relation='exact'),
+    list(x=c(mx,-mx,3),expected=1,relation='exact'),
+    list(x=c(mx,1,-mx,1),expected=.5,relation='exact'),
+    list(x=c(mx,-mx,tiny),expected=0,relation='correctly_rounded'),
+    list(x=c(mx,-mx),expected=0,relation='exact'),
+    list(x=c(-0,0),expected=0,relation='exact'),
+    list(x=c(1,0,0),expected=1/3,relation='correctly_rounded'))
+for(a in cases){
+    q<-sum_exact(a$x)
+    for(v in c(0,mx,mean(a$x))){
+        z<-round_exact(q,v);check(identical(hex(z$value),hex(a$expected))&&identical(z$relation,a$relation))
+    }
+    check(identical(q,sum_exact(rev(a$x))))
+}
+err(sum_exact(numeric()));err(sum_exact(c(1,Inf)));err(sum_exact(c(1,NA_real_)));err(sum_exact(1:3));err(sum_exact(setNames(1.0,'x')))
+cat('W3B2 SOURCE-BOUND MINIMIZER AND UNIQUE SELECTION\n');flush.console()
 for(i in seq_along(p$scenarios)){
-    a<-p$scenarios[[i]]
-    check(a$count==design$n[i]&&as.double(a$design[['μ']]$literal)==design$mu[i])
-    check(identical(a$observed_type,fn('sl_c_type')('Real',list(fn('sl_c_dim')(a$count)))))
-    check(a$objective_obligation$positive_extent==a$count&&a$objective_obligation$mathematical_singleton&&is.null(a$objective_obligation$represented_minimizer))
-    check(identical(a$role$identity,a$truth$identity)&&identical(a$evaluation$target,a$role$identity)&&identical(a$evaluation$port,a$role$qualifiers$port))
-    check(a$evaluation$operation=='rmse'&&a$evaluation$population=='eligible'&&a$evaluation$declared==2000L&&is.null(a$evaluation$value))
-    # Independent exact-integer quadratic identity, not numerical realization.
-    x<-seq_len(a$count);t<-sum(x)/length(x)+2
-    check(sum((x-t)^2)==sum((x-mean(x))^2)+a$count*(t-mean(x))^2)
-    check(sum((x-t)^2)>sum((x-mean(x))^2))
+    n<-p$scenarios[[i]]$count
+    for(j in 1:2){
+        x<-as.double(seq_len(n)-j)/8
+        q<-realize(i,j,x);r<-q$record
+        check(r$status=='Available'&&r$selection$status=='Available'&&!r$scientific_admission&&!r$dispatch_authorized)
+        check(identical(q$sha256,hash(r))&&identical(r$minimizer_sha256,hash(r$minimizer))&&identical(r$selection$minimizer_sha256,r$minimizer_sha256))
+        check(r$minimizer$cardinality==1L&&r$minimizer$represented_element_is_exact_minimizer&&r$selection$relation=='exact')
+        check(identical(r$selection$bits,hex(sum(x)/n)))
+        check(identical(r$role,p$scenarios[[i]]$role)&&identical(r$port,r$role$qualifiers$port)&&r$access$status=='authorized')
+        check(identical(r$observation$custody,'caller_supplied_not_generator_verified')&&identical(r$unit$replicate,as.integer(j)))
+        check(audit(q,i,j,x))
+        bad<-q;bad$record$minimizer$cardinality<-2L;bad$record$minimizer_sha256<-hash(bad$record$minimizer);bad$record$selection$minimizer_sha256<-bad$record$minimizer_sha256;bad$sha256<-hash(bad$record)
+        err(audit(bad,i,j,x));err(audit(q,i,j,x+1))
+    }
 }
-txt<-rawToChar(s);Encoding(txt)<-'UTF-8'
-replace<-function(a,b)charToRaw(enc2utf8(sub(a,b,txt,fixed=TRUE)))
-r<-replace('study QuadraticOptimization','study RenamedQuadratic')
-z<-compile(r);check(!identical(z$study,p$study)&&identical(z$objective,p$objective)&&identical(z$minimizer,p$minimizer))
-r<-replace('replicates = 2000','replicates = 2')
-z<-compile(r);check(z$replication$replicates==2L&&all(vapply(z$scenarios,function(a)a$evaluation$declared==2L,logical(1))))
-r<-replace('over = t','over = u');err(compile(r))
-for(v in list(c('argmin(','argmax('),c('sum_squared_error(X, t)','sum_squared_error(X, μ)'),c('sum_squared_error(X, t)','sum_squared_error(t, X)'),c('domain = ℝ','domain = ℝ₊'),c('select_unique(A)','mean(X)'),c('select_unique(A)','select_unique(μ)'),c('Estimate(center)','Estimate(μ)'),c('rmse(LeastSquares.μ̂)','coverage(LeastSquares.μ̂)'),c('[20, 50, 100]','[0, 50, 100]'),c('public(n)','public(n, μ)'),c('σ²','σ'),c('replicates = 2000','replicates = 0'))){
-    r<-replace(v[[1]],v[[2]]);check(!identical(r,s));err(compile(r))
-}
-bad<-p;bad$minimizer$mathematical_cardinality<-2L;err(verify(bad,s))
-bad<-p;bad$scenarios[[1]]$evaluation$declared<-1L;err(verify(bad,s))
-err(verify(p,replace('seed = 2026','seed = 2027')))
-err(fn('sl_w2g1_compile')(s,profile,'wave3','r1'))
+x<-c(1,rep(0,19));q<-realize(1L,1L,x)
+check(q$record$selection$relation=='correctly_rounded'&&!q$record$minimizer$represented_element_is_exact_minimizer&&identical(q$record$selection$bits,hex(1/20)))
+x<-c(tiny,rep(0,19));q<-realize(1L,1L,x)
+check(q$record$status=='Unavailable'&&q$record$selection$reason=='NONZERO_UNDERFLOW'&&is.null(q$record$selection$bits)&&q$record$minimizer$cardinality==1L)
+err(realize(1L,1L,rep(0,19)));err(realize(1L,1L,c(rep(0,19),Inf)));err(realize(1L,0L,rep(0,20)))
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf('W3B1 SCOPED NATIVE QUADRATIC CONTRACT PASS; %d assertions; six scenarios, analytical singleton obligation, aligned source targets and RMSE, private truth refusal, mutation controls; no numerical realization or execution\n',k))
+cat(sprintf('W3B2 SCOPED NATIVE QUADRATIC REALIZATION PASS; %d assertions; 84 independent rational references, 12 extreme and midpoint fixtures, twelve source-bound supplied samples, exact singleton versus rounded projection, strict replay; no generator custody or scientific admission\n',k))

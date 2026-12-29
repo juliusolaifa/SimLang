@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9052
+
+- W3B.2 scoped analytical quadratic minimizer and exact dyadic rational evidence, verified binary64 rounding and unique selection; native pending.
+
 # SimLang 0.0.0.9051
 
 - W3B.1 scoped static quadratic objective, minimizer-set and singleton selection contracts; native pending.
