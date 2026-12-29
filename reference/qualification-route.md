@@ -17,3 +17,9 @@ Native run and rendering status must be taken from actual workflow logs, not inf
 R1 commit 84813c6037160f12332c5af2ff7636fdf0252ffb, run 52420291723 attempt 1: both jobs PASS, 159 W2D3 assertions, 12 reduced units, six coverage references, 8 entries, 96 links, 14 math elements and 3 negative link controls. HTML artifact 18101463663 SHA256 da4cd0eeb6af32684b125801adb3db269dbb912a7f0dd39ef1cdcbeaee357b82; native artifact 18101418974 SHA256 73e574b995a94fc0a0505809fc2714b7f1b55e8272ebb6a1d1c1f11a351b4ea6. The actual HTML archive digest was independently verified. Browser access in the review environment was blocked; human visual review remains open. No merge or publication authorized by these technical results.
 
 R2 adds a separate scalar page, 20 registered forms (including the scalar sqrt form already discussed in R1), 18 control expressions, a focused native scalar replay, and HTML checks. The R1 native runner remains unchanged and is replayed in the same installed package. The frozen baseline and native scientific CI remain unchanged. R2 disposition is pending actual job logs.
+
+## R2 evidence and R3 candidate
+
+R2 commit b7a81936b7db9eb306088d5e95e230c0f5082e81 run 52421580427 attempt 1: 127 scalar assertions, 20 forms, 18 controls, 159 inherited W2D3 assertions, 5 HTML pages, 173 links, 24 scalar math elements. HTML artifact 18102407733 SHA256 89935279bb532be62c057a3f27bd0c37a6296ca191119c48efdad3f853ea991c; native artifact 18101059564 SHA256 eee89e1f0b93bf5a2a8249b7d7e189cc087b7fa3390d8115c0613886a4116929. Both jobs passed; human visual review still open.
+
+R3 candidate adds the 13 additional I4C catalog forms, 17 focused controls including a supplied rank-three tensor. The R1/R2 native checks are retained. No generic tensor constructor, arbitrary tensor contraction or new runtime implementation. R3 status pending actual CI evidence.

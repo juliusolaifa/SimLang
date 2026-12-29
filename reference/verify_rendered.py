@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as d:
         raise SystemExit("negative link control failed: " + bad)
 
 site = (ROOT / "_site").resolve()
-pages = {name: Page(site / name) for name in ["index.html", "operations.html", "examples.html", "scalar.html", "qualification-route.html"]}
+pages = {name: Page(site / name) for name in ["index.html", "operations.html", "examples.html", "scalar.html", "arrays.html", "qualification-route.html"]}
 count = sum(check_links(site, site / name, page) for name, page in pages.items())
 with (ROOT / "operation-register.tsv").open(encoding="utf-8", newline="") as f:
     rows = list(csv.DictReader(f, delimiter="\t"))
@@ -95,3 +95,11 @@ for row in scalar:
     require(row["expression"] in "".join(pages["scalar.html"].data), "scalar expression missing")
 require(pages["scalar.html"].math >= 20, "scalar mathematical markup missing")
 print(f"SCALAR HTML PASS: {len(scalar)} operation anchors and examples; {pages['scalar.html'].math} math elements")
+
+with (ROOT / "array-register.tsv").open(encoding="utf-8", newline="") as f:
+    arr = list(csv.DictReader(f, delimiter="\t"))
+for row in arr:
+    require(row["anchor"] in pages["arrays.html"].ids, "array anchor missing")
+    require(row["expression"] in "".join(pages["arrays.html"].data), "array expression missing")
+require(pages["arrays.html"].math >= 13, "array mathematical markup missing")
+print(f"ARRAY HTML PASS: {len(arr)} operation anchors and examples; {pages['arrays.html'].math} math elements")
