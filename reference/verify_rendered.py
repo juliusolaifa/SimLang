@@ -164,13 +164,40 @@ print(f"WAVE3 HTML PASS: {len(entries)} examples, {len(programs)} full source bl
 
 with (ROOT / "integrated-index.tsv").open(encoding="utf-8",newline="") as f:
     ix=list(csv.DictReader(f,delimiter="\t"))
+def index_target(site, origin, href):
+    """Compare exact local resolved path and decoded anchor, not URL spelling."""
+    u = urlsplit(href)
+    # Index links must work under the private /reference/ mount, not site root.
+    if u.scheme or u.netloc or u.query or not u.path or u.path.startswith("/") or not u.fragment:
+        return None
+    path = (origin.parent / unquote(u.path)).resolve()
+    if not path.is_relative_to(site) or path.suffix != ".html":
+        return None
+    return (path.relative_to(site).as_posix(), unquote(u.fragment))
+
+# Independently test equivalent relative URL spellings and wrong targets.
+with tempfile.TemporaryDirectory() as d:
+    root = Path(d).resolve()
+    origin = root / "operation-index.html"
+    expected = ("scalar.html", "scalar-add")
+    for href in ("scalar.html#scalar-add", "./scalar.html#scalar-add", "./scalar.html#scalar%2Dadd"):
+        require(index_target(root, origin, href) == expected, "index equivalent URL control")
+    for href in ("scalar.html#scalar-plus", "arrays.html#scalar-add",
+                 "scalar.qmd#scalar-add", "../scalar.html#scalar-add",
+                 "/scalar.html#scalar-add", "https://example.com/scalar.html#scalar-add",
+                 "scalar.html?wrong=1#scalar-add", "scalar.html"):
+        require(index_target(root, origin, href) != expected, "index wrong-target control")
+
 p=pages["operation-index.html"]; rendered="".join(p.data)
+targets={index_target(site, site/"operation-index.html", href) for href in p.links}
 for x in ix:
-    require(x["link"].replace(".qmd#", ".html#") in p.links,"index link missing "+x["link"])
+    expected=index_target(site, site/"operation-index.html", x["link"].replace(".qmd#", ".html#"))
+    require(expected is not None and expected in targets,
+            "index link missing "+x["link"]+"; related rendered hrefs: "+repr([href for href in p.links if expected and expected[1] in href]))
     require(x["expression"] in rendered,"index expression missing "+x["name"])
 with (ROOT / "catalog-audit.tsv").open(encoding="utf-8",newline="") as f:
     au=list(csv.DictReader(f,delimiter="\t"))
 p=pages["catalog-audit.html"]; rendered="".join(p.data)
 for x in au:
     require(x["id"] in rendered and x["status"] in rendered,"audit row missing "+x["id"])
-print("INDEX HTML PASS: 99 reference links and 60 historical audit rows")
+print("INDEX HTML PASS: 99 exact resolved reference links and 60 historical audit rows; 3 equivalent URL and 8 wrong-target controls")
