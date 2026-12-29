@@ -1,0 +1,2 @@
+# C1.5B scoped native qualification
+Commit 5be22d614b8545e84da1cbfc932d1d8fed920910; software 0.0.0.9108; run 52537867035 attempt 1; native job 162547694541; both jobs success. Actual log: 147 hashes, 126 R files, 57 focused plus 3067 inherited assertions. Artifact 18150938235 SHA256 57288303ba4934499b418557833699938e95e8d6f01b78472f8868a37013b5d2. Declared-interface policy only; no scientific admission or execution.

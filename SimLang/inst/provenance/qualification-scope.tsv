@@ -118,4 +118,5 @@ C1.4B	Linux scoped native PASS; 58 focused plus 2707 inherited; run 52527786970;
 C1.4C-R2	Linux scoped native PASS; 99 focused plus 2765 inherited; run 52532200636; no reference admission or execution
 C1.4D	Linux scoped native PASS; 59 focused plus 2864 inherited and 95 W2E1 compatibility; run 52533518499
 C1.5A	Linux scoped native PASS; 49 focused plus 3018 inherited; run 52535033297
-C1.5B	Source-bound I3D declared-interface information policy candidate; native pending; no scientific admission or execution
+C1.5B	Linux scoped native PASS; 57 focused plus 3067 inherited; run 52537867035
+C1.5C	Source-bound scientific obligation inventory and I3E staged gate candidate; native pending; no execution readiness

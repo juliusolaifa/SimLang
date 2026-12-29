@@ -1,6 +1,10 @@
+# SimLang 0.0.0.9109
+
+- C1.5C source-bound scientific obligation inventory and existing I3E staged gate; native pending.
+
 # SimLang 0.0.0.9108
 
-- C1.5B source-bound declared-interface information policy using I3D; native pending.
+- C1.5B source-bound declared-interface information policy using I3D; scoped native PASS, 57 focused plus 3067 inherited.
 
 # SimLang 0.0.0.9107
 
