@@ -1,0 +1,3 @@
+# W5C.2
+
+Parent 4ef734bf03cf0684d0b8437c036905c26c0f8d12; W5C1 native PASS 56 assertions, 128 hashes, 107 R files, run 52494175177 job 162399570781 artifact 18132319063 SHA256 c87841d1b4146464503e48626c43d4f0176581681e688c6406e064bbf916a12e. Reuse W1D2 realization and W5C1 observation verification. Exact source-derived method signature plus complete origin replay and destination output parity required; revision-specific roles reconstructed and never transplanted. Unavailable outputs withheld, new methods cannot link. Same software only; no historical receipt migration. Qualification replay does not save computation; no aggregation, scientific admission or dispatch. Native pending.

@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9087
+
+- W5C.2 same-build method receipt replay and revision-bound linkage; native pending.
+
 # SimLang 0.0.0.9086
 
 - W5C.1 scoped observation receipt verification and source-bound linkage; native pending.

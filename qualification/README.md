@@ -1,3 +1,3 @@
-# W5C.1 — observation receipt verification
+# W5C.2 — method receipt verification
 
-Same installed software and prospective reserved lineage. Six actual fixed-consumption samples, deterministic origin receipt replay, destination mapping, independent R stream/uniform/transform oracle and mutation tests. No method reuse or scientific admission. Native pending.
+Same installed software and prospective reserved lineage. Verify origin observation and method receipt by deterministic replay. Compare represented outputs with independently elaborated destination roles; no role transplant. Independent R Student and Normal interval checks and tamper controls. No saved computation or scientific admission. Native pending.
