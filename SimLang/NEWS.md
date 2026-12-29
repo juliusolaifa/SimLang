@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9125
+
+- C3.5 shared canonical output-port association checks and per-port numerical disposition discovery. Preserve source replay, unit custody and scientific admission boundaries. Native pending.
+
 # SimLang 0.0.0.9124
 
 - C3.4 shared represented inferential operand validation and explicit boundary discovery; preserve existing decisions, interval membership and association semantics. Native pending.

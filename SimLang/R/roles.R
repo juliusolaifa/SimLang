@@ -176,3 +176,24 @@ sl_c3_inferential_profiles <- function(){
     closed_interval=list(role='ConfidenceSet',boundary='include_both_endpoints',
         scope='represented_binary64_only',calibration_established=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE))
 }
+
+# C3.5: shared output-port association. The canonical role remains the
+# identity authority. Callers reconstruct expected roles/ports from source
+# and own unit, value, replay and scientific-use validation.
+sl_c3_output_port_check <- function(reg,expected,actual_role,actual_port,code,message){
+  sl_d_role_check(reg,expected)
+  sl_w1b_need(!is.null(expected$qualifiers$port)&&
+       identical(actual_role,expected)&&identical(actual_port,expected$qualifiers$port),
+       code,message)
+  invisible(TRUE)
+}
+sl_c3_output_port_view <- function(reg,expected,receipt,unit){
+  sl_c3_output_port_check(reg,expected,receipt$role,receipt$port,
+       'OUTPUT_PORT_IDENTITY','exact source role and producer port required')
+  sl_w1b_need(identical(receipt$unit,unit),'OUTPUT_PORT_UNIT','exact source-bound unit required')
+  sl_w1b_need(is.character(receipt$status)&&length(receipt$status)==1L&&!is.na(receipt$status)&&
+       receipt$status %in% c('Available','Unavailable','Blocked','Diagnostic'),
+       'OUTPUT_PORT_STATUS','recognized numerical disposition required')
+  list(role=expected,port=expected$qualifiers$port,unit=unit,
+       numerical_status=receipt$status,scientific_admission=FALSE,dispatch_authorized=FALSE)
+}

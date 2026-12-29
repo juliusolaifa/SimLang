@@ -1,61 +1,61 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C3.4 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C3.5 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
 before<-seed();kind0<-RNGkind()
 run<-function(f)check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f)),shQuote(root),shQuote(lib))),0L))
-run("c3-3-verify_native.R")
+run("c3-4-verify_native.R")
 old<-new.env(parent=ns)
-for(p in c("roles.R","w1d-admission.R","w2b-decisions.R")){
- h<-readLines(file.path(root,"c3-4-reference","SHA256SUMS"))
- check(paste(digest::digest(file=file.path(root,"c3-4-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
- sys.source(file.path(root,"c3-4-reference",p),old)
+for(p in c("roles.R","w1d-admission.R","admission.R")){
+ h<-readLines(file.path(root,"c3-5-reference","SHA256SUMS"))
+ check(paste(digest::digest(file=file.path(root,"c3-5-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
+ sys.source(file.path(root,"c3-5-reference",p),old)
 }
 err<-function(x)inherits(tryCatch(force(x),error=function(e)e),"error")
-hex<-fn("sl_a4_hex");cmp<-fn("sl_w2b2_compare_bits");mem<-fn("sl_w1d3_membership")
-profiles<-fn("sl_c3_inferential_profiles")()
-check(identical(names(profiles),c("p_le_alpha","p_lt_alpha","abs_stat_gt_quantile","closed_interval")))
-check(identical(vapply(profiles,function(p)p$boundary,character(1),USE.NAMES=FALSE),c("reject_on_equality","retain_on_equality","retain_on_equality","include_both_endpoints")))
-for(p in profiles)check(!p$calibration_established&&!p$scientific_admission&&!p$dispatch_authorized)
-for(a in c(0,2^-1074,0.5,1,1+2^-52,2,1e300))for(b in c(2^-1074,0.5,1,1+2^-52,2,1e300)){
- x<-cmp(hex(a),hex(b))
- check(identical(x,old$sl_w2b2_compare_bits(hex(a),hex(b))))
- check(identical(x$decision,a>b)&&identical(x$equality,a==b)&&!x$ideal_comparison_certified)
- check(x$boundary=="retain_on_equality"&&x$scope=="represented_binary64_operands_only")
-}
-values<-c(-1e300,-1,-2^-1074,0,2^-1074,1,1+2^-52,1e300)
-for(a in values)for(b in values)for(t in values){
- if(a>b){check(err(mem(hex(a),hex(b),hex(t))));next}
- x<-mem(hex(a),hex(b),hex(t))
- check(identical(x,old$sl_w1d3_membership(hex(a),hex(b),hex(t))))
- check(identical(x,as.integer(a<=t&&t<=b)))
-}
-for(h in c("not_hex","7ff0000000000000","7ff8000000000000")){
- check(err(cmp(h,hex(1))));check(err(mem(hex(0),hex(1),h)))
-}
-check(err(cmp(hex(-1),hex(1))));check(err(cmp(hex(1),hex(0))))
-# Explicitly reconstruct a matching p-value association from source roles;
-# the scientific role registry remains the only identity authority.
-profile<-fn("sl_installed_profile")();source<-sl_read(file.path(root,"wave2","MeanTests.study.siml"))
-tab<-read.delim(file.path(root,"wave2","MeanTests.nominal.tsv"),colClasses="character",check.names=FALSE)
-key<-function(k,id,rev="r1")fn("sl_key")(k,fn("sl_i3_path")("wave2","MeanTests",id),rev)
-md<-list(schema="SimLang-W2B1-metadata-v0.1",source_sha256=tab$source_sha256[1],study=key("study","study"),entries=lapply(seq_len(nrow(tab)),function(i)list(port=list(producer=key("method",tab$method[i]),output=tab$output[i]),target=key("target",tab$target[i]),level=tab$level[i],rule=tab$rule[i],boundary=tab$boundary[i])))
-z<-fn("sl_w2b1_contracts")(source,profile,"wave2","r1",md);r<-z$static$ir$rho
-for(sc in z$scenarios)for(m in sc$roles)for(d in m){
- q<-d$qualifiers
- p<-fn("sl_d_role")(r,"PValue",d$identity,fn("sl_c_type")("Probability"),list(port=q$port,test=q$test,convention="two_sided"))
- for(rule in c("p_le_alpha","p_lt_alpha")){
-  qual<-q;qual$level<-fn("sl_d_level_literal")(q$level);qual$rule<-rule;qual$boundary<-profiles[[rule]]$boundary
-  a<-fn("sl_d_role")(r,"TestDecision",d$identity,d$carrier,qual)
-  x<-fn("sl_d_test_relation")(r,p,a)
-  check(identical(x,old$sl_d_test_relation(r,p,a))&&!x$runnable&&identical(x$identity,d$identity))
-  qual$boundary<-if(rule=="p_le_alpha")"retain_on_equality"else"reject_on_equality"
-  bad<-fn("sl_d_role")(r,"TestDecision",d$identity,d$carrier,qual)
-  check(err(fn("sl_d_test_relation")(r,p,bad)))
+profile<-fn("sl_installed_profile")()
+for(kind in c("confidence","hypothesis")){
+ isci<-kind=="confidence";wave<-if(isci)"wave1"else"wave2";study<-if(isci)"NormalMean"else"MeanTests"
+ source<-sl_read(file.path(root,if(isci)"NormalMean.study.siml"else"wave2/MeanTests.study.siml"))
+ tab<-read.delim(file.path(root,if(isci)"PROCEDURE_METADATA.tsv"else"wave2/MeanTests.nominal.tsv"),colClasses="character",check.names=FALSE)
+ key<-function(k,id,rev="r1")fn("sl_key")(k,fn("sl_i3_path")(wave,study,id),rev)
+ md<-list(schema=if(isci)"SimLang-W1D1-metadata-v0.1"else"SimLang-W2B1-metadata-v0.1",source_sha256=tab$source_sha256[1],study=key("study","study"),entries=lapply(seq_len(nrow(tab)),function(i){
+  a<-list(port=list(producer=key("method",tab$method[i]),output=tab$output[i]),target=key("target",tab$target[i]),level=tab$level[i])
+  if(isci)c(a,list(representation=tab$representation[i],basis=tab$basis[i]))else c(a,list(rule=tab$rule[i],boundary=tab$boundary[i]))
+ }))
+ z<-fn(if(isci)"sl_w1d1_contracts"else"sl_w2b1_contracts")(source,profile,wave,"r1",md);r<-z$static$ir$rho
+ for(i in seq_along(z$scenarios)){
+  sc<-z$scenarios[[i]];unit<-list(study=md$study,scenario=sc$id,replicate=1L)
+  roles<-unlist(sc$roles,recursive=FALSE,use.names=FALSE)
+  for(j in seq_along(roles)){
+   role<-roles[[j]];p<-role$qualifiers$port
+   other<-roles[[if(j==1L)2L else 1L]]
+   for(status in c("Available","Unavailable","Blocked","Diagnostic")){
+    receipt<-list(role=role,port=p,unit=unit,status=status,admission=TRUE)
+    a<-fn("sl_c3_output_port_view")(r,role,receipt,unit)
+    check(identical(a$role,role)&&identical(a$port,p)&&identical(a$unit,unit))
+    check(identical(a$numerical_status,status)&&!a$scientific_admission&&!a$dispatch_authorized)
+    bad<-receipt;bad$role<-other;check(err(fn("sl_c3_output_port_view")(r,role,bad,unit)))
+    bad<-receipt;bad$port<-other$qualifiers$port;check(err(fn("sl_c3_output_port_view")(r,role,bad,unit)))
+    bad<-receipt;bad$unit$replicate<-2L;check(err(fn("sl_c3_output_port_view")(r,role,bad,unit)))
+    bad<-receipt;bad$status<-"Admitted";check(err(fn("sl_c3_output_port_view")(r,role,bad,unit)))
+    bad<-receipt;bad$port$output<-"forged";check(err(fn("sl_c3_output_port_view")(r,role,bad,unit)))
+   }
+   bad<-role;bad$runnable<-TRUE
+   check(err(fn("sl_c3_output_port_check")(r,bad,bad,p,"TEST","test")))
+  }
+  if(isci){
+   n<-z$static$semantic$scenarios[[i]]$draw$count
+   x<-as.double(seq_len(n))/n
+   cand<-fn("sl_w1d2_realize")(source,profile,wave,"r1",md,sc$id,1L,x)
+   a<-fn("sl_w1d3_admit_validated")(cand,z,sc$id)
+   check(identical(a,old$sl_w1d3_admit_validated(cand,z,sc$id)))
+   # Source-bound replay, not a caller flag, verifies fixture outcomes.
+   bad<-cand;m<-names(bad$methods)[1];n0<-names(bad$methods[[m]]$outputs)[1]
+   bad$methods[[m]]$outputs[[n0]]$port$output<-"forged"
+   check(err(fn("sl_w1d3_admit_validated")(bad,z,sc$id)))
+  }
  }
- check(err(fn("sl_d_test_relation")(r,p,d)))
 }
-run("w2b2-verify_native.R")
 check(identical(before,seed())&&identical(kind0,RNGkind()))
-cat(sprintf("C3.4 SCOPED NATIVE INFERENTIAL SEMANTICS PASS; %d focused assertions; exact parent comparison and membership, finite represented boundary grid, p-value association and tie refusal, affected historical replay; no ideal comparison certification or calibration\n",k))
+cat(sprintf("C3.5 SCOPED NATIVE OUTPUT PORTS PASS; %d focused assertions; canonical role and producer port association, independent numerical dispositions, exact unit and mutation refusal, fixture parent replay; no scientific admission\n",k))

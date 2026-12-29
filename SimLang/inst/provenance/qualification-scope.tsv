@@ -141,4 +141,5 @@ C3.0	Inventory only; 45 requirements, 64 authority blobs, 62 source entries
 C3.1	Linux scoped native PASS; 249 focused assertions plus C2.8 and W1D3; run 52624186348; no new reference admission
 C3.2	Linux scoped native PASS; 232 focused assertions plus affected C3.1 and W1D1/W2B1; run 52626667232; no new statistical method
 C3.3	Linux scoped native PASS; 509 focused assertions; run 52628481730; no decision admission or calibration
-C3.4	Shared represented inferential operand checks and boundary vocabulary; native pending; no new numerical decision or confidence procedure
+C3.4	Linux scoped native PASS; 1006 focused assertions; run 52630049433; no new numerical decision or confidence procedure
+C3.5	Shared exact output role and producer port check; native pending; no new scientific admission

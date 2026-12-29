@@ -33,8 +33,8 @@ sl_w1d3_admit_validated <- function(candidate,p,scenario) {
         rows[[m]] <- list()
         for(n in names(candidate$methods[[m]]$outputs)) {
             a <- candidate$methods[[m]]$outputs[[n]]; role <- p$scenarios[[ix]]$roles[[m]][[n]]
-            sl_d_role_check(r,role)
-            need(identical(a$role,role)&&identical(a$port,role$qualifiers$port)&&identical(a$unit,candidate$unit)&&identical(role$identity,identity),'FIXTURE_ALIGNMENT','port, unit or target mismatch')
+            sl_c3_output_port_check(r,role,a$role,a$port,'FIXTURE_ALIGNMENT','port, unit or target mismatch')
+            need(identical(a$unit,candidate$unit)&&identical(role$identity,identity),'FIXTURE_ALIGNMENT','port, unit or target mismatch')
             relation <- sl_d_relation(r,if(role$role=='Estimate')'error'else'covers',role,truth,ref)
             row <- list(unit=a$unit,port=a$port,role=role,relation=relation,status=a$status,evidence=a, membership=NULL,representation=NULL)
             if(a$status=='Available') {

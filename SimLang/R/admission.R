@@ -38,7 +38,8 @@ sl_6a_estimate <- function(receipt,sc,q){
   # The role constructor canonicalizes nested maps, including producer keys.
   # Reconstruct the expected canonical port from the exact registered method.
   expected_port<-sl_i3_canonical(sl_d_port(q$ir$ir$rho,q$ir$ir$B$M[[1L]],q$port))
-  sl_6a_need(identical(receipt$method$role,sc$estimate)&&identical(port,expected_port),'PORT_IDENTITY','estimate port differs from source declaration')
+  sl_c3_output_port_check(q$ir$ir$rho,sc$estimate,receipt$method$role,expected_port,
+      'PORT_IDENTITY','estimate port differs from source declaration')
   sl_6a_need(identical(receipt$sample$status,'Available')&&identical(receipt$observation$status,'Available')&&identical(receipt$method$status,'ConditionalPreview')&&identical(z$status,'Available')&&identical(o$status,'Available')&&identical(o$type,sc$estimate$carrier)&&sl_d_numeric_scalar(o$type),'PORT_TYPE','expected replayed available scalar estimate')
   sl_6a_need(length(o$payload$items)==1L&&length(o$payload$shape)==0L&&identical(o$payload$kind,'scalar')&&identical(o$payload$order,'scalar')&&identical(o$payload$items[[1L]]$kind,'binary64'),'PORT_SHAPE','scalar binary64 payload required')
   sl_6a_need(sl_a4_native_domain(o$type$domain,sl_a4_unhex(o$payload$items[[1L]]$bits)),'PORT_DOMAIN','finite realized scalar required')
