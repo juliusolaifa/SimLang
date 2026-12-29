@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9054
+
+- W3C.1 scoped finite index-set scientific roles and static support recovery contracts; native pending.
+
 # SimLang 0.0.0.9053
 
 - W3B.3 scoped registered quadratic stochastic execution and fixed-cohort RMSE, shared Normal plan and sampler, native pending.

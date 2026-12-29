@@ -8,10 +8,13 @@ sl_d_role_class <- function(role,class) {if(!role %in% names(sl_d_role_classes))
 sl_d_numeric_scalar <- function(t) identical(t$kind,'scalar')&&t$domain %in% setdiff(sl_b_domains,'Boolean')
 sl_d_scalar_type <- function(t) {if(!identical(t$kind,'scalar')||!t$domain %in% sl_b_domains||!identical(t$carrier,'scalar')||length(t$dimensions))sl_d_fail('CARRIER','only scalar target/context carriers qualified here');sl_c_type(t$domain)}
 sl_d_same_carrier <- function(a,b) identical(sl_d_scalar_type(a),sl_d_scalar_type(b))
+# Structured estimand extension: finite sets of positive integer indices.
+# Keep the original scalar contracts and all other structured roles unchanged.
+sl_d_index_set <- function(t) identical(t,sl_d_set_type(sl_c_type('PositiveInteger')))
 sl_d_target_contract <- function(class,carrier,definition,context_schema,scope_kind,scale,coordinates,horizon=NULL) {
-  class<-sl_d_choice(class,c('estimand','hypothesis','predictive'),'TARGET_CLASS');carrier<-sl_d_scalar_type(carrier)
+  class<-sl_d_choice(class,c('estimand','hypothesis','predictive'),'TARGET_CLASS');structured<-class=='estimand'&&sl_d_index_set(carrier);if(!structured)carrier<-sl_d_scalar_type(carrier)
   if(class=='hypothesis'&&carrier$domain!='Boolean')sl_d_fail('TARGET_CARRIER','hypothesis predicate must have Boolean carrier')
-  if(class!='hypothesis'&&!sl_d_numeric_scalar(carrier))sl_d_fail('TARGET_CARRIER','initial target profile is numeric scalar')
+  if(class!='hypothesis'&&!structured&&!sl_d_numeric_scalar(carrier))sl_d_fail('TARGET_CARRIER','initial target profile is numeric scalar')
   if(!is.list(definition)||!length(definition))sl_d_fail('DEFINITION','explicit immutable definition required')
   scope_kind<-sl_d_choice(scope_kind,c('scenario','unit'),'SCOPE');if(class=='predictive'&&(is.null(horizon)||scope_kind!='unit'))sl_d_fail('PREDICTION_SCOPE','initial predictive target requires unit and horizon')
   if(class!='predictive'&&!is.null(horizon))sl_d_fail('HORIZON','horizon only for predictive target in this profile')
@@ -58,7 +61,10 @@ sl_d_set_type <- function(t) sl_i3_canonical(list(kind='set',carrier='set',domai
 sl_d_law_type <- function(t) sl_i3_canonical(list(kind='scientific_law',carrier='descriptor',domain='Distribution',sample=sl_d_scalar_type(t)))
 sl_d_role <- function(r,role,identity,carrier,qualifiers=list()) {
   role<-sl_i3_id(role);p<-sl_d_instance_check(r,identity);sl_d_role_class(role,p$class);q<-sl_d_qualifiers(r,role,qualifiers,p)
-  if(role %in% c('ConfidenceSet','CredibleSet','PredictionSet')) {if(!identical(carrier,sl_d_set_type(p$carrier)))sl_d_fail('ROLE_CARRIER','explicit matching set carrier required')}
+  if(sl_d_index_set(p$carrier)){
+    if(!role %in% c('Estimate','Truth')||!identical(carrier,p$carrier))sl_d_fail('ROLE_CARRIER','matching index-set Estimate or Truth required')
+  }
+  else if(role %in% c('ConfidenceSet','CredibleSet','PredictionSet')) {if(!identical(carrier,sl_d_set_type(p$carrier)))sl_d_fail('ROLE_CARRIER','explicit matching set carrier required')}
   else if(role %in% c('Posterior','PredictiveDistribution')) {if(!identical(carrier,sl_d_law_type(p$carrier)))sl_d_fail('ROLE_CARRIER','explicit matching probability law carrier required')}
   else {
     carrier<-sl_d_scalar_type(carrier);ok<-switch(role,Truth=sl_d_same_carrier(carrier,p$carrier),Estimate=sl_d_numeric_scalar(carrier),Prediction=sl_d_numeric_scalar(carrier),StandardError=identical(carrier$domain,'NonnegativeReal'),PValue=identical(carrier$domain,'Probability'),TestDecision=identical(carrier$domain,'Boolean'))
@@ -92,12 +98,14 @@ sl_d_reference <- function(r,identity,form,evidence_id,provenance,attributes=lis
 }
 sl_d_relation <- function(r,op,a,b,reference=NULL) {
   sl_d_role_check(r,a);sl_d_role_check(r,b);if(!identical(a$identity,b$identity))sl_d_fail('TARGET_ALIGNMENT','scientific identities differ')
-  expected<-switch(op,error='Estimate',covers='ConfidenceSet',se_association='Estimate',sl_d_fail('SCIENTIFIC_OPERATION','unsupported relation'))
+  expected<-switch(op,error='Estimate',support_loss='Estimate',covers='ConfidenceSet',se_association='Estimate',sl_d_fail('SCIENTIFIC_OPERATION','unsupported relation'))
   if(a$role!=expected||b$role!=(if(op=='se_association')'StandardError'else'Truth'))sl_d_fail('ROLE_OPERANDS','incompatible role operands')
+  if(op=='support_loss'&&!(sl_d_index_set(a$carrier)&&identical(a$carrier,b$carrier)))sl_d_fail('ROLE_CARRIER','aligned index-set operands required')
+  if(op=='error'&&(!sl_d_numeric_scalar(a$carrier)||!sl_d_numeric_scalar(b$carrier)))sl_d_fail('ROLE_CARRIER','scalar error requires numeric scalar operands')
   if(op=='se_association'&&!identical(a$qualifiers$port,b$qualifiers$estimator))sl_d_fail('ESTIMATOR_ALIGNMENT','standard error belongs to another estimator')
   if(op!='se_association'&&(is.null(reference)||!identical(reference$identity,b$identity)))sl_d_fail('REFERENCE_ALIGNMENT','explicit aligned reference required')
   if(op!='se_association'&&(!identical(reference$schema,'SimLang-I3D-reference-v0.1')||!identical(reference$form,'Exact')||!identical(reference$admission,'unverified')))sl_d_fail('REFERENCE_FORM','exact-reference candidate required; bounded and statistical evaluation deferred')
-  sl_i3_canonical(list(operation=op,result_role=switch(op,error='Error',covers='CoverageIndicator',se_association='Association'),identity=a$identity,operands=list(a,b),reference=reference,obligations=if(op=='se_association')list('realized_port_validity')else list('reference_admission','realized_port_validity'),status='scientific_relation_candidate',runnable=FALSE))
+  sl_i3_canonical(list(operation=op,result_role=switch(op,error='Error',support_loss='SupportLoss',covers='CoverageIndicator',se_association='Association'),identity=a$identity,operands=list(a,b),reference=reference,obligations=if(op=='se_association')list('realized_port_validity')else list('reference_admission','realized_port_validity'),status='scientific_relation_candidate',runnable=FALSE))
 }
 
 # Restricted p-value-to-decision association. No p-value calibration or decision
