@@ -1,0 +1,12 @@
+increment	scope	components	acceptance_focus
+C5.0	Inventory and migration design	R01;R02;R03	Exact 13-ID inventory and 35 related RP gates, authority fingerprints; no implementation
+C5.1	Canonical revision-bound plan and task roster	R02;R01;C03	Inspect existing task schemas/identity; consolidate common envelopes and fixed roster checks; preserve allocation histories; I6D/W1G/W2G parity
+C5.2	Shared computational realization and producer reuse	R02;C03;C04	W2D actual producer/consumer receipt parity, exact invocation counts, authorization and missing dependencies; no duplicate method engines
+C5.3	Nested and coupled execution contracts	R01;R02;L02;C04	Preserve canonical allocation/stream budget and child paths; actual W4B finite bootstrap 999, W4D task regression; no independence claim
+C5.4	Common serial lifecycle and persistent event custody	R02;R03	Consolidate attempts, commitment/conflicts, event publishing and replay without changing scientific validators; W1G/W2G/W3E/W4D parity; trusted local single writer
+C5.5	Checkpoint policy and compatible continuation	R03;R02;R01	Actual every-100 boundary within bounded registered fixture, interrupted/resume parity, no silent retries/identity shifts; no fsync or crash-durability claim
+C5.6	Actual sequential monitoring and stopping integration	R02;R03;L03	One source-bound actual first look at 1000, original maximum roster and exact C4.11 decision parity; recovery, blocked outcomes and deterministic terminal paths; no unapproved full adaptive campaign
+C5.7	Scientific extension and incremental work	R01;R02;R03;C03	W5 allocation prefix and compatibility checks, bounded actual origin/destination work counts, no recompute compatible evidence; full RP11 work counts prospective unless separately executed
+C5.8	Verified reuse and destination scientific admission	C04;R03;R02;C03;L03	Reconstruct original receipts and destination target/port/reference/use authorization; separately validate destination performance; explicit unsupported/refusal, no general foreign evidence admission
+C5.9	Retention, sealing and reproducibility custody	R03;C04;U02	Retain RET1–3 and necessary RET4; compatible immutable snapshot identities and evidence integrity; no automatic disposal of unique evidence; C6 owns public access/reporting
+C5.10	Integrated runtime qualification and scoped freeze assessment	R01;R02;R03;C04	13 original requirements, cross-stage and 35 RP-gate dispositions, targeted integrated native matrix; actual logs and explicit approval before freeze; no automatic C7 PASS

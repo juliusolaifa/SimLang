@@ -1,0 +1,36 @@
+program	gate	historical_wave	status	required_evidence
+RP06	RP-G1	4	RECONCILIATION_REQUIRED	Recognition; Nested lifecycle; preserve 999 inner resamples; no automatic PASS
+RP06	RP-G2	4	RECONCILIATION_REQUIRED	Elaboration identity authorization; Nested lifecycle; preserve 999 inner resamples; no automatic PASS
+RP06	RP-G3	4	RECONCILIATION_REQUIRED	Mathematical/stochastic realization; Nested lifecycle; preserve 999 inner resamples; no automatic PASS
+RP06	RP-G4	4	RECONCILIATION_REQUIRED	Scientific admission; Nested lifecycle; preserve 999 inner resamples; no automatic PASS
+RP06	RP-G5	4	RECONCILIATION_REQUIRED	Performance and uncertainty; Nested lifecycle; preserve 999 inner resamples; no automatic PASS
+RP06	RP-G6	4	RECONCILIATION_REQUIRED	Execution persistence reporting; Nested lifecycle; preserve 999 inner resamples; no automatic PASS
+RP06	RP-G7	4	RECONCILIATION_REQUIRED	Independent integrated qualification; 999 inner resamples per full method; quantile contract; nested RNG; outer coverage/failure/MCSE; no automatic PASS
+RP09	RP-G1	4	RECONCILIATION_REQUIRED	Recognition; Actual monitoring at unchanged schedule; no automatic PASS
+RP09	RP-G2	4	RECONCILIATION_REQUIRED	Elaboration identity authorization; Actual monitoring at unchanged schedule; no automatic PASS
+RP09	RP-G3	4	RECONCILIATION_REQUIRED	Mathematical/stochastic realization; Actual monitoring at unchanged schedule; no automatic PASS
+RP09	RP-G4	4	RECONCILIATION_REQUIRED	Scientific admission; Actual monitoring at unchanged schedule; no automatic PASS
+RP09	RP-G5	4	RECONCILIATION_REQUIRED	Performance and uncertainty; Actual monitoring at unchanged schedule; no automatic PASS
+RP09	RP-G6	4	RECONCILIATION_REQUIRED	Execution persistence reporting; Actual monitoring at unchanged schedule; no automatic PASS
+RP09	RP-G7	4	RECONCILIATION_REQUIRED	Independent integrated qualification; Qualified confidence sequence at logical looks; first width attainment; cap distinct from precision; no fixed-count substitution; no automatic PASS
+RP10	RP-G1	5	RECONCILIATION_REQUIRED	Recognition; Checkpoint every 100 and retention lifecycle; no automatic PASS
+RP10	RP-G2	5	RECONCILIATION_REQUIRED	Elaboration identity authorization; Checkpoint every 100 and retention lifecycle; no automatic PASS
+RP10	RP-G3	5	RECONCILIATION_REQUIRED	Mathematical/stochastic realization; Checkpoint every 100 and retention lifecycle; no automatic PASS
+RP10	RP-G4	5	RECONCILIATION_REQUIRED	Scientific admission; Checkpoint every 100 and retention lifecycle; no automatic PASS
+RP10	RP-G5	5	RECONCILIATION_REQUIRED	Performance and uncertainty; Checkpoint every 100 and retention lifecycle; no automatic PASS
+RP10	RP-G6	5	RECONCILIATION_REQUIRED	Execution persistence reporting; Checkpoint every 100 and retention lifecycle; no automatic PASS
+RP10	RP-G7	5	RECONCILIATION_REQUIRED	Independent integrated qualification; Persistent roster; checkpoints every 100; retained replicate results; no automatic PASS
+RP11	RP-G1	5	RECONCILIATION_REQUIRED	Recognition; Destination admission/evaluation; parallel eight workers Phase 6; no automatic PASS
+RP11	RP-G2	5	RECONCILIATION_REQUIRED	Elaboration identity authorization; Destination admission/evaluation; parallel eight workers Phase 6; no automatic PASS
+RP11	RP-G3	5	RECONCILIATION_REQUIRED	Mathematical/stochastic realization; Destination admission/evaluation; parallel eight workers Phase 6; no automatic PASS
+RP11	RP-G4	5	RECONCILIATION_REQUIRED	Scientific admission; Destination admission/evaluation; parallel eight workers Phase 6; no automatic PASS
+RP11	RP-G5	5	RECONCILIATION_REQUIRED	Performance and uncertainty; Destination admission/evaluation; parallel eight workers Phase 6; no automatic PASS
+RP11	RP-G6	5	RECONCILIATION_REQUIRED	Execution persistence reporting; Destination admission/evaluation; parallel eight workers Phase 6; no automatic PASS
+RP11	RP-G7	5	RECONCILIATION_REQUIRED	Independent integrated qualification; Verified compatible reuse; 5000 new datasets and 14000 new method invocations if all prior evidence compatible; parallel eight workers remains Phase 6; no automatic PASS
+RP12	RP-G1	2	RECONCILIATION_REQUIRED	Recognition; Shared producer-port operations; no automatic PASS
+RP12	RP-G2	2	RECONCILIATION_REQUIRED	Elaboration identity authorization; Shared producer-port operations; no automatic PASS
+RP12	RP-G3	2	RECONCILIATION_REQUIRED	Mathematical/stochastic realization; Shared producer-port operations; no automatic PASS
+RP12	RP-G4	2	RECONCILIATION_REQUIRED	Scientific admission; Shared producer-port operations; no automatic PASS
+RP12	RP-G5	2	RECONCILIATION_REQUIRED	Performance and uncertainty; Shared producer-port operations; no automatic PASS
+RP12	RP-G6	2	RECONCILIATION_REQUIRED	Execution persistence reporting; Shared producer-port operations; no automatic PASS
+RP12	RP-G7	2	RECONCILIATION_REQUIRED	Independent integrated qualification; Shared Statistics ports; correct producer resolution; no private truth access; parity with direct interval; no automatic PASS

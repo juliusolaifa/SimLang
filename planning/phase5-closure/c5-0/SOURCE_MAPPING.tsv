@@ -1,0 +1,14 @@
+id	increment	components	candidate_sources	acceptance_focus	status
+LC57	C5.2	R02;C03;C04	w2d-realization.R;w2d-composition.R;w2g-task.R	Source-bound shared producer operations; preserve actual producer invocation identities and fan-out; no host fallback	OPEN_UNCHANGED
+LC79	C5.2	R02;C03;C04	w2d-realization.R;w2g-plan.R;w2g-task.R	One realization per authorized shared producer identity, port/order/provenance parity	OPEN_UNCHANGED
+LC82	C5.3	R01;R02;L02;C04	w4b-contracts.R;w4b-sampling.R;w4d-task.R;w5b-allocation.R	Nested address and consumption contracts; 999 inner resamples per complete registered bootstrap; no independence inferred from allocation	OPEN_UNCHANGED
+LC97	C5.1	R02;R01	orchestration.R;serial.R;w2g-plan.R;w1g-plan.R	Fixed declared roster, no silent expansion, explicit pending/terminal status and canonical task envelope	OPEN_UNCHANGED
+LC100	C5.6	R02;R03;L03	w4d-ledger.R;w4d-monitor.R;w4c-integrated.R;w4c-stopping.R	First actual monitoring look at 1000 and unchanged 1000–100000 schedule; no reduced schedule or full campaign without scope	OPEN_UNCHANGED
+LC101	C5.1	R02;C03;R01	orchestration.R;w2g-plan.R;w5b-contracts.R;w5b-allocation.R	Bind source/revision/IR/plan and RNG identity; execution configuration does not redefine science	OPEN_UNCHANGED
+LC106	C5.4	R03;R02	serial.R;w1g-ledger.R;w2g-ledger.R;w3e-ledger.R;w4d-ledger.R;w5d-checkpoint.R	Trusted-local single-writer persistence; no untrusted RDS, fsync or concurrency claims	OPEN_UNCHANGED
+LC107	C5.5	R03;R02	orchestration.R;w1g-ledger.R;w5d-checkpoint.R;w5d-execution.R	Registered every-100 checkpoint policy; distinguish scheduled checkpoints from per-event durability; actual bounded crossing, no threshold reduction	OPEN_UNCHANGED
+LC108	C5.5	R03;R02;R01	serial.R;orchestration.R;w1g-ledger.R;w2g-ledger.R;w5d-checkpoint.R	Continuous/resumed parity, attempts and RNG identity retained; corruption/mismatch refused, no implicit regeneration	OPEN_UNCHANGED
+LC109	C5.7	R01;R02;C03;R03	w5b-contracts.R;w5b-allocation.R;w5d-execution.R	Append-only compatible extension; actual work counts and retained allocation prefix; source change classified before execution	OPEN_UNCHANGED
+LC110	C5.8	C04;R03;R02;C03	w5c-receipts.R;w5c-methods.R;w5d-checkpoint.R;w5d-execution.R;admission.R	Evidence-specific verified reuse and destination admission/evaluation separate; no universal compatibility or transport	OPEN_UNCHANGED
+LC111	C5.9	R03;C04;U02	w1g-ledger.R;w2g-ledger.R;w4d-task.R;w5d-checkpoint.R;report.R	RET1–RET3 plus necessary RET4; preserve unique evidence and qualified reconstruction; no automatic deletion	OPEN_UNCHANGED
+LC112	C5.9	R03;U02;C04	w1e-snapshot.R;w1f-snapshot.R;w4d-report.R;report.R;w5d-checkpoint.R	Snapshot identity and sealing; named immutable registry candidate within trusted-local scope; no authentication or portable interchange	OPEN_UNCHANGED
