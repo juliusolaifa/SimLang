@@ -197,3 +197,42 @@ sl_c5_event_run_local <- function(path,plan,s,slots,retry,validate,execute,
     }
     s
 }
+
+# C5.7 R02: prospective work inventory of an internally reconstructed
+# source pair. Counts assume all compatible records are retained and
+# available, and every required computation succeeds. Not measured work.
+sl_c5_extension_work_local <- function(ctx){
+    h<-ctx$plan$identity;B<-h$destination_replicates
+    need<-sl_w1b_need
+    need(identical(names(h$rows),names(ctx$destination$rows))&&
+        identical(h$origin_contract,ctx$origin$contract_id)&&
+        identical(h$destination_contract,ctx$destination$contract_id)&&
+        identical(ctx$plan$plan_id,sl_w1e4_hash(h)),
+        'EXT_WORK_CONTEXT','aligned local source pair required')
+    rows<-lapply(seq_along(h$rows),function(i){
+        r<-h$rows[[i]];dm<-ctx$destination$rows[[i]]$methods
+        om<-if(r$overlap>0L)ctx$origin$rows[[r$origin]]$methods else list()
+        compatible<-vapply(dm,function(m)length(sl_c5_method_signature_match(om,m))==1L,logical(1))
+        keep<-as.integer(r$overlap*sum(compatible))
+        list(scenario=r$destination,declared=B,reused_data=r$overlap,new_data=as.integer(B-r$overlap),
+            reused_methods=keep,new_methods=as.integer(B*length(dm)-keep))
+    });names(rows)<-names(h$rows)
+    sum_field<-function(n)as.integer(sum(vapply(rows,function(r)r[[n]],integer(1))))
+    list(plan_id=ctx$plan$plan_id,rows=rows,counts=c(reused_data=sum_field('reused_data'),
+        new_data=sum_field('new_data'),reused_methods=sum_field('reused_methods'),new_methods=sum_field('new_methods')),
+        scope='prospective_all_compatible_evidence_available_not_measured_work',
+        reuse_authorized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+# Reconcile the actual invocation ledger with retained local outcomes.
+# This is structural bookkeeping, not independent execution attestation.
+sl_c5_extension_counts_local <- function(origin,destination,restored){
+    n<-function(x)as.integer(sum(x))
+    methods<-unlist(lapply(destination,function(r)r$methods),recursive=FALSE)
+    c(origin_data=if(restored)0L else as.integer(length(origin)),
+        origin_methods=if(restored)0L else n(vapply(origin,function(r)length(r$candidate$methods),integer(1))),
+        destination_data=n(vapply(destination,function(r)identical(r$data_status,'NewObservation'),logical(1))),
+        destination_methods=n(vapply(methods,function(m)identical(m$status,'NewMethod'),logical(1))),
+        reused_data=n(vapply(destination,function(r)identical(r$data_status,'ReusedOrigin'),logical(1))),
+        reused_methods=n(vapply(methods,function(m)identical(m$status,'ReusedMethod'),logical(1))),
+        blocked_units=n(vapply(destination,function(r)r$status %in% c('Blocked','ObservationUnavailable'),logical(1))))
+}

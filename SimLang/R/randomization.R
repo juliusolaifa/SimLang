@@ -112,3 +112,37 @@ sl_c5_reserved_ledger_check <- function(chunks,groups,items,width,budget,failed)
     sl_5a_need(sum(counts)==failed,'RESERVED_LEDGER','chunk failure counts must reconcile')
     invisible(TRUE)
 }
+
+# C5.7 R01: append-only rectangular lineage projection. Compatibility
+# and sampler equivalence are established by the source adapter, not
+# inferred from integer slots. No realization, receipt or reuse authority.
+sl_c5_append_slots_local <- function(origin_scenarios,A,B,indices,overlaps,capacity){
+    need<-sl_5a_need
+    origin_scenarios<-sl_5a_int(origin_scenarios,1L,1000000L)
+    A<-sl_5a_int(A,1L,1000000L);B<-sl_5a_int(B,1L,1000000L)
+    capacity<-sl_5a_int(capacity,1L,1000000L)
+    need(is.integer(indices)&&is.null(attributes(indices))&&length(indices)>0L&&
+        is.integer(overlaps)&&is.null(attributes(overlaps))&&length(indices)==length(overlaps)&&
+        !anyNA(overlaps)&&all(overlaps>=0L&overlaps<=min(A,B))&&
+        identical(is.na(indices),overlaps==0L)&&
+        all(indices[!is.na(indices)]>=1L&indices[!is.na(indices)]<=origin_scenarios)&&
+        !anyDuplicated(indices[!is.na(indices)]),
+        'EXT_SLOT','unique compatible origin blocks and bounded overlaps required')
+    N<-as.double(origin_scenarios)*A
+    M<-as.double(length(indices))*B
+    total<-N+M-sum(overlaps)
+    need(N<=capacity&&M<=capacity&&total<=capacity,'EXT_SLOT','reserved lineage capacity exceeded')
+    next_slot<-as.integer(N)
+    rows<-lapply(seq_along(indices),function(i){
+        k<-overlaps[[i]]
+        old<-if(k==0L)integer()else as.integer((indices[[i]]-1L)*A+seq_len(k)-1L)
+        fresh<-as.integer(next_slot+seq_len(B-k)-1L)
+        next_slot<<-as.integer(next_slot+length(fresh))
+        c(old,fresh)
+    })
+    all_slots<-unlist(rows,use.names=FALSE)
+    need(length(all_slots)==M&&!anyDuplicated(all_slots)&&next_slot==total&&
+        identical(sort(all_slots[all_slots>=N]),as.integer(N+seq_len(next_slot-as.integer(N))-1L)),
+        'EXT_SLOT','distinct destination slots and contiguous appended allocation required')
+    list(slots=rows,allocated_units=next_slot)
+}

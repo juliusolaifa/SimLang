@@ -98,8 +98,7 @@ sl_w5b1_compare <- function(old,new,old_source,new_source,profile,namespace,old_
         need(length(ix)<=1L,'EXT_AMBIGUOUS','unique data semantics required')
         x<-if(length(ix))old$rows[[ix]]else NULL
         methods<-lapply(y$methods,function(m){
-            mi<-if(is.null(x))integer()else which(vapply(x$methods,function(z)identical(z$signature,m$signature),logical(1)))
-            need(length(mi)<=1L,'EXT_AMBIGUOUS','unique method semantics required')
+            mi<-sl_c5_method_signature_match(if(is.null(x))list()else x$methods,m,'EXT_AMBIGUOUS')
             list(status=if(length(mi))'ScientificCandidate'else'NewMethodRequired',
                 origin_method=if(length(mi))names(x$methods)[mi]else NULL,method_sha256=m$sha256)
         })
@@ -115,4 +114,12 @@ sl_w5b1_compare <- function(old,new,old_source,new_source,profile,namespace,old_
         seed_match=seed_match,rows=rows,data_candidates=data_candidates,method_candidates=method_candidates,
         status='ScientificCompatibilityCandidatesOnly',allocation_status='NotCompared',receipt_status='NotVerified')
     list(identity=id,comparison_id=sl_w1e4_hash(id),scientific_admission=FALSE,reuse_authorized=FALSE,dispatch_authorized=FALSE)
+}
+
+# C03: exact restricted scientific signature matching. No generic
+# semantic equivalence, receipt verification or role transplantation.
+sl_c5_method_signature_match <- function(origin_methods,destination_method,code='EXT_AMBIGUOUS'){
+    ix<-which(vapply(origin_methods,function(x)identical(x$signature,destination_method$signature),logical(1)))
+    sl_w1b_need(length(ix)<=1L,code,'unique compatible method semantics required')
+    ix
 }

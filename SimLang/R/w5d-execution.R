@@ -70,8 +70,7 @@ sl_w5d1_core_local <- function(ctx,old_source,new_source,profile,origin_slots,de
         dm<-ctx$destination$rows[[sid]]$methods;fresh<-character();reuse<-list()
         for(m in names(dm)){
             om<-if(inherited)ctx$origin$rows[[obs$identity$unit$scenario]]$methods else list()
-            ix<-which(vapply(om,function(x)identical(x$signature,dm[[m]]$signature),logical(1)))
-            need(length(ix)<=1L,'EXT_EXEC_AMBIGUOUS','unique compatible method required')
+            ix<-sl_c5_method_signature_match(om,dm[[m]],'EXT_EXEC_AMBIGUOUS')
             q<-if(length(ix))cached$projections[[names(om)[[ix]]]]else NULL
             if(!is.null(q)&&all(vapply(q,function(x)x$status=='Available',logical(1)))){
                 need(identical(names(q),names(dm[[m]]$roles)),'EXT_EXEC_PORTS','aligned output names required')
@@ -95,6 +94,8 @@ sl_w5d1_core_local <- function(ctx,old_source,new_source,profile,origin_slots,de
         r$status<-if(all(vapply(r$methods,function(m)all(vapply(m$projection,function(x)x$status=='Available',logical(1))),logical(1))))'CompletePreview'else'PartiallyWithheld'
         r
     }),as.character(destination_slots))
+    need(identical(counts,sl_c5_extension_counts_local(old,dest,persistent)),
+        'EXT_EXEC_COUNTS','actual invocation counts differ from retained outcome inventory')
     id<-list(schema=if(persistent)'SimLang-W5D2-restored-extension-v0.1'else'SimLang-W5D1-in-call-extension-v0.2',hash_encoding='R-serialization-v2-local',plan_id=plan$plan_id,
         origin_slots=origin_slots,destination_slots=destination_slots,counts=counts,
         origin_sha256=sl_w5d1_hash(old),destination_sha256=sl_w5d1_hash(dest))

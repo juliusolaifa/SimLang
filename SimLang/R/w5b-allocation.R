@@ -32,25 +32,21 @@ sl_w5b2_plan <- function(old_source,new_source,profile,namespace,old_revision,ne
     all_templates<-c(unname(ta),unname(tb))
     need(!anyDuplicated(vapply(all_templates,function(r)sl_5a_token(r$address),character(1))),
         'EXT_ADDRESS','revision-qualified origin and destination addresses must be distinct')
-    next_slot<-N
+    overlaps<-vapply(z$identity$rows,function(r)r$overlap,integer(1),USE.NAMES=FALSE)
+    indices<-vapply(z$identity$rows,function(r)if(r$overlap>0L)match(r$origin,names(ta))else NA_integer_,integer(1),USE.NAMES=FALSE)
+    for(i in seq_along(tb))if(overlaps[[i]]>0L){
+        j<-indices[[i]]
+        need(!is.na(j)&&identical(ta[[j]]$contract,tb[[i]]$contract)&&
+            identical(ta[[j]]$budget,tb[[i]]$budget),'EXT_STREAM_CONTRACT','compatible represented sampler required')
+    }
+    a0<-sl_c5_append_slots_local(as.integer(length(ta)),A,B,indices,overlaps,config$capacity)
+    next_slot<-a0$allocated_units
     rows<-lapply(seq_along(tb),function(i){
-        c0<-z$identity$rows[[i]];j<-match(c0$origin,names(ta));overlap<-c0$overlap
-        old_slots<-integer()
-        if(overlap>0L){
-            need(length(j)==1L&&!is.na(j)&&identical(ta[[j]]$contract,tb[[i]]$contract)&&
-                identical(ta[[j]]$budget,tb[[i]]$budget),'EXT_STREAM_CONTRACT','compatible represented sampler required')
-            old_slots<-as.integer((j-1L)*A+seq_len(overlap)-1L)
-        }
-        new_slots<-as.integer(next_slot+seq_len(B-overlap)-1L)
-        next_slot<<-as.integer(next_slot+length(new_slots))
+        c0<-z$identity$rows[[i]];overlap<-overlaps[[i]]
         list(destination=names(tb)[[i]],origin=c0$origin,overlap=overlap,
-            origin_index=if(overlap>0L)as.integer(j)else NULL,slots=c(old_slots,new_slots))
+            origin_index=if(overlap>0L)indices[[i]]else NULL,slots=a0$slots[[i]])
     })
     names(rows)<-names(tb)
-    slots<-unlist(lapply(rows,function(r)r$slots),use.names=FALSE)
-    need(length(slots)==M&&!anyDuplicated(slots)&&next_slot<=config$capacity&&
-        identical(sort(slots[slots>=N]),as.integer(N+seq_len(next_slot-N)-1L)),
-        'EXT_SLOT','distinct destination slots and contiguous appended allocation required')
     id<-list(schema='SimLang-W5B2-allocation-v0.1',origin_contract=a$contract_id,destination_contract=b$contract_id,
         comparison_id=z$comparison_id,origin_revision=old_revision,destination_revision=new_revision,
         origin_source_sha256=a$identity$source_sha256,destination_source_sha256=b$identity$source_sha256,

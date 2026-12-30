@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9147
+
+- C5.7 common R01 append-only lineage slots, C03 restricted method signature matching and R02 prospective versus actual extension work accounting. Existing source and receipt identities retained. Native pending.
+
 # SimLang 0.0.0.9146
 
 - C5.6 bounded source-bound actual first-look runtime integration; one registered scenario, unchanged 1000–100000 schedule and C4 decision arithmetic. Shared validated event loop, no implicit retry or scientific promotion. Native pending.
