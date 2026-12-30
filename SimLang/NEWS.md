@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9151
+
+- C6.1 public scoped capability inventory and source validation; explicit existing route, exact prospective plans, static obligations and typed refusal evidence. No public execution or scientific admission promotion. Native pending.
+
 # SimLang 0.0.0.9150
 
 - C5.10 integrated scientific runtime reconciliation and targeted native matrix; no R implementation changes. Scoped freeze pending actual matrix evidence and explicit approval.

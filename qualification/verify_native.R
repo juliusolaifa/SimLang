@@ -1,55 +1,88 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
-root<-normalizePath(args[1]);repo<-dirname(root);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
+root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C5.10 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
-tab<-function(p)read.delim(p,colClasses="character",check.names=FALSE,quote="",comment.char="")
-d<-file.path(root,"c5-10");a<-file.path(repo,"planning","phase5-closure","c5-0")
-r<-tab(file.path(d,"RECONCILIATION.tsv"));orig<-tab(file.path(a,"REQUIREMENTS.tsv"))
-check(nrow(r)==13L&&!anyDuplicated(r$id)&&identical(r$id,orig$id)&&identical(r$obligation,orig$original_obligation))
-check(all(r$group=="CG32")&&all(r$promotion=="NO_GENERAL_PROMOTION"))
-check(sum(r$disposition=="SCOPED_SUPPORTED")==11L&&sum(r$disposition=="REGISTERED_CONDITIONAL_ONLY")==1L&&sum(r$disposition=="REGISTERED_RUNTIME_ONLY")==1L)
-for(s in r$source)for(f in strsplit(s,";",fixed=TRUE)[[1L]])check(file.exists(file.path(repo,"SimLang","R",f)))
-x<-tab(file.path(d,"CROSS_STAGE.tsv"));y<-tab(file.path(a,"CROSS_STAGE_REQUIREMENTS.tsv"))
-check(nrow(x)==25L&&!anyDuplicated(x$id)&&identical(x$id,y$id)&&identical(x$owner_stage,y$closure_stage))
-check(all(x$disposition %in% c("REGISTERED_CONDITIONAL_ONLY","PRIOR_DISPOSITION_RETAINED")))
-g<-tab(file.path(d,"PROGRAM_GATES.tsv"));g0<-tab(file.path(a,"RELATED_PROGRAM_GATES.tsv"))
-check(nrow(g)==35L&&identical(g$program,g0$program)&&identical(g$gate,g0$gate))
-check(sum(g$disposition=="FULL_GATE_OPEN")==5L&&all(g$final_gate=="C7_RECONCILIATION_REQUIRED"))
-pg<-tab(file.path(d,"ARCHITECTURE_GATES.tsv"));pg0<-tab(file.path(a,"ARCHITECTURE_GATES.tsv"))
-check(nrow(pg)==88L&&identical(pg$gate,pg0$gate)&&identical(pg$requirement,pg0$requirement))
-check(sum(startsWith(pg$gate,"PG"))==16L&&pg$disposition[pg$gate=="PG13"]=="GENERAL_GAP_OPEN")
-check(all(pg$final_gate=="C7_RECONCILIATION_REQUIRED"))
-e<-tab(file.path(d,"EVIDENCE.tsv"));check(nrow(e)==9L&&!anyDuplicated(e$run)&&all(e$attempt=="1"))
-check(sum(as.integer(e$focused))==7838L&&all(as.integer(e$total)>=as.integer(e$focused)))
-check(all(r$prior_run %in% e$run))
-m<-tab(file.path(d,"MATRIX.tsv"));check(nrow(m)==7L&&!anyDuplicated(m$suite)&&all(file.exists(file.path(root,m$runner))))
-# The reconciliation row is a separate administrative suite, not a
-# replay of C5.1–C5.9. Require that row and an exact once-only inventory.
-check(identical(m$replays[m$suite=="c5-reconciliation"],"reconciliation"))
-replays<-unlist(strsplit(m$replays[m$suite!="c5-reconciliation"],";",fixed=TRUE),use.names=FALSE)
-check(length(replays)==9L&&!anyDuplicated(replays)&&setequal(replays,paste0("c5-",1:9)))
-# Exact Git blob SHA-1 for all frozen authority inputs, including original
-# registers and architecture. Independent of installed source manifest.
-auth<-tab(file.path(a,"AUTHORITY_BLOBS.tsv"));check(nrow(auth)==64L&&!anyDuplicated(auth$path))
-for(i in seq_len(nrow(auth))){
- p<-file.path(repo,auth$path[i]);b<-readBin(p,"raw",n=file.info(p)$size)
- h<-c(charToRaw(paste0("blob ",length(b))),as.raw(0L),b)
- check(identical(digest::digest(h,algo="sha1",serialize=FALSE),auth$git_blob_sha[i]))
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C6.1 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+err<-function(x)inherits(tryCatch(force(x),error=function(e)e),"error")
+seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
+before<-seed();kind<-RNGkind()
+sha<-function(x)digest::digest(x,algo="sha256",serialize=FALSE)
+old<-new.env(parent=ns)
+for(p in c("package-interface.R","NAMESPACE")){
+ h<-readLines(file.path(root,"c6-1-reference","SHA256SUMS"))
+ check(paste(digest::digest(file=file.path(root,"c6-1-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
 }
-# Ownership/adapter binding checks; not a proof of a full dynamic call graph.
-owners<-list("orchestration.R"=c("sl_c5_roster_extent","sl_c5_producer_records_local","sl_c5_event_run_local","sl_c5_extension_work_local"),
- "randomization.R"=c("sl_c5_reserved_child","sl_c5_append_slots_local"),
- "serial.R"=c("sl_c5_event_apply_local","sl_c5_checkpoint_record_local","sl_c5_seal_read_local"),
- "admission.R"=c("sl_c5_extension_admit_local","sl_c5_source_reference_local"),
- "performance.R"="sl_c5_extension_evaluate_local")
-for(f in names(owners)){
- code<-parse(file=file.path(repo,"SimLang","R",f))
- defs<-vapply(as.list(code),function(v)if(is.call(v)&&as.character(v[[1L]])=="<-"&&is.symbol(v[[2L]]))as.character(v[[2L]])else "",character(1))
- for(n in owners[[f]])check(sum(defs==n)==1L&&is.function(fn(n)))
+sys.source(file.path(root,"c6-1-reference","package-interface.R"),old)
+legacy<-sub("^export\\((.*)\\)$","\\1",grep("^export\\(",readLines(file.path(root,"c6-1-reference","NAMESPACE")),value=TRUE))
+check(setequal(getNamespaceExports("SimLang"),c(legacy,"sl_capabilities","sl_validate")))
+for(n in c("sl_read","sl_parse_source","sl_compile"))check(identical(body(fn(n)),body(old[[n]]))&&identical(formals(fn(n)),formals(old[[n]])))
+caps<-sl_capabilities();check(length(caps$validation)==12L&&identical(caps,sl_capabilities()))
+check(all(vapply(caps$validation,function(v)!v$public_execution&&!v$scientific_admission,logical(1)))&&!caps$dispatch_authorized)
+check("parallel" %in% caps$unavailable)
+profile<-fn("sl_installed_profile")()
+key<-function(ns,study,kind,id)fn("sl_key")(kind,fn("sl_i3_path")(ns,study,id),"r1")
+md<-function(src,ns,study,kind){
+ f<-if(kind=="confidence")file.path(root,"PROCEDURE_METADATA.tsv")else file.path(root,"wave2","MeanTests.nominal.tsv")
+ t<-read.delim(f,colClasses="character",check.names=FALSE)
+ list(schema=if(kind=="confidence")"SimLang-W1D1-metadata-v0.1"else"SimLang-W2B1-metadata-v0.1",
+ source_sha256=sha(src),study=key(ns,study,"study","study"),entries=lapply(seq_len(nrow(t)),function(i){
+ r<-list(port=list(producer=key(ns,study,"method",t$method[i]),output=t$output[i]),target=key(ns,study,"target",t$target[i]),level=t$level[i])
+ if(kind=="confidence")c(r,list(representation=t$representation[i],basis=t$basis[i]))else c(r,list(rule=t$rule[i],boundary=t$boundary[i]))
+ }))
 }
-# Actual canonical descriptor checks; no synthetic scientific promotion.
-q<-fn("sl_c4_sequence_decision")(1000L,949L)
-check(q$status=="AwaitingLook"&&q$next_look==2000L&&q$set$lower_tick==9069L&&q$set$upper_tick==9737L)
-check(!fn("sl_c4_population_complete")(3L,2L,2L,FALSE))
-check(fn("sl_c4_population_complete")(3L,3L,3L,TRUE))
-cat(sprintf("C5.10 SCOPED NATIVE RUNTIME RECONCILIATION PASS; %d focused assertions; 13 primary, 25 cross-stage, 35 RP, 88 architecture gates, 64 authority blobs and nine historical qualification receipts; no general gate promotion or freeze approval\n",k))
+cases<-list(c("NormalMean","normal_estimation","wave1","12000"),
+ c("MeanTests","hypothesis","wave2","12000"),c("FuturePrediction","prediction","wave2","12000"),
+ c("ComposedMean","composition","wave2","12000"),c("CustomMetric","custom_metric","wave2","12000"),c("FailureAware","terminal_refusal","wave2","12000"),
+ c("QuadraticOptimization","quadratic","wave3",NA),c("SupportRecovery","support_recovery","wave3",NA),c("RegressionComparison","regression_comparison","wave3",NA),
+ c("BootstrapMean","nested_bootstrap","wave4","12000"),c("PrecisionStudy","sequential_precision","wave4","600000"))
+# Compare the public returned contract to the unchanged qualified route.
+# Full prospective plans only; no generation or task dispatch.
+for(a in cases){
+ n<-a[1];cap<-a[2];w<-a[3]
+ p<-if(w=="wave1")file.path(root,paste0(n,".study.siml"))else file.path(root,w,paste0(n,".study.siml"))
+ s<-sl_read(p);m<-if(cap=="normal_estimation")md(s,w,n,"confidence")else if(cap=="hypothesis")md(s,w,n,"hypothesis")else NULL
+ z<-sl_validate(s,w,"r1",cap,m,study=n)
+ if(z$status!="ProspectivePlanValidated"){print(z$diagnostics);stop("registered source refused: ",n)}
+ q<-switch(w,wave1=fn("sl_w1g1_plan")(s,profile,w,"r1",m),
+ wave2=fn("sl_w2g1_compile")(s,profile,w,"r1",m),wave3=fn("sl_w3e1_compile")(s,profile,w,"r1"),
+ wave4=fn("sl_w4d1_compile")(s,profile,w,"r1"))
+ check(identical(z$contract,q)&&identical(z$source_sha256,sha(s))&&z$parsed)
+ check(z$readiness=="PublicExecutionNotQualified"&&!z$dispatch_authorized&&!z$scientific_admission)
+ if(!is.na(a[4]))check(q$identity$declared_units==as.integer(a[4]))
+ cat("C6.1 PROSPECTIVE:",cap,q$identity$declared_units,"units; no dispatch\n");flush.console()
+ if(w=="wave1"){w1<-s;m1<-m}
+ if(cap=="composition")comp<-s
+}
+bad<-sl_validate(charToRaw("study {"),"example","r1","static",study="Example")
+check(bad$status=="SyntaxRefused"&&!bad$parsed&&!bad$diagnostics[[1]]$scientific_failure&&is.null(bad$contract))
+bad<-sl_validate(as.raw(c(255L)),"example","r1","static",study="Example")
+check(bad$status=="SyntaxRefused"&&!bad$parsed)
+bad<-sl_validate(w1,"wave1","r1","parallel")
+check(bad$status=="UnsupportedCapability"&&bad$parsed&&is.null(bad$contract))
+bad<-sl_validate(w1,"wave1","r1","normal_estimation")
+check(bad$status=="ContractRefused"&&bad$diagnostics[[1]]$code=="PUBLIC_NOMINAL_METADATA")
+m<-m1;m$source_sha256<-paste(rep("0",64L),collapse="")
+bad<-sl_validate(w1,"wave1","r1","normal_estimation",m)
+check(bad$status=="ContractRefused"&&bad$diagnostics[[1]]$code=="PROCEDURE_SOURCE")
+bad<-sl_validate(w1,"wave1","r1","normal_estimation",m1,study="Wrong")
+check(bad$status=="ContractRefused"&&bad$diagnostics[[1]]$code=="PUBLIC_STUDY")
+bad<-sl_validate(comp,"wave2","r1","prediction")
+check(bad$status=="ContractRefused"&&bad$diagnostics[[1]]$code=="PUBLIC_CAPABILITY_MISMATCH"&&is.null(bad$contract))
+bad<-sl_validate(comp,"wave2","r1","composition",m1)
+check(bad$status=="ContractRefused"&&bad$diagnostics[[1]]$code=="PUBLIC_NOMINAL_METADATA")
+check(err(sl_validate("not raw","a","r1","static"))&&err(sl_validate(w1,"a","r1",NA_character_)))
+# Static contract fixture from C1.5C, retained obligation and gate parity.
+txt<-rawToChar(sl_read(file.path(root,"wave2","CustomMetric.study.siml")));Encoding(txt)<-"UTF-8"
+method0<-paste(c("    method Mean {","        output \u03bc\u0302 : Estimate(center) = mean(X)","    }"),collapse="\n")
+method1<-"    method Mean = MeanTemplate(n=context.n,X=observed.X,T=targets.center)"
+src<-charToRaw(enc2utf8(paste(sub(method0,method1,txt,fixed=TRUE),
+ "method MeanTemplate {\n input n : \u2115\u208a\n input X : \u211d(n)\n target T : \u211d\n a = mean(X)\n output \u03bc\u0302 : Estimate(T) = a\n}",sep="\n")))
+z<-sl_validate(src,"c15c","r1","static",study="CustomMetric")
+if(z$status!="StaticContractValidated"){print(z$diagnostics);stop("static fixture refused")}
+q<-sl_compile(src,"c15c","r1","CustomMetric")
+check(identical(z$contract,q)&&identical(z$diagnostics$preflight,q$validation$preflight))
+check(identical(z$diagnostics$report_policy,q$validation$full_gate)&&z$readiness=="BlockedStatic")
+check(!q$runnable&&!z$dispatch_authorized&&!z$scientific_admission)
+check(any(vapply(z$diagnostics$report_policy$records,function(r)r$status=="unresolved",logical(1))))
+check(err(fn("sl_c6_diagnostic_local")(simpleError("host failure"),"contract")))
+check(identical(before,seed())&&identical(kind,RNGkind()))
+cat(sprintf("C6.1 SCOPED NATIVE PUBLIC VALIDATION PASS; %d focused assertions; 11 original prospective profiles, static obligations, explicit typed refusals, legacy signatures, software identity, no execution or scientific admission\n",k))
