@@ -1,6 +1,8 @@
 """Independent finite qualification oracles, with no production imports."""
 import csv
 import math
+import struct
+from fractions import Fraction
 import sys
 
 M1, M2 = 4294967087, 4294944443
@@ -54,5 +56,48 @@ def normal_rows(seed):
         starts = [apply(matrix, words, m) for matrix, words, m in zip(jumps, starts, (M1, M2))]
 
 
+def psd_rows():
+    tiny = math.ulp(0.0)
+    largest = sys.float_info.max
+    cases = [
+        ("pd", (4., 1., 1., 4.)),
+        ("rank_one", (4., -2., -2., 1.)),
+        ("zero", (0., -0., 0., 0.)),
+        ("indefinite", (1., 2., 2., 1.)),
+        ("negative_diagonal", (-1., 0., 0., 1.)),
+        ("asymmetric", (3., 1., 1.01, 3.)),
+        ("infinite", (float("inf"), 0., 0., 1.)),
+        ("nan", (1., float("nan"), 0., 1.)),
+        ("overflow_pd", (largest, largest / 2, largest / 2, largest)),
+        ("overflow_indefinite", (largest / 2, largest, largest, largest / 2)),
+        ("underflow_indefinite", (tiny, tiny * 2, tiny * 2, tiny)),
+        ("extreme_exponent_pd", (tiny, 2**-29, 2**-29, largest)),
+        ("extreme_exponent_indefinite", (tiny, 1., 1., largest)),
+        ("near_rank_transition", (math.nextafter(1., 0.), 1., 1., 1.)),
+    ]
+    for exponent in (-1074, -1070, -1022, -1000, -500, 0, 500, 1000, 1023):
+        scale = math.ldexp(1., exponent)
+        for step, value in enumerate((math.nextafter(scale, 0.), scale, math.nextafter(scale, math.inf))):
+            cases.append((f"scale_{exponent}_{step}", (scale, value, value, scale)))
+    # Unequal significands and exponents exercise long exact product comparisons.
+    for k in range(1, 41):
+        a = (1 + k / 128) * 2**(10*k-300)
+        d = (2 - k / 128) * 2**(220-5*k)
+        b = math.sqrt(a*d)
+        for step, value in enumerate((math.nextafter(b, 0.), b, math.nextafter(b, math.inf))):
+            cases.append((f"det_boundary_{k}_{step}", (a, -value, -value, d)))
+    for label, values in cases:
+        a, b, c, d = values
+        if not all(map(math.isfinite, values)):
+            membership = "invalid"
+        elif b != c or a < 0 or d < 0:
+            membership = "violated"
+        else:
+            x, y, z = map(Fraction.from_float, (a, b, d))
+            membership = "satisfied" if x*z >= y*y else "violated"
+        yield [label, *(struct.pack(">d", value).hex() for value in values), membership]
+
+
 if __name__ == "__main__":
-    csv.writer(sys.stdout, delimiter="\t", lineterminator="\n").writerows(normal_rows(2026))
+    rows = psd_rows() if sys.argv[1:] == ["psd"] else normal_rows(2026)
+    csv.writer(sys.stdout, delimiter="\t", lineterminator="\n").writerows(rows)

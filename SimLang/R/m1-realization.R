@@ -109,6 +109,12 @@ sl_m1_port_check_local <- function(context,task,key,name,receipt,observation_sha
         identical(row$plan_id,task$plan_id) && identical(row$status,row$result$status),
         "M1_PORT_CUSTODY","exact producer, procedure, observation and result version required")
     if(identical(row$status,"Available")){
+        if(context$m2){
+            sl_w1b_need(identical(row$result$outcome$type,m$ports[[name]]$expression$contract$type),
+                "M2_PORT_CARRIER","realized expression differs from the static carrier")
+            sl_m2_structured_bits_local(row$result,sl_c4_shape(row$role$carrier))
+            return(invisible(TRUE))
+        }
         sl_w1b_need(identical(row$result$outcome$type,row$role$carrier),
             "M1_PORT_CARRIER","wrong represented scientific carrier")
         if(row$role$role=="ConfidenceSet"){
@@ -130,6 +136,7 @@ sl_m1_admit_method_local <- function(context,task,key,outputs,observation_sha256
     sl_w1b_need(identical(names(outputs),names(m$ports)),
         "M1_METHOD_PORTS","exact method output inventory required")
     for(n in names(outputs))sl_m1_port_check_local(context,task,key,n,outputs[[n]],observation_sha256)
+    if(context$m2)return(sl_m2_admit_ports_local(ir$rho,m,outputs,rounded))
     rule <- m$procedure$witness
     estimate <- outputs[[rule$estimate]]
     se <- outputs[[rule$se]]
@@ -188,7 +195,7 @@ sl_m1_unit_local <- function(context,slot) {
             methods[[sl_key_token(key)]] <- result
         }
     }
-    receipt <- list(schema="SimLang-M1-unit-v1",plan_id=task$plan_id,slot=slot,unit=task$unit,
+    receipt <- list(schema=if(context$m2)"SimLang-M2-unit-v1"else"SimLang-M1-unit-v1",plan_id=task$plan_id,slot=slot,unit=task$unit,
         observation=observation,methods=methods,status=if(sample$status=="Available")"Recorded"else"GeneratorUnavailable")
     list(record=receipt,sha256=sl_w1e4_hash(receipt))
 }
@@ -196,7 +203,7 @@ sl_m1_unit_local <- function(context,slot) {
 sl_m1_unit_check_local <- function(context,slot,receipt) {
     task <- sl_m1_task_local(context$plan,slot)
     r <- receipt$record
-    sl_w1b_need(identical(r$schema,"SimLang-M1-unit-v1") &&
+    sl_w1b_need(identical(r$schema,if(context$m2)"SimLang-M2-unit-v1"else"SimLang-M1-unit-v1") &&
         identical(receipt$sha256,sl_w1e4_hash(r)) && identical(r$plan_id,task$plan_id) &&
         identical(r$slot,slot) && identical(r$unit,task$unit) &&
         identical(names(r$methods),vapply(context$plan$identity$methods,sl_key_token,character(1))),

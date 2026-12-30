@@ -123,3 +123,49 @@ for(slot in 0:3){
 }
 cat("M2C PASS: shared W1C source-expression loop, deterministic rational fixture and independent statistics of four generated matrices\n")
 if(length(args)==3L&&args[[3L]]=="C") quit(status=0L)
+
+psd_text <- system2("python3",c(shQuote(file.path(root,"qualification","m2","oracle.py")),"psd"),stdout=TRUE)
+need(is.null(attr(psd_text,"status")))
+psd_cases <- utils::read.delim(text=paste(psd_text,collapse="\n"),header=FALSE,colClasses="character")
+unhex <- fn("sl_a4_unhex")
+psd <- fn("sl_m2_psd2_local")
+for(k in seq_len(nrow(psd_cases))){
+    row <- psd_cases[k,]
+    values <- vapply(row[2:5],unhex,numeric(1),USE.NAMES=FALSE)
+    got <- psd(values,c(2L,2L))
+    if(!identical(got,row[[6L]]))stop(row[[1L]],": expected ",row[[6L]],", got ",got)
+}
+need(identical(psd(c(1,0,0,1),c(1L,4L)),"invalid"))
+need(identical(psd(c(1,0),c(2L,2L)),"invalid"))
+tiny <- .Machine$double.xmin * .Machine$double.eps
+need(tiny*tiny-(tiny*2)^2==0&&psd(c(tiny,tiny*2,tiny*2,tiny),c(2L,2L))=="violated")
+need(is.nan(.Machine$double.xmax^2-(.Machine$double.xmax/2)^2))
+need(psd(c(.Machine$double.xmax,.Machine$double.xmax/2,.Machine$double.xmax/2,.Machine$double.xmax),c(2L,2L))=="satisfied")
+
+unit <- fn("sl_m1_unit_local")(ctx,0L)
+need(fn("sl_m1_unit_check_local")(ctx,0L,unit))
+methods <- unit$record$methods
+need(all(vapply(methods,function(m)all(vapply(m$admission,function(port)port$status=="Admitted",logical(1))),logical(1))))
+task <- fn("sl_m1_task_local")(p,0L)
+cov <- methods[[2L]]
+outputs <- cov$outputs
+replace_payload <- function(receipt,values){
+    for(i in seq_along(values))
+        receipt$record$result$outcome$payload$items[[i]]$bits <- fn("sl_a4_hex")(values[[i]])
+    receipt$sha256 <- fn("sl_w1e4_hash")(receipt$record)
+    receipt
+}
+outputs$estimate <- replace_payload(outputs$estimate,c(1,2,2,1))
+admit <- function(m,outputs,rounded=TRUE) fn("sl_m1_admit_method_local")(ctx,task,m$invocation,outputs,
+    unit$record$observation$receipt_sha256,rounded)
+rejected <- admit(cov,outputs)
+need(identical(rejected$estimate$reason,"PSD_MEMBERSHIP_VIOLATION"))
+need(identical(rejected$estimate$represented_status,"Available"))
+need(identical(rejected$standard_error$reason,"ESTIMATOR_ASSOCIATION_UNAVAILABLE"))
+need(identical(methods[[1L]]$admission$estimate$status,"Admitted"))
+outputs <- cov$outputs
+outputs$standard_error <- replace_payload(outputs$standard_error,c(0,1,1))
+partial <- admit(cov,outputs)
+need(identical(partial$estimate$status,"Admitted")&&identical(partial$standard_error$reason,"UNRESOLVED_ZERO_SE"))
+cat("M2D PASS:",nrow(psd_cases),"Python exact rational PSD references, refusal shapes, and independent per-port dispositions\n")
+if(length(args)==3L&&args[[3L]]=="D") quit(status=0L)
