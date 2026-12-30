@@ -1,0 +1,28 @@
+name: SimLang AD3A offline agent adapter qualification
+
+on:
+  push:
+    branches:
+      - 'automation/ad3a-agent-adapter'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  adapter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONPATH: automation
+    steps:
+      - name: Check out exact triggering commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify disabled contract and exact increment
+        run: python3 automation/verify_ad3a.py
+      - name: Qualify fixture adapter and inherited controller
+        run: python3 -m unittest discover -s automation/tests -v
