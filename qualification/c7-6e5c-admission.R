@@ -1,0 +1,100 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==2L)
+root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
+fn<-function(n)get(n,asNamespace("SimLang"));profile<-fn("sl_installed_profile")()
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C7.6E5C assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+err<-function(x,code=NULL){e<-tryCatch(force(x),error=function(e)e);check(inherits(e,"error")&&(is.null(code)||identical(e$code,code)))}
+seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
+before<-seed();kind<-RNGkind()
+raw<-function(s)charToRaw(enc2utf8(s))
+txt<-rawToChar(sl_read(file.path(root,"wave2","CustomMetric.study.siml")));Encoding(txt)<-"UTF-8"
+method0<-paste(c("    method Mean {","        output μ̂ : Estimate(center) = mean(X)","    }"),collapse="\n")
+method1<-paste(c("    method Mean = MeanTemplate(n=context.n,X=observed.X,T=targets.center)","    method Second = MeanTemplate(n=context.n,X=observed.X,T=targets.center)"),collapse="\n")
+src<-paste(sub(method0,method1,txt,fixed=TRUE),
+ "method MeanTemplate {\n input n : ℕ₊\n input X : ℝ(n)\n target T : ℝ\n a = mean(X)\n output μ̂ : Estimate(T) = a\n output C : ConfidenceSet(T) = interval(a-1,a+1)\n}",sep="\n")
+key<-fn("sl_key");path<-fn("sl_i3_path");token<-fn("sl_key_token")
+scope<-path("e5b","study","CustomMetric")
+sk<-key("study",path("e5b","module","CustomMetric"),"r1")
+child<-function(kind,n)key(kind,path(scope,kind,n),"r1")
+mk<-child("method","Mean");bk<-child("method","Second");tk<-child("target",path("name","center"))
+def<-key("method",path("e5b","module","MeanTemplate"),"r1")
+port<-function(m,o)list(producer=m,output=o)
+entry<-function(m,o)list(port=port(m,o),target=tk,definition=def,basis="declared_comparison")
+ce<-function(m,level)list(port=port(m,"C"),target=tk,level=level,representation="closed_interval",basis="nominal_fixture")
+entries<-list(entry(mk,"μ̂"),entry(mk,"C"),entry(bk,"μ̂"),entry(bk,"C"))
+ces<-list(ce(mk,"0.95"),ce(bk,"0.90"))
+md<-function(s=src,es=entries)list(schema="SimLang-C7-estimator-metadata-v0.1",source_sha256=digest::digest(raw(s),algo="sha256",serialize=FALSE),study=sk,entries=es)
+cm<-function(s=src,es=ces)list(schema="SimLang-W1D1-metadata-v0.1",source_sha256=digest::digest(raw(s),algo="sha256",serialize=FALSE),study=sk,entries=es)
+run<-function(s=src,m=md(s),c=cm(s),rev="r1",o=list(),kn=list())fn("sl_c7_estimator_contracts_local")(raw(s),profile,"e5b",rev,"CustomMetric",m,o,kn,confidence_metadata=c)
+
+z<-run();reg<-z$registry;ids<-names(z$scenarios)
+args0<-function(s=src,scenario=ids[1L],replicate=1L,method=mk,output="C",obs=list(X=rep(0,20L)),use="covers",m=md(s),c=cm(s),revision="r1")
+ list(raw(s),profile,"e5b",revision,"CustomMetric",m,c,scenario,replicate,method,output,obs,use)
+fixture<-function(...)do.call(fn("sl_c7_interval_fixture_local"),args0(...))
+verify<-function(candidate,...)do.call(fn("sl_c7_interval_fixture_check_local"),c(list(candidate),args0(...)))
+decode<-fn("sl_a4_unhex")
+for(sid in ids){
+ row<-z$information$ordinary$dependency$elaboration$ports$inputs$design$assignments[[sid]]
+ n<-as.integer(as.numeric(row$n$literal));theta<-as.numeric(row[["μ"]]$literal)
+ for(shift in c(-2,-1,0,1,2)){
+   x<-rep(theta+shift,n);obs<-list(X=x)
+   r<-fixture(scenario=sid,obs=obs)
+   check(r$status=="FixtureAdmitted"&&identical(r$membership,as.integer(abs(shift)<=1)))
+   check(identical(decode(r$representation$lower_bits),mean(x)-1)&&identical(decode(r$representation$upper_bits),mean(x)+1))
+   check(r$reference$status=="FixtureExactReference"&&identical(r$reference$role$identity,r$receipt$role$identity))
+   check(identical(r$receipt$role,z$scenarios[[sid]][[token(mk)]]$outputs$C$role))
+   check(!r$calibration_established&&!r$registered_stochastic_admission&&!r$aggregation_authorized&&!r$dispatch_authorized)
+   if(shift==0){
+      check(identical(r,verify(r,scenario=sid,obs=obs)))
+      rr<-fixture(scenario=sid,method=bk,obs=obs)
+      check(identical(r$membership,rr$membership)&&!identical(r$procedure_id,rr$procedure_id))
+      check(!identical(r$receipt$role$qualifiers$level,rr$receipt$role$qualifiers$level))
+      repv<-fixture(scenario=sid,obs=obs,use="representation")
+      check(repv$status=="RepresentedInterval"&&is.null(repv$membership)&&is.null(repv$reference)&&is.null(repv$relation))
+      check(identical(repv$representation,r$representation))
+   }
+ }
+}
+# Non-binary-exact source decimal withholds membership, not the interval.
+s2<-sub("[0, 1]","[0.1, 1]",src,fixed=TRUE)
+q<-run(s2);sid<-names(q$scenarios)[1L];row<-q$information$ordinary$dependency$elaboration$ports$inputs$design$assignments[[sid]]
+check(row[["μ"]]$literal=="0.1")
+n<-as.integer(as.numeric(row$n$literal));obs<-list(X=rep(0,n))
+r<-fixture(s=s2,scenario=sid,obs=obs)
+check(r$status=="ReferenceUnavailable"&&is.null(r$membership)&&!is.null(r$representation))
+check(fixture(s=s2,scenario=sid,obs=obs,use="representation")$status=="RepresentedInterval")
+# Source-bound literal target is also supported, independent of design truth.
+s3<-sub("center : ℝ = μ","center : ℝ = 2",src,fixed=TRUE)
+q<-run(s3);sid<-names(q$scenarios)[1L];row<-q$information$ordinary$dependency$elaboration$ports$inputs$design$assignments[[sid]]
+n<-as.integer(as.numeric(row$n$literal))
+r<-fixture(s=s3,scenario=sid,obs=list(X=rep(2,n)))
+check(r$status=="FixtureAdmitted"&&r$membership==1L&&length(r$reference$role$identity$context)==0L)
+# Realized reversed interval: no clipping or endpoint swap.
+s4<-sub("interval(a-1,a+1)","interval(a,-a)",src,fixed=TRUE)
+r<-fixture(s=s4,obs=list(X=rep(2,20L)))
+check(r$status %in% c("Unavailable","Diagnostic")&&is.null(r$representation)&&is.null(r$membership))
+# Wrong selectors, observations and per-use receipt mutations.
+r<-fixture()
+err(fixture(output="μ̂"),"INTERVAL_PORT")
+err(fixture(scenario="absent"),"INTERVAL_SELECTOR")
+bad<-mk;bad$revision<-"r2";err(fixture(method=bad),"INTERVAL_SELECTOR")
+err(fixture(replicate=2001L))
+err(fixture(obs=list(X=rep(0,19L))),"INTERVAL_OBSERVATION")
+err(fixture(obs=list(X=rep(0L,20L))),"INTERVAL_OBSERVATION")
+err(fixture(obs=list(X=rep(NA_real_,20L))),"INTERVAL_OBSERVATION")
+err(fixture(obs=list(X=rep(0,20L),private=1)),"INTERVAL_OBSERVATION")
+err(fixture(use="calibrated_coverage"),"INTERVAL_USE")
+err(verify(r,method=bk),"INTERVAL_REPLAY")
+err(verify(r,replicate=2L),"INTERVAL_REPLAY")
+err(verify(r,obs=list(X=rep(1,20L))),"INTERVAL_REPLAY")
+err(verify(r,use="representation"),"INTERVAL_REPLAY")
+bad<-r;bad$membership<-1L-r$membership;err(verify(bad),"INTERVAL_REPLAY")
+bad<-r;bad$receipt$role$qualifiers$level<-fn("sl_i3_canonical")(fn("sl_d_level")("0.9"));err(verify(bad),"INTERVAL_REPLAY")
+bad<-r;bad$reference$descriptor$admission<-"verified";err(verify(bad),"INTERVAL_REPLAY")
+bad<-r;bad$aggregation_authorized<-TRUE;err(verify(bad),"INTERVAL_REPLAY")
+truth<-sub("public(n)","public(n,μ)",src,fixed=TRUE)
+truth<-gsub("X=observed.X,T=targets.center","X=observed.X,T=targets.center,k=context.μ",truth,fixed=TRUE)
+truth<-sub("input X : ℝ(n)","input X : ℝ(n)\n input k : ℝ",truth,fixed=TRUE)
+truth<-sub("interval(a-1,a+1)","interval(a+k-1,a+k+1)",truth,fixed=TRUE)
+err(fixture(s=truth),"INTERVAL_ACCESS")
+check(identical(before,seed())&&identical(kind,RNGkind()))
+cat(sprintf("C7.6E5C SCOPED NATIVE INTERVAL FIXTURE ADMISSION PASS; %d focused assertions; independent represented endpoints and membership, use-specific exact reference, producer/level/unit replay and withheld/invalid outcomes; no registered scientific admission\n",k))

@@ -228,3 +228,138 @@ sl_c5_extension_admit_local <- function(ctx,z,restored=FALSE){
         scope='registered_represented_destination_ports_only',ideal_law_exactness=FALSE,
         general_scientific_admission=FALSE,dispatch_authorized=FALSE)
 }
+
+# E5C: source-replayed reusable scalar confidence-set fixture. This
+# is not a registered stochastic study, a calibration claim or a
+# capability token. Caller observations are represented fixture inputs.
+# No external output, truth value, evidence flag or membership accepted.
+sl_c7_interval_fixture_local <- function(source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,use='covers',max_rows=256L){
+    need<-sl_c12a_need
+    need(identical(use,'covers')||identical(use,'representation'),'INTERVAL_USE','explicit covers or representation use required')
+    q<-sl_c7_estimator_contracts_local(source,profile,namespace,revision,study,metadata,
+        max_rows=max_rows,confidence_metadata=confidence_metadata)
+    reg<-q$registry;sk<-q$identity$study
+    scenario<-sl_i3_id(scenario);output<-sl_i3_id(output);mk<-sl_key_token(method)
+    need(scenario %in% names(q$scenarios)&&mk %in% names(q$scenarios[[scenario]]),
+        'INTERVAL_SELECTOR','exact registered scenario and method required')
+    m<-q$scenarios[[scenario]][[mk]]
+    need(identical(sl_key_check(method),sl_key_check(m$identity$invocation))&&output %in% names(m$outputs),
+        'INTERVAL_SELECTOR','exact registered producer and output required')
+    port<-m$outputs[[output]];role<-port$role
+    need(!is.null(role)&&identical(role$role,'ConfidenceSet')&&identical(role$qualifiers$representation,'closed_interval'),
+        'INTERVAL_PORT','closed interval scientific port required')
+    sl_d_role_check(reg,role)
+    need(identical(m$information_status,'ConditionalInterfaceAuthorized'),
+        'INTERVAL_ACCESS','method interface has unresolved or denied access')
+    z<-q$information$ordinary$dependency$elaboration$ports
+    st<-z$inputs$structural
+    root<-Filter(function(r)identical(r$study,sk),st$declaration$roots)[[1L]]
+    need(length(root$B$R)==1L,'INTERVAL_REPLICATION','single fixed replication contract required')
+    rb<-sl_reg_get(reg,root$B$R[[1L]],'replication')$payload$body
+    rn<-vapply(rb,function(a)if(is.null(a$name))''else a$name,character(1))
+    need(length(rb)==2L&&setequal(rn,c('seed','replicates'))&&
+        all(vapply(rb,function(a)a$tag=='binding'&&is.null(a$type),logical(1))),
+        'INTERVAL_REPLICATION','fixed replication syntax required')
+    count<-sl_f_integer(sl_f_literal(rb[[match('replicates',rn)]]$expression))
+    replicate<-sl_5a_int(replicate,1L,count)
+    unit<-list(study=sk,scenario=scenario,replicate=replicate)
+    # Reconstruct only explicitly bound input slots. Validate exact scalar
+    # premises, and require a complete named observation projection for this
+    # selected method. The source-bound access check above precedes all reads.
+    obs<-unique(as.character(unlist(lapply(m$inputs,function(b)
+        if(b$actual$source$form=='observed')b$actual$source$name else NULL),use.names=FALSE)))
+    need(is.list(observations)&&!anyDuplicated(names(observations))&&setequal(names(observations),obs),
+        'INTERVAL_OBSERVATION','exact selected observation names required')
+    env<-list();inputs<-list()
+    for(n in names(m$inputs)){
+        b<-m$inputs[[n]];t<-b$expected;a<-b$actual
+        if(a$source$form=='observed'){
+            v<-observations[[a$source$name]]
+            need(identical(t$kind,'array')&&identical(t$domain,'Real')&&length(t$dimensions)==1L&&
+                identical(t$dimensions[[1L]]$status,'satisfied')&&is.double(v)&&is.null(attributes(v))&&
+                length(v)==t$dimensions[[1L]]$value&&length(v)<=4096L&&all(is.finite(v)),
+                'INTERVAL_OBSERVATION','finite plain Real vector of exact declared extent required')
+            o<-sl_a4_realize(t,as.list(v),'native',paste0('fixture:',n),as.integer(length(v)))
+        }else{
+            need(a$source$form %in% c('context','literal')&&identical(b$status,'satisfied')&&
+                sl_d_numeric_scalar(t)&&!is.null(a$value),'INTERVAL_INPUT','resolved numeric scalar premise required')
+            o<-sl_a4_realize(t,list(a$value$literal),'literal',paste0('fixture:',n))
+            need(identical(o$status,'Available')&&identical(o$payload$items[[1L]]$relation,'exact'),
+                'INTERVAL_INPUT','exact scalar representation required')
+        }
+        need(identical(o$status,'Available'),'INTERVAL_INPUT','available represented input required')
+        env[[n]]<-sl_c_binding(t,authorized=TRUE);inputs[[n]]<-o
+    }
+    base<-sl_e4_start(env,inputs,profile)
+    need(identical(base$schema,'SimLang-I4E-session-v0.1'),'INTERVAL_SESSION','valid fixture session required')
+    session<-sl_w1c4_start(base,profile)
+    text<-rawToChar(source);Encoding(text)<-'UTF-8'
+    body<-sl_reg_get(reg,m$identity$definition,'method')$payload$body
+    result<-NULL;blocked<-NULL;selected<-FALSE
+    for(stmt in body){
+        if(stmt$tag %in% c('input_slot','target_slot'))next
+        if(stmt$tag=='binding'){
+            if(!is.null(blocked))next
+            b<-sl_w1c4_bind(session,stmt$name,sl_5d_text(text,stmt$expression),profile)
+            if(identical(b$status,'Committed'))session<-b$session else blocked<-b
+        }else if(stmt$tag=='output'&&identical(stmt$name,output)){
+            need(identical(stmt,port$syntax),'INTERVAL_PORT','exact source output syntax required')
+            if(is.null(blocked))result<-sl_w1c4_evaluate(session,sl_5d_text(text,stmt$expression),profile,id=paste0('output:',output))
+            selected<-TRUE;break
+        }
+    }
+    need(selected,'INTERVAL_PORT','source confidence output not found')
+    status<-if(is.null(result))'Blocked'else result$status
+    receipt<-list(unit=unit,role=role,port=role$qualifiers$port,status=status,result=result,blocked_by=blocked)
+    sl_c3_output_port_view(reg,role,receipt,unit)
+    represented<-NULL
+    if(status=='Available'){
+        o<-result$outcome
+        need(identical(o$type,role$carrier)&&identical(o$schema,'SimLang-W1C4-interval-preview-v0.1')&&
+            identical(o$payload$kind,'closed_interval'),'INTERVAL_CARRIER','matching represented interval required')
+        lo<-sl_c3_represented_scalar(o$payload$lower_bits,'INTERVAL_BITS','finite canonical lower bound required')
+        hi<-sl_c3_represented_scalar(o$payload$upper_bits,'INTERVAL_BITS','finite canonical upper bound required')
+        need(lo<=hi,'INTERVAL_ORDER','represented interval must be ordered')
+        represented<-list(lower_bits=o$payload$lower_bits,upper_bits=o$payload$upper_bits,
+            endpoint_exactness=o$payload$endpoint_exactness,order_scope=o$payload$order_scope)
+    }
+    # Use-specific evidence: representation validity never requires truth,
+    # but membership requires exact source reference and exact identity.
+    reference<-NULL;relation<-NULL;membership<-NULL
+    disposition<-if(status=='Available')'RepresentedInterval'else status
+    if(use=='covers'){
+        tc<-sl_d_instance_check(reg,role$identity);ctx<-names(tc$context_schema)
+        if(length(ctx)==1L){
+            v<-z$inputs$design$assignments[[scenario]][[ctx]]
+            need(identical(role$identity$context[[ctx]],sl_i3_canonical(list(kind='decimal',exact=v$exact))),
+                'INTERVAL_REFERENCE','source factor differs from target context')
+        }else{
+            need(length(ctx)==0L,'INTERVAL_REFERENCE','literal or direct scalar factor reference required')
+            v<-sl_f_literal(tc$definition)
+        }
+        tr<-sl_d_role(reg,'Truth',role$identity,tc$carrier)
+        ref<-sl_d_reference(reg,role$identity,'Exact','source_target','source_target_contract')
+        sl_c3_reference_check(reg,ref,role$identity)
+        relation<-sl_d_relation(reg,'covers',role,tr,ref)
+        r<-sl_c3_reference_literal(tc$carrier,v$literal,ref$evidence_id)
+        reference<-list(role=tr,descriptor=ref,exact_decimal=v$exact,outcome=r$outcome,
+            status=if(r$exact)'FixtureExactReference'else'ReferenceUnavailable')
+        disposition<-sl_c3_admission_disposition('fixture_membership',status,TRUE,r$exact)
+        if(disposition=='FixtureAdmitted')membership<-sl_w1d3_membership(represented$lower_bits,
+            represented$upper_bits,r$outcome$payload$items[[1L]]$bits)
+    }
+    list(schema='SimLang-C7-reusable-interval-fixture-v0.1',contract_id=q$contract_id,
+        procedure_id=m$procedure_id,unit=unit,source_sha256=q$identity$source_sha256,port=role$qualifiers$port,
+        use=use,input_evidence=base,session=session,receipt=receipt,representation=represented,
+        reference=reference,relation=relation,membership=membership,status=disposition,
+        scope='caller_supplied_represented_fixture_only',calibration_established=FALSE,
+        registered_stochastic_admission=FALSE,aggregation_authorized=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_interval_fixture_check_local <- function(candidate,source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,use='covers',max_rows=256L){
+    z<-sl_c7_interval_fixture_local(source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,use,max_rows)
+    sl_c12a_need(identical(candidate,z),'INTERVAL_REPLAY','exact source, fixture, producer and use replay required')
+    z
+}
