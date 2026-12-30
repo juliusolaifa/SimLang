@@ -1,0 +1,2 @@
+# E1B scoped PASS
+Version .9167 commit 1c14c0a1f878d416502bff30f9a8f8966334c933; run 52780904862 attempt 1. Actual logs inspected: 168 hashes/129 R files; E1B 43 assertions job 163369258351 artifact 18253301666 sha256 32d9ff50fecd6177521c1b30681efaa8afca57633d742c02fd6f5b844d66c21c; E1A regression 43 assertions job 163369258050 artifact 18253149602 sha256 2db2fcac25c8a282b564c8861f8df73b6cae9f7750f5ec32c0b0876846712beb. Scope bounded typed product domains and exact ordered finite selection custody, no random/adaptive policy or global inference.

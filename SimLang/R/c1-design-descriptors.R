@@ -286,3 +286,101 @@ sl_c7_selection_check_local <- function(candidate,source,profile,namespace,revis
         'DESIGN_REPLAY','exact domain and finite selection reconstruction required')
     invisible(TRUE)
 }
+
+# C7.6E1C: deterministic, source-bound conditional adaptive selection.
+# A declared finite action map may include off-grid admissible points.
+# Only the pending request may receive one explicitly supplied outcome.
+# Supplied outcomes are NOT independently admitted scientific evidence.
+sl_c7_adaptive_design_local <- function(source,profile,namespace,revision,design,coordinates,meaning,
+        policy,outcomes=list(),max_rows=256L,max_records=1024L){
+    need<-sl_c12a_need
+    d<-sl_c7_domain_contract_local(source,profile,namespace,revision,design,coordinates,meaning,max_rows)
+    need(is.integer(max_records)&&length(max_records)==1L&&!is.na(max_records)&&max_records>0L,
+        'DESIGN_RESOURCE','positive integer selection-record budget required')
+    need(is.list(policy)&&identical(names(policy),c('producer','metric','threshold','actions','initial','below','at_or_above','max_epochs')),
+        'DESIGN_POLICY','explicit deterministic scalar threshold policy required')
+    sl_i3_id(policy$producer);sl_i3_id(policy$metric)
+    need(is.integer(policy$max_epochs)&&length(policy$max_epochs)==1L&&!is.na(policy$max_epochs)&&
+        policy$max_epochs>=1L&&policy$max_epochs<=max_records,
+        'DESIGN_POLICY_BUDGET','positive registered epoch budget within materialization budget required')
+    threshold<-sl_c7_design_rat_local(policy$threshold)
+    types<-d$identity$types
+    actions<-sl_c7_design_map_local(policy$actions,'DESIGN_POLICY_ACTION')
+    actions<-lapply(actions,function(row){
+        row<-sl_c7_design_map_local(row,'DESIGN_DOMAIN_SCHEMA')
+        need(identical(names(row),names(types)),'DESIGN_DOMAIN_SCHEMA','exact action coordinate inventory required')
+        v<-Map(sl_c7_domain_value_local,row,types)
+        sl_c7_domain_row_local(v,types,d$identity$coordinates)
+        list(scenario_id=sl_c13a_row_token(v,types),assignment=v)
+    })
+    for(n in names(actions))sl_i3_id(n)
+    for(n in c('initial','below','at_or_above')){
+        sl_i3_id(policy[[n]])
+        need(policy[[n]] %in% names(actions),'DESIGN_POLICY_ACTION','declared action identity required')
+    }
+    id<-list(schema='SimLang-C7-adaptive-threshold-policy-v0.1',domain_id=d$domain_id,
+        producer=policy$producer,metric=policy$metric,threshold=threshold,actions=actions,
+        initial=policy$initial,below=policy$below,at_or_above=policy$at_or_above,max_epochs=policy$max_epochs,
+        information='only_completed_current_epoch_outcome',tie_rule='at_or_above',
+        unavailable_rule='block_without_imputation',selection_budget=max_records)
+    policy_id<-sl_w1e4_hash(id)
+    need(is.list(outcomes)&&is.null(names(outcomes))&&length(outcomes)<=policy$max_epochs,
+        'DESIGN_POLICY_HISTORY','ordered bounded outcome prefix required')
+    tip<-sl_w1e4_hash(list(policy_id=policy_id,scope='adaptive_epoch_history'))
+    pending_local<-function(epoch,action,previous){
+        q<-list(policy_id=policy_id,epoch=as.integer(epoch),action=action,
+            scenario_id=actions[[action]]$scenario_id,producer=id$producer,metric=id$metric,previous=previous)
+        list(identity=q,request_id=sl_w1e4_hash(q))
+    }
+    pending<-pending_local(1L,id$initial,tip);selected<-list();history<-list();status<-'AwaitingOutcome'
+    add<-function(action){
+        # E1B owns canonical selection-set and multiplicity construction.
+        # Convert its existing exact carrier back to explicit literal input.
+        lapply(actions[[action]]$assignment,function(x)if(x$kind=='boolean')x$value else x$literal)
+    }
+    selected[[1L]]<-add(id$initial)
+    for(i in seq_along(outcomes)){
+        need(identical(status,'AwaitingOutcome')&&!is.null(pending),'DESIGN_POLICY_AFTER_STOP','no outcome after terminal or blocked epoch')
+        o<-outcomes[[i]]
+        need(is.list(o)&&identical(names(o),c('request','status','value'))&&identical(o$request,pending),
+            'DESIGN_POLICY_OUTCOME','exact current epoch request required, including producer, metric and history identity')
+        need(is.character(o$status)&&length(o$status)==1L&&!is.na(o$status)&&o$status %in% c('Available','Unavailable'),
+            'DESIGN_POLICY_OUTCOME','explicit outcome disposition required')
+        value<-NULL;next_action<-NULL
+        if(o$status=='Unavailable'){
+            need(is.null(o$value),'DESIGN_POLICY_OUTCOME','no value for unavailable outcome')
+            status<-'BlockedUnavailable'
+        }else{
+            value<-sl_c7_design_rat_local(o$value)
+            if(i==id$max_epochs)status<-'BudgetExhausted'
+            else{
+                below<-value[1L]*threshold[2L]<threshold[1L]*value[2L]
+                next_action<-if(below)id$below else id$at_or_above
+            }
+        }
+        a<-list(request=pending,status=o$status,value=value,decision=status,next_action=next_action,previous=tip)
+        tip<-sl_w1e4_hash(a);history[[i]]<-list(record=a,sha256=tip)
+        if(is.null(next_action))pending<-NULL
+        else{
+            pending<-pending_local(i+1L,next_action,tip)
+            selected[[length(selected)+1L]]<-add(next_action)
+        }
+    }
+    selection<-sl_c7_selection_local(source,profile,namespace,revision,design,coordinates,meaning,
+        'supplied_ordered',selected,paste0('conditional policy ',policy_id),max_rows,max_records)
+    state<-list(schema='SimLang-C7-adaptive-design-state-v0.1',policy_id=policy_id,
+        selection_id=selection$selection_id,completed_epochs=as.integer(length(history)),status=status,
+        pending=pending,history=history,tip=tip)
+    list(identity=state,state_id=sl_w1e4_hash(state),policy=id,selection=selection,
+        scope='conditional_deterministic_policy_replay_on_supplied_outcomes',
+        scientific_admission=FALSE,outcome_authentication=FALSE,stopping_authorized=FALSE,
+        uncertainty_authorized=FALSE,global_domain_inference=FALSE,randomization_authorized=FALSE,
+        runnable=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_adaptive_design_check_local <- function(candidate,source,profile,namespace,revision,design,coordinates,meaning,
+        policy,outcomes=list(),max_rows=256L,max_records=1024L){
+    sl_c12a_need(identical(candidate,sl_c7_adaptive_design_local(source,profile,namespace,revision,design,coordinates,
+        meaning,policy,outcomes,max_rows,max_records)),
+        'DESIGN_REPLAY','exact policy, outcome prefix and selection reconstruction required')
+    invisible(TRUE)
+}
