@@ -23,7 +23,11 @@ e<-tab(file.path(d,"EVIDENCE.tsv"));check(nrow(e)==9L&&!anyDuplicated(e$run)&&al
 check(sum(as.integer(e$focused))==7838L&&all(as.integer(e$total)>=as.integer(e$focused)))
 check(all(r$prior_run %in% e$run))
 m<-tab(file.path(d,"MATRIX.tsv"));check(nrow(m)==7L&&!anyDuplicated(m$suite)&&all(file.exists(file.path(root,m$runner))))
-check(setequal(unlist(strsplit(m$replays[nzchar(m$replays)],";",fixed=TRUE)),paste0("c5-",1:9)))
+# The reconciliation row is a separate administrative suite, not a
+# replay of C5.1–C5.9. Require that row and an exact once-only inventory.
+check(identical(m$replays[m$suite=="c5-reconciliation"],"reconciliation"))
+replays<-unlist(strsplit(m$replays[m$suite!="c5-reconciliation"],";",fixed=TRUE),use.names=FALSE)
+check(length(replays)==9L&&!anyDuplicated(replays)&&setequal(replays,paste0("c5-",1:9)))
 # Exact Git blob SHA-1 for all frozen authority inputs, including original
 # registers and architecture. Independent of installed source manifest.
 auth<-tab(file.path(a,"AUTHORITY_BLOBS.tsv"));check(nrow(auth)==64L&&!anyDuplicated(auth$path))
