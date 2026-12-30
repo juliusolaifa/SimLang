@@ -1,0 +1,2 @@
+# E1A scoped native PASS
+Version .9166 commit c6839fa3f3d1f81e6eb1b1726147ec36bb83f55d, run 52779788013 attempt 1 job 163365451003; actual native logs inspected: 168 source hashes, 129 R files, 43 assertions; independent typed tagged identity and exact weighted arithmetic. Artifact 18253735638 SHA256 28955eca3eff205a36763fcb2821d37027601b8fcd91e6f9b6ecaf6042db9ba1. No general native syntax, continuous/adaptive selection, scientific admission or dispatch. LC46 remains open.
