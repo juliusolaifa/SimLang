@@ -56,7 +56,13 @@ check(length(delta)>0L&&length(edges)>0L)
 d<-do.call(rbind,delta);e<-do.call(rbind,edges)
 write.table(d,'e10b-function-delta.tsv',sep='\t',row.names=FALSE,quote=TRUE)
 write.table(e,'e10b-symbol-edges.tsv',sep='\t',row.names=FALSE,quote=TRUE)
-writeLines(unlist(flags,use.names=FALSE),'e10b-unresolved-symbol-review.txt')
+# Empty flag lists unlist to NULL, not a character vector. Preserve
+# the empty inventory as a zero-line artifact and all nonempty entries.
+flag_lines<-function(x)as.character(unlist(x,use.names=FALSE))
+check(identical(flag_lines(list()),character(0)))
+check(identical(flag_lines(list('a -> b','c -> d')),c('a -> b','c -> d')))
+writeLines(flag_lines(flags),'e10b-unresolved-symbol-review.txt')
+check(identical(readLines('e10b-unresolved-symbol-review.txt',warn=FALSE),flag_lines(flags)))
 # Verify deliberately selected ownership boundaries against effective native
 # bindings, not lexical name matching alone.
 b<-read.delim(file.path(repo,'planning','phase5-closure','c7-6e10b','BOUNDARY_CONTRACTS.tsv'),stringsAsFactors=FALSE)
