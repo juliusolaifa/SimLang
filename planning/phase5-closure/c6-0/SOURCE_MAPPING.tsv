@@ -1,0 +1,5 @@
+id	increments	components	source	focus	remaining_limit
+LC113	C6.2;C6.3;C6.4;C6.5;C6.6;C6.7	U01;U02;R02;R03	package-interface.R;w1g-reduction.R;w2g-report.R;w3e-report.R;w4d-report.R;report.R	Native request binding; bounded public lifecycle; verified report projections; custody-aware export	No general report DSL, full campaign or public release
+LC114	C6.1;C6.4;C6.5;C6.6;C6.7	U02;C04;L03	report.R;w1g-reduction.R;w2g-report.R;w3e-report.R;w4d-report.R;performance.R;uncertainty.R	Complete cohort/status/denominator/uncertainty fidelity; explicit conditional/unavailable evidence	No general MCSE, scientific promotion or arbitrary tables
+LC17	C6.1;C6.8	U01;C03;C04	c1-validation.R;validation.R;package-interface.R	Separate parse/elaboration/readiness and scoped capability/diagnostic views	General staged gate qualification C7
+LC116	C6.1;C6.3;C6.5;C6.7;C6.8	U01;U02;R02;R03	serial.R;orchestration.R;report.R;w4d-ledger.R	Preserve operational interruption, scientific unresolved/failure, conflict and incomplete status; no blanket error conversion	General failure contract C7

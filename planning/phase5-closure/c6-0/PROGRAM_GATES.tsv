@@ -1,0 +1,8 @@
+program	gate	historical_wave	status	required_evidence
+RP01	RP-G1	1	RECONCILIATION_REQUIRED	Recognition; Public execute/report; bias and interval length not RP01 blockers; no automatic PASS
+RP01	RP-G2	1	RECONCILIATION_REQUIRED	Elaboration identity authorization; Public execute/report; bias and interval length not RP01 blockers; no automatic PASS
+RP01	RP-G3	1	RECONCILIATION_REQUIRED	Mathematical/stochastic realization; Public execute/report; bias and interval length not RP01 blockers; no automatic PASS
+RP01	RP-G4	1	RECONCILIATION_REQUIRED	Scientific admission; Public execute/report; bias and interval length not RP01 blockers; no automatic PASS
+RP01	RP-G5	1	RECONCILIATION_REQUIRED	Performance and uncertainty; Public execute/report; bias and interval length not RP01 blockers; no automatic PASS
+RP01	RP-G6	1	RECONCILIATION_REQUIRED	Execution persistence reporting; Public execute/report; bias and interval length not RP01 blockers; no automatic PASS
+RP01	RP-G7	1	RECONCILIATION_REQUIRED	Independent integrated qualification; Independent SD and quantiles; distinct procedures; compatible intervals; RMSE, two coverages, paired difference and MCSE; nesting invariant; no automatic PASS

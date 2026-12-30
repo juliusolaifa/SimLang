@@ -1,0 +1,13 @@
+export	owner_file	interface	existing_scope
+sl_read	package-interface.R	raw file bytes	Source ingestion; no R evaluation
+sl_parse_source	package-interface.R	raw; module/expression; depth	AST only
+sl_compile	package-interface.R	raw; namespace/revision; optional study	NULL legacy static; explicit study C1 static only; no fallback
+sl_6d_start	orchestration.R	legacy character source / trusted ledger; exact documented signature	Fixed bounded Normal sample-mean; max24; preserve
+sl_6d_pending	orchestration.R	legacy character source / trusted ledger; exact documented signature	Fixed bounded Normal sample-mean; max24; preserve
+sl_6d_run	orchestration.R	legacy character source / trusted ledger; exact documented signature	Fixed bounded Normal sample-mean; max24; preserve
+sl_6d_save	orchestration.R	legacy character source / trusted ledger; exact documented signature	Fixed bounded Normal sample-mean; max24; preserve
+sl_6d_restore	orchestration.R	legacy character source / trusted ledger; exact documented signature	Fixed bounded Normal sample-mean; max24; preserve
+sl_6d_result	orchestration.R	legacy character source / trusted ledger; exact documented signature	Fixed bounded Normal sample-mean; max24; preserve
+sl_6e_report	report.R	legacy trusted ledger/report; exact documented signature	Fixed Normal bias/RMSE, conditional uncertainty, trusted local export; preserve
+sl_6e_export	report.R	legacy trusted ledger/report; exact documented signature	Fixed Normal bias/RMSE, conditional uncertainty, trusted local export; preserve
+sl_6e_verify_export	report.R	legacy trusted ledger/report; exact documented signature	Fixed Normal bias/RMSE, conditional uncertainty, trusted local export; preserve
