@@ -1,0 +1,8 @@
+boundary	qualified	remaining	final_review
+checkpoint_source_binding	LC107 actual registered runtime every-100 boundary and 101st continuation	No native checkpoint-policy binding; explicit source fixture lacks policy syntax; no implicit auto-publication	C7.4 RP10 and C7.5
+adaptive_monitoring	LC100/LC98/LC99/MC12 one actual registered first look and ordered prefix	Later actual looks and termination; applicability conditions; no full adaptive campaign	C7.4 RP09 and C7.5
+serial_backend	C5/C6 bounded explicit serial lifecycle and source-bound logical identity	CG36 LC102 general backend/scheduling qualification remains Phase6; no unrestricted parallel	C7.5
+reuse_and_admission	LC109/LC110 registered source-pair same-build fresh/retained parity	Arbitrary cross-revision compatibility or independent external evidence admission	C7.4 RP11 and C7.5
+retention_and_seals	LC111/LC112 registered W4 RET1-RET3 and immutable anchor	General RET4/all-profile retention; hostile-file security, portability and durability	C7.5
+export_authority	LC113/LC114 typed report projection verified by reconstruction	No promotion to scientific admission; no arbitrary table/uncertainty or canonical interchange	C7.5
+validation_and_failure	LC17/LC116 scoped validation and explicit operational interruption, scientific unavailable/failure, conflict and incomplete view	General staged evidence and failure semantics not universally qualified	C7.5
