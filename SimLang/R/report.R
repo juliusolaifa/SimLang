@@ -108,3 +108,50 @@ sl_c6_request_local <- function(execute_source,report_source,source,profile,plan
         report_sha256=digest::digest(report_source,algo='sha256',serialize=FALSE),store=store,snapshot_label=snapshot_label,columns=cols,keys=keys,
         path_resolution='explicit_trusted_path_not_source_evaluation')
 }
+
+# C6.4 U02: exact registered Normal report, not a new scientific reducer.
+# Preserve each complete result record (including absent values and MCSE
+# premises), the current source-bound snapshot and operational dispositions.
+sl_c6_normal_report_local <- function(ctx,s,p){
+    q<-ctx$plan;h<-q$identity;request<-ctx$binding$identity$request
+    snap<-sl_w1g4_snapshot_local(s,q,p,sl_w1f1_procedure())
+    need<-sl_w1b_need
+    need(identical(request$keys,h$evaluations)&&identical(names(snap$rows),h$scenario_order)&&
+        identical(snap$operational_tip,s$tip),'PUBLIC_REPORT_BINDING','exact source report and event prefix required')
+    rows<-lapply(seq_along(h$scenario_order),function(i){
+        sid<-h$scenario_order[[i]];b<-h$blocks[[sid]];ix<-seq.int(b$first_slot,b$last_slot)+1L
+        cells<-snap$rows[[sid]]
+        need(identical(names(cells),request$columns)&&
+            identical(unname(lapply(cells,function(v)v$contract$key)),request$keys),
+            'PUBLIC_REPORT_COLUMNS','exact ordered registered evaluation identities required')
+        co<-setNames(vapply(c('Pending','Running','Interrupted','Recorded'),
+            function(z)as.integer(sum(s$status[ix]==z)),integer(1)),c('Pending','Running','Interrupted','Recorded'))
+        sc<-p$static$semantic$scenarios[[i]]
+        need(identical(sc$id,sid),'PUBLIC_REPORT_SCENARIO','exact source scenario required')
+        list(scenario=sid,public_design=sc$design[unlist(p$static$semantic$structure$public,use.names=FALSE)],
+            declared=length(ix),recorded=co[['Recorded']],ledger_counts=co,attempts=sum(s$attempts[ix]),cells=cells)
+    })
+    op<-sl_c6_execution_view_local(s,ctx,'restore')
+    id<-list(schema='SimLang-C6-report-v0.1',binding_id=ctx$binding$binding_id,request=request,
+        snapshot_id=snap$snapshot_id,operational_tip=s$tip,sequence=s$sequence,
+        rows_sha256=sl_w1e4_hash(rows),snapshot_custody='unsealed_current_view_not_named_historical_restore')
+    list(schema=id$schema,report_id=sl_w1e4_hash(id),identity=id,status=snap$status,
+        declared=snap$declared,recorded=snap$recorded,attempts=snap$attempts,
+        operational_status=op$status,ledger_counts=op$counts,active=op$active,orphans=s$orphans,
+        columns=request$columns,rows=rows,snapshot=snap,
+        scope=snap$scope,evidence_assurance=snap$evidence_assurance,
+        ideal_law_exactness=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+# The report label is bound by the native source; C6.4 is a current view
+# only. It neither publishes a sealed snapshot nor restores a historical
+# one by name. No new event, sampling, task replay or implicit execution.
+sl_report <- function(source,execute_source,report_source,namespace,revision,capability,
+                      store,snapshot_label,path,metadata=NULL){
+    ctx<-sl_c6_execution_context_local(source,execute_source,report_source,namespace,revision,capability,
+        store,snapshot_label,metadata)
+    paths<-sl_c6_execution_paths_local(path)
+    sl_c6_execution_store_check_local(paths,ctx)
+    s<-sl_w1g3_restore(paths$ledger,ctx$plan,source,ctx$profile,namespace,revision,metadata)
+    p<-sl_w1d1_contracts(source,ctx$profile,namespace,revision,metadata)
+    sl_c6_normal_report_local(ctx,s,p)
+}

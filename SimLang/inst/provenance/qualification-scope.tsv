@@ -172,4 +172,5 @@ C5.9	Linux scoped native PASS; 41 focused; W4D4 106; run 52718996552; general re
 C5.10	Scoped frozen; 14798 integrated assertions across six scientific jobs 52720195755 and corrected reconciliation 52721027250; package bytes identical; freeze ad3f8a5295d3b0356f183dab18da5f6d5de247f8
 C6.1	Linux scoped native PASS; 54 focused assertions; 11 original prospective profiles; run 52726576937; artifact 18229614501; no dispatch
 C6.2	Linux scoped native PASS; 126 focused plus W3E4 173 and W4D4 106; run 52727703180; artifact 18231533914; no dispatch
-C6.3	Public fixed Normal estimation serial lifecycle; trusted same-build local store, explicit selected work; native pending
+C6.3	Linux scoped native PASS; 49 focused; 12 actual units, 13 attempts, 26 events; run 52730002600; artifact 18231374203
+C6.4	Public fixed Normal scientific report, exact current view not sealed historical snapshot; native pending

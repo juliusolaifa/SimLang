@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9154
+
+- C6.4 public native fixed Normal scientific report over the existing complete-cohort reducer. Exact requested columns, typed cells, populations, paired MCSE premises and operational evidence. Unsealed current view only; no implicit science. Native pending.
+
 # SimLang 0.0.0.9153
 
 - C6.3 public fixed Normal estimation serial lifecycle over the existing source-bound compact event ledger. Explicit trusted host store, selected run, restore, recover and audit; no automatic full study or general dispatch. Native pending.

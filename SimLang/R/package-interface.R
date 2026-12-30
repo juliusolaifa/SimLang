@@ -57,7 +57,8 @@ sl_c6_validation_registry <- function(){
         'C5.1/C5.4; W3E','C5.1/C5.4; W3E','C5.1/C5.4; W3E','C5.3/C5.9','C5.6 actual first look')
     setNames(lapply(seq_along(caps),function(i)list(capability=caps[[i]],route=family[[i]],
         nominal_metadata=metadata[[i]],validation_scope=if(i==1L)'static_contract_only'else'prospective_plan_only',
-        internal_evidence=evidence[[i]],public_execution=identical(caps[[i]],'normal_estimation'),scientific_admission=FALSE)),caps)
+        internal_evidence=evidence[[i]],public_execution=identical(caps[[i]],'normal_estimation'),
+        public_reporting=identical(caps[[i]],'normal_estimation'),scientific_admission=FALSE)),caps)
 }
 # Public capability inventory; no claim of complete Book II conformance.
 # Software identity is verified, not guessed from an environment or path.

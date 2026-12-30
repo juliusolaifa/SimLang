@@ -114,10 +114,15 @@ sl_w1g4_reduce_local <- function(evs,ports,values,procedure) {
 }
 sl_w1g4_snapshot <- function(path,plan,source,profile,namespace,revision,metadata,
                              procedure='fixed_iid_paired_coverage_v1') {
-    need <- sl_w1b_need
     k <- sl_w1f1_procedure(procedure)
     s <- sl_w1g3_restore(path,plan,source,profile,namespace,revision,metadata)
     p <- sl_w1d1_contracts(source,profile,namespace,revision,metadata)
+    sl_w1g4_snapshot_local(s,plan,p,k)
+}
+# C6.4: same reducer over a locally reconstructed state, so the report and
+# operational dispositions use the identical retained event prefix.
+sl_w1g4_snapshot_local <- function(s,plan,p,k) {
+    need <- sl_w1b_need
     h <- plan$identity; sem <- p$static$semantic; B <- h$replication$replicates
     need(identical(p$study,h$study)&&identical(p$source_sha256,h$source_sha256)&&
          identical(sem$replication,h$replication)&&identical(h$replication$policy,'fixed')&&
