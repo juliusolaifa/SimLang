@@ -1,0 +1,2 @@
+# E5D-R2 scoped native PASS
+Version .9184 commit d238b00ff50cbdf4903ab5b0a648ad2e909f6ec2; run 52810268074 attempt 1 job 163469923691 artifact 18264383785 SHA256 f76dcf411ed15bd597d64b4ce8b67b8fd7b223346c3def800af45d2a38efc178. Actual native logs inspected: 168 hashes/129 R files, 78 focused assertions. 12 represented interval operands, six scenarios, two different reusable methods. Inherit 487 on identical package, total 565. E5 scoped closure only, broader ST15/ST26 explicitly open and not authorized Phase6. No independent artifact replay.

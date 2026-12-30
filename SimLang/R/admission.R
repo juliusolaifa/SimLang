@@ -384,3 +384,88 @@ sl_c7_interval_fixture_check_local <- function(candidate,source,profile,namespac
     sl_c12a_need(identical(candidate,z),'INTERVAL_REPLAY','exact source, fixture, producer and use replay required')
     z
 }
+
+# E6A: explicit scalar Estimate/StandardError paired fixture contract.
+# Reuse the canonical role relation and I4D represented-value preview.
+# Caller supplies two typed outcomes and units; these are not evidence of
+# source computation or generator custody. No promotion by a flag.
+sl_c7_se_pair_fixture_local <- function(reg,estimate_role,se_role,estimate_unit,se_unit,
+        estimate,se,use='se_association'){
+    need<-sl_c12a_need
+    need(identical(use,'se_association'),'SE_USE','explicit standard-error association use required')
+    sl_reg_check(reg)
+    rel<-sl_d_relation(reg,'se_association',estimate_role,se_role)
+    need(is.null(rel$reference)&&sl_d_numeric_scalar(estimate_role$carrier)&&
+        identical(se_role$carrier,sl_c_type('NonnegativeReal')),
+        'SE_CARRIER','scalar estimator and nonnegative Real standard error required')
+    ep<-estimate_role$qualifiers$port;sp<-se_role$qualifiers$port
+    need(!identical(ep,sp)&&identical(ep$producer,sp$producer)&&
+        identical(ep$producer$kind,'method'),'SE_PORT','distinct ports of same registered method required')
+    # Initial declaration-level scope: one explicit method definition with
+    # both named scientific outputs on the same formal target. Invocation
+    # binding and source numerical replay are separate gates.
+    d<-sl_reg_get(reg,ep$producer,'method')$payload
+    need(identical(d$tag,'method_declaration'),'SE_DECLARATION','explicit reusable method declaration required')
+    declared<-function(port,role){
+        h<-Filter(function(x)identical(x$tag,'output')&&identical(x$name,port$output),d$body)
+        need(length(h)==1L&&sl_f_call(h[[1L]]$type,role,1L),
+            'SE_DECLARATION','exact declared scientific output required')
+        x<-sl_b_ungroup(h[[1L]]$type$arguments[[1L]]$expression)
+        need(identical(x$tag,'name'),'SE_DECLARATION','formal target identity required')
+        x$name
+    }
+    et<-declared(ep,'Estimate');st<-declared(sp,'StandardError')
+    need(identical(et,st)&&sum(vapply(d$body,function(x)
+        identical(x$tag,'target_slot')&&identical(x$name,et),logical(1)))==1L,
+        'SE_DECLARATION','same declared formal target required')
+    scope<-estimate_role$identity$scope
+    need(is.null(scope$unit),'SE_UNIT','initial scenario-scoped estimand required')
+    unit<-function(u){
+        sl_i3_fields(u,c('study','scenario','replicate'))
+        need(identical(sl_key_check(u$study),scope$study)&&identical(u$scenario,scope$scenario),
+            'SE_UNIT','unit must match exact target study and scenario')
+        list(study=scope$study,scenario=scope$scenario,replicate=sl_5a_int(u$replicate,1L,2147483647L))
+    }
+    eu<-unit(estimate_unit);su<-unit(se_unit)
+    need(identical(eu,su),'SE_UNIT','same scientific unit required')
+    checked<-function(o,role){
+        need(is.list(o)&&identical(o$type,role),'SE_OUTCOME_ROLE','exact typed output role required')
+        if(identical(o$status,'Available')){
+            z<-sl_a4_check_available(o,role,reg)
+            need(identical(z$status,'Available'),'SE_OUTCOME_INTEGRITY','represented value must replay')
+            need(length(z$payload$items)==1L&&identical(z$payload$items[[1L]]$kind,'binary64'),
+                'SE_OUTCOME_CARRIER','single represented scalar required')
+            return(z)
+        }
+        need(identical(o$status,'Unavailable')&&length(o$reasons)==1L&&
+            identical(o,sl_a4_absent(role,o$provenance$id,o$reasons[[1L]]$code,reg)),
+            'SE_OUTCOME_INTEGRITY','only replayable explicit absence supported')
+        o
+    }
+    a<-checked(estimate,estimate_role);b<-checked(se,se_role)
+    preview<-NULL;status<-'OperandUnavailable'
+    if(a$status=='Available'&&b$status=='Available'){
+        # I4D requires exact-on-represented-inputs. Keep nonexact conversion
+        # distinct from unavailable output; do not grant association by flag.
+        if(!all(vapply(list(a,b),function(x)x$payload$items[[1L]]$relation %in% c('exact','native_only'),logical(1))))
+            status<-'UnresolvedRepresentation'
+        else{
+            preview<-sl_d4_scientific(reg,'se_association',a,b,id='paired_fixture')
+            need(identical(preview$status,'ConditionalPreview')&&identical(preview$relation,rel)&&
+                identical(preview$result$value,TRUE),'SE_PREVIEW','exact role relation preview required')
+            status<-'FixtureAssociated'
+        }
+    }
+    list(schema='SimLang-C7-se-pair-fixture-v0.1',use=use,unit=eu,
+        relation=rel,estimate_port=ep,se_port=sp,formal_target=et,
+        definition_sha256=sl_w1e4_hash(d),estimate=a,standard_error=b,
+        status=status,preview=preview,scope='caller_supplied_typed_fixture_only',
+        source_binding_verified=FALSE,calibration_established=FALSE,scientific_admission=FALSE,
+        aggregation_authorized=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_se_pair_fixture_check_local <- function(candidate,reg,estimate_role,se_role,estimate_unit,se_unit,
+        estimate,se,use='se_association'){
+    q<-sl_c7_se_pair_fixture_local(reg,estimate_role,se_role,estimate_unit,se_unit,estimate,se,use)
+    sl_c12a_need(identical(candidate,q),'SE_REPLAY','exact paired fixture reconstruction required')
+    q
+}
