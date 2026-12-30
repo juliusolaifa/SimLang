@@ -247,29 +247,9 @@ sl_c7_method_source_local <- function(source,profile,namespace,revision,reg,defi
     ds[[1L]]
 }
 
-# E5C: source-replayed reusable scalar confidence-set fixture. This
-# is not a registered stochastic study, a calibration claim or a
-# capability token. Caller observations are represented fixture inputs.
-# No external output, truth value, evidence flag or membership accepted.
-sl_c7_interval_fixture_local <- function(source,profile,namespace,revision,study,metadata,confidence_metadata,
-        scenario,replicate,method,output,observations,use='covers',max_rows=256L){
-    need<-sl_c12a_need
-    need(identical(use,'covers')||identical(use,'representation'),'INTERVAL_USE','explicit covers or representation use required')
-    q<-sl_c7_estimator_contracts_local(source,profile,namespace,revision,study,metadata,
-        max_rows=max_rows,confidence_metadata=confidence_metadata)
-    reg<-q$registry;sk<-q$identity$study
-    scenario<-sl_i3_id(scenario);output<-sl_i3_id(output);mk<-sl_key_token(method)
-    need(scenario %in% names(q$scenarios)&&mk %in% names(q$scenarios[[scenario]]),
-        'INTERVAL_SELECTOR','exact registered scenario and method required')
-    m<-q$scenarios[[scenario]][[mk]]
-    need(identical(sl_key_check(method),sl_key_check(m$identity$invocation))&&output %in% names(m$outputs),
-        'INTERVAL_SELECTOR','exact registered producer and output required')
-    port<-m$outputs[[output]];role<-port$role
-    need(!is.null(role)&&identical(role$role,'ConfidenceSet')&&identical(role$qualifiers$representation,'closed_interval'),
-        'INTERVAL_PORT','closed interval scientific port required')
-    sl_d_role_check(reg,role)
-    need(identical(m$information_status,'ConditionalInterfaceAuthorized'),
-        'INTERVAL_ACCESS','method interface has unresolved or denied access')
+# Common E5/E6 source fixture session, with unchanged E5 input and unit gates.
+sl_c7_method_fixture_session_local <- function(q,source,profile,namespace,revision,m,scenario,replicate,observations){
+    need<-sl_c12a_need;reg<-q$registry;sk<-q$identity$study
     z<-q$information$ordinary$dependency$elaboration$ports
     st<-z$inputs$structural
     root<-Filter(function(r)identical(r$study,sk),st$declaration$roots)[[1L]]
@@ -316,6 +296,34 @@ sl_c7_interval_fixture_local <- function(source,profile,namespace,revision,study
     need(identical(digest::digest(source,algo='sha256',serialize=FALSE),q$identity$source_sha256),
         'METHOD_SOURCE','exact source bytes required')
     body<-sl_c7_method_source_local(source,profile,namespace,revision,reg,m$identity$definition)$body
+    list(z=z,unit=unit,base=base,session=session,text=text,body=body)
+}
+
+# E5C: source-replayed reusable scalar confidence-set fixture. This
+# is not a registered stochastic study, a calibration claim or a
+# capability token. Caller observations are represented fixture inputs.
+# No external output, truth value, evidence flag or membership accepted.
+sl_c7_interval_fixture_local <- function(source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,use='covers',max_rows=256L){
+    need<-sl_c12a_need
+    need(identical(use,'covers')||identical(use,'representation'),'INTERVAL_USE','explicit covers or representation use required')
+    q<-sl_c7_estimator_contracts_local(source,profile,namespace,revision,study,metadata,
+        max_rows=max_rows,confidence_metadata=confidence_metadata)
+    reg<-q$registry;sk<-q$identity$study
+    scenario<-sl_i3_id(scenario);output<-sl_i3_id(output);mk<-sl_key_token(method)
+    need(scenario %in% names(q$scenarios)&&mk %in% names(q$scenarios[[scenario]]),
+        'INTERVAL_SELECTOR','exact registered scenario and method required')
+    m<-q$scenarios[[scenario]][[mk]]
+    need(identical(sl_key_check(method),sl_key_check(m$identity$invocation))&&output %in% names(m$outputs),
+        'INTERVAL_SELECTOR','exact registered producer and output required')
+    port<-m$outputs[[output]];role<-port$role
+    need(!is.null(role)&&identical(role$role,'ConfidenceSet')&&identical(role$qualifiers$representation,'closed_interval'),
+        'INTERVAL_PORT','closed interval scientific port required')
+    sl_d_role_check(reg,role)
+    need(identical(m$information_status,'ConditionalInterfaceAuthorized'),
+        'INTERVAL_ACCESS','method interface has unresolved or denied access')
+    ctx<-sl_c7_method_fixture_session_local(q,source,profile,namespace,revision,m,scenario,replicate,observations)
+    z<-ctx$z;unit<-ctx$unit;base<-ctx$base;session<-ctx$session;text<-ctx$text;body<-ctx$body
     result<-NULL;blocked<-NULL;selected<-FALSE
     for(stmt in body){
         if(stmt$tag %in% c('input_slot','target_slot'))next
@@ -391,6 +399,12 @@ sl_c7_interval_fixture_check_local <- function(candidate,source,profile,namespac
 # source computation or generator custody. No promotion by a flag.
 sl_c7_se_pair_fixture_local <- function(reg,estimate_role,se_role,estimate_unit,se_unit,
         estimate,se,use='se_association'){
+    sl_c7_se_pair_core_local(reg,estimate_role,se_role,estimate_unit,se_unit,estimate,se,use)
+}
+# Internal shared association kernel. Only the source-bound route supplies
+# a definition after independently resolving the invocation and source body.
+sl_c7_se_pair_core_local <- function(reg,estimate_role,se_role,estimate_unit,se_unit,
+        estimate,se,use='se_association',definition=NULL){
     need<-sl_c12a_need
     need(identical(use,'se_association'),'SE_USE','explicit standard-error association use required')
     sl_reg_check(reg)
@@ -404,7 +418,7 @@ sl_c7_se_pair_fixture_local <- function(reg,estimate_role,se_role,estimate_unit,
     # Initial declaration-level scope: one explicit method definition with
     # both named scientific outputs on the same formal target. Invocation
     # binding and source numerical replay are separate gates.
-    d<-sl_reg_get(reg,ep$producer,'method')$payload
+    d<-sl_reg_get(reg,if(is.null(definition))ep$producer else definition,'method')$payload
     need(identical(d$tag,'method_declaration'),'SE_DECLARATION','explicit reusable method declaration required')
     declared<-function(port,role){
         h<-Filter(function(x)identical(x$tag,'output')&&identical(x$name,port$output),d$body)
@@ -468,4 +482,91 @@ sl_c7_se_pair_fixture_check_local <- function(candidate,reg,estimate_role,se_rol
     q<-sl_c7_se_pair_fixture_local(reg,estimate_role,se_role,estimate_unit,se_unit,estimate,se,use)
     sl_c12a_need(identical(candidate,q),'SE_REPLAY','exact paired fixture reconstruction required')
     q
+}
+
+# E6B: reconstruct one exact invocation, evaluate both outputs in one
+# source-ordered session, and preserve the actual mathematical receipts.
+# No caller-provided outputs or source-binding flags are accepted.
+sl_c7_se_source_local <- function(source,profile,namespace,revision,study,metadata,
+        scenario,replicate,method,estimate_output,se_output,observations,
+        use='se_association',max_rows=256L,confidence_metadata=NULL){
+    need<-sl_c12a_need
+    need(identical(use,'se_association'),'SE_USE','explicit standard-error association use required')
+    q<-sl_c7_estimator_contracts_local(source,profile,namespace,revision,study,metadata,
+        max_rows=max_rows,confidence_metadata=confidence_metadata)
+    reg<-q$registry;scenario<-sl_i3_id(scenario);mk<-sl_key_token(method)
+    estimate_output<-sl_i3_id(estimate_output);se_output<-sl_i3_id(se_output)
+    need(scenario %in% names(q$scenarios)&&mk %in% names(q$scenarios[[scenario]]),
+        'SE_SELECTOR','exact scenario and invocation required')
+    m<-q$scenarios[[scenario]][[mk]]
+    need(identical(sl_key_token(m$identity$invocation),mk)&&
+        estimate_output!=se_output&&all(c(estimate_output,se_output) %in% names(m$outputs)),
+        'SE_SELECTOR','distinct exact invocation output names required')
+    ports<-m$outputs[c(estimate_output,se_output)]
+    a<-ports[[1L]]$role;b<-ports[[2L]]$role
+    rel<-sl_d_relation(reg,'se_association',a,b)
+    need(identical(m$information_status,'ConditionalInterfaceAuthorized'),
+        'SE_ACCESS','method interface has unresolved or denied access')
+    ctx<-sl_c7_method_fixture_session_local(q,source,profile,namespace,revision,m,scenario,replicate,observations)
+    session<-ctx$session;unit<-ctx$unit;receipts<-list();blocked<-NULL
+    for(stmt in ctx$body){
+        if(stmt$tag %in% c('input_slot','target_slot'))next
+        if(stmt$tag=='binding'){
+            if(!is.null(blocked))next
+            r<-sl_w1c4_bind(session,stmt$name,sl_5d_text(ctx$text,stmt$expression),profile)
+            if(identical(r$status,'Committed'))session<-r$session else blocked<-r
+        }else if(stmt$tag=='output'&&stmt$name %in% names(ports)){
+            port<-ports[[stmt$name]];role<-port$role
+            need(identical(sl_i3_canonical(sl_ast_payload(stmt)),port$syntax),
+                'SE_PORT','exact normalized source output required')
+            r<-if(is.null(blocked))sl_w1c4_evaluate(session,sl_5d_text(ctx$text,stmt$expression),profile,
+                id=paste0('output:',stmt$name))else NULL
+            status<-if(is.null(r))'Blocked'else r$status
+            v<-list(unit=unit,role=role,port=role$qualifiers$port,status=status,result=r,blocked_by=blocked)
+            sl_c3_output_port_view(reg,role,v,unit)
+            receipts[[stmt$name]]<-v
+        }
+        if(length(receipts)==2L)break
+    }
+    need(setequal(names(receipts),names(ports)),'SE_PORT','both declared outputs must replay')
+    receipts<-receipts[names(ports)]
+    typed<-list();pair<-NULL;status<-'OperandUnavailable'
+    if(all(vapply(receipts,function(r)identical(r$status,'Available'),logical(1)))){
+        for(n in names(ports)){
+            r<-receipts[[n]]$result;role<-ports[[n]]$role
+            need(identical(r$outcome$type,ports[[n]]$carrier)&&
+                length(r$outcome$payload$items)==1L&&
+                identical(r$outcome$payload$items[[1L]]$kind,'binary64'),
+                'SE_CARRIER','exact source expression carrier required')
+            if(!identical(r$element_exactness,list(TRUE))||
+                !r$outcome$payload$items[[1L]]$relation %in% c('exact','native_only'))next
+            x<-sl_c3_represented_scalar(r$outcome$payload$items[[1L]]$bits,'SE_BITS','finite scalar required')
+            o<-sl_a4_realize(role,list(x),'native',paste0('source:',n),registry=reg)
+            need(identical(o$status,'Available'),'SE_CARRIER','represented value must inhabit scientific carrier')
+            typed[[n]]<-o
+        }
+        status<-'UnresolvedRepresentation'
+        if(length(typed)==2L){
+            pair<-sl_c7_se_pair_core_local(reg,a,b,unit,unit,typed[[estimate_output]],typed[[se_output]],use,
+                definition=m$identity$definition)
+            need(identical(pair$relation,rel)&&identical(pair$status,'FixtureAssociated'),
+                'SE_ASSOCIATION','exact source replay pair required')
+            status<-'SourceFixtureAssociated'
+        }
+    }
+    list(schema='SimLang-C7-se-source-fixture-v0.1',contract_id=q$contract_id,
+        procedure_id=m$procedure_id,definition=m$identity$definition,unit=unit,
+        source_sha256=q$identity$source_sha256,relation=rel,input_evidence=ctx$base,
+        session=session,receipts=receipts,typed=typed,pair=pair,status=status,use=use,
+        scope='caller_supplied_represented_fixture_only',source_binding_verified=TRUE,
+        calibration_established=FALSE,scientific_admission=FALSE,
+        registered_stochastic_admission=FALSE,aggregation_authorized=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_se_source_check_local <- function(candidate,source,profile,namespace,revision,study,metadata,
+        scenario,replicate,method,estimate_output,se_output,observations,
+        use='se_association',max_rows=256L,confidence_metadata=NULL){
+    z<-sl_c7_se_source_local(source,profile,namespace,revision,study,metadata,scenario,replicate,
+        method,estimate_output,se_output,observations,use,max_rows,confidence_metadata)
+    sl_c12a_need(identical(candidate,z),'SE_SOURCE_REPLAY','exact source, invocation, unit and operands required')
+    z
 }

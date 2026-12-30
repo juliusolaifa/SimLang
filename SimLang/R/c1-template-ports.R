@@ -113,7 +113,7 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
             locals[[x$name]]<-list(syntax=x,expression=z,annotation=ann,value=NULL)
         }else{
             a<-sl_b_ungroup(x$type)
-            allowed<-if(is.null(confidence))'Estimate'else c('Estimate','ConfidenceSet')
+            allowed<-c('Estimate',if(!is.null(confidence))'ConfidenceSet',if(!isTRUE(structured))'StandardError')
             need(a$tag=="call"&&a$callee$tag=="name"&&a$callee$name %in% allowed&&
                  length(a$arguments)==1L&&is.null(a$arguments[[1L]]$name),
                 "TEMPLATE_PORT_PROFILE","explicit supported scientific output role required")
@@ -134,6 +134,32 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
                          representation=nominal$representation,scale=p$scale,coordinates=p$coordinates))
                 ports[[x$name]]<-list(port=port,target=tg$key,expression=z,syntax=x,role=role,
                     status='conditional_port_candidate',value=NULL,admitted=FALSE,confidence=nominal)
+                next
+            }
+            if(a$callee$name=='StandardError'){
+                # Initial source profile: exactly one Estimate for this formal
+                # target, declared before its SE. No guessed pairing by name.
+                prior<-Filter(function(o){
+                    h<-sl_b_ungroup(o$syntax$type)
+                    sl_f_call(h,'Estimate',1L)&&
+                        identical(sl_b_ungroup(h$arguments[[1L]]$expression)$name,b$name)
+                },ports)
+                all_est<-Filter(function(o){
+                    if(!identical(o$tag,'output'))return(FALSE)
+                    h<-sl_b_ungroup(o$type)
+                    sl_f_call(h,'Estimate',1L)&&
+                        identical(sl_b_ungroup(h$arguments[[1L]]$expression)$name,b$name)
+                },d$body)
+                need(length(prior)==1L&&length(all_est)==1L,
+                    'SE_DECLARATION','unique preceding estimate for same formal target required')
+                need(sl_d_numeric_scalar(t)&&sl_c_implies(t$domain,'NonnegativeReal')&&
+                    !identical(tg$carrier$kind,'array'),'SE_CARRIER','statically nonnegative scalar expression required')
+                port<-sl_d_port(reg,inv$owner,x$name);estimator<-prior[[1L]]$port
+                role<-if(is.null(tg$identity))NULL else sl_d_role(reg,'StandardError',tg$identity,
+                    sl_c_type('NonnegativeReal'),list(port=port,estimator=estimator,
+                        scale=p$scale,coordinates=p$coordinates))
+                ports[[x$name]]<-list(port=port,target=tg$key,expression=z,syntax=x,role=role,
+                    status='conditional_port_candidate',value=NULL,admitted=FALSE,standard_error=estimator)
                 next
             }
             if(array_output){

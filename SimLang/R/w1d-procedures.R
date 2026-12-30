@@ -79,7 +79,7 @@ sl_c3_procedure_port_token <- function(port)sl_i3_path(sl_key_token(port$produce
 # The existing role checker verifies carrier, scope, and nominal qualifiers.
 sl_c3_procedure_role <- function(reg,role){
   sl_d_role_check(reg,role)
-  sl_w1b_need(role$role %in% c('Estimate','ConfidenceSet','TestDecision'),
+  sl_w1b_need(role$role %in% c('Estimate','ConfidenceSet','TestDecision','StandardError'),
       'PROCEDURE_ROLE','registered scoped procedure role required')
   q<-role$qualifiers
   list(role=role,port=q$port,producer=q$port$producer,target=role$identity,
@@ -130,6 +130,7 @@ sl_c7_estimator_contracts_local <- function(source,profile,namespace,revision,st
         need(identical(sl_key_check(e$definition),sl_key_check(m$definition)),'ESTIMATOR_DEFINITION','exact procedure definition required')
         records[[k]]<-list(port=port,target=o$target,definition=m$definition,basis=sl_i3_id(e$basis))
         if(!is.null(o$confidence))records[[k]]$confidence<-o$confidence
+        if(!is.null(o$standard_error))records[[k]]$standard_error<-o$standard_error
     }
     need(setequal(names(records),names(expected)),'ESTIMATOR_MISSING','complete named estimate port inventory required')
     records<-records[names(expected)]
