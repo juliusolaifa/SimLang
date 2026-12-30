@@ -1,0 +1,89 @@
+gate	requirement	prior_disposition	remaining_limit	review
+PK01	Valid package metadata	FINAL_CANDIDATE_CHECK_REQUIRED	Fresh final build/install/load and R CMD check; public rights separate	FINAL_GATE_REVIEW_PENDING
+PK02	Controlled namespace	SCOPED_EVIDENCE_SUPPORTED	Check final namespace, Rd and new API delta	FINAL_GATE_REVIEW_PENDING
+PK03	Source traceability	HISTORICAL_EVIDENCE_RETAINED	Retain source lineage and Unicode fingerprints; changed-path audit, not full historical replay	FINAL_GATE_REVIEW_PENDING
+PK04	Corrected effective parser	SCOPED_EVIDENCE_SUPPORTED	Full grammar/Unicode/cross-platform parity open	FINAL_GATE_REVIEW_PENDING
+PK05	Installed resources	HISTORICAL_EVIDENCE_RETAINED	Fresh clean installation independent of historical directories; no uncontrolled sourcing	FINAL_GATE_REVIEW_PENDING
+PK06	No historical nesting dependence	HISTORICAL_EVIDENCE_RETAINED	Fresh clean installation independent of historical directories; no uncontrolled sourcing	FINAL_GATE_REVIEW_PENDING
+PK07	Clean install and load	FINAL_CANDIDATE_CHECK_REQUIRED	Fresh final build/install/load and R CMD check; public rights separate	FINAL_GATE_REVIEW_PENDING
+PK08	Inherited workflow preservation	SCOPED_EVIDENCE_SUPPORTED	Affected regressions only; account dependency/namespace/resource impact	FINAL_GATE_REVIEW_PENDING
+PK09	Regression and independent verification	SCOPED_EVIDENCE_SUPPORTED	RP03 analytical null check pending; preserve criteria	FINAL_GATE_REVIEW_PENDING
+PK10	Reproducible build and rollback	FINAL_CANDIDATE_CHECK_REQUIRED	Final tarball, manifest, native evidence and rollback; no bit-identical rebuild claim	FINAL_GATE_REVIEW_PENDING
+NG01	Account for all 32 inherited source files	HISTORICAL_EVIDENCE_RETAINED	Retain source lineage and Unicode fingerprints; changed-path audit, not full historical replay	FINAL_GATE_REVIEW_PENDING
+NG02	Corrected parser equivalence	SCOPED_EVIDENCE_SUPPORTED	Full grammar/Unicode/cross-platform parity open	FINAL_GATE_REVIEW_PENDING
+NG03	Other 30 sources preserved or explicit change ledger	HISTORICAL_EVIDENCE_RETAINED	Retain source lineage and Unicode fingerprints; changed-path audit, not full historical replay	FINAL_GATE_REVIEW_PENDING
+NG04	All 14 aliases resolved	HISTORICAL_EVIDENCE_RETAINED	Recheck affected bindings/dependencies; no new historical equivalence claim	FINAL_GATE_REVIEW_PENDING
+NG05	No uncontrolled global sourcing	HISTORICAL_EVIDENCE_RETAINED	Fresh clean installation independent of historical directories; no uncontrolled sourcing	FINAL_GATE_REVIEW_PENDING
+NG06	No accidental historical loader order	HISTORICAL_EVIDENCE_RETAINED	Fresh clean installation independent of historical directories; no uncontrolled sourcing	FINAL_GATE_REVIEW_PENDING
+NG07	Exports match registered interface	SCOPED_EVIDENCE_SUPPORTED	Check final namespace, Rd and new API delta	FINAL_GATE_REVIEW_PENDING
+NG08	No unintended collision or unresolved required dependency	HISTORICAL_EVIDENCE_RETAINED	Recheck affected bindings/dependencies; no new historical equivalence claim	FINAL_GATE_REVIEW_PENDING
+NG09	Study state isolation	SCOPED_EVIDENCE_SUPPORTED	Scoped independent serial states; not transactional concurrency	FINAL_GATE_REVIEW_PENDING
+NG10	Inherited scientific regression	SCOPED_EVIDENCE_SUPPORTED	Affected regressions only; account dependency/namespace/resource impact	FINAL_GATE_REVIEW_PENDING
+IG01	All 16 historical loaders removed from installed runtime dependence	HISTORICAL_EVIDENCE_RETAINED	Fresh clean installation independent of historical directories; no uncontrolled sourcing	FINAL_GATE_REVIEW_PENDING
+IG02	All 14 active alias dependencies correctly resolved	HISTORICAL_EVIDENCE_RETAINED	Recheck affected bindings/dependencies; no new historical equivalence claim	FINAL_GATE_REVIEW_PENDING
+IG03	Deterministic source collation	HISTORICAL_EVIDENCE_RETAINED	Fresh clean installation independent of historical directories; no uncontrolled sourcing	FINAL_GATE_REVIEW_PENDING
+IG04	Ordinary package installation and namespace loading	FINAL_CANDIDATE_CHECK_REQUIRED	Fresh final build/install/load and R CMD check; public rights separate	FINAL_GATE_REVIEW_PENDING
+IG05	All four Unicode fingerprints preserved	HISTORICAL_EVIDENCE_RETAINED	Retain source lineage and Unicode fingerprints; changed-path audit, not full historical replay	FINAL_GATE_REVIEW_PENDING
+IG06	Unicode 15.1.0 profile and lexical behavior preserved	SCOPED_EVIDENCE_SUPPORTED	Full grammar/Unicode/cross-platform parity open	FINAL_GATE_REVIEW_PENDING
+IG07	Existing 52-signature catalog and identities preserved	SCOPED_EVIDENCE_SUPPORTED	Preserve catalog identities, registration vs realization	FINAL_GATE_REVIEW_PENDING
+IG08	Integrated software provenance explicitly discoverable	SCOPED_EVIDENCE_SUPPORTED	Bounded same-build scope only	FINAL_GATE_REVIEW_PENDING
+IG09	Reporting independent of ambient SHA256SUMS	SCOPED_EVIDENCE_SUPPORTED	Bounded same-build scope only	FINAL_GATE_REVIEW_PENDING
+IG10	Scientific functionality independent of historical working directories	HISTORICAL_EVIDENCE_RETAINED	Fresh clean installation independent of historical directories; no uncontrolled sourcing	FINAL_GATE_REVIEW_PENDING
+IG11	Missing and corrupted resource controls produce explicit dispositions	FINAL_CANDIDATE_CHECK_REQUIRED	Fresh installed resource negative controls, ambient RNG and load behavior; no network isolation claim unless tested	FINAL_GATE_REVIEW_PENDING
+IG12	No network requirement and host RNG preserved during package loading	FINAL_CANDIDATE_CHECK_REQUIRED	Fresh installed resource negative controls, ambient RNG and load behavior; no network isolation claim unless tested	FINAL_GATE_REVIEW_PENDING
+IG13	Independent scientific study states isolated	SCOPED_EVIDENCE_SUPPORTED	Scoped independent serial states; not transactional concurrency	FINAL_GATE_REVIEW_PENDING
+IG14	Inherited execution and reporting regression	SCOPED_EVIDENCE_SUPPORTED	Affected regressions only; account dependency/namespace/resource impact	FINAL_GATE_REVIEW_PENDING
+AG01	Explicit documented exports	SCOPED_EVIDENCE_SUPPORTED	Check final namespace, Rd and new API delta	FINAL_GATE_REVIEW_PENDING
+AG02	Public wrappers preserve inherited scientific contracts	SCOPED_EVIDENCE_SUPPORTED	Affected regressions only; account dependency/namespace/resource impact	FINAL_GATE_REVIEW_PENDING
+AG03	Native source and optional R declarations share scientific semantics	HISTORICALLY_DEFERRED_SCOPE_REVIEW	Optional R declaration front end unqualified; no invented Phase6 assignment	FINAL_GATE_REVIEW_PENDING
+AG04	No silent resolution of unauthorized ambient variables	SCOPED_EVIDENCE_SUPPORTED	General oracle, authorization and failure semantics open	FINAL_GATE_REVIEW_PENDING
+AG05	Validation distinct from execution	SCOPED_EVIDENCE_SUPPORTED	General oracle, authorization and failure semantics open	FINAL_GATE_REVIEW_PENDING
+AG06	Scientific configuration distinct from physical execution	SCOPED_EVIDENCE_SUPPORTED	General scheduling Phase6; no RP09 schedule substitution	FINAL_GATE_REVIEW_PENDING
+AG07	Result inspection preserves populations and provenance	SCOPED_EVIDENCE_SUPPORTED	General contribution/uncertainty admission and RP10 base report open	FINAL_GATE_REVIEW_PENDING
+AG08	Resume and extension retain distinct compatibility contracts	SCOPED_EVIDENCE_SUPPORTED	Same-build trusted local compatibility, not arbitrary transport	FINAL_GATE_REVIEW_PENDING
+AG09	Unsupported capabilities receive explicit dispositions	SCOPED_EVIDENCE_SUPPORTED	General oracle, authorization and failure semantics open	FINAL_GATE_REVIEW_PENDING
+AG10	External methods subject to authorization and admission	SCOPED_EVIDENCE_SUPPORTED	General external/use admission and sandbox unqualified	FINAL_GATE_REVIEW_PENDING
+AG11	Public developer and internal API boundaries documented	SCOPED_EVIDENCE_SUPPORTED	Check final namespace, Rd and new API delta	FINAL_GATE_REVIEW_PENDING
+AG12	Applicable positive and negative API regression	SCOPED_EVIDENCE_SUPPORTED	Affected native request/retention/monitoring mutations	FINAL_GATE_REVIEW_PENDING
+PG01	Scientific identities and revision relationships preserved	SCOPED_EVIDENCE_SUPPORTED	Same-build trusted local compatibility, not arbitrary transport	FINAL_GATE_REVIEW_PENDING
+PG02	Original source and specification identity retained	SCOPED_EVIDENCE_SUPPORTED	Selected static authority nonrunnable; universal runtime lowering unproved	FINAL_GATE_REVIEW_PENDING
+PG03	Resolved IR and applicable validation evidence preserved	SCOPED_EVIDENCE_SUPPORTED	Selected static authority nonrunnable; universal runtime lowering unproved	FINAL_GATE_REVIEW_PENDING
+PG04	Logical RNG allocations and replay evidence preserved	SCOPED_EVIDENCE_SUPPORTED	Separate allocation, sampling and replay; no general scheduling or independence proof	FINAL_GATE_REVIEW_PENDING
+PG05	Scientific units distinguished from attempts	SCOPED_EVIDENCE_SUPPORTED	Single-owner local events only	FINAL_GATE_REVIEW_PENDING
+PG06	Checkpoint and continuation semantics preserved	OPEN_IN_SCOPE_REVIEW	RP10 native checkpoint/retain binding and base reporting open; RET4/all-profile retention open	FINAL_GATE_REVIEW_PENDING
+PG07	Structured outcome dispositions retained	SCOPED_EVIDENCE_SUPPORTED	General contribution/uncertainty admission and RP10 base report open	FINAL_GATE_REVIEW_PENDING
+PG08	Admission evidence associated with applicable scientific uses	SCOPED_EVIDENCE_SUPPORTED	General external/use admission and sandbox unqualified	FINAL_GATE_REVIEW_PENDING
+PG09	Evaluation populations and contribution identities retained	SCOPED_EVIDENCE_SUPPORTED	General contribution/uncertainty admission and RP10 base report open	FINAL_GATE_REVIEW_PENDING
+PG10	Applicable joint moments and uncertainty evidence preserved	SCOPED_EVIDENCE_SUPPORTED	Reference-aware/general uncertainty and terminal monitoring open	FINAL_GATE_REVIEW_PENDING
+PG11	Retention policies preserve required scientific evidence	OPEN_IN_SCOPE_REVIEW	RP10 native checkpoint/retain binding and base reporting open; RET4/all-profile retention open	FINAL_GATE_REVIEW_PENDING
+PG12	Reconstruction claims independently qualified within scope	SCOPED_EVIDENCE_SUPPORTED	Not authentication, untrusted import or power-loss durability	FINAL_GATE_REVIEW_PENDING
+PG13	Portable interchange preserves declared semantics	AUTHORIZED_PHASE6_COMPONENT	Portable scientific interchange remains open	FINAL_GATE_REVIEW_PENDING
+PG14	Cross-revision reuse requires verified compatibility	SCOPED_EVIDENCE_SUPPORTED	Same-build trusted local compatibility, not arbitrary transport	FINAL_GATE_REVIEW_PENDING
+PG15	Corruption duplication and conflict explicit	SCOPED_EVIDENCE_SUPPORTED	Not authentication, untrusted import or power-loss durability	FINAL_GATE_REVIEW_PENDING
+PG16	Applicable storage recovery and reproducibility tests	SCOPED_EVIDENCE_SUPPORTED	Not authentication, untrusted import or power-loss durability	FINAL_GATE_REVIEW_PENDING
+TG01	Explicit capability scopes	SCOPED_EVIDENCE_SUPPORTED	No global maturity score or automatic promotion	FINAL_GATE_REVIEW_PENDING
+TG02	Distinct mathematical numerical statistical and scientific correctness	SCOPED_EVIDENCE_SUPPORTED	No global maturity score or automatic promotion	FINAL_GATE_REVIEW_PENDING
+TG03	Applicable independent references	SCOPED_EVIDENCE_SUPPORTED	RP03 analytical null check pending; preserve criteria	FINAL_GATE_REVIEW_PENDING
+TG04	Declared justified acceptance criteria	SCOPED_EVIDENCE_SUPPORTED	RP03 analytical null check pending; preserve criteria	FINAL_GATE_REVIEW_PENDING
+TG05	Boundary and adversarial controls	SCOPED_EVIDENCE_SUPPORTED	RP03 analytical null check pending; preserve criteria	FINAL_GATE_REVIEW_PENDING
+TG06	Language tests trace to specification	SCOPED_EVIDENCE_SUPPORTED	Full grammar/Unicode/cross-platform parity open	FINAL_GATE_REVIEW_PENDING
+TG07	Scientific identity and authorization mutations	SCOPED_EVIDENCE_SUPPORTED	RP03 analytical null check pending; preserve criteria	FINAL_GATE_REVIEW_PENDING
+TG08	Separate randomization sampling and replay qualification	SCOPED_EVIDENCE_SUPPORTED	Separate allocation, sampling and replay; no general scheduling or independence proof	FINAL_GATE_REVIEW_PENDING
+TG09	Performance and uncertainty applicability independently assessed	SCOPED_EVIDENCE_SUPPORTED	Reference-aware/general uncertainty and terminal monitoring open	FINAL_GATE_REVIEW_PENDING
+TG10	Persistence and recovery preserve scientific identities	SCOPED_EVIDENCE_SUPPORTED	Not authentication, untrusted import or power-loss durability	FINAL_GATE_REVIEW_PENDING
+TG11	Representative programs retain native semantics	OPEN_IN_SCOPE_REVIEW	Resolve mandatory gaps or obtain explicit justified scope decision	FINAL_GATE_REVIEW_PENDING
+TG12	Regression scope justified by impact	FINAL_CANDIDATE_CHECK_REQUIRED	Final impact and justified replay, not byte equality alone	FINAL_GATE_REVIEW_PENDING
+TG13	Evidence inheritance justified by compatibility	FINAL_CANDIDATE_CHECK_REQUIRED	Final impact and justified replay, not byte equality alone	FINAL_GATE_REVIEW_PENDING
+TG14	No unregistered selective stochastic reruns	HISTORICAL_EVIDENCE_RETAINED	Complete historical run history not independently reaudited	FINAL_GATE_REVIEW_PENDING
+TG15	Reproducible integrity-verifiable evidence	SCOPED_EVIDENCE_SUPPORTED	Execute static verifiers and preserve new evidence/failures	FINAL_GATE_REVIEW_PENDING
+TG16	All applicable mandatory release gates	OPEN_IN_SCOPE_REVIEW	No mandatory unresolved gate averaged away; no public release	FINAL_GATE_REVIEW_PENDING
+MG01	Authoritative source and design inputs verified	HISTORICAL_EVIDENCE_RETAINED	Retain source lineage and Unicode fingerprints; changed-path audit, not full historical replay	FINAL_GATE_REVIEW_PENDING
+MG02	Frozen source and historical evidence preserved	SCOPED_EVIDENCE_SUPPORTED	Execute static verifiers and preserve new evidence/failures	FINAL_GATE_REVIEW_PENDING
+MG03	Every inherited source traceable	HISTORICAL_EVIDENCE_RETAINED	Retain source lineage and Unicode fingerprints; changed-path audit, not full historical replay	FINAL_GATE_REVIEW_PENDING
+MG04	Integration changes classified and justified	FINAL_CANDIDATE_CHECK_REQUIRED	Final impact and justified replay, not byte equality alone	FINAL_GATE_REVIEW_PENDING
+MG05	Effective inherited interpreter behavior preserved	SCOPED_EVIDENCE_SUPPORTED	Affected regressions only; account dependency/namespace/resource impact	FINAL_GATE_REVIEW_PENDING
+MG06	Clean package build install and load	FINAL_CANDIDATE_CHECK_REQUIRED	Fresh final build/install/load and R CMD check; public rights separate	FINAL_GATE_REVIEW_PENDING
+MG07	Applicable PK NG IG AG PG TG gates assessed	OPEN_IN_SCOPE_REVIEW	No mandatory unresolved gate averaged away; no public release	FINAL_GATE_REVIEW_PENDING
+MG08	Evidence inheritance and regression impact documented	FINAL_CANDIDATE_CHECK_REQUIRED	Final impact and justified replay, not byte equality alone	FINAL_GATE_REVIEW_PENDING
+MG09	Reproducible archive and rollback established	FINAL_CANDIDATE_CHECK_REQUIRED	Final tarball, manifest, native evidence and rollback; no bit-identical rebuild claim	FINAL_GATE_REVIEW_PENDING
+MG10	Baseline limitations recorded before expansion	SCOPED_EVIDENCE_SUPPORTED	No global maturity score or automatic promotion	FINAL_GATE_REVIEW_PENDING
