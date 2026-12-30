@@ -45,7 +45,13 @@ after_run<-run(p,0:3)
 check(identical(before_run,after_run)&&identical(a,marginal()))
 check(identical(a$plan_id,b$plan_id)&&identical(a$source_sha256,b$source_sha256))
 check(identical(a$left$target,b$left_target)&&identical(a$right$target,b$right_target))
-check(identical(a$left$contract$ports[[1L]]$producer,b$producer))
+# A role's port is recursively canonicalized; the fixture producer is a
+# registry key in constructor order. Compare validated exact key tokens,
+# including kind, qualified identity and revision, not list field order.
+key_token<-fn('sl_key_token')
+check(identical(key_token(a$left$contract$ports[[1L]]$producer),key_token(b$producer)))
+check(identical(key_token(a$right$contract$ports[[1L]]$producer),key_token(b$producer)))
+check(identical(a$left$contract$ports,a$right$contract$ports))
 check(is.null(a$paired_contributions)&&is.null(a$covariance)&&is.null(a$mcse))
 check(!b$right_registered_sample&&!b$registered_stochastic_admission&&!b$scientific_admission)
 check(is.null(b$comparison$mcse)&&!b$comparison$uncertainty_authorized)
