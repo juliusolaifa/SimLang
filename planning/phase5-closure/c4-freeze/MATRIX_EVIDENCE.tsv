@@ -1,0 +1,6 @@
+suite	run	attempt	job	result	assertions	observed_evidence
+c4-reconciliation	52663929974	1	162978774575	PASS	1594	65 IDs; 13 groups; 11 prior run receipts; distinct-unit accounting correction; 1280 mask/count cases
+c4-contributions	52663929974	1	162978774613	PASS	3328	C4.3 1883; W1E2 73; W2E3 105; W2C3 113; W3C4 1154
+c4-moments	52663929974	1	162978774604	PASS	7008	C4.7 1505; W1F2 5503; actual I6C
+c4-regularity	52663929974	1	162978774308	PASS	83311	C4.8 1298; W1F3 81920; W2E4 93
+c4-comparisons	52663929974	1	162978774665	PASS	7769	C4.9 3005; W1E3 117; W2F4 1563; W2F3 1157; W3D4 1927

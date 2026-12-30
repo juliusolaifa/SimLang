@@ -1,0 +1,15 @@
+gate	disposition	evidence
+CG19	SCOPED_PASS_WITH_OPEN_GAPS	C4.3/C4.12 canonical contribution blocks and scalar functionals; general source vector admission open
+CG20	SCOPED_PASS_WITH_OPEN_GAPS	C4.4 existing bias/RMSE; other point profiles internal only
+CG21	SCOPED_PASS_WITH_OPEN_GAPS	C4.5 registered inferential evaluation; new source noncoverage/interval length and general sets open
+CG22	SCOPED_PASS_WITH_OPEN_GAPS	C4.5 existing prediction/support loss; general operational metrics open
+CG23	SCOPED_PASS_WITH_OPEN_GAPS	C4.1 explicit cohort and membership accounting; general eligibility/roster authority open
+CG24	SCOPED_PASS_WITH_OPEN_GAPS	C4.2 failure-aware binary events and completion bounds; explicit penalty functional open
+CG25	SCOPED_PASS_WITH_OPEN_GAPS	C4.6 registered squared-error/root-expectation template; general execution open
+CG26	SCOPED_PASS_WITH_OPEN_GAPS	C4.7 joint covariance and ordered blocks; general vector scientific binding open
+CG27	SCOPED_PASS_WITH_OPEN_GAPS	C4.8 existing registered MCSE and conditional numerical previews; general applicability open
+CG28	SCOPED_PASS_WITH_OPEN_GAPS	C4.9 paired arithmetic and same-scenario previews; cross-scenario coupling and general admission open
+CG29	SCOPED_PASS_WITH_OPEN_GAPS	C4.8 explicit nonregular and numerical-unavailable dispositions; general nonregular inference open
+CG30	SCOPED_PASS_WITH_OPEN_GAPS	C4.10 registered nested outer MCSE and supplied covariance factor preview; uncertain-reference propagation and general covariance estimation open
+CG31	SCOPED_PASS_WITH_OPEN_GAPS	C4.11 conditional finite-look Bernoulli sets; actual first look and runtime monitoring C5 open
+C4.12	SCOPED_PASS	All five matrix suites; 1594 reconciliation assertions; 65 IDs; 13 groups
