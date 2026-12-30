@@ -472,3 +472,88 @@ sl_c7_registered_penalty_check_local <- function(candidate,source,profile,namesp
     sl_w1b_need(identical(candidate,z),'PENALTY_REPLAY','exact source, roster and penalty contract replay required')
     z
 }
+
+# E8B: operational runtime, separate from scientific method success.
+# One explicit cost scope: warm-process standalone method replay, excluding
+# generator, plan, validation outside the method, and other methods.
+# Elapsed seconds are schedule/host dependent, not scientific replay identity.
+sl_c7_runtime_contract_local <- function(p,method,unit,cost){
+    need<-sl_w1b_need
+    need(identical(unit,'seconds')&&identical(cost,'standalone_method_replay'),
+        'RUNTIME_CONTRACT','explicit seconds and standalone method replay convention required')
+    mk<-sl_key_token(method)
+    w<-if(identical(mk,sl_key_token(p$regular)))'regular'else
+        if(identical(mk,sl_key_token(p$restricted)))'restricted'else NULL
+    need(!is.null(w),'RUNTIME_PRODUCER','exact registered method required')
+    list(schema='SimLang-C7-runtime-contract-v0.1',source_sha256=p$source_sha256,
+        producer=p[[w]],method_slot=w,unit=unit,cost=cost,clock='R_proc_time_elapsed',
+        measurement_scope='warm_process_method_call_only',
+        interruption_policy='withhold_incomplete_measurement',
+        population='complete_declared_eligible_scenario',
+        schedule_invariant=FALSE,source_runtime_declaration=FALSE)
+}
+# Pure measurement projection. A terminal scientific refusal can finish a
+# call and incur a valid elapsed cost. An incomplete attempt is not zero.
+sl_c7_runtime_duration_local <- function(start,end,attempt){
+    need<-sl_w1b_need
+    need(is.character(attempt)&&length(attempt)==1L&&!is.na(attempt)&&
+        attempt %in% c('Completed','Interrupted','NotStarted','Diagnostic'),
+        'RUNTIME_ATTEMPT','known operational attempt disposition required')
+    if(attempt!='Completed'){
+        need(is.null(start)&&is.null(end),'RUNTIME_CLOCK','incomplete attempt cannot supply completed elapsed endpoints')
+        return(list(status='Withheld',value=NULL,reason=attempt))
+    }
+    valid<-function(x)is.double(x)&&length(x)==1L&&is.null(attributes(x))&&is.finite(x)&&x>=0
+    need(valid(start)&&valid(end),'RUNTIME_CLOCK','finite nonnegative elapsed clock readings required')
+    if(end<start)return(list(status='Withheld',value=NULL,reason='clock_reversal'))
+    list(status='Available',value=end-start,reason=NULL)
+}
+sl_c7_runtime_reduce_local <- function(v,B,recorded){
+    q<-sl_c4_nonnegative_contributions(v,B,recorded,'RUNTIME_REDUCTION','finite nonnegative elapsed contributions required')
+    z<-if(q$complete)sl_c4_scalar_functional(v,'nonnegative_mean')else
+        list(status='Withheld',value=NULL,reason='incomplete_runtime_measurements')
+    list(declared=B,recorded=recorded,available=q$available,contributions=v,
+        denominator=if(q$complete)B else NULL,status=z$status,value=z$value,reason=z$reason)
+}
+sl_c7_registered_runtime_local <- function(source,profile,namespace,revision,slots,method,unit,cost){
+    need<-sl_w1b_need
+    p<-sl_w2f1_contracts(source,profile,namespace,revision)
+    contract<-sl_c7_runtime_contract_local(p,method,unit,cost);w<-contract$method_slot
+    plan<-sl_w2f2_plan(source,profile,namespace,revision);h<-plan$identity
+    receipts<-sl_w2f2_execute(plan,source,profile,namespace,revision,slots)
+    measurements<-lapply(receipts,function(q){
+        a<-sl_w2f3_operand_local(q,plan,p);s<-p$scenarios[[q$slot%/%h$replicates+1L]]
+        r<-q$receipt
+        attempt<-'NotStarted';start<-end<-NULL;method_replay_verified<-FALSE
+        if(identical(r$status,'RecordedMethodOutcomes')){
+            x<-vapply(r$sample$payload$items,function(t)sl_c3_represented_scalar(t$bits,
+                'RUNTIME_SAMPLE','canonical sample required'),numeric(1),USE.NAMES=FALSE)
+            # No caller clock, callbacks, or elapsed values enter this route.
+            # An interrupted R call propagates and cannot emit a completed
+            # record. Scientific method status is independently replayed.
+            start<-unname(as.double(proc.time()[['elapsed']]))
+            result<-sl_w2f2_method_local(p,s,h,r$unit,x,w,profile)
+            end<-unname(as.double(proc.time()[['elapsed']]))
+            need(identical(result,r[[w]]),'RUNTIME_METHOD_REPLAY','timed method output differs from reconstructed method')
+            attempt<-'Completed';method_replay_verified<-TRUE
+        }
+        d<-sl_c7_runtime_duration_local(start,end,attempt)
+        list(slot=q$slot,unit=a$unit,producer=contract$producer,receipt_sha256=q$receipt_sha256,
+            scientific_method_status=a[[paste0(w,'_status')]],attempt=attempt,
+            start=start,end=end,measurement=d,method_replay_verified=method_replay_verified)
+    })
+    rows<-lapply(seq_along(h$scenario_order),function(i){
+        sid<-h$scenario_order[[i]];B<-h$replicates
+        m<-Filter(function(x)identical(x$unit$scenario,sid),measurements)
+        idx<-vapply(m,function(x)x$unit$replicate,integer(1),USE.NAMES=FALSE)
+        need(!anyDuplicated(idx)&&all(idx>=1L&idx<=B),'RUNTIME_ROSTER','unique eligible scientific units required')
+        v<-rep(NA_real_,B)
+        for(j in seq_along(m))if(m[[j]]$measurement$status=='Available')v[idx[j]]<-m[[j]]$measurement$value
+        z<-sl_c7_runtime_reduce_local(v,B,as.integer(length(m)));z$scenario<-sid;z
+    });names(rows)<-h$scenario_order
+    list(schema='SimLang-C7-registered-runtime-v0.1',contract=contract,plan_id=plan$plan_id,
+        slots=slots,measurements=measurements,rows=rows,
+        scope='bounded_registered_W2F_standalone_method_replay_measurement',
+        timing_replayable=FALSE,scientific_admission=FALSE,uncertainty_authorized=FALSE,
+        dispatch_authorized=FALSE)
+}
