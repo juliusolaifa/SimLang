@@ -1,0 +1,2 @@
+# E8C original native failure and R1 correction
+Original .9193 commit 8e722cc3090c96445926aa4358ed0b3359475b98 run 52825975263 job 163523335866 artifact 18271243755: 168 package source hashes and 129 R files verified, package built; native R error `unexpected 'else' in "else"`, execution halted; notification success. R1 changes only braces around the top-level missing-reference if/else fixture, preserving both assertion expressions, registers branch and records this failure. No production package bytes or earlier evidence modified. No native PASS inferred until R1 completes.

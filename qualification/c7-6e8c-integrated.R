@@ -73,8 +73,11 @@ for(i in 1:2){
     check(if(x$failure_event==1L)identical(v,2.0)else is.na(v))
 }
 check(tt$rows[[2L]]$status=='Available'&&tt$rows[[2L]]$denominator==2L)
-if(any(vapply(fa$rows,function(x)x$failure_event==0L,logical(1))))check(pp$rows[[2L]]$status=='Withheld')
-else check(pp$rows[[2L]]$status=='Available'&&pp$rows[[2L]]$value==2)
+if(any(vapply(fa$rows,function(x)x$failure_event==0L,logical(1)))){
+    check(pp$rows[[2L]]$status=='Withheld')
+}else{
+    check(pp$rows[[2L]]$status=='Available'&&pp$rows[[2L]]$value==2)
+}
 bad<-d;bad$contract$penalty_bits<-fn('sl_a4_hex')(99.0)
 err(fn('sl_c7_registered_penalty_check_local')(bad,src,profile,'wave2','r1',slots,'2'))
 check(identical(prior,seed())&&identical(kind,RNGkind()))
