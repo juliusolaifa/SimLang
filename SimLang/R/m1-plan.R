@@ -1,8 +1,8 @@
 # M1B: the only planning input is a fresh, verified common scientific candidate.
 # The prospective plan does not carry a bearer dispatch credential.
-sl_m1_context_local <- function(source, namespace, revision, study, candidate=NULL) {
+sl_m1_context_local <- function(source, namespace, revision, study, candidate=NULL, m2=FALSE) {
     profile <- sl_installed_profile()
-    verified <- sl_c16a_elaborate(source, profile, namespace, revision, study, m1=TRUE)
+    verified <- sl_c16a_elaborate(source, profile, namespace, revision, study, m1=TRUE, m2=m2)
     sl_w1b_need(is.null(candidate) || identical(candidate, verified), "IR_REPLAY",
         "candidate differs from exact source reconstruction")
     ir <- verified$ir
@@ -19,16 +19,21 @@ sl_m1_context_local <- function(source, namespace, revision, study, candidate=NU
     sl_w1b_need(identical(sl_i3_canonical(sl_ast_payload(draw)), fields$body[[1L]]$rule),
         "M1_GENERATOR_CUSTODY", "draw must match the normalized contract")
     law <- sl_b_ungroup(draw$law)
-    sl_w1b_need(sl_f_call(law,"Normal",2L) && length(draw$parents)==0L && !is.null(draw$count) &&
-        sl_b_ungroup(draw$count)$tag=="name", "M1_GENERATOR", "fixed scalar Normal law and direct count required")
-    factors <- vapply(law$arguments,function(a) {
-        x <- sl_b_ungroup(a$expression)
-        sl_w1b_need(x$tag=="name", "M1_LAW_PARAMETER", "law requires direct design factor bindings")
-        x$name
-    },character(1),USE.NAMES=FALSE)
-    names(factors) <- c("mean","variance")
-    count_factor <- sl_b_ungroup(draw$count)$name
-    sl_w1b_need(length(unique(c(factors,count_factor)))==3L, "M1_GENERATOR_CONTEXT", "distinct count and private law factors required")
+    if(m2){
+        count_factor <- sl_b_ungroup(draw$count)$name
+        factors <- character()
+    }else{
+        sl_w1b_need(sl_f_call(law,"Normal",2L) && length(draw$parents)==0L && !is.null(draw$count) &&
+            sl_b_ungroup(draw$count)$tag=="name", "M1_GENERATOR", "fixed scalar Normal law and direct count required")
+        factors <- vapply(law$arguments,function(a) {
+            x <- sl_b_ungroup(a$expression)
+            sl_w1b_need(x$tag=="name", "M1_LAW_PARAMETER", "law requires direct design factor bindings")
+            x$name
+        },character(1),USE.NAMES=FALSE)
+        names(factors) <- c("mean","variance")
+        count_factor <- sl_b_ungroup(draw$count)$name
+        sl_w1b_need(length(unique(c(factors,count_factor)))==3L, "M1_GENERATOR_CONTEXT", "distinct count and private law factors required")
+    }
     design <- sl_reg_get(ir$rho,ir$B$D[[1L]],"design")$payload
     public <- unlist(design$public_requested,use.names=FALSE)
     sl_w1b_need(setequal(public,count_factor) && all(c(count_factor,factors) %in% names(design$types)),
@@ -40,10 +45,12 @@ sl_m1_context_local <- function(source, namespace, revision, study, candidate=NU
     scenarios <- sort(names(design$assignments),method="radix")
     sl_w1b_need(identical(replication$policy,"fixed") && replication$replicates %in% 1:4 &&
         length(scenarios) %in% 1:2, "M1_ROSTER", "bounded fixed cohort required")
+    if(m2)sl_w1b_need(length(scenarios)==1L&&identical(replication$replicates,4L),
+        "M2_ROSTER","exact four-replication bivariate fixture required")
     capacity <- as.integer(length(scenarios)*replication$replicates)
     config <- sl_5a_config(namespace,replication$seed,capacity)
     text <- rawToChar(source); Encoding(text) <- "UTF-8"
-    law_source <- sl_5d_text(text,draw$law)
+    law_source <- if(m2)NULL else sl_5d_text(text,draw$law)
     component <- sl_i3_path(sl_key_token(g),"local",observation)
     blocks <- setNames(lapply(seq_along(scenarios),function(i) {
         sid <- scenarios[[i]]
@@ -51,26 +58,41 @@ sl_m1_context_local <- function(source, namespace, revision, study, candidate=NU
         for (method in verified$scenarios[[sid]]$methods) {
             registered <- sl_reg_get(ir$rho,method$owner,"method")$payload
             target <- sl_d_target_get(ir$rho,registered$procedure$target)
-            expected <- factors[[registered$procedure$witness$estimand]]
-            sl_w1b_need(identical(names(target$context_schema),expected) &&
-                identical(target$definition$tag,"name") && identical(target$definition$name,expected),
-                "M1_TARGET", "procedure must address the corresponding scientific Normal parameter")
-            sl_w1b_need(identical(method$inputs$n$actual$source$form,"context") &&
-                identical(method$inputs$n$actual$source$name,count_factor) &&
-                identical(method$inputs$X$actual$source$form,"observed") &&
-                identical(method$inputs$X$actual$source$name,observation) &&
-                all(vapply(method$inputs,function(b)identical(b$status,"satisfied"),logical(1))),
-                "M1_INPUTS","qualified method requires its bound public count and observed vector")
+            if(m2){
+                sl_w1b_need(identical(method$inputs$n$actual$source$form,"context")&&
+                    identical(method$inputs$n$actual$source$name,count_factor)&&
+                    identical(method$inputs$Z$actual$source$form,"observed")&&
+                    identical(method$inputs$Z$actual$source$name,observation)&&
+                    all(vapply(method$inputs,function(b) identical(b$status,"satisfied"),logical(1))),
+                    "M2_INPUTS","exact public extent and authorized observation projection required")
+            }else{
+                expected <- factors[[registered$procedure$witness$estimand]]
+                sl_w1b_need(identical(names(target$context_schema),expected) &&
+                    identical(target$definition$tag,"name") && identical(target$definition$name,expected),
+                    "M1_TARGET", "procedure must address the corresponding scientific Normal parameter")
+                sl_w1b_need(identical(method$inputs$n$actual$source$form,"context") &&
+                    identical(method$inputs$n$actual$source$name,count_factor) &&
+                    identical(method$inputs$X$actual$source$form,"observed") &&
+                    identical(method$inputs$X$actual$source$name,observation) &&
+                    all(vapply(method$inputs,function(b)identical(b$status,"satisfied"),logical(1))),
+                    "M1_INPUTS","qualified method requires its bound public count and observed vector")
+            }
         }
         n <- sl_f_integer(row[[count_factor]],8L)
-        sl_w1b_need(n %in% c(4L,8L),"M1_EXTENT","only generated extents 4 and 8 are qualified")
-        bindings <- lapply(design$types[factors],function(t)sl_c_binding(t,authorized=TRUE))
-        inputs <- lapply(names(bindings),function(k)sl_m1_exact_scalar_local(design$types[[k]],row[[k]],k))
-        names(inputs) <- names(bindings)
-        base <- sl_e4_start(bindings,inputs,profile)
-        law_plan <- sl_5c_plan(base,law_source,profile)
-        request <- sl_5a_request(sl_5a_address(namespace,sid,1L,"data",component),
-            law_plan$contract,as.integer(n*law_plan$steps_per_sample))
+        if(m2){
+            sl_w1b_need(identical(n,4L),"M2_EXTENT","approved extent four required")
+            law_plan <- sl_w3c2_normal_contract(n,2L,"MVNormal")
+            budget <- law_plan$budget
+        }else{
+            sl_w1b_need(n %in% c(4L,8L),"M1_EXTENT","only generated extents 4 and 8 are qualified")
+            bindings <- lapply(design$types[factors],function(t)sl_c_binding(t,authorized=TRUE))
+            inputs <- lapply(names(bindings),function(k)sl_m1_exact_scalar_local(design$types[[k]],row[[k]],k))
+            names(inputs) <- names(bindings)
+            base <- sl_e4_start(bindings,inputs,profile)
+            law_plan <- sl_5c_plan(base,law_source,profile)
+            budget <- as.integer(n*law_plan$steps_per_sample)
+        }
+        request <- sl_5a_request(sl_5a_address(namespace,sid,1L,"data",component),law_plan$contract,budget)
         list(scenario=sid,replications=replication$replicates,
             first_slot=as.integer((i-1L)*replication$replicates),
             last_slot=as.integer(i*replication$replicates-1L),count=n,
@@ -79,16 +101,17 @@ sl_m1_context_local <- function(source, namespace, revision, study, candidate=NU
     requests <- unname(do.call(c,lapply(blocks,function(b) lapply(seq_len(b$replications),function(j)
         sl_c5_project_record(b$request_template,j,b$first_slot+j-1L)$request))))
     allocation <- sl_5a_register(sl_5a_start(config),requests)
-    id <- list(schema="SimLang-M1-plan-v1",purpose="trusted_serial_fixed_cohort",
+    id <- list(schema=if(m2)"SimLang-M2-plan-v1"else"SimLang-M1-plan-v1",purpose="trusted_serial_fixed_cohort",
         study=ir$s,source_sha256=sl_m1_source_hash(source),ir_sha256=sl_w1e4_hash(ir),
         software_manifest_sha256=digest::digest(file=sl_installed_manifest(),algo="sha256",serialize=FALSE),
         environment=list(R=R.version.string,platform=R.version$platform,arch=R.version$arch),
         namespace=namespace,revision=revision,replication=replication,scenario_order=scenarios,
         declared_units=capacity,config=config,blocks=blocks,allocation=allocation$registry,
         generator=g,observation=observation,methods=ir$B$M,evaluations=ir$B$E)
+    if(m2)id$axes <- list(rows=as.list(seq_len(4L)),features=list("1","2"),order="row-major")
     plan <- sl_c5_roster_plan_local(list(schema=id$schema,plan_id=sl_w1e4_hash(id),identity=id,
         registered_state_realized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE))
-    list(plan=plan,verified=verified,profile=profile,text=text,ast=ast)
+    list(plan=plan,verified=verified,profile=profile,text=text,ast=ast,m2=m2)
 }
 
 sl_m1_exact_scalar_local <- function(type, value, name) {
@@ -120,10 +143,16 @@ sl_m1_observe_local <- function(context,slot) {
     plan <- context$plan
     task <- sl_m1_task_local(plan,slot)
     reg <- plan$identity$allocation
-    cursor <- sl_5b_open(reg,task$request$address,task$request$contract)
-    sample <- sl_5c_sample(reg,cursor,task$law,task$count,context$profile)
+    if(context$m2){
+        record <- sl_5a_lookup(reg,task$request$address)
+        sample <- sl_w3c2_sample_local(reg$config,list(record=record,law=task$law))
+    }else{
+        cursor <- sl_5b_open(reg,task$request$address,task$request$contract)
+        sample <- sl_5c_sample(reg,cursor,task$law,task$count,context$profile)
+    }
     id <- list(unit=task$unit,port=task$port,plan_id=task$plan_id,slot=slot,
         sample_sha256=sl_w1e4_hash(sample))
+    if(context$m2)id$axes <- plan$identity$axes
     list(identity=id,receipt_sha256=sl_w1e4_hash(id),sample=sample)
 }
 
@@ -132,15 +161,32 @@ sl_m1_observation_check_local <- function(context,slot,receipt,replay=FALSE) {
     sample <- receipt$sample
     expected <- list(unit=task$unit,port=task$port,plan_id=task$plan_id,slot=slot,
         sample_sha256=sl_w1e4_hash(sample))
+    if(context$m2)expected$axes <- context$plan$identity$axes
+    law_matches <- if(context$m2)identical(sample$algorithm,task$law$algorithm)&&
+        identical(sample$component_algorithm,task$law$component_algorithm) else identical(sample$law,task$law$law)
     sl_w1b_need(identical(receipt$identity,expected) &&
         identical(receipt$receipt_sha256,sl_w1e4_hash(expected)) &&
         identical(sample$start$record$request,task$request) &&
         identical(sample$start$record$slot,slot) && identical(sample$start$used,0L) &&
         identical(sample$cursor$record,sample$start$record) &&
-        identical(sample$contract,task$law$contract) && identical(sample$law,task$law$law) &&
+        identical(sample$contract,task$law$contract) && law_matches &&
         identical(sample$count,task$count) && identical(sample$primitive_steps,task$request$budget) &&
         identical(sample$cursor$used,task$request$budget),
         "M1_OBSERVATION_CUSTODY","observation does not match the exact planned unit and draw")
-    if(replay)sl_5c_replay(context$plan$identity$allocation,task$law,sample,context$profile)
+    if(context$m2){
+        if(identical(sample$status,"Available")){
+            sl_w1b_need(identical(sample$payload$order,"row-major")&&
+                identical(sample$type,sl_c_type("Real",lapply(task$law$shape,sl_c_dim))),
+                "M2_OBSERVATION_CARRIER","exact ordered observation carrier required")
+            sl_w3c2_decode(sample,task$law$shape)
+        }else sl_w1b_need(identical(sample$status,"Unavailable")&&is.null(sample$payload),
+            "M2_OBSERVATION_CARRIER","an unavailable draw cannot expose a partial sample")
+        if(replay)sl_w1b_need(identical(receipt,sl_m1_observe_local(context,slot)),
+            "M2_OBSERVATION_REPLAY","same-build sample differs from reconstructed draw")
+    }else if(replay)sl_5c_replay(context$plan$identity$allocation,task$law,sample,context$profile)
     invisible(TRUE)
+}
+
+sl_m2_plan <- function(source,namespace,revision,study,candidate=NULL) {
+    sl_m1_context_local(source,namespace,revision,study,candidate,m2=TRUE)$plan
 }
