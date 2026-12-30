@@ -146,7 +146,7 @@ sl_c7_periodic_policy_local <- function(fields){
 sl_c7_origin_request_local <- function(source,execute_source,report_source,profile,namespace,revision,store,snapshot_label){
     need<-sl_w1b_need
     p<-sl_w5b1_contracts(source,profile,namespace,revision)
-    need(length(p$specs)==1L&&identical(p$specs[[1L]]$critical_family,'Student')&&
+    need(length(p$specs)==1L&&identical(p$specs[[1L]]$critical_family,'StudentT')&&
         all(vapply(p$rows,function(x)identical(vapply(x$evaluations,function(e)e$operation,character(1),USE.NAMES=FALSE),c('rmse','coverage')),logical(1))),
         'PUBLIC_ORIGIN_SCOPE','registered single Student origin with RMSE and coverage required')
     plan<-sl_w1g1_plan(source,profile,namespace,revision,p$metadata)
