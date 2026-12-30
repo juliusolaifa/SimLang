@@ -1,0 +1,9 @@
+increment	scope	acceptance_focus
+C7.0	Frozen authority and closure inventory	287 original IDs; 36 groups; 373 crosswalk links; 10 dependency rules; 91 RP gates; 88 architecture gates; exact prior freeze and package identities; no qualification promotion
+C7.1	Declarations and mathematical contracts reconciliation	57 C1 and 84 C2 IDs; exact clause/contract/evidence links, C1 final authority audit, prior C2 dispositions and limits; targeted defects only
+C7.2	Scientific procedure and performance reconciliation	45 C3 and 65 C4 IDs; admission, population, regularity, uncertainty and model assumptions; preserve internal-only/conditional/unavailable dispositions
+C7.3	Runtime, public interface and cross-stage reconciliation	13 C5 and 2 C6 IDs; review LC17/116 propagation, source-language versus runtime custody, registered actual first look, public refusal; no general backend promotion
+C7.4	Representative-program gate-by-gate assessment	13 RP and 91 gate rows; original sources and exact scientific evidence; distinguish registered fixtures, original full prospective programs, unsupported options and unresolved mandatory gates; no automatic pass
+C7.5	Architecture and Phase 6 boundary assessment	88 original gates; 8 CG36 LC rows; twelve-component ownership, dependency and evidence inheritance; no invented deferrals; identify mandatory blockers
+C7.6	Integrated regression and release-candidate audit	Affected scientific profiles, independent references, mutation/refusal tests and package build/install/check; explicit test matrix and budget based on earlier reviews; targeted remediation if necessary
+C7.7	Final Phase 5 reconciliation and freeze assessment	Complete per-ID disposition, all 91 RP and 88 architecture gates; no unresolved mandatory gate; explicit scoped freeze decision and Phase 6 entry separately authorized
