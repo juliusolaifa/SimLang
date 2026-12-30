@@ -15,7 +15,7 @@ sl_6c_moments<-function(e){
   if(any(!is.finite(e)))return(empty('NumericalUnavailable'))
   if(n<2L)return(empty('InsufficientReplications'))
   a<-max(abs(e)); x<-if(a==0)rep(0,n)else e/a
-  h<-cbind(error=x,squared_error=x*x); m<-colMeans(h); d<-sweep(h,2L,m,'-'); S<-crossprod(d)/(n-1)
+  h<-cbind(error=x,squared_error=x*x); q<-sl_c4_centered_covariance(h); m<-q$mean; S<-q$sample_covariance
   # Squared contributions normalized by a^2. No raw fourth powers formed.
   J<-matrix(c(1,0,0,if(a==0)0 else 1/(2*sqrt(m[2L]))),2L,2L,byrow=TRUE)
   V<-J%*%S%*%t(J)/n; dimnames(V)<-list(lab,lab)
@@ -54,4 +54,82 @@ sl_6c_evaluate<-function(result,ledger,procedure,profile=sl_6c_profile()){
 sl_6c_check<-function(view,ledger,profile=sl_6c_profile()){
   z<-sl_6c_evaluate(view$performance,ledger,view$contract$id,profile)
   sl_6c_need(identical(view,z),'UNCERTAINTY_INTEGRITY','stale or modified uncertainty view');z
+}
+
+# C4.7 L03: centered numerical sample covariance. No iid assertion.
+# Retain the historical centering order for already normalized I6C columns.
+sl_c4_centered_covariance <- function(h){
+    sl_w1b_need(is.matrix(h)&&is.numeric(h)&&nrow(h)>=2L&&ncol(h)>=1L&&all(is.finite(h)),
+        'MOMENT_DOMAIN','complete finite contribution matrix required')
+    m<-colMeans(h);d<-sweep(h,2L,m,'-');S<-crossprod(d)/(nrow(h)-1)
+    list(mean=m,sample_covariance=S)
+}
+# General numerical block candidate: each covariance column has its own
+# centered scale. Preserve small differences at a large common offset.
+# The input is revalidated against independently supplied ordered keys.
+# This is not a public admission, scientific MCSE or portable wire format.
+sl_c4_joint_moments <- function(values,unit_keys,expected_units,columns,expected_columns,recorded){
+    q<-sl_c4_contribution_block(values,unit_keys,expected_units,columns,expected_columns,recorded)
+    B<-q$declared;d<-length(columns)
+    out<-list(status='Withheld',reason='incomplete_joint_cohort',denominator=NULL,
+        units=q$units,columns=q$columns,declared=B,recorded=recorded,joint_available=q$joint_available,
+        mean=NULL,scale=NULL,normalized_covariance=NULL,physical_covariance=NULL,
+        physical_unrepresentable=NULL,observed_zero_variation=NULL,
+        covariance_denominator='R-1',population_zero_variance_established=FALSE,
+        scientific_admission=FALSE,uncertainty_authorized=FALSE)
+    if(!q$complete)return(out)
+    if(B<2L){out$status<-'InsufficientReplications';out$reason<-'sample_covariance_requires_two_units';return(out)}
+    mu<-vapply(values,mean,numeric(1));a<-numeric(d);z<-matrix(0.0,B,d)
+    eq<-vapply(values,function(v)all(v==v[[1L]]),logical(1))
+    for(j in seq_len(d)){
+        v<-values[[j]];w<-v-v[[1L]]
+        if(any(!is.finite(w))){a[j]<-max(abs(v));w<-v/a[j];w<-w-w[[1L]]}
+        else {a[j]<-max(abs(w));if(a[j]>0)w<-w/a[j]}
+        z[,j]<-w
+    }
+    colnames(z)<-columns
+    S<-sl_c4_centered_covariance(z)$sample_covariance
+    if(any(!is.finite(mu))||any(!is.finite(S))||any(!eq&diag(S)==0)){
+        out$status<-'NumericalUnavailable';out$reason<-'normalized_moments_unavailable';return(out)
+    }
+    P<-matrix(0.0,d,d,dimnames=list(columns,columns));lost<-matrix(FALSE,d,d,dimnames=list(columns,columns))
+    for(i in seq_len(d))for(j in i:d){
+        # Multiply by smaller physical scale first unless it would lose a
+        # nonzero intermediate; try the other order only for representation.
+        x<-S[i,j];s<-min(a[i],a[j]);t<-max(a[i],a[j])
+        v<-(x*s)*t
+        if(x!=0&&s>0&&t>0&&(!is.finite(v)||v==0))v<-(x*t)*s
+        bad<-x!=0&&s>0&&t>0&&(!is.finite(v)||v==0)
+        P[i,j]<-P[j,i]<-if(bad)NA_real_ else v
+        lost[i,j]<-lost[j,i]<-bad
+    }
+    out$status<-'MomentsAvailable';out$reason<-NULL;out$denominator<-B
+    out$mean<-setNames(mu,columns);out$scale<-setNames(a,columns)
+    out$normalized_covariance<-S;out$physical_covariance<-P;out$physical_unrepresentable<-lost
+    out$observed_zero_variation<-setNames(eq,columns);out
+}
+# Exact bounded binary count representation remains distinct from a general
+# centered binary64 matrix: preserve its exact count numerators and schema.
+sl_c4_binary_count_moments <- function(counts) {
+    need <- sl_w1b_need
+    labels <- c('n00','n01','n10','n11')
+    need(is.list(counts)&&identical(names(counts),labels)&&
+         all(vapply(counts,function(x)is.numeric(x)&&is.null(attributes(x))&&length(x)==1L&&
+             is.finite(x)&&x>=0&&x==floor(x)&&x<=24,logical(1))),
+         'MOMENT_COUNTS','four bounded nonnegative integer joint counts required')
+    n <- as.double(unlist(counts,use.names=FALSE)); B <- sum(n)
+    need(B>=2&&B<=24,'MOMENT_SCOPE','complete bounded roster of two to 24 units required')
+    a <- n[3]+n[4]; b <- n[2]+n[4]
+    den <- B*(B-1)
+    cross <- n[1]*n[4]-n[2]*n[3]
+    # All products and differences of counts are exact within this bounded scope.
+    # Floating point division is a represented numerical result, not exact rational arithmetic.
+    S <- matrix(c(a*(B-a),cross,cross,b*(B-b)),2L,2L)/den
+    dimnames(S) <- list(c('left','right'),c('left','right'))
+    list(n=as.integer(B),joint_counts=as.list(setNames(as.integer(n),labels)),
+         mean=setNames(c(a/B,b/B),c('left','right')),
+         sample_covariance=S,covariance_denominator='B-1',
+         observed_zero_variation=setNames(c(a==0||a==B,b==0||b==B),c('left','right')),
+         representation='bounded_exact_count_numerators_binary64_division',
+         population_zero_variance_established=FALSE)
 }

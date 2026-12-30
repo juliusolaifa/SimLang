@@ -1,28 +1,6 @@
 # W1F2: bounded paired binary moments, no numerical MCSE or admission.
 # This pure internal arithmetic kernel does not establish scientific custody.
-sl_w1f2_binary_moments <- function(counts) {
-    need <- sl_w1b_need
-    labels <- c('n00','n01','n10','n11')
-    need(is.list(counts)&&identical(names(counts),labels)&&
-         all(vapply(counts,function(x)is.numeric(x)&&is.null(attributes(x))&&length(x)==1L&&
-             is.finite(x)&&x>=0&&x==floor(x)&&x<=24,logical(1))),
-         'MOMENT_COUNTS','four bounded nonnegative integer joint counts required')
-    n <- as.double(unlist(counts,use.names=FALSE)); B <- sum(n)
-    need(B>=2&&B<=24,'MOMENT_SCOPE','complete bounded roster of two to 24 units required')
-    a <- n[3]+n[4]; b <- n[2]+n[4]
-    den <- B*(B-1)
-    cross <- n[1]*n[4]-n[2]*n[3]
-    # All products and differences of counts are exact within this bounded scope.
-    # Floating point division is a represented numerical result, not exact rational arithmetic.
-    S <- matrix(c(a*(B-a),cross,cross,b*(B-b)),2L,2L)/den
-    dimnames(S) <- list(c('left','right'),c('left','right'))
-    list(n=as.integer(B),joint_counts=as.list(setNames(as.integer(n),labels)),
-         mean=setNames(c(a/B,b/B),c('left','right')),
-         sample_covariance=S,covariance_denominator='B-1',
-         observed_zero_variation=setNames(c(a==0||a==B,b==0||b==B),c('left','right')),
-         representation='bounded_exact_count_numerators_binary64_division',
-         population_zero_variance_established=FALSE)
-}
+sl_w1f2_binary_moments <- function(counts) sl_c4_binary_count_moments(counts)
 sl_w1f2_moments <- function(plan,source,profile,namespace,revision,metadata,selectors,receipts,
                             procedure='fixed_iid_paired_coverage_v1') {
     need <- sl_w1b_need

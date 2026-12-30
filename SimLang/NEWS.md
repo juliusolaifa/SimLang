@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9135
+
+- C4.7 canonical L03 centered covariance and bounded exact binary-count moments, ordered joint contribution block numerical profile with per-column scales and explicit physical covariance representability. Native pending; no independence or scientific uncertainty promotion.
+
 # SimLang 0.0.0.9134
 
 - C4.6 existing staged metric template bridge to canonical L03 represented contribution and root-expectation reduction; preserve C1 binding and W2E source custody. No arbitrary templates or public admission promotion. Native pending.
