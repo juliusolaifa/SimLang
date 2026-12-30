@@ -1,0 +1,7 @@
+id	disposition	remaining_limit
+LC113	SCOPED_SUPPORTED	Registered public native lifecycle/reporting only; no arbitrary report grammar or release
+LC114	SCOPED_SUPPORTED	Registered uncertainty, population and denominator fidelity only; no general scientific uncertainty admission
+LC17	SCOPED_PUBLIC_PROPAGATION_ONLY	C7 final staged validation reconciliation
+LC116	SCOPED_PUBLIC_PROPAGATION_ONLY	C7 final failure semantics reconciliation
+RP01 RP-G1 through RP-G7	REGISTERED_RP01_ONLY	12000 prospective; 12 actual reduced units; no full campaign; final C7 reconciliation
+88 architecture rows	SCOPED_EVIDENCE_OR_PRIOR_DISPOSITION_RETAINED	C7 final reconciliation; PG13 general gap open
