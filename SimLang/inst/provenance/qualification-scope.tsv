@@ -161,4 +161,5 @@ C4.11	Linux scoped native PASS; 7736 focused; W4C2 5788; W4C3 893; W4C4 140; run
 C4.12	Linux integrated native PASS; 1594 focused; five matrix jobs 103010 assertions; run 52663929974; frozen main 08a4d0c77e6eb32d15cfc74f276401acc3469a9c
 C5.0	Inventory only; 13 requirements, 35 related RP gates, 25 cross-stage rows; no new native run
 C5.1	Linux scoped native PASS; 1504 focused; W1G1 104; W2G1 453; W3E1 571; W4D1 408; run 52667048322; no execution authorization
-C5.2	Canonical ephemeral producer records and authorized reads; general multi-method task graph and cross-unit reuse open; native pending
+C5.2	Linux scoped native PASS; 137 focused; W2D2 172; W2D3 159; W2G2 252; run 52668905273; general multi-method graph and cross-unit reuse open
+C5.3	Common fixed child reservation and chunk ledger; W4B/W4D registered nested execution and W5 allocation projection; general coupling and nested task graphs open; native pending

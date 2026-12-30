@@ -37,6 +37,8 @@ sl_w4d2_compact_local <- function(plan,p,task,q){
                 identical(z$primitive_steps,st$record$request$budget)&&identical(z$shape,st$shape)&&
                 identical(z$procedure_sha256,sl_w1e4_hash(sc$procedure))&&
                 z$status %in% c('Available','Unresolved'),'W4_COMPACT_INNER','exact reserved nested consumption required')
+            sl_c5_reserved_ledger_check(z$chunks,sc$procedure$inner_replicates,sc$count,
+                sc$procedure$randomization$attempts_per_index,st$record$request$budget,z$failed_count)
             need(if(z$status=='Available')identical(z$indices_sha256,sl_w1e4_hash(z$indices))&&length(z$indices)==999L*sc$count&&z$failed_count==0L
                 else is.null(z$indices)&&is.null(ci)&&z$failed_count>0L,'W4_COMPACT_INDICES','complete or explicitly unresolved nested payload required')
             inner<-list(status=z$status,primitive_steps=z$primitive_steps,resampling_sha256=sl_w1e4_hash(z),

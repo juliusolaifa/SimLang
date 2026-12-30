@@ -34,7 +34,7 @@ sl_w4b2_plan_check <- function(plan,source,profile,namespace,revision){
 sl_w4b2_task_local <- function(plan,slot){
     h<-plan$identity;slot<-sl_5a_int(slot,0L,h$declared_units-1L)
     i<-slot%/%h$replicates+1L;j<-slot%%h$replicates+1L;b<-h$blocks[[i]]
-    project<-function(r,k){a<-r$address;a$replicate<-j;sl_5a_record(sl_5a_request(a,r$contract,r$budget),as.integer(2L*slot+k))}
+    project<-function(r,k)sl_c5_project_record(r,j,as.integer(2L*slot+k))
     id<-list(plan_id=plan$plan_id,slot=slot,unit=list(study=h$study,scenario=b$scenario,replicate=j),
         streams=list(project(b$data_request,0L),project(b$inner_request,1L)),procedure=b$procedure)
     list(identity=id,task_id=sl_w1e4_hash(id),state_realized=FALSE,dispatch_authorized=FALSE)
@@ -67,10 +67,11 @@ sl_w4b2_resample_local <- function(config,record,procedure){
     start<-sl_5b_at(config,record,0L);cursor<-start
     n<-pr$count;B<-pr$inner_replicates;per<-g$steps_per_resample
     # Chunk only on complete resample boundaries; all blocks consumed even on failure.
-    stride<-as.integer(100000L%/%per)
+    spans<-sl_c5_reserved_chunks(B,per,g$budget)
     indices<-integer(n*B);counts<-integer(4L);failed<-0L;first<-NULL;chunks<-list()
-    for(j in seq.int(1L,B,by=stride)){
-        end<-min(B,j+stride-1L);m<-as.integer(end-j+1L);steps<-as.integer(m*per);offset<-cursor$used
+    for(span in spans){
+        j<-span$first;end<-span$last;steps<-span$steps;offset<-cursor$used
+        need(identical(offset,span$offset),'BOOT_CONSUMPTION','exact ordered reserved chunk offset required')
         batch<-sl_5b_draw_local(cursor,steps);cursor<-batch$cursor
         need(identical(cursor$record,record)&&identical(cursor$used,offset+steps)&&batch$primitive_steps==steps,
             'BOOT_CONSUMPTION','exact reserved primitive consumption required')
@@ -86,6 +87,7 @@ sl_w4b2_resample_local <- function(config,record,procedure){
             numerators_sha256=sl_w1e4_hash(batch$numerators),failed_count=z$failed_count)
     }
     need(cursor$used==g$budget&&sum(counts)+failed==B*n,'BOOT_COMPLETION','complete reserved child roster required')
+    sl_c5_reserved_ledger_check(chunks,B,n,g$attempts_per_index,g$budget,failed)
     if(failed>0L)indices<-NULL
     list(schema='SimLang-W4B2-resampling-v0.1',status=if(failed>0L)'Unresolved'else'Available',
         code=if(failed>0L)'INDEX_REJECTION_EXHAUSTED'else NULL,backend=sl_5b_backend,

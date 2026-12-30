@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9143
+
+- C5.3 canonical R01 fixed child reservations and complete-group chunk accounting, existing W4B nested execution and W4D compaction use the common contract. W5 record projection shares R02 helper without changing lineage allocation or reuse authority. Native pending.
+
 # SimLang 0.0.0.9142
 
 - C5.2 canonical R02 ephemeral source-bound producer-port realization and immutable record reads, retaining existing C03 authorization and C04 admission. No general task graph or cross-unit memoization. Native pending.

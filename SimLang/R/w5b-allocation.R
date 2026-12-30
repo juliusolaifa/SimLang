@@ -61,10 +61,7 @@ sl_w5b2_plan <- function(old_source,new_source,profile,namespace,old_revision,ne
     list(identity=id,plan_id=sl_w1e4_hash(id),status='ProspectiveAllocationCompatibility',
         state_realized=FALSE,reuse_authorized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
 }
-sl_w5b2_record_local <- function(template,replicate,slot){
-    a<-template$address;a$replicate<-replicate
-    sl_5a_record(sl_5a_request(a,template$contract,template$budget),slot)
-}
+sl_w5b2_record_local <- function(template,replicate,slot)sl_c5_project_record(template,replicate,slot)
 sl_w5b2_origin_local <- function(plan,slot){
     h<-plan$identity;slot<-sl_5a_int(slot,0L,h$origin_units-1L);A<-h$origin_replicates
     sl_w5b2_record_local(h$origin_templates[[slot%/%A+1L]],as.integer(slot%%A+1L),slot)

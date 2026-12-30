@@ -30,9 +30,8 @@ sl_w4b1_child_local <- function(contract,inner,index){
     sl_w1b_need(identical(contract,sl_w4b1_procedure(contract$count)),'BOOT_PROCEDURE','exact registered procedure required')
     j<-sl_5a_int(inner,1L,contract$inner_replicates);k<-sl_5a_int(index,1L,contract$count)
     a<-contract$randomization$attempts_per_index
-    first<-as.integer(((j-1L)*contract$count+k-1L)*a)
-    list(inner=j,index=k,logical_path=list('inner',as.character(j),'index',as.character(k)),
-        first_offset=first,last_offset=first+a-1L,budget=a)
+    span<-sl_c5_reserved_child(contract$inner_replicates,contract$count,a,contract$randomization$budget,j,k)
+    c(list(inner=j,index=k,logical_path=list('inner',as.character(j),'index',as.character(k))),span)
 }
 sl_w4b1_contracts <- function(source,profile,namespace,revision){
     need<-sl_w1b_need;need(is.raw(source),'BOOT_SOURCE','raw source required')

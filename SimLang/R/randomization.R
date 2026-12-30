@@ -64,3 +64,51 @@ sl_5a_decode <- function(lines){
   rec<-lapply(seq_len(length(lines)-1L),function(i){f<-strsplit(lines[[i+1L]],'\t',fixed=TRUE)[[1L]];sl_5a_need(length(f)>=8L,'WIRE_RECORD','short record');k<-sl_5a_uint(f[[8L]],0L,32L);sl_5a_need(length(f)==8L+k,'WIRE_RECORD','path length mismatch');a<-sl_5a_address(c$namespace,sl_5a_unhex(f[[2L]]),sl_5a_uint(f[[3L]],1L),sl_5a_unhex(f[[4L]]),sl_5a_unhex(f[[5L]]),lapply(f[8L+seq_len(k)],sl_5a_unhex));sl_5a_record(sl_5a_request(a,sl_5a_unhex(f[[6L]]),sl_5a_uint(f[[7L]],1L)),sl_5a_uint(f[[1L]],0L,999999L))})
   reg$records<-rec;sl_5a_need(identical(sl_5a_encode(reg),lines),'WIRE_CANONICAL','wire does not roundtrip exactly');reg
 }
+
+# C5.3 R01: bounded fixed primitive-position reservations. This is
+# arithmetic within one already allocated stream, not new stream
+# allocation, independence, or a general stochastic execution policy.
+sl_c5_reserved_child <- function(groups,items,width,budget,group,item){
+    groups<-sl_5a_int(groups,1L,1000000L);items<-sl_5a_int(items,1L,2147483647L)
+    width<-sl_5a_int(width,1L,2147483647L);budget<-sl_5a_int(budget,1L,2147483647L)
+    group<-sl_5a_int(group,1L,groups);item<-sl_5a_int(item,1L,items)
+    # Guard the product before doing any integer offset arithmetic.
+    sl_5a_need(as.double(groups)*items*width==budget,'RESERVED_BUDGET','exact full child reservation required')
+    first<-as.integer(((as.double(group)-1)*items+item-1)*width)
+    list(first_offset=first,last_offset=first+width-1L,budget=width)
+}
+# Use the existing backend's 100000-primitive call limit, grouping only
+# complete children. Same deterministic schedule irrespective of outcomes.
+sl_c5_reserved_chunks <- function(groups,per,budget){
+    groups<-sl_5a_int(groups,1L,1000000L);per<-sl_5a_int(per,1L,100000L)
+    budget<-sl_5a_int(budget,1L,2147483647L)
+    sl_5a_need(as.double(groups)*per==budget,'RESERVED_BUDGET','exact complete-group reservation required')
+    stride<-as.integer(100000L%/%per)
+    lapply(seq.int(1L,groups,by=stride),function(j){
+        end<-min(groups,j+stride-1L)
+        list(first=j,last=end,offset=as.integer((j-1L)*per),steps=as.integer((end-j+1L)*per))
+    })
+}
+# Internal structural check of a fixed reservation's retained chunk
+# ledger. Hash syntax and accounting are checked, not content
+# authenticity or recomputation of omitted numerator arrays.
+sl_c5_reserved_ledger_check <- function(chunks,groups,items,width,budget,failed){
+    items<-sl_5a_int(items,1L,100000L);width<-sl_5a_int(width,1L,100000L)
+    sl_5a_need(as.double(items)*width<=100000,'RESERVED_GROUP','complete group must fit one primitive batch')
+    spans<-sl_c5_reserved_chunks(groups,as.integer(items*width),budget)
+    failed<-sl_5a_int(failed,0L,as.integer(as.double(groups)*items))
+    sl_5a_need(is.list(chunks)&&is.null(attributes(chunks))&&length(chunks)==length(spans),'RESERVED_LEDGER','complete ordered chunk ledger required')
+    counts<-integer(length(spans))
+    for(i in seq_along(spans)){
+        a<-chunks[[i]];s<-spans[[i]]
+        sl_5a_fields(a,c('first_inner','last_inner','first_offset','primitive_steps','numerators_sha256','failed_count'))
+        sl_5a_need(identical(a$first_inner,s$first)&&identical(a$last_inner,s$last)&&
+            identical(a$first_offset,s$offset)&&identical(a$primitive_steps,s$steps)&&
+            is.character(a$numerators_sha256)&&length(a$numerators_sha256)==1L&&!is.na(a$numerators_sha256)&&
+            grepl('^[0-9a-f]{64}$',a$numerators_sha256),
+            'RESERVED_LEDGER','exact chunk span and fingerprint required')
+        counts[i]<-sl_5a_int(a$failed_count,0L,as.integer((s$last-s$first+1L)*items))
+    }
+    sl_5a_need(sum(counts)==failed,'RESERVED_LEDGER','chunk failure counts must reconcile')
+    invisible(TRUE)
+}
