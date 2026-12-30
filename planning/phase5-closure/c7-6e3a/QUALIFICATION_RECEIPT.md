@@ -1,0 +1,2 @@
+# E3A scoped native PASS
+Version .9174 commit 671df8be82ce44118d880d9a0f1a3aa19a4e73de; run 52789962329 attempt 1 job 163400323590. Actual logs: 168 source hashes/129 R files, 111 assertions. Artifact 18256228282 SHA256 fb155f93c070adb094011c7582b4da2f21b524caf2fd96c25cde9d1c8f9f0c6f. Fixed vector/matrix estimands, Truth/Estimate roles, distinct carriers, scalar/index-set parity. No general admission or independent artifact replay.

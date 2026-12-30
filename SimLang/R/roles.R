@@ -37,11 +37,54 @@ sl_d_fixed_array_type <- function(t) {
   sl_c_type(t$domain,lapply(shape,sl_c_dim))
 }
 sl_d_array_shape <- function(t) lapply(sl_d_fixed_array_type(t)$dimensions,function(d)d$value)
+# E3B: retain canonical dimension expressions in the immutable target
+# contract; resolve only against the exact relevant context of an instance.
+sl_d_target_array_type <- function(t,schema,context=NULL){
+  if(all(vapply(t$dimensions,function(d)identical(d$status,'satisfied'),logical(1))))
+    return(sl_d_fixed_array_type(t))
+  sl_i3_fields(t,c('kind','carrier','domain','dimensions'))
+  if(!identical(t$kind,'array')||!identical(t$carrier,'array')||
+      !is.list(t$dimensions)||!is.null(names(t$dimensions))||!length(t$dimensions)%in%c(1L,2L))
+    sl_d_fail('CARRIER_DIMENSION','explicit dependent vector or matrix dimension rule required')
+  env<-lapply(names(schema),function(n)sl_b_dim_binding(schema[[n]]$domain,
+      if(is.null(context))NULL else context[[n]],TRUE))
+  names(env)<-names(schema)
+  ds<-lapply(t$dimensions,function(d){
+    sl_i3_fields(d,c('expression','dependencies','positive','status','value'))
+    if(!identical(d$status,'unresolved')||!is.null(d$value)||is.null(d$expression))
+      sl_d_fail('CARRIER_DIMENSION','canonical inventory dimension expression required')
+    z<-sl_b_dimension(d$expression,env,d$positive)
+    expected<-z;expected$status<-'unresolved';expected$value<-NULL
+    # Retain the NULL field rather than removing it from the map.
+    expected['value']<-list(NULL)
+    if(!identical(sl_i3_canonical(d),sl_i3_canonical(expected)))
+      sl_d_fail('CARRIER_DIMENSION','dimension dependency identity differs')
+    if(!is.null(context)&&!identical(z$status,'satisfied'))
+      sl_d_fail('CARRIER_DIMENSION','instance extent unresolved')
+    z
+  })
+  if(is.null(context)){
+    if(!length(unlist(lapply(t$dimensions,function(d)d$dependencies),use.names=FALSE)))
+      sl_d_fail('CARRIER_DIMENSION','dependent carrier requires explicit context dependency')
+    # Validate the domain/rank/square structure with a representative shape.
+    if(t$domain %in% c('PSD','PD','Symmetric')&&
+        (length(t$dimensions)!=2L||!identical(t$dimensions[[1L]],t$dimensions[[2L]])))
+      sl_d_fail('CARRIER_DIMENSION','square cone dimension rule required')
+    sl_d_fixed_array_type(sl_c_type(t$domain,lapply(t$dimensions,function(d)sl_c_dim(1L))))
+    return(sl_i3_canonical(t))
+  }
+  sl_d_fixed_array_type(sl_c_type(t$domain,lapply(ds,function(d)sl_c_dim(d$value))))
+}
+sl_d_context_values <- function(i) lapply(i$context,function(x){
+  if(identical(x$kind,'boolean'))sl_b_scalar(x$value) else if(identical(x$kind,'decimal')){
+    z<-x$exact;sl_b_scalar(paste0(if(z$sign<0L)'-'else'',z$digits,'e',z$exponent))
+  }else sl_d_fail('CONTEXT','unsupported normalized context')
+})
 sl_d_target_contract <- function(class,carrier,definition,context_schema,scope_kind,scale,coordinates,horizon=NULL) {
   class<-sl_d_choice(class,c('estimand','hypothesis','predictive'),'TARGET_CLASS')
   structured<-class=='estimand'&&sl_d_index_set(carrier)
   array<-class=='estimand'&&identical(carrier$kind,'array')
-  if(array)carrier<-sl_d_fixed_array_type(carrier)else if(!structured)carrier<-sl_d_scalar_type(carrier)
+  if(array)carrier<-sl_d_target_array_type(carrier,lapply(sl_d_map(context_schema),sl_d_scalar_type))else if(!structured)carrier<-sl_d_scalar_type(carrier)
   if(class=='hypothesis'&&carrier$domain!='Boolean')sl_d_fail('TARGET_CARRIER','hypothesis predicate must have Boolean carrier')
   if(class!='hypothesis'&&!structured&&!array&&!sl_d_numeric_scalar(carrier))sl_d_fail('TARGET_CARRIER','initial target profile is numeric scalar')
   if(!is.list(definition)||!length(definition))sl_d_fail('DEFINITION','explicit immutable definition required')
@@ -58,6 +101,7 @@ sl_d_instance <- function(r,k,context,scope) {
   if(!is.list(context)||(length(context)&&is.null(names(context)))||anyDuplicated(names(context)))sl_d_fail('CONTEXT','unique named context required');if(!setequal(names(context),names(p$context_schema)))sl_d_fail('CONTEXT','context fields must match declared relevant context')
   normalized<-lapply(names(p$context_schema),function(n){v<-context[[n]];m<-sl_b_membership(p$context_schema[[n]],v);if(m$status!='satisfied')sl_d_fail('CONTEXT_MEMBERSHIP','context must have admitted exact scalar representation');if(v$kind=='boolean')list(kind='boolean',value=v$value)else list(kind='decimal',exact=v$exact)})
   names(normalized)<-names(p$context_schema);if(!length(normalized))normalized<-list()
+  if(identical(p$carrier$kind,'array'))sl_d_target_array_type(p$carrier,p$context_schema,context)
   sl_i3_canonical(sl_target_identity(r,k,normalized,scope))
 }
 # Recheck structural identity against exact registry contract; normalized values
@@ -95,6 +139,7 @@ sl_d_role <- function(r,role,identity,carrier,qualifiers=list()) {
   }
   else if(identical(p$carrier$kind,'array')){
     if(!role %in% c('Estimate','Truth'))sl_d_fail('ROLE_CARRIER','only vector/matrix Estimate and Truth roles qualified')
+    p$carrier<-sl_d_target_array_type(p$carrier,p$context_schema,sl_d_context_values(identity))
     carrier<-sl_d_fixed_array_type(carrier)
     if(!identical(sl_d_array_shape(carrier),sl_d_array_shape(p$carrier))||
         (role=='Truth'&&!identical(carrier,p$carrier)))
