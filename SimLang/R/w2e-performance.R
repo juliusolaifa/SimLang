@@ -37,30 +37,7 @@ sl_w2e3_operand_local <- function(q,plan,p){
 # Population transform of the actually admitted binary64 squares, not an
 # available-case mean or a replacement by analytic ideal-law RMSE.
 sl_w2e3_reduce_local <- function(v,B,recorded){
-    need<-sl_w1b_need
-    need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&
-         is.integer(recorded)&&length(recorded)==1L&&!is.na(recorded)&&recorded>=0L&&recorded<=B&&
-         is.double(v)&&is.null(attributes(v))&&length(v)==B&&!any(is.nan(v))&&
-         all(is.na(v)|is.finite(v)&v>=0)&&sum(!is.na(v))<=recorded,
-         'METRIC_REDUCTION','aligned finite nonnegative squares required')
-    available<-as.integer(sum(!is.na(v)))
-    out<-list(operation='sqrt_expectation',contribution='squared_error',declared=B,recorded=recorded,available=available,
-        denominator=NULL,mean_squared_error=NULL,value=NULL,status='Withheld',
-        reason=if(recorded<B)'incomplete_declared_cohort'else'incomplete_admitted_operands',
-        representation='binary64_plugin_not_certified_exact',mcse=NULL)
-    if(available!=B)return(out)
-    # Avoid an overflowing raw sum; reject a nonzero risk that rounds to zero.
-    a<-max(v)
-    m<-if(a==0)0.0 else a*mean(v/a)
-    if(!is.finite(m)||(m==0&&a>0)){
-        out$status<-'NumericalUnavailable';out$reason<-'unavailable_represented_mean_squared_error';return(out)
-    }
-    val<-sqrt(m)
-    if(!is.finite(val)||(val==0&&m>0)){
-        out$status<-'NumericalUnavailable';out$reason<-'unavailable_represented_root';return(out)
-    }
-    out$denominator<-B;out$mean_squared_error<-m;out$value<-val;out$status<-'Available';out$reason<-NULL
-    out
+    sl_c4_squared_error_root_reduce(v,B,recorded)
 }
 sl_w2e3_run <- function(plan,source,profile,namespace,revision,slots){
     need<-sl_w1b_need

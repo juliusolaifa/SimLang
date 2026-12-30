@@ -10,11 +10,9 @@ sl_6b_reduce<-function(e,contract){
   if(any(!is.finite(e)))return(list(status='NumericalUnavailable',value=NULL,reason='nonfinite_represented_error'))
   a<-max(abs(e))
   if(a==0)return(list(status='Available',value=0,reason=NULL))
-  # Bias uses the host mean directly (its extended accumulator avoids a raw
-  # binary64 sum on supported R); scaling for RMSE keeps squares bounded.
-  value<-if(contract$metric=='bias')mean(e)else a*sqrt(mean((e/a)^2))
-  if(!is.finite(value))return(list(status='NumericalUnavailable',value=NULL,reason='nonfinite_reduction'))
-  list(status='Available',value=unname(value),reason=NULL)
+  z<-sl_c4_scalar_functional(e,if(contract$metric=='bias')'error_mean'else'error_root_mean_square')
+  if(z$status!='Available')return(list(status='NumericalUnavailable',value=NULL,reason='nonfinite_reduction'))
+  list(status='Available',value=z$value,reason=NULL)
 }
 sl_6b_scenario<-function(c,rows,evaluations){
   rr<-Filter(function(r)identical(r$selector$scenario,c$scenario),rows)
@@ -117,4 +115,106 @@ sl_c4_binary_completion_bounds <- function(B,K,L){
         value=list(lower=K/B,upper=(as.double(K)+B-A)/B),reason=NULL,
         resolved_favorable=K,resolved_unfavorable=L,unresolved=B-A,
         scope='hypothetical_binary_outer_completion_not_sampling_confidence_interval')
+}
+
+# C4.3 (L03): represented, complete-eligible contribution contracts.
+# A source-reconstructed caller binds exact evaluation, target, port and roster.
+# Neither a raw numerical vector nor this descriptor establishes admission.
+sl_c4_contribution_profiles <- function(){
+    list(error_mean=list(carrier='Real',representation='error_factor',functional='identity_expectation'),
+         error_root_mean_square=list(carrier='Real',representation='error_factor_square_implicit',functional='root_mean_square'),
+         nonnegative_mean=list(carrier='NonnegativeReal',representation='represented_contribution',functional='identity_expectation'),
+         squared_error_root_mean=list(carrier='NonnegativeReal',representation='represented_squared_error',functional='sqrt_expectation'),
+         binary_mean=list(carrier='Probability',representation='represented_binary_indicator',functional='identity_expectation'))
+}
+# Column identity and ordering are not inferred from shape. The caller must
+# supply its verified source-derived keys and exact required roster.
+# This pure numerical boundary is not a new language type or admission API.
+sl_c4_contribution_block <- function(values,unit_keys,expected_units,columns,expected_columns,recorded){
+    need<-sl_w1b_need
+    keys<-function(k)is.character(k)&&is.null(attributes(k))&&!anyNA(k)&&all(nzchar(k))&&!anyDuplicated(k)
+    need(keys(unit_keys)&&keys(expected_units)&&identical(unit_keys,expected_units)&&
+        keys(columns)&&keys(expected_columns)&&identical(columns,expected_columns)&&length(columns)>0L,
+        'CONTRIBUTION_ALIGNMENT','exact ordered unit and contribution identities required')
+    need(is.list(values)&&is.null(attributes(values))&&length(values)==length(columns)&&
+        is.integer(recorded)&&length(recorded)==1L&&!is.na(recorded)&&recorded>=0L&&recorded<=length(unit_keys),
+        'CONTRIBUTION_SHAPE','ordered contribution columns and valid recorded count required')
+    B<-length(unit_keys)
+    need(all(vapply(values,function(v)is.double(v)&&is.null(attributes(v))&&length(v)==B&&!any(is.nan(v))&&
+        all(is.na(v)|is.finite(v))&&sum(!is.na(v))<=recorded,logical(1))),
+        'CONTRIBUTION_VALUES','finite represented contributions or explicit absence required')
+    present<-lapply(values,function(v)!is.na(v))
+    joint<-Reduce(sl_c4_population_intersection,present)
+    list(units=unit_keys,columns=columns,values=values,declared=B,recorded=recorded,
+         joint_available=sum(joint),complete=sl_c4_population_complete(B,recorded,sum(joint),recorded==B),
+         scientific_admission=FALSE,uncertainty_authorized=FALSE)
+}
+# Shared vector validation for the existing represented nonnegative profiles.
+# The shape is a declared cohort vector, not a newly inferred scientific type.
+sl_c4_nonnegative_contributions <- function(v,B,recorded,code,message){
+    sl_w1b_need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&
+         is.integer(recorded)&&length(recorded)==1L&&!is.na(recorded)&&recorded>=0L&&recorded<=B&&
+         is.double(v)&&is.null(attributes(v))&&length(v)==B&&!any(is.nan(v))&&
+         all(is.na(v)|is.finite(v)&v>=0)&&sum(!is.na(v))<=recorded,code,message)
+    available<-as.integer(sum(!is.na(v)))
+    list(available=available,complete=sl_c4_population_complete(B,recorded,available,recorded==B))
+}
+# Shared finite scalar numerical transforms. Keep different representations:
+# error factors are not interchangeable with already rounded squares.
+sl_c4_scalar_functional <- function(v,profile){
+    need<-sl_w1b_need
+    need(is.character(profile)&&length(profile)==1L&&!is.na(profile)&&
+        profile %in% names(sl_c4_contribution_profiles()),'CONTRIBUTION_PROFILE','registered scalar functional required')
+    need(is.numeric(v)&&is.null(dim(v))&&length(v)>0L,
+        'CONTRIBUTION_VALUES','nonempty numerical vector required')
+    if(any(!is.finite(v)))return(list(status='NumericalUnavailable',value=NULL,moment=NULL,reason='nonfinite_contribution'))
+    if(profile %in% c('nonnegative_mean','squared_error_root_mean'))
+        need(all(v>=0),'CONTRIBUTION_DOMAIN','nonnegative contributions required')
+    if(profile=='binary_mean')need(all(v %in% 0:1),'CONTRIBUTION_DOMAIN','binary indicators required')
+    a<-max(abs(v))
+    if(profile=='error_root_mean_square'){
+        z<-if(a==0)0 else a*sqrt(mean((v/a)^2))
+        return(list(status=if(is.finite(z))'Available'else'NumericalUnavailable',value=if(is.finite(z))unname(z)else NULL,moment=NULL,
+                    reason=if(is.finite(z))NULL else'nonfinite_reduction'))
+    }
+    if(profile=='squared_error_root_mean'){
+        m<-if(a==0)0.0 else a*mean(v/a)
+        if(!is.finite(m)||(m==0&&a>0))return(list(status='NumericalUnavailable',value=NULL,moment=NULL,reason='unavailable_represented_mean_squared_error'))
+        z<-sqrt(m)
+        if(!is.finite(z)||(z==0&&m>0))return(list(status='NumericalUnavailable',value=NULL,moment=NULL,reason='unavailable_represented_root'))
+        return(list(status='Available',value=z,moment=m,reason=NULL))
+    }
+    z<-mean(v)
+    ok<-is.finite(z)&&!(profile=='nonnegative_mean'&&z==0&&any(v>0))
+    list(status=if(ok)'Available'else'NumericalUnavailable',value=if(ok)unname(z)else NULL,
+         moment=if(ok)unname(z)else NULL,reason=if(ok)NULL else'unavailable_represented_mean')
+}
+
+sl_fixed_nonnegative_mean_local <- function(losses,B,recorded,operation,code){
+    q<-sl_c4_nonnegative_contributions(losses,B,recorded,code,'aligned nonnegative represented losses required')
+    available<-q$available
+    out <- list(operation=operation,declared=B,recorded=recorded,available=available,
+         denominator=NULL,value=NULL,status='Withheld',reason=if(recorded<B)'incomplete_declared_cohort'else'incomplete_admitted_operands',
+         mcse=NULL,representation='binary64_plugin_not_certified_exact')
+    if(!q$complete)return(out)
+    z<-sl_c4_scalar_functional(losses,'nonnegative_mean')
+    if(z$status!='Available'){out$reason<-z$reason;return(out)}
+    v<-z$value
+    out$denominator <- B;out$value <- v;out$status <- 'Available';out$reason <- NULL
+    out
+}
+
+sl_c4_squared_error_root_reduce <- function(v,B,recorded){
+    q<-sl_c4_nonnegative_contributions(v,B,recorded,'METRIC_REDUCTION','aligned finite nonnegative squares required')
+    available<-q$available
+    out<-list(operation='sqrt_expectation',contribution='squared_error',declared=B,recorded=recorded,available=available,
+        denominator=NULL,mean_squared_error=NULL,value=NULL,status='Withheld',
+        reason=if(recorded<B)'incomplete_declared_cohort'else'incomplete_admitted_operands',
+        representation='binary64_plugin_not_certified_exact',mcse=NULL)
+    if(!q$complete)return(out)
+    z<-sl_c4_scalar_functional(v,'squared_error_root_mean')
+    if(z$status!='Available'){out$status<-z$status;out$reason<-z$reason;return(out)}
+    m<-z$moment;val<-z$value
+    out$denominator<-B;out$mean_squared_error<-m;out$value<-val;out$status<-'Available';out$reason<-NULL
+    out
 }

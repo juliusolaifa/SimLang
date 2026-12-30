@@ -58,7 +58,7 @@ sl_w1e2_reduce <- function(plan,source,profile,namespace,revision,metadata,selec
             z <- list(status='Withheld',value=NULL,reason=if(!co$roster_complete)'incomplete_declared_roster'else'incomplete_admitted_operands')
             if(complete) {
                 v <- vapply(rows,function(a)as.double(a$value),numeric(1))
-                z <- if(e$operation=='rmse')sl_6b_reduce(v,list(metric='rmse',contribution='squared_error',transform='sqrt'))else list(status='Available',value=mean(v),reason=NULL)
+                z <- if(e$operation=='rmse')sl_6b_reduce(v,list(metric='rmse',contribution='squared_error',transform='sqrt'))else list(status='Available',value=sl_c4_scalar_functional(v,'binary_mean')$value,reason=NULL)
             }
             res[[n]] <- list(contract=e,contributions=rows,encoding=if(e$operation=='rmse')'represented_error_factor_square_implicit'else'closed_interval_membership',declared=co$declared,registered=co$registered,available=sum(available),denominator=if(complete)co$declared else NULL,status=z$status,value=z$value,reason=z$reason,representation='binary64_plugin_not_certified_exact')
         }

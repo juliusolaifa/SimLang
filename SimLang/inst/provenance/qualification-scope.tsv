@@ -148,4 +148,5 @@ C3.7	Linux scoped native PASS; 196 focused plus 177 W3D3; run 52639527169; no ar
 C3.8	Linux integrated native PASS; four matrix suites; 241 focused reconciliation assertions; run 52640953568; frozen main 5bfbec7b4718ca5757057a150b455f0baec5376a
 C4.0	Inventory only; 65 requirements and 13 groups; no new native run
 C4.1	Linux scoped native PASS; 3162 focused plus W1E2 73, W2F3 1157, W2F4 1563; run 52647159367; no new eligibility or admission
-C4.2	Canonical L03 failure rate, explicit joint event and binary completion bounds; native pending; PM23 general penalty open
+C4.2	Linux scoped native PASS; 5064 focused; W2F3 1157; W3D4 1927; run 52649468348; PM23 general penalty open
+C4.3	Canonical represented complete-cohort contribution and functional profiles; ordered block numerical contract only; native pending

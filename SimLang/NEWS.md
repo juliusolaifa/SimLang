@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9131
+
+- C4.3 canonical represented contribution and population functional contracts in L03, explicit complete-cohort and ordered block checks, separate error-factor and represented-square transforms. Native pending; no new metric syntax or general scientific admission.
+
 # SimLang 0.0.0.9130
 
 - C4.2 canonical L03 terminal-failure rate, explicit joint success/coverage and binary completion bounds; preserve existing W2F/W3D semantics and receipt custody. No implicit failure penalty or uncertainty promotion. Native pending.
