@@ -54,3 +54,57 @@ sl_6e_verify_export<-function(path,s,procedure,profile=sl_6e_profile()){
   sl_6e_need(identical(readRDS(file.path(path,'scientific.rds')),z)&&identical(readRDS(file.path(path,'ledger.trusted.rds')),s),'REPORT_INTEGRITY','changed trusted-local evidence')
   invisible(TRUE)
 }
+
+# C6.2 U02: common source-bound native request binder; no filesystem action,
+# dispatch, evaluation or scientific admission. Historical wrappers retain
+# their original schemas. Only explicit scoped summary kinds are accepted.
+sl_c6_request_local <- function(execute_source,report_source,source,profile,plan,store,snapshot_label,summary=NULL,allow_metric=FALSE){
+    need<-sl_w1b_need
+    need(is.raw(execute_source)&&is.raw(report_source)&&is.raw(source)&&
+        is.character(store)&&length(store)==1L&&!is.na(store)&&nzchar(store)&&
+        is.character(snapshot_label)&&length(snapshot_label)==1L&&!is.na(snapshot_label)&&nzchar(snapshot_label),
+        'W3_REPORT_SOURCE','raw requests and explicit logical labels required')
+    parse_one<-function(x,tag){
+        d<-sl_parse(x,profile,'module')$tree$declarations
+        need(length(d)==1L&&identical(d[[1L]]$tag,tag),'W3_REPORT_SOURCE','one scoped request declaration required');d[[1L]]
+    }
+    if(allow_metric){
+        ds<-sl_parse(source,profile,'module')$tree$declarations
+        tags<-vapply(ds,function(a)a$tag,character(1))
+        need(sum(tags=='study_declaration')==1L&&sum(tags=='metric_declaration')==1L&&length(tags)==2L,
+            'W3_REPORT_SOURCE','one study and its registered metric declaration required')
+        study<-ds[[which(tags=='study_declaration')]]
+    }else study<-parse_one(source,'study_declaration')
+    ex<-parse_one(execute_source,'execute_declaration');r<-parse_one(report_source,'report_declaration')
+    need(identical(ex$name,study$name)&&identical(r$name,study$name)&&
+        identical(plan$identity$source_sha256,digest::digest(source,algo='sha256',serialize=FALSE)),
+        'W3_REPORT_STUDY','aligned study and request required')
+    bind<-function(a,n,v){
+        x<-sl_b_ungroup(a$expression)
+        need(identical(a$tag,'binding')&&identical(a$name,n)&&is.null(a$type)&&
+            identical(x$tag,'string')&&identical(x$value,v),'W3_REPORT_BINDING','exact logical request label required')
+    }
+    need(is.null(summary)||identical(summary,'precision')||identical(summary,'failures'),'W3_REPORT_SCOPE','explicit report scope required')
+    need(length(ex$body)==1L&&length(r$body)==(if(!is.null(summary))4L else 3L),'W3_REPORT_SCOPE','literal store, snapshot, table and registered optional summary only')
+    bind(ex$body[[1L]],'store',store);bind(r$body[[1L]],'store',store);bind(r$body[[2L]],'snapshot',snapshot_label)
+    a<-r$body[[3L]];v<-sl_b_ungroup(a$expression)
+    need(identical(a$tag,'report_expression')&&sl_f_call(v,'table',length(plan$identity$evaluations)),
+        'W3_REPORT_TABLE','one source evaluation table required')
+    cols<-vapply(v$arguments,function(a){
+        b<-sl_b_ungroup(a$expression)
+        need(is.null(a$name)&&identical(b$tag,'name'),'W3_REPORT_COLUMN','plain evaluation identifier required')
+        b$name
+    },character(1),USE.NAMES=FALSE)
+    keys<-lapply(cols,function(n)sl_key('evaluation',sl_i3_path(plan$identity$namespace,study$name,n),plan$identity$revision))
+    need(identical(keys,plan$identity$evaluations),'W3_REPORT_COLUMNS','registered evaluations in source order required')
+    if(!is.null(summary)){
+        q<-r$body[[4L]];z<-sl_b_ungroup(q$expression)
+        need(identical(q$tag,'report_expression')&&sl_f_call(z,'summarize',1L),'W3_REPORT_SUMMARY','registered summary required')
+        arg<-z$arguments[[1L]];v0<-sl_b_ungroup(arg$expression)
+        need(is.null(arg$name)&&identical(v0$tag,'name')&&identical(v0$name,summary),
+            'W3_REPORT_SUMMARY','plain registered summary identifier required')
+    }
+    list(schema='SimLang-W3E4-report-request-v0.1',plan_id=plan$plan_id,execute_sha256=digest::digest(execute_source,algo='sha256',serialize=FALSE),
+        report_sha256=digest::digest(report_source,algo='sha256',serialize=FALSE),store=store,snapshot_label=snapshot_label,columns=cols,keys=keys,
+        path_resolution='explicit_trusted_path_not_source_evaluation')
+}

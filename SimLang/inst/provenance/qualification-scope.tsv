@@ -170,4 +170,5 @@ C5.7	Linux scoped native PASS; 826 focused; W5B1 74; W5B2 71; W5D1 57; W5D2 25; 
 C5.8	Linux scoped native PASS after runner-only correction; 97 focused; W5C2 33; W1E2 73; run 52716302347; original failed runner 52714913782; general admission open
 C5.9	Linux scoped native PASS; 41 focused; W4D4 106; run 52718996552; general retention and interchange open
 C5.10	Scoped frozen; 14798 integrated assertions across six scientific jobs 52720195755 and corrected reconciliation 52721027250; package bytes identical; freeze ad3f8a5295d3b0356f183dab18da5f6d5de247f8
-C6.1	Public capability and source validation boundary; static and prospective only; no execution/admission promotion; native pending
+C6.1	Linux scoped native PASS; 54 focused assertions; 11 original prospective profiles; run 52726576937; artifact 18229614501; no dispatch
+C6.2	Common native request binding; registered source/labels/evaluation order; no execution or filesystem action; native pending

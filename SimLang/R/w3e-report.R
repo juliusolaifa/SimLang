@@ -67,48 +67,9 @@ sl_w3e4_check <- function(candidate,path,plan,source,profile,namespace,revision)
 # never evaluated as filesystem paths. Caller supplies an explicit trusted
 # checkpoint path, plan and expected binding; no arbitrary report evaluation.
 sl_w3e4_request <- function(execute_source,report_source,source,profile,plan,store,snapshot_label,precision_summary=FALSE){
-    need<-sl_w1b_need
-    need(is.raw(execute_source)&&is.raw(report_source)&&is.raw(source)&&
-        is.character(store)&&length(store)==1L&&!is.na(store)&&nzchar(store)&&
-        is.character(snapshot_label)&&length(snapshot_label)==1L&&!is.na(snapshot_label)&&nzchar(snapshot_label),
-        'W3_REPORT_SOURCE','raw requests and explicit logical labels required')
-    parse_one<-function(x,tag){
-        d<-sl_parse(x,profile,'module')$tree$declarations
-        need(length(d)==1L&&identical(d[[1L]]$tag,tag),'W3_REPORT_SOURCE','one scoped request declaration required');d[[1L]]
-    }
-    study<-parse_one(source,'study_declaration')
-    ex<-parse_one(execute_source,'execute_declaration');r<-parse_one(report_source,'report_declaration')
-    need(identical(ex$name,study$name)&&identical(r$name,study$name)&&
-        identical(plan$identity$source_sha256,digest::digest(source,algo='sha256',serialize=FALSE)),
-        'W3_REPORT_STUDY','aligned study and request required')
-    bind<-function(a,n,v){
-        x<-sl_b_ungroup(a$expression)
-        need(identical(a$tag,'binding')&&identical(a$name,n)&&is.null(a$type)&&
-            identical(x$tag,'string')&&identical(x$value,v),'W3_REPORT_BINDING','exact logical request label required')
-    }
-    need(identical(precision_summary,FALSE)||identical(precision_summary,TRUE),'W3_REPORT_SCOPE','explicit report scope required')
-    need(length(ex$body)==1L&&length(r$body)==(if(precision_summary)4L else 3L),'W3_REPORT_SCOPE','literal store, snapshot, table and registered optional summary only')
-    bind(ex$body[[1L]],'store',store);bind(r$body[[1L]],'store',store);bind(r$body[[2L]],'snapshot',snapshot_label)
-    a<-r$body[[3L]];v<-sl_b_ungroup(a$expression)
-    need(identical(a$tag,'report_expression')&&sl_f_call(v,'table',length(plan$identity$evaluations)),
-        'W3_REPORT_TABLE','one source evaluation table required')
-    cols<-vapply(v$arguments,function(a){
-        b<-sl_b_ungroup(a$expression)
-        need(is.null(a$name)&&identical(b$tag,'name'),'W3_REPORT_COLUMN','plain evaluation identifier required')
-        b$name
-    },character(1),USE.NAMES=FALSE)
-    keys<-lapply(cols,function(n)sl_key('evaluation',sl_i3_path(plan$identity$namespace,study$name,n),plan$identity$revision))
-    need(identical(keys,plan$identity$evaluations),'W3_REPORT_COLUMNS','registered evaluations in source order required')
-    if(precision_summary){
-        q<-r$body[[4L]];z<-sl_b_ungroup(q$expression)
-        need(identical(q$tag,'report_expression')&&sl_f_call(z,'summarize',1L),'W3_REPORT_SUMMARY','registered precision summary required')
-        arg<-z$arguments[[1L]];v0<-sl_b_ungroup(arg$expression)
-        need(is.null(arg$name)&&identical(v0$tag,'name')&&identical(v0$name,'precision'),
-            'W3_REPORT_SUMMARY','plain precision identifier required')
-    }
-    list(schema='SimLang-W3E4-report-request-v0.1',plan_id=plan$plan_id,execute_sha256=digest::digest(execute_source,algo='sha256',serialize=FALSE),
-        report_sha256=digest::digest(report_source,algo='sha256',serialize=FALSE),store=store,snapshot_label=snapshot_label,columns=cols,keys=keys,
-        path_resolution='explicit_trusted_path_not_source_evaluation')
+    sl_w1b_need(identical(precision_summary,FALSE)||identical(precision_summary,TRUE),'W3_REPORT_SCOPE','explicit report scope required')
+    sl_c6_request_local(execute_source,report_source,source,profile,plan,store,snapshot_label,
+        summary=if(precision_summary)'precision'else NULL)
 }
 sl_w3e4_table <- function(path,plan,source,profile,namespace,revision,execute_source,report_source,store,snapshot_label){
     request<-sl_w3e4_request(execute_source,report_source,source,profile,plan,store,snapshot_label)

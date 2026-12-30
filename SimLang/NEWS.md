@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9152
+
+- C6.2 common source-bound execute/report request binder and public sl_bind_requests(); exact logical labels, evaluation keys and registered summary selection. No filesystem action or dispatch. Native pending.
+
 # SimLang 0.0.0.9151
 
 - C6.1 public scoped capability inventory and source validation; explicit existing route, exact prospective plans, static obligations and typed refusal evidence. No public execution or scientific admission promotion. Native pending.

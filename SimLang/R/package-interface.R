@@ -167,3 +167,40 @@ sl_validate <- function(source,namespace,revision,capability,metadata=NULL,study
         result
     })
 }
+
+# C6.2 public request binding is a source-derived prospective receipt, not
+# a run token. Logical labels do not determine physical paths; later runtime
+# entry points must reconstruct the source and validate explicit host custody.
+sl_bind_requests <- function(source,execute_source,report_source,namespace,revision,capability,
+                             store,snapshot_label,metadata=NULL){
+    need<-sl_w1b_need
+    need(is.raw(execute_source)&&is.null(attributes(execute_source))&&
+        is.raw(report_source)&&is.null(attributes(report_source)),
+        'PUBLIC_REQUEST_SOURCE','raw native execute and report source required')
+    v<-sl_validate(source,namespace,revision,capability,metadata)
+    out<-list(schema='SimLang-C6-request-binding-v0.1',status='SourceRefused',
+        validation=v,request=NULL,request_id=NULL,diagnostics=v$diagnostics,
+        filesystem_action=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
+    if(v$status!='ProspectivePlanValidated')return(out)
+    profile<-sl_installed_profile()
+    tryCatch({
+        summary<-switch(capability,sequential_precision='precision',terminal_refusal='failures',NULL)
+        q<-sl_c6_request_local(execute_source,report_source,source,profile,v$contract,store,snapshot_label,
+            summary=summary,allow_metric=identical(capability,'custom_metric'))
+        q$schema<-'SimLang-C6-native-request-v0.1'
+        q['summary']<-list(summary)
+        q$capability<-capability
+        q$source_sha256<-v$source_sha256
+        q$software_manifest_sha256<-v$software_manifest_sha256
+        q$dispatch_authorized<-FALSE
+        out$status<-'RequestsBound'
+        out$request<-q
+        out$request_id<-sl_w1e4_hash(q)
+        out$diagnostics<-list()
+        out
+    },error=function(e){
+        out$status<-'RequestRefused'
+        out$diagnostics<-list(sl_c6_diagnostic_local(e,'request_binding'))
+        out
+    })
+}

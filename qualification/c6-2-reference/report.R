@@ -1,0 +1,56 @@
+# Reporting is a deterministic projection of the replay-validated scientific result.
+sl_6e_profile<-function()sl_installed_profile()
+sl_6e_need<-sl_6a_need
+sl_6e_report<-function(s,procedure,profile=sl_6e_profile()){
+  v<-sl_6d_result(s,procedure,profile);a<-v$uncertainty$performance$admission
+  q<-sl_6a_contract(a$header,profile)
+  groups<-v$uncertainty$groups
+  rows<-do.call(rbind,lapply(groups,function(g){
+    sc<-Filter(function(x)identical(x$id,g$scenario),q$ir$scenarios)[[1L]]
+    do.call(rbind,lapply(g$results,function(z)data.frame(scenario=g$scenario,n=sc$draw$count,mu=sl_c_rat(sc$design[['\u03bc']])[1L],metric=z$metric,declared=g$declared,registered=g$registered,admitted=g$admitted,point_status=z$point_status,point=if(is.null(z$point))NA_real_ else z$point,uncertainty_status=z$status,mcse=if(is.null(z$mcse))NA_real_ else z$mcse,denominator=if(is.null(z$denominator))NA_integer_ else z$denominator,stringsAsFactors=FALSE)))
+  }));rownames(rows)<-NULL
+  counts<-do.call(rbind,lapply(groups,function(g)data.frame(scenario=g$scenario,declared=g$declared,registered=g$registered,as.data.frame(g$counts),stringsAsFactors=FALSE)));rownames(counts)<-NULL
+  joint<-do.call(rbind,lapply(groups,function(g){
+    j<-g$joint
+    if(is.null(j))return(data.frame(scenario=g$scenario,left=NA_character_,right=NA_character_,status='Unavailable',scale=NA_real_,normalized=NA_real_,physical=NA_real_))
+    m<-j$normalized;ix<-expand.grid(i=seq_len(nrow(m)),k=seq_len(ncol(m)))
+    do.call(rbind,lapply(seq_len(nrow(ix)),function(k){i<-ix$i[k];h<-ix$k[k];data.frame(scenario=g$scenario,left=rownames(m)[i],right=colnames(m)[h],status=if(is.na(m[i,h]))'Unavailable'else if(j$physical_unrepresentable[i,h])'FactoredOnly'else'Available',scale=j$scale,normalized=m[i,h],physical=j$physical[i,h])}))
+  }));rownames(joint)<-NULL
+  list(schema='SimLang-I6E-report-v0.1',status=v$status,declared=v$declared,registered=v$registered,admitted=v$admitted,counts=v$counts,metrics=rows,scenario_counts=counts,joint=joint,provenance=list(header=a$header,allocation=a$allocation,contract=v$uncertainty$contract),evidence=v,scope='bounded_normal_mean_fixed_serial',dispatch_authorized=FALSE)
+}
+sl_6e_check<-function(report,s,profile=sl_6e_profile()){
+  z<-sl_6e_report(s,report$provenance$contract$id,profile)
+  sl_6e_need(identical(report,z),'REPORT_INTEGRITY','stale or modified report');z
+}
+# Locale-independent decimal text with 17 significant digits; missing is explicit.
+sl_6e_tsv<-function(d){
+  cell<-function(x){if(is.na(x))return('NA');if(is.numeric(x))return(formatC(x,digits=17,format='g',decimal.mark='.'));x<-as.character(x);sl_6e_need(!grepl('[\t\r\n]',x),'REPORT_TEXT','unsafe TSV field');x}
+  c(paste(names(d),collapse='\t'),vapply(seq_len(nrow(d)),function(i)paste(vapply(d,function(x)trimws(cell(x[i])),character(1)),collapse='\t'),character(1)))
+}
+sl_6e_text<-function(z)c('SimLang scientific report',paste('Status:',z$status),paste('Declared:',z$declared,'Registered:',z$registered,'Admitted:',z$admitted),'Bias and RMSE; first-order model-based Monte Carlo uncertainty, not exact finite-sample uncertainty.','NA denotes unavailable, not zero. See separate point and uncertainty statuses.','Scope: bounded fixed Normal sample-mean study; no general language or scalability qualification.','',sl_6e_tsv(z$metrics))
+# New directory only. RDS is trusted-local evidence, not canonical interchange.
+sl_6e_export<-function(report,s,path,profile=sl_6e_profile()){
+  z<-sl_6e_check(report,s,profile)
+  manifest<-sl_installed_manifest()
+  sl_6e_need(!file.exists(path)&&dir.create(path,recursive=FALSE),'REPORT_PATH','new report directory required')
+  writeLines(sl_6e_tsv(z$metrics),file.path(path,'metrics.tsv'),useBytes=TRUE)
+  writeLines(sl_6e_tsv(z$scenario_counts),file.path(path,'counts.tsv'),useBytes=TRUE)
+  writeLines(sl_6e_tsv(z$joint),file.path(path,'joint.tsv'),useBytes=TRUE)
+  writeLines(sl_6e_text(z),file.path(path,'summary.txt'),useBytes=TRUE)
+  writeBin(charToRaw(enc2utf8(z$provenance$header$source)),file.path(path,'study.sim'))
+  writeLines(c(R.version.string,paste('Platform:',R.version$platform),paste('Serialization: RDS v3')),file.path(path,'environment.txt'),useBytes=TRUE)
+  sl_6e_need(file.copy(manifest,file.path(path,'software.sha256')),'REPORT_PATH','software manifest copy failed')
+  saveRDS(z,file.path(path,'scientific.rds'),version=3)
+  saveRDS(s,file.path(path,'ledger.trusted.rds'),version=3)
+  invisible(path)
+}
+sl_6e_verify_export<-function(path,s,procedure,profile=sl_6e_profile()){
+  z<-sl_6e_report(s,procedure,profile)
+  expected<-list(metrics.tsv=sl_6e_tsv(z$metrics),counts.tsv=sl_6e_tsv(z$scenario_counts),joint.tsv=sl_6e_tsv(z$joint),summary.txt=sl_6e_text(z))
+  for(n in names(expected))sl_6e_need(identical(enc2utf8(readLines(file.path(path,n),warn=FALSE,encoding='UTF-8')),enc2utf8(expected[[n]])),'REPORT_INTEGRITY',paste('changed text',n))
+  srcpath<-file.path(path,'study.sim')
+  sl_6e_need(identical(readBin(srcpath,'raw',n=file.info(srcpath)$size),charToRaw(enc2utf8(z$provenance$header$source))),'REPORT_INTEGRITY','changed source bytes')
+  sl_6e_need(identical(readLines(file.path(path,'software.sha256')),readLines(sl_installed_manifest())),'REPORT_INTEGRITY','changed software manifest')
+  sl_6e_need(identical(readRDS(file.path(path,'scientific.rds')),z)&&identical(readRDS(file.path(path,'ledger.trusted.rds')),s),'REPORT_INTEGRITY','changed trusted-local evidence')
+  invisible(TRUE)
+}

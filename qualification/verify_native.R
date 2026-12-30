@@ -1,7 +1,7 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C6.1 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C6.2 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 err<-function(x)inherits(tryCatch(force(x),error=function(e)e),"error")
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
 before<-seed();kind<-RNGkind()
@@ -13,12 +13,26 @@ for(p in c("package-interface.R","NAMESPACE")){
 }
 sys.source(file.path(root,"c6-1-reference","package-interface.R"),old)
 legacy<-sub("^export\\((.*)\\)$","\\1",grep("^export\\(",readLines(file.path(root,"c6-1-reference","NAMESPACE")),value=TRUE))
-check(setequal(getNamespaceExports("SimLang"),c(legacy,"sl_capabilities","sl_validate")))
+check(setequal(getNamespaceExports("SimLang"),c(legacy,"sl_capabilities","sl_validate","sl_bind_requests")))
 for(n in c("sl_read","sl_parse_source","sl_compile"))check(identical(body(fn(n)),body(old[[n]]))&&identical(formals(fn(n)),formals(old[[n]])))
 caps<-sl_capabilities();check(length(caps$validation)==12L&&identical(caps,sl_capabilities()))
 check(all(vapply(caps$validation,function(v)!v$public_execution&&!v$scientific_admission,logical(1)))&&!caps$dispatch_authorized)
 check("parallel" %in% caps$unavailable)
 profile<-fn("sl_installed_profile")()
+prior_report<-new.env(parent=ns)
+for(p in c("package-interface.R","report.R","w3e-report.R")){
+ h<-readLines(file.path(root,"c6-2-reference","SHA256SUMS"))
+ check(paste(digest::digest(file=file.path(root,"c6-2-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
+}
+sys.source(file.path(root,"c6-2-reference","w3e-report.R"),prior_report)
+bind<-function(s,ex,rs,w,cap,store,label="snapshot-001",m=NULL)sl_bind_requests(s,ex,rs,w,"r1",cap,store,label,m)
+stores<-c(NormalMean="results/01-normal",MeanTests="results/03-testing",FuturePrediction="results/05-prediction",
+ ComposedMean="results/11-composition",CustomMetric="results/12-custom-metric",FailureAware="results/08-failure",
+ QuadraticOptimization="results/07-optimization",SupportRecovery="results/04-highdim",RegressionComparison="results/02-regression",
+ BootstrapMean="results/06-bootstrap",PrecisionStudy="results/09-precision")
+mut<-function(s,a,b){x<-rawToChar(s);Encoding(x)<-"UTF-8";y<-sub(a,b,x,fixed=TRUE);stopifnot(!identical(x,y));charToRaw(enc2utf8(y))}
+cwd<-getwd();td<-tempfile("c6-2-custody-");dir.create(td);setwd(td)
+
 key<-function(ns,study,kind,id)fn("sl_key")(kind,fn("sl_i3_path")(ns,study,id),"r1")
 md<-function(src,ns,study,kind){
  f<-if(kind=="confidence")file.path(root,"PROCEDURE_METADATA.tsv")else file.path(root,"wave2","MeanTests.nominal.tsv")
@@ -48,7 +62,23 @@ for(a in cases){
  check(identical(z$contract,q)&&identical(z$source_sha256,sha(s))&&z$parsed)
  check(z$readiness=="PublicExecutionNotQualified"&&!z$dispatch_authorized&&!z$scientific_admission)
  if(!is.na(a[4]))check(q$identity$declared_units==as.integer(a[4]))
- cat("C6.1 PROSPECTIVE:",cap,q$identity$declared_units,"units; no dispatch\n");flush.console()
+ ex<-sl_read(sub(".study.siml",".execute.siml",p,fixed=TRUE));rs<-sl_read(sub(".study.siml",".report.siml",p,fixed=TRUE))
+ store<-unname(stores[n]);b<-bind(s,ex,rs,w,cap,store,m=m)
+ if(b$status!="RequestsBound"){print(b$diagnostics);stop("registered request refused: ",n)}
+ check(identical(b$validation$contract,q)&&identical(b$request$plan_id,q$plan_id))
+ check(identical(b$request$keys,q$identity$evaluations)&&identical(b$request$execute_sha256,sha(ex))&&identical(b$request$report_sha256,sha(rs)))
+ check(identical(b$request_id,fn("sl_w1e4_hash")(b$request))&&!b$filesystem_action&&!b$dispatch_authorized&&!b$scientific_admission)
+ summary<-switch(cap,sequential_precision="precision",terminal_refusal="failures",NULL)
+ check(identical(b$request$summary,summary)&&identical(b$request$store,store))
+ if(w %in% c("wave3","wave4")){
+  parent<-prior_report$sl_w3e4_request(ex,rs,s,profile,q,store,"snapshot-001",cap=="sequential_precision")
+  check(identical(fn("sl_w3e4_request")(ex,rs,s,profile,q,store,"snapshot-001",cap=="sequential_precision"),parent))
+  check(identical(b$request$columns,parent$columns)&&identical(b$request$keys,parent$keys))
+ }
+ if(w=="wave1"){e1<-ex;r1<-rs;b1<-b}
+ if(cap=="sequential_precision"){ss<-s;es<-ex;rs0<-rs}
+ if(cap=="terminal_refusal"){sf<-s;ef<-ex;rf<-rs}
+ cat("C6.2 REQUESTS BOUND:",cap,q$identity$declared_units,"prospective units; no dispatch\n");flush.console()
  if(w=="wave1"){w1<-s;m1<-m}
  if(cap=="composition")comp<-s
 }
@@ -85,4 +115,25 @@ check(!q$runnable&&!z$dispatch_authorized&&!z$scientific_admission)
 check(any(vapply(z$diagnostics$report_policy$records,function(r)r$status=="unresolved",logical(1))))
 check(err(fn("sl_c6_diagnostic_local")(simpleError("host failure"),"contract")))
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf("C6.1 SCOPED NATIVE PUBLIC VALIDATION PASS; %d focused assertions; 11 original prospective profiles, static obligations, explicit typed refusals, legacy signatures, software identity, no execution or scientific admission\n",k))
+
+b<-function(ex=e1,rs=r1,store=stores[["NormalMean"]],label="snapshot-001")bind(w1,ex,rs,"wave1","normal_estimation",store,label,m1)
+refused<-function(z,code){check(z$status=="RequestRefused"&&is.null(z$request)&&is.null(z$request_id)&&!z$dispatch_authorized&&!z$filesystem_action&&identical(z$diagnostics[[1]]$code,code))}
+refused(b(store="other"),"W3_REPORT_BINDING");refused(b(label="other"),"W3_REPORT_BINDING")
+refused(b(ex=mut(e1,"NormalMean","WrongStudy")),"W3_REPORT_STUDY")
+refused(b(rs=mut(r1,"table(R,","table(Unknown,")),"W3_REPORT_COLUMNS")
+refused(b(rs=mut(r1,"table(R,","table(C\u2081,")),"W3_REPORT_COLUMNS")
+refused(b(rs=mut(r1,"table(R, C\u2081, C\u2082, \u0394, U)","table(C\u2081, R, C\u2082, \u0394, U)")),"W3_REPORT_COLUMNS")
+refused(b(ex=mut(e1,"}\n","    backend = parallel\n    workers = 8\n}\n")),"W3_REPORT_SCOPE")
+refused(b(ex=mut(e1,"}\n","    checkpoint = every(100, unit = replicates)\n}\n")),"W3_REPORT_SCOPE")
+refused(bind(sf,ef,mut(rf,"summarize(failures)","summarize(precision)"),"wave2","terminal_refusal",stores[["FailureAware"]]),"W3_REPORT_SUMMARY")
+refused(bind(ss,es,mut(rs0,"summarize(precision)","summarize(failures)"),"wave4","sequential_precision",stores[["PrecisionStudy"]]),"W3_REPORT_SUMMARY")
+x<-sl_read(file.path(root,"wave5","ExtensionNext.study.siml"))
+ex<-sl_read(file.path(root,"wave5","ExtensionNext.execute.siml"));rs<-sl_read(file.path(root,"wave5","ExtensionNext.report.siml"))
+bad<-bind(x,ex,rs,"wave5","scientific_extension","results/10-extension-next")
+check(bad$status=="SourceRefused"&&bad$validation$status=="UnsupportedCapability"&&is.null(bad$request))
+check(identical(b(),b1)&&length(list.files(td,all.files=TRUE,no..=TRUE))==0L)
+setwd(cwd);unlink(td,recursive=TRUE)
+check(identical(before,seed())&&identical(kind,RNGkind()))
+for(f in c("w3e4-verify_native.R","w4d4-verify_native.R"))
+ check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f)),shQuote(root),shQuote(lib))),0L))
+cat(sprintf("C6.2 SCOPED NATIVE REQUEST BINDING PASS; %d focused assertions; 11 original source-bound execute/report pairs, exact keys and prior W3/W4 binding parity, typed refusals, C6.1 validation regression, W3E4/W4D4 report replay; no dispatch or filesystem action\n",k))
