@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9159
+
+- C6.9 integrated public interface qualification candidate; no scientific R source changes; freeze remains pending review.
+
 # SimLang 0.0.0.9158
 
 - C6.8 candidate: public host documentation, installed reduced native examples, exact export/help inventory and inherited workflow compatibility. No R implementation changes or live reference deployment.

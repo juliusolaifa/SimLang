@@ -177,4 +177,5 @@ C6.4	Linux scoped native PASS; 224 focused; 12 actual units, 30 independent R re
 C6.5-R1	Linux scoped native PASS; 238 focused assertions; eleven profiles, 22 actual outer units; run 52737836889; failed fixture run 52735536958 preserved
 C6.6	Linux scoped native PASS; 33 focused assertions, nine reduced destination units, anchored W4 snapshot and parallel refusal; run 52740735773; artifact 18237206047
 C6.7	Linux scoped native PASS; 406 focused assertions; five profiles; run 52742364883; artifact 18238525627
-C6.8	Public documentation, installed native examples and inherited workflow compatibility; native pending
+C6.8	Linux scoped native PASS; 191 focused assertions; 21 documented exports, 129 unchanged R sources, 12 actual legacy units; run 52745057465; artifact 18240485780
+C6.9	Five-suite integrated public interface qualification; native pending; explicit freeze required

@@ -1,0 +1,6 @@
+suite	runner	purpose
+c6-reconciliation	verify_native.R	Authority reconciliation, source identity, installed public example and export/help inventory
+c6-rp01	c6-9-rp01.R	Fresh integrated RP01 independent R references and lifecycle
+c6-profiles	c6-5-verify_native.R	Fresh eleven-profile native snapshot and cell parity
+c6-extension	c6-6-verify_native.R	Fresh compatible extension and anchored W4 custody
+c6-exports	c6-7-verify_native.R	Fresh typed inspection, stale and tampered projection refusal

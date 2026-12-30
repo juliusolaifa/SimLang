@@ -1,0 +1,8 @@
+program	gate	disposition	evidence	final_suite	remaining_limit
+RP01	RP-G1	REGISTERED_RP01_ONLY_PENDING_FINAL_NATIVE	Original full source parsed and exact native execute/report requests bound; 12000 prospective units not executed	c6-rp01	C7 reconciliation; no full campaign or general admission
+RP01	RP-G2	REGISTERED_RP01_ONLY_PENDING_FINAL_NATIVE	Exact source-bound nominal metadata, targets, evaluation order and source-derived plan; no external authority	c6-rp01	C7 reconciliation; no full campaign or general admission
+RP01	RP-G3	REGISTERED_RP01_ONLY_PENDING_FINAL_NATIVE	12 reduced outer units with independent native R L'Ecuyer stream, mean, SD and quantile/interval reference	c6-rp01	C7 reconciliation; no full campaign or general admission
+RP01	RP-G4	REGISTERED_RP01_ONLY_PENDING_FINAL_NATIVE	Registered eligible cohort and compact receipt parity only; incomplete cells withheld; general admission remains open	c6-rp01	C7 reconciliation; no full campaign or general admission
+RP01	RP-G5	REGISTERED_RP01_ONLY_PENDING_FINAL_NATIVE	30 independent R evaluation references, two coverage rates, RMSE, paired difference, conditional MCSE and nesting	c6-rp01	C7 reconciliation; no full campaign or general admission
+RP01	RP-G6	REGISTERED_RP01_ONLY_PENDING_FINAL_NATIVE	Explicit start/run/restore/retry/audit, immutable prior evidence and relocation; same-build local custody	c6-rp01	C7 reconciliation; no full campaign or general admission
+RP01	RP-G7	REGISTERED_RP01_ONLY_PENDING_FINAL_NATIVE	Independent native R numerical references and retained direct receipt comparison on reduced fixture; no full campaign	c6-rp01	C7 reconciliation; no full campaign or general admission
