@@ -1,0 +1,197 @@
+# U01: bind the native module's selected requests before any host action.
+sl_m1_requests_local <- function(context,study) {
+    need <- sl_w1b_need
+    one <- function(tag) {
+        declarations <- Filter(function(d) d$tag==tag,context$ast)
+        need(length(declarations)==1L && identical(declarations[[1L]]$name,study),
+            "M1_REQUEST_STUDY","exactly one matching native request of each kind required")
+        declarations[[1L]]
+    }
+    field <- function(x,name,tag) {
+        y <- sl_b_ungroup(x$expression)
+        need(identical(x$tag,"binding") && identical(x$name,name) && is.null(x$type) &&
+            identical(y$tag,tag),"M1_REQUEST_FIELD","unsupported native policy or report field")
+        if(tag=="name")y$name else y$value
+    }
+    execute <- one("execute_declaration")
+    report <- one("report_declaration")
+    need(length(execute$body)==2L && length(report$body)==3L,
+        "M1_REQUEST_SCOPE","serial backend, stores, snapshot and one table required")
+    backend <- field(execute$body[[1L]],"backend","name")
+    need(identical(backend,"serial"),"M1_BACKEND","only explicit serial backend supported")
+    store <- sl_i3_id(field(execute$body[[2L]],"store","string"))
+    snapshot <- field(report$body[[2L]],"snapshot","string")
+    need(identical(store,field(report$body[[1L]],"store","string")) &&
+        grepl("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",snapshot),
+        "M1_REPORT_BINDING","matching store and simple snapshot label required")
+    table <- sl_b_ungroup(report$body[[3L]]$expression)
+    keys <- context$plan$identity$evaluations
+    need(report$body[[3L]]$tag=="report_expression" && sl_f_call(table,"table",length(keys)),
+        "M1_REPORT_TABLE","one table of all registered evaluation names required")
+    columns <- vapply(table$arguments,function(a){
+        x <- sl_b_ungroup(a$expression)
+        need(x$tag=="name","M1_REPORT_COLUMN","explicit evaluation name required")
+        x$name
+    },character(1),USE.NAMES=FALSE)
+    h <- context$plan$identity
+    scope <- sl_i3_path(h$namespace,"study",study)
+    aliases <- context$verified$source_custody$syntax_index$authoring_aliases
+    actual <- lapply(columns,function(n)sl_resolve(context$verified$ir$rho,aliases,scope,"evaluation",n))
+    need(identical(actual,keys),"M1_REPORT_COLUMN","evaluation keys and source order must match")
+    list(execute_sha256=sl_m1_source_hash(charToRaw(enc2utf8(sl_5d_text(context$text,execute)))),
+        report_sha256=sl_m1_source_hash(charToRaw(enc2utf8(sl_5d_text(context$text,report)))),
+        backend=backend,store=store,snapshot=snapshot,columns=columns,keys=keys)
+}
+
+sl_m1_lifecycle_local <- function(source,namespace,revision,study) {
+    ctx <- sl_m1_context_local(source,namespace,revision,study)
+    request <- sl_m1_requests_local(ctx,study)
+    header <- sl_w1g3_header(ctx$plan)
+    header$schema <- "SimLang-M1-ledger-v1"
+    header$retention <- "full_bounded_represented_evidence"
+    header$request <- request
+    list(context=ctx,header=header,validator=function(receipt,plan,slot){
+        sl_w1b_need(identical(plan$plan_id,ctx$plan$plan_id),"M1_LEDGER_PLAN","exact plan required")
+        sl_m1_unit_check_local(ctx,slot,receipt)
+    })
+}
+
+sl_m1_execute <- function(source,namespace,revision,study,path,action,slots=NULL,retry=FALSE,reason=NULL) {
+    need <- sl_w1b_need
+    need(is.character(action)&&length(action)==1L&&!is.na(action)&&
+        action %in% c("start","run","restore","recover","audit"),"M1_ACTION","explicit lifecycle action required")
+    need(is.character(path)&&length(path)==1L&&!is.na(path)&&nzchar(path),
+        "M1_STORE","explicit trusted local path required")
+    need(is.logical(retry)&&length(retry)==1L&&!is.na(retry)&&
+        (!retry||identical(action,"run")&&length(slots)==1L),
+        "M1_RETRY","explicit retry of one interrupted slot required")
+    if(action %in% c("run","audit"))sl_c5_roster_batch(slots,"M1_SLOTS","distinct exact slot indices required")
+    else need(is.null(slots),"M1_SLOTS","slots only for run or audit")
+    if(action=="recover")sl_i3_id(reason)else need(is.null(reason),"M1_REASON","reason only for explicit recovery")
+    lifecycle <- sl_m1_lifecycle_local(source,namespace,revision,study)
+    ctx <- lifecycle$context
+    p <- ctx$plan
+    v <- lifecycle$validator
+    if(!is.null(slots))sl_c5_roster_location(p,slots)
+    if(action=="start")return(sl_c5_event_start_local(path,lifecycle$header))
+    s <- sl_c5_event_scan_local(path,p,lifecycle$header,v)
+    if(action=="run")return(sl_c5_event_run_local(path,p,s,slots,retry,v,
+        function(slot)sl_m1_unit_local(ctx,slot)))
+    if(action=="recover"){
+        need(!is.null(s$active),"M1_ACTIVE","an active attempt is required")
+        return(sl_c5_event_append_local(path,p,s,"interrupt",s$active$slot,s$active$attempt,list(reason=reason),v))
+    }
+    if(action=="audit")for(slot in slots){
+        need(s$status[[slot+1L]]=="Recorded","M1_AUDIT","only recorded slots replay")
+        need(identical(s$terminal[[slot+1L]],sl_m1_unit_local(ctx,slot)),
+            "M1_REPLAY","record differs from exact same-build recomputation")
+    }
+    s
+}
+
+# L03/U02: one effective contribution per admitted unit. Neither reporting
+# nor export re-executes a method or supplies missing numerical operands.
+sl_m1_evaluation_cell_local <- function(context,s,sid,indices,key) {
+    ir <- context$verified$ir
+    reg <- ir$rho
+    evaluation <- sl_reg_get(reg,key,"evaluation")$payload
+    use <- evaluation$template$operation
+    expected <- context$verified$scenarios[[sid]]$evaluations[[sl_key_token(key)]]
+    sl_m1_access_local(context,key,"reference_request")
+    target <- sl_d_instance_check(reg,expected$truth$identity)
+    design <- sl_reg_get(reg,ir$B$D[[1L]],"design")$payload
+    factor <- names(target$context_schema)[[1L]]
+    truth <- sl_m1_exact_scalar_local(target$carrier,design$assignments[[sid]][[factor]],factor)
+    truth_bits <- truth$payload$items[[1L]]$bits
+    reference <- list(target=expected$truth$identity,form="Exact",bits=truth_bits,
+        source_sha256=context$plan$identity$source_sha256,use=key)
+    reference$sha256 <- sl_w1e4_hash(reference)
+    uses <- lapply(indices,function(i){
+        unit <- sl_m1_task_local(context$plan,as.integer(i-1L))$unit
+        if(s$status[[i]]!="Recorded")return(list(unit=unit,status=s$status[[i]],value=NA_real_))
+        r <- s$terminal[[i]]$record
+        m <- r$methods[[sl_key_token(evaluation$producer)]]
+        if(is.null(m))return(list(unit=unit,status="GeneratorUnavailable",value=NA_real_))
+        admitted <- m$admission[[evaluation$output]]
+        out <- m$outputs[[evaluation$output]]
+        sl_w1b_need(identical(admitted$role,expected$estimate) &&
+            identical(admitted$unit,unit) && identical(admitted$output_sha256,out$sha256),
+            "M1_EVALUATION_CUSTODY","exact role, unit and selected output required")
+        val <- NA_real_
+        if(admitted$status=="Admitted"){
+            if(use=="bias") val <- sl_m1_numeric_bits_local(out$record$result,"M1_EVALUATION_SCALAR")
+            else{
+                bits <- out$record$result$outcome$payload
+                val <- sl_w1d3_membership(bits$lower_bits,bits$upper_bits,truth_bits)
+            }
+        }
+        list(unit=unit,status=admitted$status,reason=admitted$reason,value=val,
+            output_sha256=out$sha256,reference_sha256=reference$sha256)
+    })
+    values <- vapply(uses,function(x)as.double(x$value),numeric(1))
+    declared <- as.integer(length(indices))
+    recorded <- as.integer(sum(s$status[indices]=="Recorded"))
+    result <- if(use=="bias")sl_c4_point_functional(values,sl_a4_unhex(truth_bits),use,declared,recorded)
+        else sl_c4_inferential_binary(values,declared,recorded,"coverage")
+    list(evaluation=key,target=expected$truth$identity,port=expected$estimate$qualifiers$port,
+        reference=reference,procedure=sl_reg_get(reg,evaluation$producer,"method")$payload$procedure,
+        population="complete_declared_eligible_scenario",declared=declared,eligible=declared,recorded=recorded,
+        evaluable=as.integer(sum(!is.na(values))),denominator=result$denominator,
+        status=result$status,reason=result$reason,value=result$value,contributions=uses,
+        scope="represented_procedure_not_ideal_calibration",uncertainty="NotRequested")
+}
+
+sl_m1_report_local <- function(lifecycle,s) {
+    ctx <- lifecycle$context
+    h <- ctx$plan$identity
+    request <- lifecycle$header$request
+    rows <- lapply(h$blocks,function(b){
+        indices <- seq.int(b$first_slot,b$last_slot)+1L
+        cells <- lapply(request$keys,function(k)sl_m1_evaluation_cell_local(ctx,s,b$scenario,indices,k))
+        names(cells) <- request$columns
+        list(scenario=b$scenario,declared=b$replications,attempts=sum(s$attempts[indices]),
+            status_counts=table(factor(s$status[indices],levels=c("Pending","Running","Interrupted","Recorded"))),
+            cells=cells)
+    })
+    identity <- list(schema="SimLang-M1-report-v1",plan_id=ctx$plan$plan_id,source_sha256=h$source_sha256,
+        software_manifest_sha256=h$software_manifest_sha256,request=request,prefix_tip=s$tip,sequence=s$sequence,
+        receipt_versions=lapply(s$terminal,function(x)x$sha256),rows_sha256=sl_w1e4_hash(rows))
+    list(identity=identity,snapshot_id=sl_w1e4_hash(identity),rows=rows)
+}
+
+sl_m1_report <- function(source,namespace,revision,study,path) {
+    l <- sl_m1_lifecycle_local(source,namespace,revision,study)
+    s <- sl_c5_event_scan_local(path,l$context$plan,l$header,l$validator)
+    sl_m1_report_local(l,s)
+}
+
+sl_m1_verify_export_local <- function(l,x) {
+    sl_i3_fields(x,c("identity","events","report"))
+    s <- sl_c5_seal_event_restore_local(x$events,l$header,l$context$plan,l$validator,
+        sl_w1g3_apply_local,sl_c5_event_base)
+    report <- sl_m1_report_local(l,s)
+    expected <- list(schema="SimLang-M1-export-v1",label=l$header$request$snapshot,
+        snapshot_id=report$snapshot_id,event_bytes_sha256=sl_w1e4_hash(x$events))
+    sl_w1b_need(identical(x$identity,expected)&&identical(x$report,report),
+        "M1_EXPORT_CUSTODY","exact anchored event prefix and report required")
+    invisible(TRUE)
+}
+
+sl_m1_export <- function(source,namespace,revision,study,path,store) {
+    l <- sl_m1_lifecycle_local(source,namespace,revision,study)
+    sl_w1b_need(dir.exists(store)&&dir.exists(path)&&
+        !identical(normalizePath(store),normalizePath(path)),"M1_EXPORT_STORE","distinct existing export directory required")
+    s <- sl_c5_event_scan_local(path,l$context$plan,l$header,l$validator)
+    events <- sl_c5_seal_event_bytes_local(path,s)
+    report <- sl_m1_report_local(l,s)
+    label <- l$header$request$snapshot
+    x <- list(identity=list(schema="SimLang-M1-export-v1",label=label,snapshot_id=report$snapshot_id,
+        event_bytes_sha256=sl_w1e4_hash(events)),events=events,report=report)
+    sl_c5_seal_write_local(store,label,x,function(q)sl_m1_verify_export_local(l,q))
+}
+
+sl_m1_inspect_export <- function(source,namespace,revision,study,store,anchor) {
+    l <- sl_m1_lifecycle_local(source,namespace,revision,study)
+    x <- sl_c5_seal_read_local(store,anchor,function(q)sl_m1_verify_export_local(l,q))
+    x$report
+}

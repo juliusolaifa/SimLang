@@ -164,3 +164,37 @@ if (stage=="C") {
     cat("M1C PASS: shared execution, moment/SE/Student references, wrong-equal producer, and exact versus rounded zero-SD dispositions.\n")
     quit(save="no")
 }
+execute <- function(action,slots=NULL,retry=FALSE,reason=NULL,raw=source,selected=study) {
+    sl_m1_execute(raw,namespace,revision,selected,path,action,slots,retry,reason)
+}
+report_study <- function(raw=source,selected=study)sl_m1_report(raw,namespace,revision,selected,path)
+begin_controlled_attempt <- function(lifecycle,state,slot) {
+    fn("sl_c5_event_append_local")(path,lifecycle$context$plan,state,"begin",slot,1L,
+        list(retry=FALSE),lifecycle$validator)
+}
+if(stage=="D"){
+    path <- tempfile("m1-d-ledger-")
+    initial <- execute("start")
+    l <- fn("sl_m1_lifecycle_local")(source,namespace,revision,study)
+    started <- begin_controlled_attempt(l,initial,0L)
+    check(started$status[[1L]]=="Running")
+    refuse(execute("run",1L),"LEDGER_SELECTION")
+    recovered <- execute("recover",reason="controlled_pending_attempt_interruption")
+    check(recovered$status[[1L]]=="Interrupted" && recovered$attempts[[1L]]==1L)
+    completed <- execute("run",0L,retry=TRUE)
+    check(completed$status[[1L]]=="Recorded" && completed$attempts[[1L]]==2L)
+    check(completed$terminal[[1L]]$record$observation$sample$start$record$slot==0L)
+    report <- report_study()
+    check(all(vapply(report$rows[[1L]]$cells,function(cell)
+        cell$status=="Withheld" && is.null(cell$denominator) && cell$eligible==4L &&
+        cell$evaluable==1L && cell$uncertainty=="NotRequested",logical(1))))
+    store <- tempfile("m1-d-export-"); check(dir.create(store))
+    anchor <- sl_m1_export(source,namespace,revision,study,path,store)
+    check(identical(report,sl_m1_inspect_export(source,namespace,revision,study,store,anchor)))
+    invalid <- anchor; invalid$sha256 <- strrep("0",64)
+    refuse(sl_m1_inspect_export(source,namespace,revision,study,store,invalid),"SEAL_DIGEST")
+    check(identical(execute("audit",0L)$terminal,completed$terminal))
+    refuse(execute("run",0L),"LEDGER_SELECTION")
+    cat("M1D PASS: registered partial cohort, same-slot explicit recover/retry, report holdback, anchored retained prefix, replay, and duplicate refusal.\n")
+    quit(save="no")
+}

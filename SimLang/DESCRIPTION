@@ -144,3 +144,4 @@ Collate:
     'm1-normalization.R'
     'm1-plan.R'
     'm1-realization.R'
+    'm1-lifecycle.R'
