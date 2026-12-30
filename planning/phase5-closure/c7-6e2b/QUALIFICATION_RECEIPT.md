@@ -1,0 +1,2 @@
+# E2B scoped native PASS
+Version .9172 commit 7b1486e494fe5f9fa6c4ae32c48761b6a95dd861; run 52787804588 attempt 1; actual logs inspected 168 hashes/129 R files. Known premise 46 assertions job 163392921187 artifact 18255379124 SHA256 b3b5c8f21495ac58fbaf984166298f484014411106d22143e801592cd5911f85; oracle R1 regression 63 job 163392921759 artifact 18257006389 SHA256 907da3acca3d17e33af1c1b7ccf81a68b89387766d05e9ec09852ef38a12a411. 109 assertions. Direct nontruth premise, no declassification, no general LC80 closure or execution. No independent artifact replay.

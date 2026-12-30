@@ -324,3 +324,76 @@ sl_c7_known_policy_check_local <- function(candidate,source,profile,namespace,re
         'INFORMATION_REPLAY','exact known-parameter regime reconstruction required')
     invisible(TRUE)
 }
+
+# C7.6E2C: composition of qualified direct-input capabilities over
+# one exact ordinary policy. Reuse I3D grants and access checks; no
+# new source class, release rule, numerical target read or dispatcher.
+sl_c7_information_policy_local <- function(source,profile,namespace,revision,study,
+        oracle_grants=list(),known_grants=list(),max_rows=256L){
+    need<-sl_c12a_need
+    need(is.list(oracle_grants)&&is.null(names(oracle_grants))&&
+        is.list(known_grants)&&is.null(names(known_grants)),
+        'INFORMATION_CONTRACT','explicit capability grant sequences required')
+    o<-if(length(oracle_grants))sl_c7_oracle_policy_local(source,profile,namespace,revision,study,oracle_grants,max_rows)else NULL
+    k<-if(length(known_grants))sl_c7_known_policy_local(source,profile,namespace,revision,study,known_grants,max_rows)else NULL
+    base<-if(!is.null(o))o$ordinary else if(!is.null(k))k$ordinary else sl_c15b_resolve(source,profile,namespace,revision,study,max_rows)
+    if(!is.null(k))need(identical(k$ordinary,base),'INFORMATION_SCOPE','identical reconstructed ordinary policy required')
+    p<-if(is.null(k))base$policy else k$policy
+    if(!is.null(o)){
+        need(identical(o$policy$sources,base$policy$sources)&&identical(o$policy$consumers,base$policy$consumers)&&
+            identical(o$policy$grants[names(base$policy$grants)],base$policy$grants),
+            'INFORMATION_SCOPE','oracle delta cannot replace ordinary source, consumer or grant')
+        delta<-o$policy$grants[setdiff(names(o$policy$grants),names(base$policy$grants))]
+        for(g in delta){
+            need(identical(g$mode,'oracle'),'INFORMATION_SCOPE','only verified oracle grants may extend policy')
+            p<-sl_d_grant(p,g$source,g$consumer,g$mode,g$reason)
+        }
+    }
+    origins<-if(is.null(k))base$information_origins else k$information_origins
+    access<-if(is.null(k))base$access else k$access
+    expected<-if(is.null(o))base$access else o$access
+    graph<-base$dependency$analysis$graph
+    for(n in names(access)){
+        v<-graph$nodes[[n]]
+        if(is.null(v$consumer)||is.null(access[[n]]$information))next
+        if(!identical(p$consumers[[sl_key_token(v$consumer)]]$role,'method')){
+            need(identical(access[[n]],base$access[[n]]),'INFORMATION_SCOPE','nonmethod boundary must remain unchanged')
+            next
+        }
+        a<-sl_d_access(p,v$consumer,access[[n]]$information)
+        need(identical(a$status,expected[[n]]$status)&&identical(a$oracle,expected[[n]]$access$oracle),
+            'INFORMATION_SCOPE','composition cannot widen the verified oracle authorization profile')
+        access[[n]]<-list(status=a$status,information=access[[n]]$information,access=a,realized_value=NULL)
+    }
+    denied<-sort(as.character(names(Filter(function(a)a$status=='denied',access))),method='radix')
+    or<-if(is.null(o))list()else o$identity$regimes
+    kn<-if(is.null(k))list()else k$identity$regimes
+    keys<-sort(union(as.character(names(or)),as.character(names(kn))),method='radix')
+    regimes<-setNames(lapply(keys,function(m){
+        z<-list(schema='SimLang-C7-composed-method-information-v0.1',method=p$consumers[[m]]$key,
+            oracle_regime=if(is.null(or[[m]]))NULL else or[[m]]$regime_id,
+            known_regime=if(is.null(kn[[m]]))NULL else kn[[m]]$regime_id)
+        list(identity=z,regime_id=sl_w1e4_hash(z),oracle=!is.null(or[[m]]),known=!is.null(kn[[m]]),
+            ordinary_equivalence_established=FALSE)
+    }),keys)
+    identity<-list(schema='SimLang-C7-composed-information-v0.1',study=p$study,
+        source_sha256=digest::digest(source,algo='sha256',serialize=FALSE),
+        software_sha256=digest::digest(file=sl_installed_manifest(),algo='sha256',serialize=FALSE),
+        ordinary_policy_sha256=sl_w1e4_hash(base$policy),
+        oracle_capability=if(is.null(o))NULL else o$capability_id,
+        known_capability=if(is.null(k))NULL else k$capability_id,
+        regimes=regimes,policy_sha256=sl_w1e4_hash(p),access_sha256=sl_w1e4_hash(access))
+    list(identity=identity,capability_id=sl_w1e4_hash(identity),ordinary=base,oracle=o,known=k,policy=p,
+        information_origins=origins,access=access,denied=as.list(denied),
+        status=if(length(denied))'blocked_information_access'else'conditional_information_interface_authorized',
+        scope='composed_declared_direct_scalar_information_contracts',
+        external_adapter_sandbox=FALSE,scientific_ir=FALSE,scientific_admission=FALSE,
+        authorization_granted=FALSE,sharing_authorized=FALSE,runnable=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_information_policy_check_local <- function(candidate,source,profile,namespace,revision,study,
+        oracle_grants=list(),known_grants=list(),max_rows=256L){
+    sl_c12a_need(identical(candidate,sl_c7_information_policy_local(source,profile,namespace,revision,study,
+        oracle_grants,known_grants,max_rows)),
+        'INFORMATION_REPLAY','exact composed source-bound capability reconstruction required')
+    invisible(TRUE)
+}
