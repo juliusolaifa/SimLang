@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9157
-profile	C6.7 public report inspection and export custody candidate
+version	0.0.0.9158
+profile	C6.8 public documentation and compatibility candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -171,3 +171,4 @@ parent_c6_3_git_commit	df81b8bf1afbe91e65a7ad197209c0520e27c296
 parent_c6_4_git_commit	f37e129589d95057fa78e2ca193b0109ac209ca8
 parent_c6_5_r1_git_commit	f05088f8558de3fabf03a86824aceb5c07c85c17
 parent_c6_6_git_commit	29807f3cde108cc08aa31bb782a8334545a5a216
+parent_c6_7_git_commit	caafe43ede8d6f126f8b3bf5cf3c711f9f049643

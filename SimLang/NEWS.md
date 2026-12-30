@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9158
+
+- C6.8 candidate: public host documentation, installed reduced native examples, exact export/help inventory and inherited workflow compatibility. No R implementation changes or live reference deployment.
+
 # SimLang 0.0.0.9157
 
 - C6.7 candidate: lossless typed scientific report inspection and bounded independently anchored local report export, verified against reconstructed live or retained W4 evidence; no new scientific reducer or projection-based admission.

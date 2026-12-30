@@ -1,0 +1,41 @@
+study ExtensionNext {
+    aims {
+        "Add a scenario, replicates and a method while requesting reuse of compatible evidence."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = 0
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Student {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(StudentT(n - 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    method NormalApprox {
+        m = mean(X)
+        s = sd(X)
+        c = quantile(Normal(0, 1), 0.975)
+        output μ̂ : Estimate(center) = m
+        output C : ConfidenceSet(center) = interval(m - c × s / sqrt(n), m + c × s / sqrt(n))
+    }
+    evaluate {
+        R = rmse(Student.μ̂)
+        C = coverage(Student.C)
+        D = coverage(NormalApprox.C)
+    }
+    replication {
+        seed = 2026
+        replicates = 3
+    }
+}

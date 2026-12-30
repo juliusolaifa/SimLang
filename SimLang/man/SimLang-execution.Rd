@@ -1,6 +1,6 @@
 \name{sl_execute}
 \alias{sl_execute}
-\title{Explicit fixed serial execution of a native SimLang study}
+\title{Explicit bounded serial execution of a native SimLang study}
 \description{Development lifecycle for registered scientific capabilities. Uses the qualified compact event ledger and reconstructs the native source and request at each entry.}
 \usage{
 sl_execute(source, execute_source, report_source, namespace,

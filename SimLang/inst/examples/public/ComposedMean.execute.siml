@@ -1,0 +1,3 @@
+execute ComposedMean {
+    store = "results/11-composition"
+}

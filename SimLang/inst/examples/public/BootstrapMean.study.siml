@@ -1,0 +1,30 @@
+study BootstrapMean {
+    aims {
+        "Compare percentile-bootstrap coverage with its nominal level."
+    }
+    design {
+        n : ℕ₊ = [20, 50, 100]
+        μ : ℝ = [0, 1]
+        σ : ℝ₊ = 2
+        public(n)
+    }
+    generate {
+        X ~ Normal(μ, σ²) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = μ
+    }
+    method Bootstrap {
+        output C : ConfidenceSet(center) = bootstrap_interval(X, estimator = mean, replicates = 999, level = 0.95)
+    }
+    evaluate {
+        R = coverage(Bootstrap.C)
+        F = failure_rate(Bootstrap.C)
+        U = mcse(R)
+    }
+    replication {
+        seed = 2026
+        replicates = 2
+    }
+}

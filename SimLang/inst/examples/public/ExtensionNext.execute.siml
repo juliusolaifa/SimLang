@@ -1,0 +1,5 @@
+execute ExtensionNext {
+    store = "results/10-extension-next"
+    backend = serial
+    reuse_from = "results/10-extension-base"
+}
