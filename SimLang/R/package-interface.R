@@ -70,6 +70,7 @@ sl_capabilities <- function(){
         validation=lapply(r,function(x)x[setdiff(names(x),'route')]),
         extension=list(entry='sl_extend',scope='bounded_explicit_serial_source_pair_same_build',parallel=FALSE),
         retained_snapshot=list(entry='sl_snapshot',capabilities=c('nested_bootstrap','sequential_precision'),scope='trusted_local_independently_anchored'),
+        report_custody=list(inspect='sl_inspect_report',export='sl_export_report',scope='same_build_current_or_anchored_W4_projection',portable=FALSE),
         legacy_execution='sl_6d/6e bounded fixed Normal mean only',
         unavailable=c('general_public_execution','general_native_execute_report_dispatch','single_source_extension',
             'parallel','foreign_evidence_admission','portable_interchange'),

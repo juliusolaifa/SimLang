@@ -223,3 +223,117 @@ sl_c6_registered_report_local <- function(ctx,s,snap){
         scope=snap$scope,evidence_assurance='structural_restore_not_independent_scientific_replay',
         ideal_law_exactness=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
 }
+
+# C6.7: locally reconstruct the same native report, never accept a caller
+# supplied report or an exported projection as scientific evidence.
+sl_c6_report_custody_local <- function(source,execute_source,report_source,namespace,revision,capability,
+                                       store,snapshot_label,path,metadata,seal_store,snapshot_anchor){
+    need<-sl_w1b_need
+    historical<-!is.null(seal_store)||!is.null(snapshot_anchor)
+    need(if(historical)is.null(path)&&!is.null(seal_store)&&!is.null(snapshot_anchor)&&is.null(metadata)
+         else !is.null(path),'PUBLIC_REPORT_CUSTODY','choose live source-bound store or independently anchored W4 snapshot')
+    if(!historical)return(sl_report(source,execute_source,report_source,namespace,revision,capability,
+        store,snapshot_label,path,metadata))
+    x<-sl_snapshot(source,execute_source,report_source,namespace,revision,capability,store,snapshot_label,
+        seal_store,'restore',anchor=snapshot_anchor)
+    ctx<-sl_c6_execution_context_local(source,execute_source,report_source,namespace,revision,capability,
+        store,snapshot_label,NULL)
+    q<-ctx$plan;p<-x$contracts
+    s<-sl_c5_seal_event_restore_local(x$files,sl_w4d3_header(q),q,sl_w4d3_validator(p),
+        sl_w4d3_apply_local,function(h)sl_w4d3_base_local(h,q))
+    r<-sl_c6_registered_report_local(ctx,s,x$snapshot)
+    r$identity$snapshot_custody<-'independently_anchored_historical_W4'
+    r$identity$snapshot_anchor<-snapshot_anchor
+    r$report_id<-sl_w1e4_hash(r$identity)
+    r
+}
+
+# Inspection is a lossless typed view. A missing field is a zero-length
+# named-list selection, whereas a present NULL remains a named NULL.
+# No conversion of missing, withheld, interval or MCSE values to zero.
+sl_c6_report_inspection_local <- function(r){
+    need<-sl_w1b_need
+    rows<-lapply(r$rows,function(row){
+        need(identical(names(row$cells),r$columns),'PUBLIC_REPORT_COLUMNS','exact ordered report cells required')
+        cells<-lapply(row$cells,function(cell){
+            need(is.list(cell)&&!is.null(names(cell))&&!anyDuplicated(names(cell))&&
+                is.character(cell[['status']])&&length(cell[['status']])==1L&&!is.na(cell[['status']]),
+                'PUBLIC_REPORT_CELL','typed native report cell required')
+            select<-function(n)cell[intersect(n,names(cell))]
+            list(status=cell[['status']],fields=names(cell),values=select(c('value','mcse','point','lower','upper')),
+                denominator=select('denominator'),reason=select('reason'),
+                population=select(c('population','contract','conditioning_premise')),
+                uncertainty=select(c('uncertainty','uncertainty_scope','uncertainty_admitted','applicability','numerical','joint')),
+                record=cell)
+        })
+        out<-row;out$cells<-cells;out
+    })
+    list(schema='SimLang-C6-report-inspection-v0.1',report_id=r$report_id,identity=r$identity,
+        status=r$status,operational_status=r$operational_status,columns=r$columns,
+        accounting=r[intersect(c('declared','prospective_capacity','recorded','attempts','ledger_counts','active','orphans'),names(r))],
+        rows=rows,summary=r[intersect('summary',names(r))],scope=r$scope,
+        evidence_assurance=r$evidence_assurance,ideal_law_exactness=FALSE,
+        scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+sl_inspect_report <- function(source,execute_source,report_source,namespace,revision,capability,
+                              store,snapshot_label,path=NULL,metadata=NULL,seal_store=NULL,snapshot_anchor=NULL){
+    r<-sl_c6_report_custody_local(source,execute_source,report_source,namespace,revision,capability,
+        store,snapshot_label,path,metadata,seal_store,snapshot_anchor)
+    sl_c6_report_inspection_local(r)
+}
+# A same-build local export contains the exact report, source and provenance.
+# It does not contain an authoritative replacement ledger. Verification
+# reconstructs the expected bytes from independent custody and never
+# deserializes export bytes, even when a caller supplies a matching digest.
+sl_export_report <- function(source,execute_source,report_source,namespace,revision,capability,
+                             store,snapshot_label,export_path,action,path=NULL,metadata=NULL,
+                             seal_store=NULL,snapshot_anchor=NULL,anchor=NULL){
+    need<-sl_w1b_need
+    need(is.character(action)&&length(action)==1L&&!is.na(action)&&action %in% c('publish','verify'),
+        'PUBLIC_EXPORT_ACTION','explicit publish or verify required')
+    need(is.character(export_path)&&length(export_path)==1L&&!is.na(export_path)&&nzchar(export_path)&&
+        dir.exists(dirname(export_path)),'PUBLIC_EXPORT_PATH','explicit trusted local export file required')
+    need(if(action=='publish')is.null(anchor)&&!file.exists(export_path) else is.list(anchor),
+        'PUBLIC_EXPORT_CUSTODY','new file for publish or independently retained anchor for verify')
+    if(!is.null(path)||!is.null(seal_store)){
+        parent<-normalizePath(dirname(export_path),mustWork=TRUE)
+        custody<-normalizePath(if(is.null(path))seal_store else path,mustWork=TRUE)
+        need(!identical(parent,custody)&&!startsWith(parent,paste0(custody,.Platform$file.sep)),
+            'PUBLIC_EXPORT_PATH','export must be separate from evidence custody directory')
+    }
+    if(action=='verify'){
+        sl_5a_fields(anchor,c('sha256','report_id','snapshot_id'))
+        need(all(vapply(anchor,sl_w1g3_digest_ok,logical(1))),'PUBLIC_EXPORT_ANCHOR','exact independent producer anchor required')
+    }
+    r<-sl_c6_report_custody_local(source,execute_source,report_source,namespace,revision,capability,
+        store,snapshot_label,path,metadata,seal_store,snapshot_anchor)
+    z<-list(schema='SimLang-C6-report-export-v0.1',source=source,execute_source=execute_source,
+        report_source=report_source,metadata=metadata,
+        software_manifest=sl_c5_seal_bytes_local(sl_installed_manifest(),1024^2),
+        environment=list(R=R.version.string,platform=R.version$platform,arch=R.version$arch,
+            digest=as.character(utils::packageVersion('digest'))),
+        report=r,inspection=sl_c6_report_inspection_local(r),
+        custody='same_build_projection_requires_independent_source_and_evidence',
+        scientific_admission=FALSE,dispatch_authorized=FALSE)
+    # Serialization v2 avoids ALTREP-specific representation. This is a
+    # local R artifact, not a portable wire format or signature.
+    bytes<-serialize(z,NULL,version=2)
+    need(length(bytes)>0L&&length(bytes)<=64*1024^2,'PUBLIC_EXPORT_SIZE','bounded report artifact required')
+    sha<-function(b)digest::digest(b,algo='sha256',serialize=FALSE)
+    expected<-list(sha256=sha(bytes),report_id=r$report_id,snapshot_id=r$identity$snapshot_id)
+    if(action=='publish'){
+        tmp<-tempfile('.simlang-report-',tmpdir=dirname(export_path))
+        on.exit(unlink(tmp),add=TRUE)
+        writeBin(bytes,tmp)
+        need(identical(sl_c5_seal_bytes_local(tmp),bytes),'PUBLIC_EXPORT_ROUNDTRIP','exact export readback required')
+        need(!file.exists(export_path)&&isTRUE(file.rename(tmp,export_path)),
+            'PUBLIC_EXPORT_PUBLISH','new export publication failed')
+        return(expected)
+    }
+    b<-sl_c5_seal_bytes_local(export_path)
+    need(identical(sha(b),anchor$sha256),'PUBLIC_EXPORT_DIGEST','export bytes differ from producer anchor')
+    need(identical(anchor$report_id,expected$report_id)&&identical(anchor$snapshot_id,expected$snapshot_id),
+        'PUBLIC_EXPORT_IDENTITY','export does not describe reconstructed evidence prefix')
+    need(identical(b,bytes)&&identical(anchor,expected),'PUBLIC_EXPORT_CONTENT','export differs from independently reconstructed projection')
+    list(verified=TRUE,anchor=expected,scope=z$custody,scientific_admission=FALSE,dispatch_authorized=FALSE)
+}

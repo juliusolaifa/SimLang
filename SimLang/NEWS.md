@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9157
+
+- C6.7 candidate: lossless typed scientific report inspection and bounded independently anchored local report export, verified against reconstructed live or retained W4 evidence; no new scientific reducer or projection-based admission.
+
 # SimLang 0.0.0.9156
 
 - C6.6 candidate: explicit source-pair serial compatible extension and independently anchored W4 retained snapshots through existing scientific engines. No parallel fallback, public untrusted import, automatic scheduling or general scientific admission.

@@ -175,4 +175,5 @@ C6.2	Linux scoped native PASS; 126 focused plus W3E4 173 and W4D4 106; run 52727
 C6.3	Linux scoped native PASS; 49 focused; 12 actual units, 13 attempts, 26 events; run 52730002600; artifact 18231374203
 C6.4	Linux scoped native PASS; 224 focused; 12 actual units, 30 independent R references; run 52732295516; artifact 18234715743
 C6.5-R1	Linux scoped native PASS; 238 focused assertions; eleven profiles, 22 actual outer units; run 52737836889; failed fixture run 52735536958 preserved
-C6.6	Public source-pair extension and W4 independently anchored snapshots; native pending
+C6.6	Linux scoped native PASS; 33 focused assertions, nine reduced destination units, anchored W4 snapshot and parallel refusal; run 52740735773; artifact 18237206047
+C6.7	Lossless typed report inspection and bounded independently anchored local export; native pending
