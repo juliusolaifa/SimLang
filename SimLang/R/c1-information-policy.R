@@ -222,3 +222,105 @@ sl_c7_oracle_policy_check_local <- function(candidate,source,profile,namespace,r
         'INFORMATION_REPLAY','exact source-bound oracle regime reconstruction required')
     invisible(TRUE)
 }
+
+# C7.6E2B: known-by-design is an explicit nontruth scientific premise.
+# In the current source profile the original direct public scalar actual
+# must already be authorized. Add a registered premise to provenance;
+# never replace its original source or declassify a private ancestor.
+sl_c7_known_policy_local <- function(source,profile,namespace,revision,study,grants,max_rows=256L){
+    need<-sl_c12a_need
+    base<-sl_c15b_resolve(source,profile,namespace,revision,study,max_rows)
+    need(is.list(grants)&&is.null(names(grants))&&length(grants)>0L,
+        'KNOWN_CONTRACT','explicit nonempty list of known parameter premises required')
+    q<-base$dependency$elaboration;ports<-q$ports;reg<-ports$registry
+    d<-ports$inputs$design;p0<-base$policy;graph<-base$dependency$analysis$graph
+    node_id<-function(k,...)sl_i3_path(sl_key_token(k),...)
+    records<-list();added<-list()
+    for(g in grants){
+        need(is.list(g)&&identical(names(g),c('method','input','source','reason')),
+            'KNOWN_CONTRACT','exact method key, input, source node and scientific reason required')
+        g$method<-sl_key_check(g$method);k<-sl_key_token(g$method)
+        sl_i3_id(g$input);sl_i3_id(g$source);sl_i3_id(g$reason)
+        need(k %in% names(p0$consumers)&&identical(sl_key_check(p0$consumers[[k]]$key),g$method)&&
+            identical(p0$consumers[[k]]$role,'method'),'KNOWN_CONSUMER','exact method invocation required')
+        m<-Filter(function(z)identical(sl_key_check(z$owner),g$method),ports$inventory)
+        need(length(m)==1L,'KNOWN_CONSUMER','one registered method required')
+        input<-m[[1L]]$inputs[[g$input]]
+        need(!is.null(input)&&identical(input$actual$source$form,'context')&&
+            sl_c12b_scalar(input$actual$type)&&sl_c12b_scalar(input$expected),
+            'KNOWN_INPUT','direct scalar context actual required; target identity is not a value')
+        n<-node_id(g$method,'input',g$input)
+        src<-node_id(d$owner,'factor',input$actual$source$name)
+        need(identical(src,g$source)&&src %in% names(base$source_nodes),
+            'KNOWN_SOURCE','exact bound factor source required')
+        t<-base$source_nodes[[src]];a<-p0$sources[[t]]
+        need(identical(a$class,'public')&&!isTRUE(a$truth_bearing)&&
+            identical(base$information_origins[[n]],t)&&identical(base$access[[n]]$status,'authorized'),
+            'KNOWN_SOURCE','already authorized direct nontruth public source without private ancestry required')
+        need(!n %in% names(records),'KNOWN_DUPLICATE','duplicate explicit known premise')
+        # A port-specific premise supplements rather than replaces the
+        # source token. Its identity binds the original factor and method.
+        sid<-sl_i3_path(n,'known_by_design',src)
+        premise<-sl_d_source(reg,p0$study,sid,'known_parameter',FALSE)
+        pt<-sl_d_source_token(premise)
+        need(!pt %in% c(names(p0$sources),names(added)),'KNOWN_IDENTITY','distinct premise identity required')
+        added[[pt]]<-premise
+        records[[n]]<-list(method=g$method,input=g$input,source=src,source_token=t,
+            premise_token=pt,reason=g$reason)
+    }
+    records<-records[sort(names(records),method='radix')]
+    p<-sl_d_policy(reg,p0$study,c(unname(p0$sources),unname(added)),unname(p0$consumers))
+    for(g in p0$grants)p<-sl_d_grant(p,g$source,g$consumer,g$mode,g$reason)
+    for(g in records)p<-sl_d_grant(p,g$premise_token,g$method,'known_by_design',g$reason)
+    # Reuse the inherited dependency graph. Additional premise provenance
+    # follows only value/type/stochastic reads in its own method interface.
+    parents<-setNames(rep(list(character()),length(graph$nodes)),names(graph$nodes))
+    for(e in graph$edges)if(e$relation %in% c('value','type','stochastic'))
+        parents[[e$consumer]]<-union(parents[[e$consumer]],e$producer)
+    extra<-list();access<-base$access;origins<-base$information_origins
+    for(n in unlist(base$dependency$analysis$order,use.names=FALSE)){
+        v<-graph$nodes[[n]]
+        if(is.null(v$consumer)||!identical(p$consumers[[sl_key_token(v$consumer)]]$role,'method'))next
+        a<-as.character(unlist(extra[parents[[n]]],use.names=FALSE))
+        if(n %in% names(records))a<-c(a,records[[n]]$premise_token)
+        a<-sort(unique(a),method='radix')
+        extra[[n]]<-a
+        if(!length(a))next
+        src<-sort(unique(c(origins[[n]],a)),method='radix');origins[[n]]<-src
+        info<-sl_d_derive(p,lapply(src,function(t)sl_d_information(p,t)))
+        z<-sl_d_access(p,v$consumer,info)
+        need(identical(z$status,base$access[[n]]$status)&&!isTRUE(z$oracle),
+            'KNOWN_SCOPE','known premise cannot broaden original access or become oracle')
+        access[[n]]<-list(status=z$status,information=info,access=z,realized_value=NULL)
+    }
+    for(n in names(records)){
+        a<-access[[n]]$access
+        need(identical(a$status,'authorized')&&!a$oracle&&
+            any(vapply(a$requirements,function(r)identical(r$source,records[[n]]$premise_token)&&
+                identical(r$mode,'known_by_design'),logical(1))),
+            'KNOWN_ACCESS','explicit known premise must be independently authorized')
+    }
+    keys<-sort(unique(vapply(records,function(g)sl_key_token(g$method),character(1))),method='radix')
+    regimes<-setNames(lapply(keys,function(k){
+        z<-list(schema='SimLang-C7-known-method-regime-v0.1',method=p$consumers[[k]]$key,
+            source_sha256=digest::digest(source,algo='sha256',serialize=FALSE),
+            premises=Filter(function(g)identical(sl_key_token(g$method),k),records))
+        list(identity=z,regime_id=sl_w1e4_hash(z),oracle=FALSE,ordinary_equivalence_established=FALSE)
+    }),keys)
+    identity<-list(schema='SimLang-C7-known-information-v0.1',study=p$study,
+        source_sha256=digest::digest(source,algo='sha256',serialize=FALSE),
+        software_sha256=digest::digest(file=sl_installed_manifest(),algo='sha256',serialize=FALSE),
+        ordinary_policy_sha256=sl_w1e4_hash(p0),premises=records,regimes=regimes,
+        policy_sha256=sl_w1e4_hash(p),access_sha256=sl_w1e4_hash(access))
+    list(identity=identity,capability_id=sl_w1e4_hash(identity),ordinary=base,policy=p,
+        information_origins=origins,access=access,denied=base$denied,
+        status=if(length(base$denied))'blocked_information_access'else'conditional_known_interface_authorized',
+        scope='declared_direct_nontruth_known_parameter_premises_only',external_adapter_sandbox=FALSE,
+        scientific_ir=FALSE,scientific_admission=FALSE,authorization_granted=FALSE,
+        sharing_authorized=FALSE,runnable=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_known_policy_check_local <- function(candidate,source,profile,namespace,revision,study,grants,max_rows=256L){
+    sl_c12a_need(identical(candidate,sl_c7_known_policy_local(source,profile,namespace,revision,study,grants,max_rows)),
+        'INFORMATION_REPLAY','exact known-parameter regime reconstruction required')
+    invisible(TRUE)
+}
