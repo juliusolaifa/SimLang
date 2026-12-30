@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9156
+
+- C6.6 candidate: explicit source-pair serial compatible extension and independently anchored W4 retained snapshots through existing scientific engines. No parallel fallback, public untrusted import, automatic scheduling or general scientific admission.
+
 # SimLang 0.0.0.9155
 
 - C6.5 common public serial lifecycle and current report for eleven registered prospective capabilities; explicit first-look bound for sequential precision, original typed results and uncertainty restrictions retained. Native pending.

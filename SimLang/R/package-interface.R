@@ -68,6 +68,8 @@ sl_capabilities <- function(){
     list(schema='SimLang-C6-capabilities-v0.1',
         software_manifest_sha256=digest::digest(file=sl_installed_manifest(),algo='sha256',serialize=FALSE),
         validation=lapply(r,function(x)x[setdiff(names(x),'route')]),
+        extension=list(entry='sl_extend',scope='bounded_explicit_serial_source_pair_same_build',parallel=FALSE),
+        retained_snapshot=list(entry='sl_snapshot',capabilities=c('nested_bootstrap','sequential_precision'),scope='trusted_local_independently_anchored'),
         legacy_execution='sl_6d/6e bounded fixed Normal mean only',
         unavailable=c('general_public_execution','general_native_execute_report_dispatch','single_source_extension',
             'parallel','foreign_evidence_admission','portable_interchange'),
@@ -307,4 +309,116 @@ sl_execute <- function(source,execute_source,report_source,namespace,revision,ca
             })
     }
     sl_c6_execution_view_local(s,ctx,action,if(action=='audit')slots else NULL)
+}
+
+# C6.6: explicit source-pair extension; native requests are checked before
+# any scientific realization. The original parallel request is not downgraded.
+sl_c6_extension_request_local <- function(old_source,new_source,execute_source,report_source,
+                                          profile,old_store,store,snapshot_label){
+    need<-sl_w1b_need
+    raw_ok<-function(x)is.raw(x)&&is.null(attributes(x))
+    label_ok<-function(x)is.character(x)&&is.null(attributes(x))&&length(x)==1L&&!is.na(x)&&nzchar(x)
+    need(all(vapply(list(old_source,new_source,execute_source,report_source),raw_ok,logical(1)))&&
+        all(vapply(list(old_store,store,snapshot_label),label_ok,logical(1)))&&!identical(old_store,store),
+        'PUBLIC_EXTENSION_SOURCE','raw source pair and distinct explicit logical stores required')
+    one<-function(s,tag){
+        d<-sl_parse(s,profile,'module')$tree$declarations
+        need(length(d)==1L&&identical(d[[1L]]$tag,tag),'PUBLIC_EXTENSION_REQUEST','exact native declaration required')
+        d[[1L]]
+    }
+    a<-one(old_source,'study_declaration');b<-one(new_source,'study_declaration')
+    ex<-one(execute_source,'execute_declaration');rp<-one(report_source,'report_declaration')
+    need(identical(ex$name,b$name)&&identical(rp$name,b$name),
+        'PUBLIC_EXTENSION_REQUEST','destination request study mismatch')
+    bind<-function(x,n,tag,v){
+        y<-sl_b_ungroup(x$expression)
+        need(identical(x$tag,'binding')&&identical(x$name,n)&&is.null(x$type)&&identical(y$tag,tag)&&
+            identical(if(tag=='name')y$name else y$value,v),'PUBLIC_EXTENSION_REQUEST','exact native request binding required')
+    }
+    # Require explicit serial backend and no worker request. No implicit
+    # alteration of source, default fallback, or execution of source paths.
+    need(length(ex$body)==3L&&
+        identical(vapply(ex$body,function(x)x$name,character(1)),c('store','backend','reuse_from')),
+        'PUBLIC_EXTENSION_BACKEND','only explicit serial extension without workers is qualified')
+    backend<-sl_b_ungroup(ex$body[[2L]]$expression)
+    need(identical(backend$tag,'name')&&identical(backend$name,'serial'),
+        'PUBLIC_EXTENSION_BACKEND','parallel or other backend is not qualified')
+    bind(ex$body[[1L]],'store','string',store);bind(ex$body[[2L]],'backend','name','serial')
+    bind(ex$body[[3L]],'reuse_from','string',old_store)
+    need(length(rp$body)==3L,'PUBLIC_EXTENSION_REQUEST','one registered table and exact labels required')
+    bind(rp$body[[1L]],'store','string',store);bind(rp$body[[2L]],'snapshot','string',snapshot_label)
+    ev<-Filter(function(x)identical(x$tag,'evaluate'),b$body)
+    need(length(ev)==1L,'PUBLIC_EXTENSION_REQUEST','one destination evaluate block required')
+    cols<-vapply(ev[[1L]]$body,function(x)x$name,character(1))
+    t<-rp$body[[3L]];v<-sl_b_ungroup(t$expression)
+    need(identical(t$tag,'report_expression')&&sl_f_call(v,'table',length(cols)),
+        'PUBLIC_EXTENSION_REQUEST','exact destination evaluation table required')
+    actual<-vapply(v$arguments,function(x){
+        y<-sl_b_ungroup(x$expression)
+        need(is.null(x$name)&&identical(y$tag,'name'),'PUBLIC_EXTENSION_REQUEST','plain evaluation identifier required')
+        y$name
+    },character(1),USE.NAMES=FALSE)
+    need(identical(actual,cols),'PUBLIC_EXTENSION_REQUEST','destination evaluation order differs')
+    sha<-function(x)digest::digest(x,algo='sha256',serialize=FALSE)
+    list(schema='SimLang-C6-extension-request-v0.1',origin_study=a$name,destination_study=b$name,
+        origin_sha256=sha(old_source),destination_sha256=sha(new_source),
+        execute_sha256=sha(execute_source),report_sha256=sha(report_source),
+        origin_store=old_store,store=store,snapshot_label=snapshot_label,columns=cols,
+        backend='serial',dispatch_authorized=FALSE)
+}
+sl_extend <- function(old_source,new_source,execute_source,report_source,namespace,
+                      old_revision,new_revision,old_store,store,snapshot_label,action,
+                      origin_slots=integer(),destination_slots=integer(),checkpoint=NULL,expected_sha256=NULL){
+    need<-sl_w1b_need
+    need(is.character(action)&&length(action)==1L&&!is.na(action)&&
+        action %in% c('publish_origin','evaluate_fresh','extend_retained'),
+        'PUBLIC_EXTENSION_ACTION','explicit origin publication, fresh evaluation or retained extension required')
+    profile<-sl_installed_profile()
+    request<-sl_c6_extension_request_local(old_source,new_source,execute_source,report_source,
+        profile,old_store,store,snapshot_label)
+    need(if(action=='publish_origin')!is.null(checkpoint)&&is.null(expected_sha256)&&identical(destination_slots,integer())
+        else if(action=='evaluate_fresh')is.null(checkpoint)&&is.null(expected_sha256)
+        else !is.null(checkpoint)&&!is.null(expected_sha256)&&identical(origin_slots,integer()),
+        'PUBLIC_EXTENSION_CUSTODY','action-specific explicit checkpoint custody required')
+    value<-if(action=='publish_origin')
+        sl_w5d2_publish(checkpoint,old_source,new_source,profile,namespace,old_revision,new_revision,origin_slots)
+    else sl_c5_extension_evaluate(old_source,new_source,profile,namespace,old_revision,new_revision,
+        origin_slots,destination_slots,checkpoint,expected_sha256)
+    id<-list(schema='SimLang-C6-extension-view-v0.1',request=request,namespace=namespace,
+        old_revision=old_revision,new_revision=new_revision,action=action,
+        software_manifest_sha256=digest::digest(file=sl_installed_manifest(),algo='sha256',serialize=FALSE),
+        value_sha256=sl_w5d1_hash(value))
+    list(identity=id,receipt_id=sl_w5d1_hash(id),value=value,
+        scope='bounded_source_pair_trusted_local_serial_not_ordinary_resume',
+        scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+
+# Retained W4 snapshots reuse the exact C5 seal implementation. Historical
+# restoration needs no live directory; the independent producer anchor is
+# mandatory. The ordinary sl_report remains an unsealed current view.
+sl_snapshot <- function(source,execute_source,report_source,namespace,revision,capability,
+                        store,snapshot_label,seal_store,action,path=NULL,anchor=NULL,slots=NULL){
+    need<-sl_w1b_need
+    need(is.character(action)&&length(action)==1L&&!is.na(action)&&action %in% c('seal','restore','audit'),
+        'PUBLIC_SNAPSHOT_ACTION','explicit seal, restore or selected audit required')
+    need(is.character(capability)&&length(capability)==1L&&!is.na(capability)&&
+        capability %in% c('nested_bootstrap','sequential_precision'),
+        'PUBLIC_SNAPSHOT_SCOPE','only registered W4 retained snapshot profiles supported')
+    ctx<-sl_c6_execution_context_local(source,execute_source,report_source,namespace,revision,capability,
+        store,snapshot_label,NULL)
+    q<-ctx$plan;p<-ctx$profile
+    if(action=='seal'){
+        need(!is.null(path)&&is.null(anchor)&&is.null(slots),'PUBLIC_SNAPSHOT_CUSTODY','live bound store required only for seal')
+        paths<-sl_c6_execution_paths_local(path);sl_c6_execution_store_check_local(paths,ctx)
+        sl_c5_seal_path_local(seal_store,snapshot_label)
+        live<-normalizePath(path,mustWork=TRUE);target<-normalizePath(seal_store,mustWork=TRUE)
+        need(!identical(live,target)&&!startsWith(target,paste0(live,.Platform$file.sep)),
+            'PUBLIC_SNAPSHOT_CUSTODY','separate trusted snapshot directory required')
+        return(sl_c5_w4_seal(paths$ledger,seal_store,snapshot_label,q,source,p,namespace,revision))
+    }
+    need(is.null(path)&&is.list(anchor)&&identical(anchor$label,snapshot_label)&&
+        (if(action=='restore')is.null(slots)else !is.null(slots)),
+        'PUBLIC_SNAPSHOT_CUSTODY','exact independently retained label anchor; slots only for audit')
+    if(action=='restore')return(sl_c5_w4_seal_restore(seal_store,anchor,q,source,p,namespace,revision))
+    sl_c5_w4_seal_audit(seal_store,anchor,q,source,p,namespace,revision,slots)
 }
