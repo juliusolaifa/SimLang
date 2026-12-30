@@ -11,10 +11,39 @@ sl_d_same_carrier <- function(a,b) identical(sl_d_scalar_type(a),sl_d_scalar_typ
 # Structured estimand extension: finite sets of positive integer indices.
 # Keep the original scalar contracts and all other structured roles unchanged.
 sl_d_index_set <- function(t) identical(t,sl_d_set_type(sl_c_type('PositiveInteger')))
+# C7.6E3A: resolved vector/matrix carrier contracts, using the common
+# mathematical type representation. Only normalized fixed extents here;
+# source-dependent dimension resolution is a separate elaboration step.
+sl_d_fixed_array_type <- function(t) {
+  sl_i3_fields(t,c('kind','carrier','domain','dimensions'))
+  if(!identical(t$kind,'array')||!identical(t$carrier,'array')||
+      !is.character(t$domain)||length(t$domain)!=1L||is.na(t$domain)||
+      !t$domain %in% c(setdiff(sl_b_domains,c('Boolean','Probability')),'Symmetric','PSD','PD','Simplex')||
+      !is.list(t$dimensions)||!is.null(names(t$dimensions))||!length(t$dimensions)%in%c(1L,2L))
+    sl_d_fail('CARRIER','resolved numeric vector or matrix carrier required')
+  shape<-vapply(t$dimensions,function(d){
+    sl_i3_fields(d,c('expression','dependencies','positive','status','value'))
+    if(!identical(d$status,'satisfied')||!is.integer(d$value)||length(d$value)!=1L||
+        is.na(d$value)||d$value<0L||
+        !identical(sl_i3_canonical(d),sl_i3_canonical(sl_c_dim(d$value))))
+      sl_d_fail('CARRIER_DIMENSION','canonical fixed exact extent required')
+    d$value
+  },integer(1))
+  if(t$domain %in% c('Symmetric','PSD','PD')&&
+      (length(shape)!=2L||shape[[1L]]!=shape[[2L]]||shape[[1L]]==0L))
+    sl_d_fail('CARRIER_DIMENSION','positive square matrix extent required')
+  if(t$domain=='Simplex'&&(length(shape)!=1L||shape[[1L]]==0L))
+    sl_d_fail('CARRIER_DIMENSION','positive simplex vector extent required')
+  sl_c_type(t$domain,lapply(shape,sl_c_dim))
+}
+sl_d_array_shape <- function(t) lapply(sl_d_fixed_array_type(t)$dimensions,function(d)d$value)
 sl_d_target_contract <- function(class,carrier,definition,context_schema,scope_kind,scale,coordinates,horizon=NULL) {
-  class<-sl_d_choice(class,c('estimand','hypothesis','predictive'),'TARGET_CLASS');structured<-class=='estimand'&&sl_d_index_set(carrier);if(!structured)carrier<-sl_d_scalar_type(carrier)
+  class<-sl_d_choice(class,c('estimand','hypothesis','predictive'),'TARGET_CLASS')
+  structured<-class=='estimand'&&sl_d_index_set(carrier)
+  array<-class=='estimand'&&identical(carrier$kind,'array')
+  if(array)carrier<-sl_d_fixed_array_type(carrier)else if(!structured)carrier<-sl_d_scalar_type(carrier)
   if(class=='hypothesis'&&carrier$domain!='Boolean')sl_d_fail('TARGET_CARRIER','hypothesis predicate must have Boolean carrier')
-  if(class!='hypothesis'&&!structured&&!sl_d_numeric_scalar(carrier))sl_d_fail('TARGET_CARRIER','initial target profile is numeric scalar')
+  if(class!='hypothesis'&&!structured&&!array&&!sl_d_numeric_scalar(carrier))sl_d_fail('TARGET_CARRIER','initial target profile is numeric scalar')
   if(!is.list(definition)||!length(definition))sl_d_fail('DEFINITION','explicit immutable definition required')
   scope_kind<-sl_d_choice(scope_kind,c('scenario','unit'),'SCOPE');if(class=='predictive'&&(is.null(horizon)||scope_kind!='unit'))sl_d_fail('PREDICTION_SCOPE','initial predictive target requires unit and horizon')
   if(class!='predictive'&&!is.null(horizon))sl_d_fail('HORIZON','horizon only for predictive target in this profile')
@@ -63,6 +92,13 @@ sl_d_role <- function(r,role,identity,carrier,qualifiers=list()) {
   role<-sl_i3_id(role);p<-sl_d_instance_check(r,identity);sl_d_role_class(role,p$class);q<-sl_d_qualifiers(r,role,qualifiers,p)
   if(sl_d_index_set(p$carrier)){
     if(!role %in% c('Estimate','Truth')||!identical(carrier,p$carrier))sl_d_fail('ROLE_CARRIER','matching index-set Estimate or Truth required')
+  }
+  else if(identical(p$carrier$kind,'array')){
+    if(!role %in% c('Estimate','Truth'))sl_d_fail('ROLE_CARRIER','only vector/matrix Estimate and Truth roles qualified')
+    carrier<-sl_d_fixed_array_type(carrier)
+    if(!identical(sl_d_array_shape(carrier),sl_d_array_shape(p$carrier))||
+        (role=='Truth'&&!identical(carrier,p$carrier)))
+      sl_d_fail('ROLE_CARRIER','array shape or truth carrier incompatible with target')
   }
   else if(role %in% c('ConfidenceSet','CredibleSet','PredictionSet')) {if(!identical(carrier,sl_d_set_type(p$carrier)))sl_d_fail('ROLE_CARRIER','explicit matching set carrier required')}
   else if(role %in% c('Posterior','PredictiveDistribution')) {if(!identical(carrier,sl_d_law_type(p$carrier)))sl_d_fail('ROLE_CARRIER','explicit matching probability law carrier required')}
@@ -196,4 +232,17 @@ sl_c3_output_port_view <- function(reg,expected,receipt,unit){
        'OUTPUT_PORT_STATUS','recognized numerical disposition required')
   list(role=expected,port=expected$qualifiers$port,unit=unit,
        numerical_status=receipt$status,scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+
+# Candidate represented-value check; role identity and numeric membership
+# are separate. An estimate may inhabit a different same-shape carrier
+# from its target. No implicit role erasure, admission or calibration.
+sl_c7_structured_role_value_local <- function(reg,role,value){
+  sl_d_role_check(reg,role)
+  if(!role$role %in% c('Truth','Estimate')||!identical(role$carrier$kind,'array'))
+    sl_d_fail('ROLE_CARRIER','structured array Truth or Estimate role required')
+  membership<-sl_b_membership(role$carrier,value)
+  list(role=role,value=value,membership=membership,
+       status=switch(membership$status,satisfied='RepresentedCandidate',violated='InvalidRepresentation',unresolved='UnresolvedRepresentation'),
+       scientific_admission=FALSE,reference_admission=FALSE,dispatch_authorized=FALSE)
 }
