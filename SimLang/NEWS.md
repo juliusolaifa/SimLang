@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9138
+
+- C4.10 canonical L03 registered finite-bootstrap outer binary uncertainty; explicit reference-evidence dispositions and supplied-model linear covariance preview for fixed weights, dependence, nested averages and shared references. No covariance estimation, general scientific MCSE or public registration. Native pending.
+
 # SimLang 0.0.0.9137
 
 - C4.9 canonical L03 paired binary and root-risk comparison arithmetic; internal aligned multi-method linear and root-expectation contrasts with explicit joint populations and conditional numerical uncertainty premises. No cross-scenario authorization or scientific MCSE promotion. Native pending.

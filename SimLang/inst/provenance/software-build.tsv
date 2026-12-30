@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9137
-profile	C4.9 paired and multi-method comparison candidate
+version	0.0.0.9138
+profile	C4.10 reference-aware and complex uncertainty candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -150,3 +150,4 @@ parent_c4_5_git_commit	7ddcff06cb0ba2f8add7eceebbb6485c21bf728b
 parent_c4_6_git_commit	90db117d25afa4d4a3a04a5721e45930f3556c0d
 parent_c4_7_git_commit	b372a9e27a65d83a79b1beead0d2392e9620cff4
 parent_c4_8_git_commit	ac607d6f027f8ddffa7dc53c81ffba8ff44408c2
+parent_c4_9_git_commit	187560b2d12ba226482f7216662d62ff8cfbbc62

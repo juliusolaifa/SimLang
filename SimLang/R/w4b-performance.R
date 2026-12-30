@@ -96,22 +96,7 @@ sl_w4b3_finish_local <- function(q,plan,p){
 # Fixed eligible outer population; no available-case switch.
 # The Bernoulli variance is finite under the ideal iid outer experiment.
 # Numerical MCSE is conditional on that model, not a backend iid certificate.
-sl_w4b3_reduce_local <- function(states,B){
-    z<-sl_w2f3_reduce_local(states,B);R<-z$results[[1L]];F<-z$results[[4L]]
-    U<-list(status='Withheld',denominator=NULL,value=NULL,reason=R$reason,observed_zero_variation=NULL,
-        population_zero_variance_established=FALSE,applicability='ConditionalOnIdealIIDCompleteOuterBinaryContributions',
-        representation='sample_variance_over_outer_count_binary64',uncertainty_admitted=FALSE)
-    if(R$status=='Available'){
-        if(B<2L){U$status<-'InsufficientReplications';U$reason<-'sample_variance_requires_two_outer_units'}
-        else{
-            K<-as.double(z$covered);N<-as.double(B)
-            U$status<-'NumericalMCSEAvailable';U$denominator<-B
-            U$value<-sl_c4_binary_rate_mcse(K,N);U$reason<-NULL;U$observed_zero_variation<-K==0||K==N
-        }
-    }
-    list(declared=B,recorded=z$recorded,counts=z$counts,results=list(R=R,F=F,U=U),
-        population='complete_declared_eligible_outer_cohort',inner_replicates=999L,scientific_mcse_authorized=FALSE)
-}
+sl_w4b3_reduce_local <- function(states,B) sl_c4_nested_outer_binary_reduce(states,B)
 sl_w4b3_unit_local <- function(plan,p,slot){
     q<-sl_w4b2_unit_local(plan,p,slot);r<-sl_w4b3_finish_local(q,plan,p)
     list(schema='SimLang-W4B3-unit-v0.1',plan_id=plan$plan_id,slot=slot,generation=q,

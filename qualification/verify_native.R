@@ -1,87 +1,94 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C4.9 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C4.10 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 err<-function(x)inherits(tryCatch(force(x),error=function(e)e),"error")
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
 before<-seed();kind<-RNGkind()
 old<-new.env(parent=ns)
-for(p in c("uncertainty.R","w1e-paired.R","w2f-paired.R","w3d-performance.R","w1g-reduction.R")){
- h<-readLines(file.path(root,"c4-9-reference","SHA256SUMS"))
- check(paste(digest::digest(file=file.path(root,"c4-9-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
- sys.source(file.path(root,"c4-9-reference",p),old)
+for(p in c("uncertainty.R","w4b-performance.R")){
+ h<-readLines(file.path(root,"c4-10-reference","SHA256SUMS"))
+ check(paste(digest::digest(file=file.path(root,"c4-10-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
+ sys.source(file.path(root,"c4-10-reference",p),old)
 }
-f<-fn("sl_c4_comparison")
-close<-function(a,b)isTRUE(all.equal(a,b,tolerance=3e-12,check.attributes=FALSE))
-prem<-setNames(rep(TRUE,6),c("fixed_iid_outer","finite_second_moment","population_regular","reference_compatible","joint_dependence_compatible","conditional_population_model"))
-cols<-c("A","B","C")
-C<-matrix(c(1,-1,0,0,1,-1),2L,3L,byrow=TRUE,dimnames=list(c("A-B","B-C"),cols))
-run<-function(v,membership=rep(list(rep(TRUE,length(v[[1L]]))),3L),population="complete_eligible",transform="identity",p=prem,recorded=as.integer(length(v[[1L]])),reverse=FALSE,scenario="s",expected="s",contrast=C){
- u<-paste0("unit-",seq_along(v[[1L]]))
- f(v,if(reverse)rev(u)else u,u,cols,cols,recorded,membership,population,contrast,transform,p,scenario,expected)
+profile<-fn("sl_installed_profile")();source<-sl_read(file.path(root,"NormalMean.study.siml"))
+key<-function(kind,id,rev="r1")fn("sl_key")(kind,fn("sl_i3_path")("wave1","NormalMean",id),rev)
+tab<-read.delim(file.path(root,"PROCEDURE_METADATA.tsv"),colClasses="character",check.names=FALSE)
+metadata<-list(schema="SimLang-W1D1-metadata-v0.1",source_sha256=tab$source_sha256[1],study=key("study","study"),entries=lapply(seq_len(nrow(tab)),function(i)list(port=list(producer=key("method",tab$method[i]),output=tab$output[i]),target=key("target",tab$target[i]),level=tab$level[i],representation=tab$representation[i],basis=tab$basis[i])))
+p<-fn("sl_w1d1_contracts")(source,profile,"wave1","r1",metadata);r<-p$static$ir$rho
+
+forms<-c("Exact","Bounded","Approximate","Estimated","Unknown")
+for(i in seq_along(p$scenarios)){
+ id<-p$static$scenarios[[i]]$target
+ for(form in forms){
+  ref<-fn("sl_d_reference")(r,id,form,"source_factor","source_design")
+  z<-fn("sl_c4_reference_uncertainty")(r,ref,id)
+  check(identical(z$descriptor,ref)&&z$form==form&&!z$scientific_admission&&!z$uncertainty_authorized&&!z$shared_reference_uncertainty_admitted)
+  check(z$disposition==if(form=="Exact")"ExactCandidateNeedsSourceEvidence"else"Withheld")
+  bad<-ref;bad$admission<-"verified";check(err(fn("sl_c4_reference_uncertainty")(r,bad,id)))
+  other<-p$static$scenarios[[if(i==1L)2L else 1L]]$target
+  check(err(fn("sl_c4_reference_uncertainty")(r,ref,other)))
+ }
 }
+f<-fn("sl_c4_linear_covariance_preview")
+prem<-setNames(rep(TRUE,4L),c("fixed_linear_map","joint_covariance_model","reference_compatible","replication_structure_compatible"))
+close<-function(a,b)isTRUE(all.equal(a,b,tolerance=3e-13,check.attributes=FALSE))
+run<-function(F,C,p=prem,expected=rownames(F))f(F,C,rownames(F),expected,p)
 for(i in 1:100){
- B<-as.integer(5+i%%7)
- H<-outer(seq_len(B),1:3,function(r,j)((r*7+j*11+i*3)%%29+1)/4)
- v<-lapply(1:3,function(j)as.double(H[,j]))
- for(transform in c("identity","sqrt_expectation")){
-  q<-run(v,transform=transform)
-  mu<-colMeans(H);g<-if(transform=="identity")mu else sqrt(mu)
-  J<-if(transform=="identity")C else sweep(C,2L,2*sqrt(mu),"/")
-  V<-J%*%stats::cov(H)%*%t(J)/B
-  check(q$status=="Available"&&q$denominator==B&&q$uncertainty_status=="ConditionalNumericalPreviewAvailable")
-  check(close(q$point,drop(C%*%g))&&close(q$jacobian,J)&&close(q$mcse,sqrt(diag(V))))
-  check(close(q$covariance$normalized*outer(q$covariance$scale,q$covariance$scale),V))
-  check(!q$scientific_admission&&!q$uncertainty_authorized&&!q$population_zero_variance_established)
- }
- membership<-list(seq_len(B)%%2L==0L,seq_len(B)%%3L!=0L,rep(TRUE,B))
- ix<-Reduce("&",membership)
- q<-run(v,membership,"jointly_available")
- check(q$denominator==sum(ix)&&close(q$point,drop(C%*%colMeans(H[ix,,drop=FALSE]))))
- if(sum(ix)>=2L)check(close(q$mcse,sqrt(diag(C%*%stats::cov(H[ix,,drop=FALSE])%*%t(C)/sum(ix)))))
- else check(q$uncertainty_status=="InsufficientReplications")
+ n<-3L+i%%7L;ids<-paste0("unit-",seq_len(n))
+ # Fixed unequal weights and correlated unit contributions. The independent
+ # direct covariance reference is constructed entry by entry.
+ w<-as.double(seq_len(n));w<-w/sum(w)
+ a<-as.double((seq_len(n)+i)%%5+1)/4;b<-as.double((seq_len(n)*3+i)%%7-3)/4
+ F<-cbind(diag(a),b);dimnames(F)<-list(ids,paste0("f-",seq_len(n+1L)))
+ C<-matrix(w,1L,n,dimnames=list("weighted_mean",ids))
+ z<-run(F,C);V<-sum(w*w*a*a)+sum(w*b)^2
+ check(z$status=="ConditionalNumericalPreviewAvailable"&&close(z$covariance$physical[1,1],V)&&close(z$standard_deviation,sqrt(V)))
+ check(!z$scientific_admission&&!z$uncertainty_authorized&&!z$covariance_estimated)
 }
-v<-list(c(1,2,3),c(2,3,4),c(3,2,1))
-check(err(run(v,reverse=TRUE)));check(err(run(v,scenario="s2")))
-bad<-C;colnames(bad)<-rev(cols);check(err(run(v,contrast=bad)))
-p<-prem;p[5]<-NA
-q<-run(v,p=p);check(q$status=="Available"&&q$uncertainty_status=="Withheld"&&is.null(q$mcse))
-p<-prem;p[6]<-FALSE
-q<-run(v,population="jointly_available",p=p);check(q$status=="Available"&&is.null(q$mcse))
-q<-run(v,p=p);check(q$uncertainty_status=="ConditionalNumericalPreviewAvailable")
-mem<-rep(list(rep(TRUE,3L)),3L);mem[[1]][2]<-NA
-check(run(v,mem,"jointly_available")$status=="Withheld")
-mem[[1]]<-rep(FALSE,3L)
-check(run(v,mem,"jointly_available")$status=="UndefinedEmptyCohort")
-mem[[1]]<-c(TRUE,FALSE,TRUE)
-check(run(v,mem)$reason=="incomplete_declared_eligible_population")
-vv<-v;vv[[1]][1]<-NA_real_;check(run(vv,mem,"jointly_available")$reason=="missing_joint_contributions")
-vv<-list(c(0,0,0),c(1,2,3),c(2,3,4))
-check(run(vv,transform="sqrt_expectation")$uncertainty_status=="NonregularObservedZeroRisk")
-check(run(list(1.0,2.0,3.0))$uncertainty_status=="InsufficientReplications")
-for(B in 1:8)for(a in 0:B)for(b in 0:(B-a))for(c0 in 0:(B-a-b)){
- d<-B-a-b-c0;L<-as.double(c(rep(0,a+b),rep(1,c0+d)));R<-as.double(c(rep(0,a),rep(1,b),rep(0,c0),rep(1,d)))
- q<-fn("sl_w1g4_joint")(L,R)
- check(identical(q,old$sl_w1g4_joint(L,R)))
- check(q$difference==mean(L-R))
+# Known model shared reference: error mean subtracts the same reference
+# once, not independently once per replicate. Include positive and
+# negative covariance between the reference and estimate.
+for(n in 2:12)for(b in c(-0.5,0,0.5)){
+ ids<-c(paste0("unit-",seq_len(n)),"shared_reference")
+ F<-matrix(0.0,n+1L,n+1L,dimnames=list(ids,paste0("f-",seq_len(n+1L))))
+ F[cbind(seq_len(n),seq_len(n))]<-2
+ F[seq_len(n),n+1L]<-b;F[n+1L,n+1L]<-3
+ C<-rbind(mean_error=c(rep(1/n,n),-1),mean_estimate=c(rep(1/n,n),0));colnames(C)<-ids
+ z<-run(F,C)
+ ref<-matrix(c(4/n+(b-3)^2,4/n+b*(b-3),4/n+b*(b-3),4/n+b*b),2L,2L)
+ check(close(z$covariance$physical,ref))
+ check(close(z$standard_deviation,sqrt(diag(ref))))
 }
-for(i in 1:64){
- l<-as.double((1:4+i)%%7+1);r<-as.double((1:4*3+i)%%11+1)
- check(identical(fn("sl_w3d4_delta_local")(l,r,4L,4L),old$sl_w3d4_delta_local(l,r,4L,4L)))
- for(law in c("Normal","StudentT3")){
-  q<-fn("sl_w3d4_reduce_local")(l,r,rep("Available",4L),4L,law)
-  check(identical(q,old$sl_w3d4_reduce_local(l,r,rep("Available",4L),4L,law)))
-  check(q$results$U$status=="Withheld"&&!q$scientific_mcse_authorized&&is.null(q$results$U$value))
- }
+# Balanced nested average with known independent outer effects and inner
+# residuals: Var(mean)=tau^2/R+sigma^2/(R*M), not (tau^2+sigma^2)/(R*M).
+for(R in 2:5)for(M in 2:6){
+ n<-R*M;ids<-paste0("outer-inner-",seq_len(n));grp<-rep(seq_len(R),each=M)
+ F<-cbind(2*outer(grp,seq_len(R),"=="),3*diag(n))
+ storage.mode(F)<-"double";dimnames(F)<-list(ids,paste0("f-",seq_len(R+n)))
+ C<-matrix(rep(1/n,n),1L,n,dimnames=list("nested_average",ids))
+ z<-run(F,C)
+ check(close(z$covariance$physical[1,1],4/R+9/(R*M)))
+ check(!close(z$covariance$physical[1,1],13/(R*M)))
 }
+ids<-c("a","b");F<-matrix(c(1,2,3,4),2L,2L,dimnames=list(ids,c("f1","f2")));C<-matrix(c(0.5,0.5),1L,2L,dimnames=list("avg",ids))
+for(j in seq_along(prem))for(v in c(FALSE,NA)){p0<-prem;p0[j]<-v;z<-run(F,C,p0);check(z$status=="Withheld"&&is.null(z$covariance))}
+check(err(run(F,C,expected=rev(ids))));bad<-C;colnames(bad)<-rev(ids);check(err(run(F,bad)))
+bad<-F;bad[1,1]<-Inf;check(err(run(bad,C)));check(err(run(F,C,rep(TRUE,4L))))
+F<-diag(c(1e300,1e-300));dimnames(F)<-list(ids,c("f1","f2"));C<-diag(2);dimnames(C)<-list(ids,ids)
+z<-run(F,C);check(z$status=="ConditionalNumericalPreviewAvailable"&&all(diag(z$physical_unrepresentable))&&close(z$standard_deviation,c(1e300,1e-300)))
 labels<-c("Pending","Unresolved","TerminalScientificFailure","ValidReferenceUnavailable","Covered","Uncovered")
-g<-expand.grid(rep(list(labels),4),stringsAsFactors=FALSE)
-for(i in seq_len(nrow(g))){
- x<-as.character(unlist(g[i,],use.names=FALSE));a<-x[1:2];b<-x[3:4]
- if(identical(a=="Pending",b=="Pending"))
-  check(identical(fn("sl_w2f4_pair_local")(a,b,2L),old$sl_w2f4_pair_local(a,b,2L)))
+grid<-expand.grid(rep(list(labels),3),stringsAsFactors=FALSE)
+for(i in seq_len(nrow(grid))){
+ st<-as.character(unlist(grid[i,],use.names=FALSE))
+ z<-fn("sl_w4b3_reduce_local")(st,3L)
+ check(identical(z,old$sl_w4b3_reduce_local(st,3L)))
+ check(z$inner_replicates==999L&&!z$scientific_mcse_authorized)
+ if(all(st %in% c("Covered","Uncovered"))){
+  x<-as.double(st=="Covered");check(z$results$U$denominator==3L&&close(z$results$U$value,stats::sd(x)/sqrt(3)))
+ }else check(is.null(z$results$U$value))
 }
-for(f0 in c("verify_native_W1E3.R","w2f4-verify_native.R","w3d4-verify_native.R"))
- check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f0)),shQuote(root),shQuote(lib))),0L))
+for(s in labels)check(identical(fn("sl_w4b3_reduce_local")(s,1L),old$sl_w4b3_reduce_local(s,1L)))
+check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,"w4b4-verify_native.R")),shQuote(root),shQuote(lib))),0L))
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf("C4.9 SCOPED NATIVE PAIRED COMPARISONS PASS; %d focused assertions; same-scenario multi-method contrasts, independent joint covariance and root Jacobians, explicit population and premise gates, predecessor parity, actual W1E3/W2F4/W3D4 including W2F3; no cross-scenario authorization or scientific regression MCSE\n",k))
+cat(sprintf("C4.10 SCOPED NATIVE COMPLEX UNCERTAINTY PASS; %d focused assertions; C3 reference descriptor gates, independent weighted/dependent/shared-reference/nested supplied-model covariance identities, outer binary predecessor parity and actual W4B4 replay; no general scientific MCSE or covariance estimation\n",k))

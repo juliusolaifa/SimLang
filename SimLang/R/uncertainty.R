@@ -390,3 +390,81 @@ sl_c4_paired_root_delta <- function(left,right,B,recorded){
     out$status<-'NumericalPreviewAvailable';out$reason<-NULL;out$denominator<-B;out$value<-v
     out$observed_zero_variation<-scale==0;out
 }
+
+# C4.10 L03: reference discovery retains the C3 evidence vocabulary.
+# Even an Exact descriptor is not exact admitted source evidence.
+sl_c4_reference_uncertainty <- function(reg,reference,identity){
+    q<-sl_c3_reference_discovery(reg,reference,identity)
+    list(descriptor=q$descriptor,form=q$descriptor$form,
+        disposition=if(q$descriptor$form=='Exact')'ExactCandidateNeedsSourceEvidence'else'Withheld',
+        reason=switch(q$descriptor$form,Exact='source_exactness_and_compatible_use_required',
+            Bounded='validated_enclosure_propagation_required',
+            Approximate='numerical_error_propagation_required',
+            Estimated='reference_uncertainty_and_joint_dependence_required',
+            Unknown='reference_evidence_unavailable'),
+        shared_reference_uncertainty_admitted=FALSE,scientific_admission=FALSE,uncertainty_authorized=FALSE)
+}
+# One linear covariance identity for supplied model covariance factors,
+# including fixed weighted averages, correlated variables, balanced nested
+# averages and shared references. No covariance is estimated here.
+# Rows identify variables, columns identify supplied factor coordinates.
+# The caller-declared premises are not evidence or scientific authorization.
+# No implicit iid, random weights, independent reference or 1/R adjustment.
+sl_c4_linear_covariance_preview <- function(factor,contrast,variables,expected_variables,premises){
+    need<-sl_w1b_need
+    keys<-function(x)is.character(x)&&is.null(attributes(x))&&length(x)>0L&&!anyNA(x)&&all(nzchar(x))&&!anyDuplicated(x)
+    need(keys(variables)&&identical(variables,expected_variables)&&
+        is.matrix(factor)&&is.double(factor)&&all(is.finite(factor))&&
+        identical(rownames(factor),variables)&&keys(colnames(factor))&&
+        is.matrix(contrast)&&is.double(contrast)&&all(is.finite(contrast))&&
+        identical(colnames(contrast),variables)&&keys(rownames(contrast)),
+        'LINEAR_COVARIANCE_ALIGNMENT','finite explicitly ordered model factor and contrast required')
+    labs<-c('fixed_linear_map','joint_covariance_model','reference_compatible','replication_structure_compatible')
+    need(is.logical(premises)&&identical(names(premises),labs)&&length(premises)==length(labs),
+        'LINEAR_COVARIANCE_PREMISES','explicit model premise dispositions required')
+    out<-list(status='Withheld',reason='model_premises_unestablished',variables=variables,
+        contrast=contrast,premises=premises,covariance=NULL,standard_deviation=NULL,
+        physical_unrepresentable=NULL,scientific_admission=FALSE,uncertainty_authorized=FALSE,
+        covariance_estimated=FALSE,scope='supplied_model_linear_covariance_identity_only')
+    if(anyNA(premises)||!all(premises))return(out)
+    # Normalize each output loading row for the final Gram matrix. The
+    # represented matrix product is not an outward error certificate.
+    A<-contrast%*%factor
+    if(any(!is.finite(A))){out$status<-'NumericalUnavailable';out$reason<-'unrepresentable_linear_loading';return(out)}
+    a<-apply(abs(A),1L,max);N<-A
+    for(i in seq_len(nrow(N)))if(a[i]>0)N[i,]<-N[i,]/a[i]
+    V<-tcrossprod(N);sd<-a*sqrt(diag(V))
+    if(any(!is.finite(V))||any(!is.finite(sd))||any(sd==0&a>0)){
+        out$status<-'NumericalUnavailable';out$reason<-'unrepresentable_standard_deviation';return(out)}
+    P<-matrix(0.0,nrow(V),ncol(V),dimnames=dimnames(V));lost<-matrix(FALSE,nrow(V),ncol(V),dimnames=dimnames(V))
+    for(i in seq_len(nrow(V)))for(j in i:ncol(V)){
+        x<-V[i,j];s<-min(a[i],a[j]);t<-max(a[i],a[j])
+        v<-(x*s)*t
+        if(x!=0&&s>0&&t>0&&(!is.finite(v)||v==0))v<-(x*t)*s
+        bad<-x!=0&&s>0&&t>0&&(!is.finite(v)||v==0)
+        P[i,j]<-P[j,i]<-if(bad)NA_real_ else v
+        lost[i,j]<-lost[j,i]<-bad
+    }
+    out$status<-'ConditionalNumericalPreviewAvailable';out$reason<-NULL
+    out$covariance<-list(scale=a,normalized=V,physical=P)
+    out$standard_deviation<-sd;out$physical_unrepresentable<-lost;out
+}
+# Registered finite nested bootstrap evaluates one binary contribution per
+# outer unit. Inner resamples are part of its procedure, not MCSE units.
+# Preserve the existing W4B3 schema and exact arithmetic.
+sl_c4_nested_outer_binary_reduce <- function(states,B){
+    z<-sl_w2f3_reduce_local(states,B);R<-z$results[[1L]];F<-z$results[[4L]]
+    U<-list(status='Withheld',denominator=NULL,value=NULL,reason=R$reason,observed_zero_variation=NULL,
+        population_zero_variance_established=FALSE,applicability='ConditionalOnIdealIIDCompleteOuterBinaryContributions',
+        representation='sample_variance_over_outer_count_binary64',uncertainty_admitted=FALSE)
+    if(R$status=='Available'){
+        if(B<2L){U$status<-'InsufficientReplications';U$reason<-'sample_variance_requires_two_outer_units'}
+        else{
+            K<-as.double(z$covered);N<-as.double(B)
+            U$status<-'NumericalMCSEAvailable';U$denominator<-B
+            U$value<-sl_c4_binary_rate_mcse(K,N);U$reason<-NULL;U$observed_zero_variation<-K==0||K==N
+        }
+    }
+    list(declared=B,recorded=z$recorded,counts=z$counts,results=list(R=R,F=F,U=U),
+        population='complete_declared_eligible_outer_cohort',inner_replicates=999L,scientific_mcse_authorized=FALSE)
+}
