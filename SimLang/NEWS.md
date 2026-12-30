@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9150
+
+- C5.10 integrated scientific runtime reconciliation and targeted native matrix; no R implementation changes. Scoped freeze pending actual matrix evidence and explicit approval.
+
 # SimLang 0.0.0.9149
 
 - C5.9 bounded named immutable W4 retention snapshots; original source, resolved contract/plan, exact event bytes and scientific projection; independent byte anchor and explicit selected replay. No automatic deletion or general interchange. Native pending.

@@ -1,0 +1,8 @@
+suite	runner	replays	scope
+c5-reconciliation	verify_native.R	reconciliation	same final candidate; registered bounded profiles only
+c5-plans	c5-plans.R	c5-1;c5-2	same final candidate; registered bounded profiles only
+c5-nested	c5-3-verify_native.R	c5-3	same final candidate; registered bounded profiles only
+c5-custody	c5-custody.R	c5-4;c5-9	same final candidate; registered bounded profiles only
+c5-checkpoint	c5-5-verify_native.R	c5-5	same final candidate; registered bounded profiles only
+c5-sequential	c5-6-verify_native.R	c5-6	same final candidate; registered bounded profiles only
+c5-extension	c5-extension.R	c5-7;c5-8	same final candidate; registered bounded profiles only

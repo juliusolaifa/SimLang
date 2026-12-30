@@ -1,0 +1,10 @@
+increment	commit	run	attempt	focused	total	observed_scope
+C5.1	256429986ffc13e9aaedeb45355da77c0e2872ec	52667048322	1	1504	3040	roster, plan and allocation parity
+C5.2	14fb2cec79931f3505151188c5bad6e1bf0d296e	52668905273	1	137	720	instrumented producer invocations and repeat consumer reads
+C5.3	2c6f4c53b5fd27c3ea7835d5e45a3caa93061c2c	52669867001	1	1124	4022	999 inner resamples and exact reservation ledger
+C5.4	04ddce091e5bc913337ce3550457c9aca6c3414c	52670828581	1	36	1382	shared lifecycle and exact event bytes
+C5.5	bf1d6affbda4685dead286926f3cf6a8273b98d8	52673478577	1	35	60	actual 100-unit checkpoint and 101st continuation
+C5.6	aea100419818fa9519c3bde6f8bf0d0d68966d67	52697633128	1	4038	4038	actual N1000 K949 ticks9069:9737 AwaitingLook; artifact 18218178602
+C5.7	8af46c15fa4dac18e98e64669f46396d5bd841b7	52713133737	1	826	1053	actual bounded counts; full 5000/14000 prospective
+C5.8-R1	3a95889807baeb5372199b3acdeb9506cea9f2e7	52716302347	1	97	203	9-unit complete reduced destination; runner failure 52714913782 preserved
+C5.9	7b8c51ab8e4fda94d50771dd789c2cad0d14d1fb	52718996552	1	41	147	immutable exact event snapshots; selected replay

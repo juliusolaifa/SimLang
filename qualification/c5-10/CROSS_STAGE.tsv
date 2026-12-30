@@ -1,0 +1,26 @@
+id	obligation	group	owner_stage	C5_evidence	disposition	remaining_gap
+LC17	Staged scientific validation	CG33	C1	C5.4 explicit interruptions; C5.5 recovery	PRIOR_DISPOSITION_RETAINED	General gate closure remains C7; no new general admission or diagnostic contract
+LC18	Scientific outcome admission	CG10	C3	C5.8-R1 local represented destination ports	PRIOR_DISPOSITION_RETAINED	General gate closure remains C7; no new general admission or diagnostic contract
+LC73	Estimate ports	CG10	C3	C5.8-R1 local represented destination ports	PRIOR_DISPOSITION_RETAINED	General gate closure remains C7; no new general admission or diagnostic contract
+LC74	Confidence-set ports	CG10	C3	C5.8-R1 local represented destination ports	PRIOR_DISPOSITION_RETAINED	General gate closure remains C7; no new general admission or diagnostic contract
+LC75	Test-decision ports	CG10	C3	No additional general evidence	PRIOR_DISPOSITION_RETAINED	No promotion of existing limitations
+LC76	Independent per-port outcomes	CG10	C3	C5.8-R1 local represented destination ports	PRIOR_DISPOSITION_RETAINED	General gate closure remains C7; no new general admission or diagnostic contract
+LC98	Precision-driven replication	CG31	C4	C5.6 actual first look	REGISTERED_CONDITIONAL_ONLY	Actual later looks/termination and general applicability
+LC99	Sequential protocols	CG31	C4	C5.6 actual first look	REGISTERED_CONDITIONAL_ONLY	Actual later looks/termination and general applicability
+LC116	Operational versus scientific failure	CG33	C1	C5.4 explicit interruptions; C5.5 recovery	PRIOR_DISPOSITION_RETAINED	General gate closure remains C7; no new general admission or diagnostic contract
+ST17	Multiple outputs from one method	CG10	C3	C5.8-R1 local represented destination ports	PRIOR_DISPOSITION_RETAINED	General gate closure remains C7; no new general admission or diagnostic contract
+ST23	Scientific rejection admission	CG10	C3	No additional general evidence	PRIOR_DISPOSITION_RETAINED	No promotion of existing limitations
+ST25	Confidence-set membership	CG10	C3	C5.8-R1 local represented destination ports	PRIOR_DISPOSITION_RETAINED	General gate closure remains C7; no new general admission or diagnostic contract
+ST26	General interval admission	CG10	C3	No additional general evidence	PRIOR_DISPOSITION_RETAINED	No promotion of existing limitations
+ST28	Estimate and truth compatibility	CG10	C3	C5.8-R1 local represented destination ports	PRIOR_DISPOSITION_RETAINED	General gate closure remains C7; no new general admission or diagnostic contract
+ST29	Canonical producer-port verification	CG10	C3	C5.8-R1 local represented destination ports	PRIOR_DISPOSITION_RETAINED	General gate closure remains C7; no new general admission or diagnostic contract
+ST30	Independent port dispositions	CG10	C3	C5.8-R1 local represented destination ports	PRIOR_DISPOSITION_RETAINED	General gate closure remains C7; no new general admission or diagnostic contract
+ST31	Standard-error association	CG10	C3	No additional general evidence	PRIOR_DISPOSITION_RETAINED	No promotion of existing limitations
+ST32	Admission for multiple scientific uses	CG10	C3	C5.8-R1 local represented destination ports	PRIOR_DISPOSITION_RETAINED	General gate closure remains C7; no new general admission or diagnostic contract
+ST33	Failure evidence admission	CG10	C3	No additional general evidence	PRIOR_DISPOSITION_RETAINED	No promotion of existing limitations
+ST34	Admission under reference uncertainty	CG10	C3	No additional general evidence	PRIOR_DISPOSITION_RETAINED	No promotion of existing limitations
+MC12	Sequentially valid uncertainty	CG31	C4	C5.6 actual first look	REGISTERED_CONDITIONAL_ONLY	Actual later looks/termination and general applicability
+OP53	error	CG10	C3	C5.8-R1 local represented destination ports	PRIOR_DISPOSITION_RETAINED	General gate closure remains C7; no new general admission or diagnostic contract
+OP54	covers	CG10	C3	C5.8-R1 local represented destination ports	PRIOR_DISPOSITION_RETAINED	General gate closure remains C7; no new general admission or diagnostic contract
+OP55	se_association	CG10	C3	No additional general evidence	PRIOR_DISPOSITION_RETAINED	No promotion of existing limitations
+OP56	decision	CG10	C3	No additional general evidence	PRIOR_DISPOSITION_RETAINED	No promotion of existing limitations

@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(github.ref_name == 'feature/c3-8' && '["c3-math","c3-contracts","c3-adapters","c3-reconciliation"]' || github.ref_name == 'feature/c4-12' && '["c4-reconciliation","c4-contributions","c4-moments","c4-regularity","c4-comparisons"]' || '["default"]') }}
+        suite: ${{ fromJSON(github.ref_name == 'feature/c3-8' && '["c3-math","c3-contracts","c3-adapters","c3-reconciliation"]' || github.ref_name == 'feature/c4-12' && '["c4-reconciliation","c4-contributions","c4-moments","c4-regularity","c4-comparisons"]' || github.ref_name == 'feature/c5-10' && '["c5-reconciliation","c5-plans","c5-nested","c5-custody","c5-checkpoint","c5-sequential","c5-extension"]' || '["default"]') }}
     env:
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
