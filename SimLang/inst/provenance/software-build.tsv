@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9129
-profile	C4.1 evaluation population candidate
+version	0.0.0.9130
+profile	C4.2 failure accounting candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -142,3 +142,4 @@ parent_c3_6_git_commit	de22c293d4c899588682710f9f62d5861c190221
 parent_c3_7_git_commit	503e9764b896de797243ff848e9b3c0139ccd28e
 parent_c3_freeze_git_commit	5bfbec7b4718ca5757057a150b455f0baec5376a
 parent_c4_0_git_commit	cf1b15683a7eab155018820bc3072474e6507e92
+parent_c4_1_git_commit	16883b482111a7c411f44e6550e593069afe257e

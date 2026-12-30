@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9130
+
+- C4.2 canonical L03 terminal-failure rate, explicit joint success/coverage and binary completion bounds; preserve existing W2F/W3D semantics and receipt custody. No implicit failure penalty or uncertainty promotion. Native pending.
+
 # SimLang 0.0.0.9129
 
 - C4.1 shared scoped evaluation population classification and complete-cohort selection in L03; preserve unknown membership, explicit denominators, reference refusal and paired intersection. Native pending.

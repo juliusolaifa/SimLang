@@ -83,3 +83,38 @@ sl_c4_population_intersection <- function(left,right){
        'EVALUATION_POPULATION','aligned plain population masks required')
   left&right
 }
+
+# C4.2 (L03): failure-aware fixed-eligible arithmetic, not admission.
+# The roster and the required scientific port must already be reconstructed.
+# Pending/unresolved are not terminal failures; reference availability is
+# irrelevant to a method-failure indicator.
+sl_fixed_terminal_failure_local <- function(B,P,U,F){
+    sl_w1b_need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&
+        all(vapply(list(P,U,F),function(x)is.integer(x)&&length(x)==1L&&!is.na(x)&&x>=0L,logical(1)))&&
+        as.double(P)+U+F<=B,'FAIL_POPULATION','valid fixed eligible failure counts required')
+    if(P+U==0L)list(status='Available',denominator=B,value=F/B,reason=NULL)
+    else list(status='Withheld',denominator=NULL,value=NULL,reason=if(P>0L)'incomplete_declared_roster'else'unresolved_method_outcomes')
+}
+
+# Existing fixed-eligible binary coverage profile only. This explicit joint
+# event has zero contribution on known scientific failure, unlike coverage.
+# Never use a failure zero as a missing coverage membership.
+sl_c4_joint_success_coverage <- function(B,K,L,F){
+    sl_w1b_need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&
+        all(vapply(list(K,L,F),function(x)is.integer(x)&&length(x)==1L&&!is.na(x)&&x>=0L,logical(1)))&&
+        as.double(K)+L+F<=B,'FAIL_POPULATION','valid fixed eligible binary joint counts required')
+    if(as.double(K)+L+F==B)list(status='Available',denominator=B,value=K/B,reason=NULL)
+    else list(status='Withheld',denominator=NULL,value=NULL,reason=NULL)
+}
+# Full hypothetical binary completion cube, not a sampling confidence set
+# or proof of existence of a valid counterfactual scientific outcome.
+sl_c4_binary_completion_bounds <- function(B,K,L){
+    sl_w1b_need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&
+        all(vapply(list(K,L),function(x)is.integer(x)&&length(x)==1L&&!is.na(x)&&x>=0L,logical(1)))&&
+        as.double(K)+L<=B,'FAIL_POPULATION','valid fixed eligible binary completion counts required')
+    A<-K+L
+    list(status='CompletionBoundsAvailable',denominator=B,
+        value=list(lower=K/B,upper=(as.double(K)+B-A)/B),reason=NULL,
+        resolved_favorable=K,resolved_unfavorable=L,unresolved=B-A,
+        scope='hypothetical_binary_outer_completion_not_sampling_confidence_interval')
+}

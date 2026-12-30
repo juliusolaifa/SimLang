@@ -1,96 +1,66 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C4.1 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
-seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
-before<-seed();kind0<-RNGkind()
-run<-function(f)check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f)),shQuote(root),shQuote(lib))),0L))
-old<-new.env(parent=ns)
-for(p in c("performance.R","w1e-reduction.R","w2f-performance.R","w2f-paired.R")){
- h<-readLines(file.path(root,"c4-1-reference","SHA256SUMS"))
- check(paste(digest::digest(file=file.path(root,"c4-1-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
- sys.source(file.path(root,"c4-1-reference",p),old)
-}
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C4.2 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 err<-function(x)inherits(tryCatch(force(x),error=function(e)e),"error")
-complete<-fn("sl_c4_population_complete");summary<-fn("sl_c4_population_summary");classify<-fn("sl_c4_population_states");intersect<-fn("sl_c4_population_intersection")
-for(d in 0:6)for(r in 0:d)for(a in 0:r)for(b in c(FALSE,TRUE))check(identical(complete(d,r,a,b),b&&d>0&&r==d&&a==d))
-check(err(complete(1,2,1,TRUE)));check(err(complete(1,1,2,TRUE)));check(err(complete(1.5,1,1,TRUE)));check(err(complete(1,1,1,NA)))
-check(identical(summary(logical(0))$status,"EmptyPopulation"))
-masks<-expand.grid(rep(list(c(FALSE,TRUE,NA)),3),KEEP.OUT.ATTRS=FALSE)
-for(i in seq_len(nrow(masks))){
- x<-as.logical(unlist(masks[i,],use.names=FALSE));a<-summary(x)
- t<-sum(!is.na(x)&x);f<-sum(!is.na(x)&!x);u<-sum(is.na(x))
- check(a$included==t&&a$excluded==f&&a$unknown==u&&!a$scientific_admission)
- check(identical(a$classification_complete,u==0L))
- check(if(u>0L||t==0L)is.null(a$denominator)else a$denominator==t)
- for(j in seq_len(nrow(masks))){
-  y<-as.logical(unlist(masks[j,],use.names=FALSE))
-  expect<-vapply(seq_along(x),function(k)if(isFALSE(x[k])||isFALSE(y[k]))FALSE else if(isTRUE(x[k])&&isTRUE(y[k]))TRUE else NA,logical(1))
-  check(identical(intersect(x,y),expect))
+seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
+before<-seed();kind<-RNGkind()
+old<-new.env(parent=ns)
+for(p in c("performance.R","w2f-performance.R","w3d-performance.R")){
+ h<-readLines(file.path(root,"c4-2-reference","SHA256SUMS"))
+ check(paste(digest::digest(file=file.path(root,"c4-2-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
+ sys.source(file.path(root,"c4-2-reference",p),old)
+}
+fail<-fn("sl_fixed_terminal_failure_local");joint<-fn("sl_c4_joint_success_coverage");bounds<-fn("sl_c4_binary_completion_bounds")
+for(B in 1:10)for(P in 0:B)for(U in 0:(B-P))for(F in 0:(B-P-U)){
+ z<-fail(B,P,U,F)
+ check(identical(z,old$sl_fixed_terminal_failure_local(B,P,U,F)))
+ check(if(P+U==0L)z$status=="Available"&&z$denominator==B&&z$value==F/B else z$status=="Withheld"&&is.null(z$denominator)&&is.null(z$value))
+}
+for(B in 1:8)for(K in 0:B)for(L in 0:(B-K)){
+ b<-bounds(B,K,L);m<-B-K-L
+ # Independently enumerate possible counts of favorable completions.
+ v<-(K+0:m)/B
+ check(identical(b$value,list(lower=min(v),upper=max(v)))&&b$unresolved==m&&b$denominator==B)
+ check(b$scope=="hypothetical_binary_outer_completion_not_sampling_confidence_interval")
+ for(F in 0:m){
+  z<-joint(B,K,L,F)
+  check(if(F==m)z$status=="Available"&&z$value==K/B&&z$denominator==B else z$status=="Withheld"&&is.null(z$value)&&is.null(z$denominator))
  }
 }
-check(err(summary(c(0,1))));check(err(intersect(TRUE,c(TRUE,FALSE))))
+check(err(fail(0L,0L,0L,0L)));check(err(fail(1L,1L,1L,0L)))
+check(err(fail(1L,0L,0L,-1L)));check(err(fail(1,0L,0L,0L)))
+check(err(joint(1L,1L,0L,1L)));check(err(joint(1L,NA_integer_,0L,0L)))
+check(err(bounds(1L,1L,1L)));check(err(bounds(0L,0L,0L)))
+check(err(bounds(2L,-1L,1L)));check(err(bounds(2L,1.5,0L)))
+# Guard integer overflow in the historical bound numerator without changing
+# registered B<=2000 outputs; no allocation of huge cohorts.
+big<-bounds(.Machine$integer.max,.Machine$integer.max,0L)
+check(big$value$lower==1&&big$value$upper==1&&big$unresolved==0L)
 labels<-c("Pending","Unresolved","TerminalScientificFailure","ValidReferenceUnavailable","Covered","Uncovered")
-expected<-list(successful=c(NA,NA,FALSE,TRUE,TRUE,TRUE),available=c(NA,NA,FALSE,FALSE,TRUE,TRUE))
-grid<-expand.grid(rep(list(labels),3),stringsAsFactors=FALSE)
-for(i in seq_len(nrow(grid))){
- x<-as.character(unlist(grid[i,],use.names=FALSE));a<-classify(x,3L)
- check(identical(a$successful,expected$successful[match(x,labels)]))
- check(identical(a$available,expected$available[match(x,labels)]))
- check(identical(a$eligible,rep(TRUE,3L)))
- check(identical(fn("sl_w2f3_reduce_local")(x,3L),old$sl_w2f3_reduce_local(x,3L)))
+g<-expand.grid(rep(list(labels),4),stringsAsFactors=FALSE)
+for(i in seq_len(nrow(g))){
+ x<-as.character(unlist(g[i,],use.names=FALSE))
+ z<-fn("sl_w2f3_reduce_local")(x,4L)
+ check(identical(z,old$sl_w2f3_reduce_local(x,4L)))
+ if(any(x=="TerminalScientificFailure"))check(is.null(z$results[[1L]]$value))
 }
-pairs<-expand.grid(rep(list(labels),4),stringsAsFactors=FALSE)
-for(i in seq_len(nrow(pairs))){
- x<-as.character(unlist(pairs[i,1:2],use.names=FALSE));y<-as.character(unlist(pairs[i,3:4],use.names=FALSE))
- if(!identical(x=="Pending",y=="Pending")){check(err(fn("sl_w2f4_pair_local")(x,y,2L)));next}
- check(identical(fn("sl_w2f4_pair_local")(x,y,2L),old$sl_w2f4_pair_local(x,y,2L)))
+# A failed method contributes to the explicitly defined joint success event,
+# but does not manufacture an interval membership.
+x<-fn("sl_w2f3_reduce_local")(c("Covered","TerminalScientificFailure"),2L)
+check(x$results[[1L]]$status=="Withheld"&&x$results[[2L]]$value==1&&x$results[[3L]]$value==0.5&&x$results[[4L]]$value==0.5)
+check(identical(x$results[[5L]]$value,list(lower=0.5,upper=1)))
+x<-fn("sl_w2f3_reduce_local")(c("Covered","ValidReferenceUnavailable"),2L)
+check(x$results[[4L]]$value==0&&x$results[[3L]]$status=="Withheld")
+# Existing W3D wrapper consumes canonical failure arithmetic, retaining its
+# distinct method and loss provenance and withholding scientific MCSE.
+g<-expand.grid(rep(list(c("Pending","Unresolved","TerminalScientificFailure","Available")),4),stringsAsFactors=FALSE)
+for(i in seq_len(nrow(g))){
+ x<-as.character(unlist(g[i,],use.names=FALSE));l<-ifelse(x=="Pending",NA_real_,1.0);r<-ifelse(x=="Available",2.0,NA_real_)
+ z<-fn("sl_w3d4_reduce_local")(l,r,x,4L,"Normal")
+ check(identical(z,old$sl_w3d4_reduce_local(l,r,x,4L,"Normal"))&&!z$scientific_mcse_authorized)
 }
-check(err(classify("Bogus",1L)));check(err(classify(NA_character_,1L)));check(err(classify("Covered",2L)))
-profile<-fn("sl_installed_profile")()
-source<-paste(c(
-"study ScalarMean {",
-"    aims { \"Estimate a normal mean.\" }",
-"    design {",
-"        n : ℕ₊ = 3",
-"        μ : ℝ = [0, 1]",
-"        σ : ℝ₊ = 2",
-"        public(n)",
-"    }",
-"    generate {",
-"        X ~ Normal(μ, σ²) : n",
-"        observe(X)",
-"    }",
-"    targets { center : ℝ = μ }",
-"    method Mean {",
-"        m = mean(X)",
-"        output μ̂ : Estimate(center) = m",
-"    }",
-"    evaluate {",
-"        B = bias(Mean.μ̂)",
-"        R = rmse(Mean.μ̂)",
-"    }",
-"    replication {",
-"        seed = 2026",
-"        replicates = 1",
-"    }",
-"}"),collapse="\n")
-Encoding(source)<-"UTF-8"
-
-ledger<-fn("sl_5e_start")(source,"c4population","r1",2L,profile)
-sels<-lapply(ledger$header$scenarios,function(s)fn("sl_5e_selector")(s,1L))
-ledger<-fn("sl_5e_register")(ledger,sels,profile)
-a<-fn("sl_6a_admit")(ledger,profile)
-p<-fn("sl_6b_evaluate")(a,ledger,profile)
-check(identical(p,old$sl_6b_evaluate(a,ledger,profile)))
-check(all(vapply(p$results,function(x)x$status=="Withheld"&&is.null(x$denominator),logical(1))))
-ledger<-fn("sl_5e_run")(ledger,sels,profile)
-a<-fn("sl_6a_admit")(ledger,profile)
-q<-fn("sl_6b_evaluate")(a,ledger,profile)
-check(identical(q,old$sl_6b_evaluate(a,ledger,profile)))
-check(all(vapply(q$results,function(x)x$status=="Available"&&x$denominator==1L,logical(1))))
-check(err(fn("sl_6b_check")(p,ledger,profile)))
-check(identical(q,fn("sl_6b_check")(q,ledger,profile)))
-run("verify_native_W1E2.R");run("w2f3-verify_native.R");run("w2f4-verify_native.R")
-check(identical(before,seed())&&identical(kind0,RNGkind()))
-cat(sprintf("C4.1 SCOPED NATIVE EVALUATION POPULATION PASS; %d focused assertions; nested counts, three-valued membership and intersection, parent parity, I6B and W1E2/W2F3/W2F4 regression; no new eligibility, admission or denominator default\n",k))
+# Historical W3D4 runner includes W2F3 once; no duplicate invocation.
+check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,"w3d4-verify_native.R")),shQuote(root),shQuote(lib))),0L))
+check(identical(before,seed())&&identical(kind,RNGkind()))
+cat(sprintf("C4.2 SCOPED NATIVE FAILURE ACCOUNTING PASS; %d focused assertions; fixed eligible failure rate, joint success event, hypothetical binary completion, exhaustive parent replay and W3D4/W2F3 regression; arbitrary penalty and general admission unqualified\n",k))

@@ -60,13 +60,6 @@ sl_w2f3_operand_local <- function(q,plan,p){
 # (not a pending lookup). Thus its availability classification is known false.
 # Unresolved and Pending cannot establish the available population membership.
 # Shared required-port failure rate, independent of reference availability.
-sl_fixed_terminal_failure_local <- function(B,P,U,F){
-    sl_w1b_need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&
-        all(vapply(list(P,U,F),function(x)is.integer(x)&&length(x)==1L&&!is.na(x)&&x>=0L,logical(1)))&&
-        as.double(P)+U+F<=B,'FAIL_POPULATION','valid fixed eligible failure counts required')
-    if(P+U==0L)list(status='Available',denominator=B,value=F/B,reason=NULL)
-    else list(status='Withheld',denominator=NULL,value=NULL,reason=if(P>0L)'incomplete_declared_roster'else'unresolved_method_outcomes')
-}
 sl_w2f3_reduce_local <- function(states,B){
     need<-sl_w1b_need
     population<-sl_c4_population_states(states,B)
@@ -78,14 +71,13 @@ sl_w2f3_reduce_local <- function(states,B){
     why<-if(P>0L)'incomplete_declared_roster'else if(U>0L)'unresolved_method_outcomes'else if(M>0L)'reference_unavailable'else'terminal_refusal_without_membership'
     eligible<-if(A==B)result('Available',B,K/B)else result('Withheld',reason=why)
     available<-if(!known)result('Withheld',reason=why)else if(A==0L)result('UndefinedEmptyCohort',reason='no_resolved_available_memberships')else result('Available',A,K/A)
-    joint<-if(A+F==B)result('Available',B,K/B)else result('Withheld',reason=why)
+    joint<-sl_c4_joint_success_coverage(B,K,L,F)
+    if(joint$status=='Withheld')joint$reason<-why
     fail<-sl_fixed_terminal_failure_local(B,P,U,F)
     # The outer completion set is the full binary cube of unresolved
     # memberships, including refusal and unexecuted units. It is not an
     # assertion that a valid counterfactual interval exists.
-    bounds<-result('CompletionBoundsAvailable',B,list(lower=K/B,upper=(K+B-A)/B))
-    bounds$resolved_favorable<-K;bounds$resolved_unfavorable<-L;bounds$unresolved<-B-A
-    bounds$scope<-'hypothetical_binary_outer_completion_not_sampling_confidence_interval'
+    bounds<-sl_c4_binary_completion_bounds(B,K,L)
     list(declared=B,recorded=B-P,pending=P,unresolved=U,terminal_failure=F,valid_ports=A+M,
          valid_reference_unavailable=M,available=A,covered=K,uncovered=L,
          availability_classification_complete=known,counts=counts,
