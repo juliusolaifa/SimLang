@@ -253,3 +253,140 @@ sl_c4_root_expectation_delta <- function(v,B,recorded){
     out$mcse<-z;out$scaled_sd<-sd0;out$observed_zero_variation<-equal
     out
 }
+
+# C4.9 L03: common paired arithmetic. The caller owns the scientific
+# identity, population and custody checks; no implicit marginal fallback.
+sl_c4_binary_pair_counts <- function(a,b){
+    sl_w1b_need(is.numeric(a)&&is.numeric(b)&&is.null(attributes(a))&&is.null(attributes(b))&&
+        length(a)==length(b)&&length(a)>0L&&all(a %in% 0:1)&&all(b %in% 0:1),
+        'PAIR_OPERAND','complete aligned binary contributions required')
+    list(n00=sum(a==0&b==0),n01=sum(a==0&b==1),n10=sum(a==1&b==0),n11=sum(a==1&b==1))
+}
+# Internal numerical candidate for a declared same-scenario joint cohort.
+# Identities and classification are supplied by source-reconstructed callers.
+# This does not establish scientific admission, conditional-law moments,
+# cross-scenario coupling, or independence from matching identifiers.
+sl_c4_comparison <- function(values,unit_keys,expected_units,columns,expected_columns,recorded,
+                              membership,population,contrast,transform,premises,scenario,expected_scenario){
+    need<-sl_w1b_need
+    need(is.character(scenario)&&length(scenario)==1L&&!is.na(scenario)&&nzchar(scenario)&&
+        identical(scenario,expected_scenario),'COMPARISON_SCENARIO','same source scenario required; cross-scenario comparison unsupported')
+    q<-sl_c4_contribution_block(values,unit_keys,expected_units,columns,expected_columns,recorded)
+    B<-q$declared;d<-length(columns)
+    need(is.character(population)&&length(population)==1L&&!is.na(population)&&
+        population %in% c('complete_eligible','jointly_available')&&
+        is.list(membership)&&is.null(attributes(membership))&&length(membership)==d&&
+        all(vapply(membership,function(v)is.logical(v)&&is.null(attributes(v))&&length(v)==B,logical(1))),
+        'COMPARISON_POPULATION','explicit ordered population memberships required')
+    need(is.matrix(contrast)&&is.double(contrast)&&ncol(contrast)==d&&nrow(contrast)>=1L&&
+        all(is.finite(contrast))&&identical(colnames(contrast),columns)&&
+        !is.null(rownames(contrast))&&!anyNA(rownames(contrast))&&all(nzchar(rownames(contrast)))&&
+        !anyDuplicated(rownames(contrast)),'COMPARISON_CONTRAST','finite ordered contrast with explicit output identities required')
+    need(is.character(transform)&&length(transform)==1L&&!is.na(transform)&&
+        transform %in% c('identity','sqrt_expectation'),'COMPARISON_TRANSFORM','registered numerical comparison transform required')
+    labs<-c('fixed_iid_outer','finite_second_moment','population_regular','reference_compatible','joint_dependence_compatible','conditional_population_model')
+    need(is.logical(premises)&&identical(names(premises),labs)&&length(premises)==length(labs),
+        'COMPARISON_PREMISES','explicit model premise dispositions required')
+    if(transform=='sqrt_expectation')need(all(vapply(values,function(v)all(is.na(v)|v>=0),logical(1))),
+        'COMPARISON_TRANSFORM','nonnegative represented risk contributions required')
+    # Membership and operand availability are distinct. A true membership
+    # does not manufacture a contribution; false membership never means zero.
+    joint<-Reduce(sl_c4_population_intersection,membership)
+    pop<-sl_c4_population_summary(joint)
+    out<-list(status='Withheld',reason='unknown_joint_membership',population=population,scenario=scenario,
+        declared=B,recorded=recorded,population_summary=pop,units=NULL,columns=columns,denominator=NULL,
+        point=NULL,method_values=NULL,moments=NULL,jacobian=NULL,mcse=NULL,covariance=NULL,
+        uncertainty_status='Withheld',uncertainty_reason='point_unavailable',
+        population_zero_variance_established=FALSE,scientific_admission=FALSE,uncertainty_authorized=FALSE,
+        scope='same_scenario_conditional_numerical_comparison_preview')
+    if(!pop$classification_complete)return(out)
+    if(pop$included==0L){out$status<-'UndefinedEmptyCohort';out$reason<-'empty_joint_population';return(out)}
+    if(population=='complete_eligible'&&(pop$included!=B||recorded!=B)){
+        out$reason<-'incomplete_declared_eligible_population';return(out)}
+    # Require complete roster recording even for selected cohorts in this
+    # conservative profile; no inference from an unrecorded unit's mask.
+    if(recorded!=B){out$reason<-'incomplete_declared_roster';return(out)}
+    keep<-which(joint);v<-lapply(values,function(x)x[keep]);N<-length(keep)
+    if(any(vapply(v,anyNA,logical(1)))){out$reason<-'missing_joint_contributions';return(out)}
+    means<-vapply(v,mean,numeric(1))
+    m<-if(transform=='identity')means else sqrt(means)
+    point<-drop(contrast%*%m)
+    if(any(!is.finite(m))||any(!is.finite(point))){out$status<-'NumericalUnavailable';out$reason<-'unrepresentable_comparison';return(out)}
+    out$status<-'Available';out$reason<-NULL;out$denominator<-N;out$units<-unit_keys[keep]
+    out$method_values<-setNames(m,columns);out$point<-setNames(point,rownames(contrast))
+    if(N<2L){out$uncertainty_status<-'InsufficientReplications';out$uncertainty_reason<-'sample_covariance_requires_two_units';return(out)}
+    if(transform=='sqrt_expectation'&&any(means<=0)){
+        out$uncertainty_status<-'NonregularObservedZeroRisk';out$uncertainty_reason<-'positive_represented_risks_required';return(out)}
+    # A selected-population uncertainty calculation requires a separate
+    # conditional sampling premise; a complete eligible comparison does not.
+    required<-if(population=='jointly_available')premises else premises[seq_len(5L)]
+    if(anyNA(required)||!all(required)){out$uncertainty_reason<-'model_premises_unestablished';return(out)}
+    z<-sl_c4_joint_moments(v,out$units,out$units,columns,columns,as.integer(N));out$moments<-z
+    if(z$status!='MomentsAvailable'){out$uncertainty_status<-z$status;out$uncertainty_reason<-z$reason;return(out)}
+    J<-if(transform=='identity')contrast else sweep(contrast,2L,2*sqrt(means),'/')
+    A<-sweep(J,2L,unname(z$scale),'*')
+    if(any(!is.finite(J))||any(!is.finite(A))||
+        any(A==0&J!=0&matrix(rep(z$scale,each=nrow(J)),nrow(J))!=0)){
+        out$uncertainty_status<-'NumericalUnavailable';out$uncertainty_reason<-'unrepresentable_scaled_jacobian';return(out)}
+    a<-apply(abs(A),1L,max);M<-A
+    for(i in seq_len(nrow(M)))if(a[i]>0)M[i,]<-A[i,]/a[i]
+    V<-sl_c4_delta_covariance(M,z$normalized_covariance,N);se<-a*sqrt(pmax(0,diag(V)))
+    if(any(!is.finite(V))||any(diag(V)<0)||any(!is.finite(se))||any(se==0&a>0&diag(V)>0)){
+        out$uncertainty_status<-'NumericalUnavailable';out$uncertainty_reason<-'unrepresentable_comparison_uncertainty';return(out)}
+    out$jacobian<-J;out$mcse<-setNames(se,rownames(contrast));out$covariance<-list(scale=a,normalized=V)
+    out$uncertainty_status<-'ConditionalNumericalPreviewAvailable';out$uncertainty_reason<-NULL;out
+}
+# Preserve registered bounded full-cohort exact count arithmetic.
+sl_c4_full_binary_joint <- function(a,b) {
+    need <- sl_w1b_need
+    B <- length(a)
+    need(is.numeric(a)&&is.numeric(b)&&is.null(attributes(a))&&is.null(attributes(b))&&
+         B>=1L&&B<=12000L&&length(b)==B&&all(a %in% 0:1)&&all(b %in% 0:1),
+         'FULL_JOINT_SCOPE','complete aligned bounded binary vectors required')
+    c0 <- sl_c4_binary_pair_counts(a,b)
+    n <- as.double(unlist(c0,use.names=FALSE)); N <- as.double(B)
+    need(sum(n)==N,'FULL_JOINT_ACCOUNTING','complete joint count required')
+    d <- n[3]-n[2]; k <- n[3]+n[2]; u <- n[3]+n[4]; v <- n[2]+n[4]
+    S <- NULL; mcse <- NULL; numerator <- NULL; denominator <- NULL; zero <- NULL
+    if(B>=2L) {
+        cross <- n[1]*n[4]-n[2]*n[3]
+        S <- matrix(c(u*(N-u),cross,cross,v*(N-v)),2L,2L)/(N*(N-1))
+        dimnames(S) <- list(c('left','right'),c('left','right'))
+        numerator <- N*k-d*d;denominator <- N*N*(N-1)
+        need(numerator>=0&&denominator>0&&denominator<2^53,
+             'FULL_JOINT_VARIANCE','nonnegative exact count numerator and bounded denominator required')
+        mcse <- sqrt(numerator/denominator);zero <- numerator==0
+    }
+    list(n=B,joint_counts=c0,mean=setNames(c(u/N,v/N),c('left','right')),
+         difference=d/N,sample_covariance=S,variance_numerator=numerator,
+         variance_denominator=denominator,mcse=mcse,observed_zero_variation=zero,
+         population_zero_variance_established=FALSE,
+         representation='exact_bounded_count_arithmetic_binary64_division_sqrt')
+}
+
+# Preserve the existing W3D numerical preview and its external moment gate.
+sl_c4_paired_root_delta <- function(left,right,B,recorded){
+    R<-sl_w2e3_reduce_local(left,B,recorded);S<-sl_w2e3_reduce_local(right,B,recorded)
+    out<-list(status='Withheld',reason='incomplete_paired_eligible_cohort',denominator=NULL,value=NULL,point=NULL,
+        observed_zero_variation=NULL,population_zero_variance_established=FALSE,
+        representation='binary64_joint_delta_numerical_preview_not_scientific_mcse')
+    if(R$status!='Available'||S$status!='Available')return(out)
+    out$point<-R$value-S$value
+    if(B<2L){out$status<-'InsufficientReplications';out$reason<-'sample_variance_requires_two_units';return(out)}
+    if(R$mean_squared_error==0||S$mean_squared_error==0){
+        out$status<-'NonregularZeroRisk';out$reason<-'sqrt_derivative_requires_positive_risks';return(out)
+    }
+    centered<-function(v){
+        a<-max(v);w<-(v-v[[1L]])/a;d<-w-mean(w)
+        d*(sqrt(a)/(2*sqrt(mean(v/a))))
+    }
+    l<-centered(left);r<-centered(right);z<-l-r
+    if(any(!is.finite(z))){out$status<-'NumericalUnavailable';out$reason<-'nonfinite_influence';return(out)}
+    z<-z-mean(z);scale<-max(abs(z))
+    v<-if(scale==0)0.0 else scale*sqrt(sum((z/scale)^2)/(B-1L))/sqrt(as.double(B))
+    if(!is.finite(v)||(scale>0&&v==0)){
+        out$status<-'NumericalUnavailable';out$reason<-'unavailable_represented_delta';return(out)
+    }
+    out$status<-'NumericalPreviewAvailable';out$reason<-NULL;out$denominator<-B;out$value<-v
+    out$observed_zero_variation<-scale==0;out
+}

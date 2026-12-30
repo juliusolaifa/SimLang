@@ -43,8 +43,7 @@ sl_w1e3_pair_rows <- function(e,left,right) {
              'PAIR_DENOMINATOR','both coverage operands must use the complete declared cohort')
         av <- vapply(rows,function(r)r$left$value,integer(1))
         bv <- vapply(rows,function(r)r$right$value,integer(1))
-        joint <- list(n00=sum(av==0L & bv==0L),n01=sum(av==0L & bv==1L),
-                      n10=sum(av==1L & bv==0L),n11=sum(av==1L & bv==1L))
+        joint <- sl_c4_binary_pair_counts(av,bv)
         need(sum(unlist(joint,use.names=FALSE))==co$declared,'PAIR_ACCOUNTING','joint count mismatch')
         value <- (joint$n10-joint$n01)/co$declared
         reason <- NULL

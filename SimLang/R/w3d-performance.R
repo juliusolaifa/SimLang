@@ -1,30 +1,6 @@
 # W3D4: paired represented risks and numerical joint delta preview.
 # Scientific MCSE requires separate estimator-specific moment evidence.
-sl_w3d4_delta_local <- function(left,right,B,recorded){
-    R<-sl_w2e3_reduce_local(left,B,recorded);S<-sl_w2e3_reduce_local(right,B,recorded)
-    out<-list(status='Withheld',reason='incomplete_paired_eligible_cohort',denominator=NULL,value=NULL,point=NULL,
-        observed_zero_variation=NULL,population_zero_variance_established=FALSE,
-        representation='binary64_joint_delta_numerical_preview_not_scientific_mcse')
-    if(R$status!='Available'||S$status!='Available')return(out)
-    out$point<-R$value-S$value
-    if(B<2L){out$status<-'InsufficientReplications';out$reason<-'sample_variance_requires_two_units';return(out)}
-    if(R$mean_squared_error==0||S$mean_squared_error==0){
-        out$status<-'NonregularZeroRisk';out$reason<-'sqrt_derivative_requires_positive_risks';return(out)
-    }
-    centered<-function(v){
-        a<-max(v);w<-(v-v[[1L]])/a;d<-w-mean(w)
-        d*(sqrt(a)/(2*sqrt(mean(v/a))))
-    }
-    l<-centered(left);r<-centered(right);z<-l-r
-    if(any(!is.finite(z))){out$status<-'NumericalUnavailable';out$reason<-'nonfinite_influence';return(out)}
-    z<-z-mean(z);scale<-max(abs(z))
-    v<-if(scale==0)0.0 else scale*sqrt(sum((z/scale)^2)/(B-1L))/sqrt(as.double(B))
-    if(!is.finite(v)||(scale>0&&v==0)){
-        out$status<-'NumericalUnavailable';out$reason<-'unavailable_represented_delta';return(out)
-    }
-    out$status<-'NumericalPreviewAvailable';out$reason<-NULL;out$denominator<-B;out$value<-v
-    out$observed_zero_variation<-scale==0;out
-}
+sl_w3d4_delta_local <- function(left,right,B,recorded) sl_c4_paired_root_delta(left,right,B,recorded)
 sl_w3d4_reduce_local <- function(left,right,states,B,law){
     need<-sl_w1b_need;labels<-c('Pending','Unresolved','TerminalScientificFailure','Available')
     need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&is.character(states)&&is.null(attributes(states))&&

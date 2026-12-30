@@ -3,33 +3,7 @@
 # No implicit execution or scientific replay on restore. No authentication claim.
 # A complete fixed paired cohort of at most 12000 units has exact integer-valued
 # binary64 products below 2^53, including B^2*(B-1). Division/sqrt are represented.
-sl_w1g4_joint <- function(a,b) {
-    need <- sl_w1b_need
-    B <- length(a)
-    need(is.numeric(a)&&is.numeric(b)&&is.null(attributes(a))&&is.null(attributes(b))&&
-         B>=1L&&B<=12000L&&length(b)==B&&all(a %in% 0:1)&&all(b %in% 0:1),
-         'FULL_JOINT_SCOPE','complete aligned bounded binary vectors required')
-    c0 <- list(n00=sum(a==0&b==0),n01=sum(a==0&b==1),
-               n10=sum(a==1&b==0),n11=sum(a==1&b==1))
-    n <- as.double(unlist(c0,use.names=FALSE)); N <- as.double(B)
-    need(sum(n)==N,'FULL_JOINT_ACCOUNTING','complete joint count required')
-    d <- n[3]-n[2]; k <- n[3]+n[2]; u <- n[3]+n[4]; v <- n[2]+n[4]
-    S <- NULL; mcse <- NULL; numerator <- NULL; denominator <- NULL; zero <- NULL
-    if(B>=2L) {
-        cross <- n[1]*n[4]-n[2]*n[3]
-        S <- matrix(c(u*(N-u),cross,cross,v*(N-v)),2L,2L)/(N*(N-1))
-        dimnames(S) <- list(c('left','right'),c('left','right'))
-        numerator <- N*k-d*d;denominator <- N*N*(N-1)
-        need(numerator>=0&&denominator>0&&denominator<2^53,
-             'FULL_JOINT_VARIANCE','nonnegative exact count numerator and bounded denominator required')
-        mcse <- sqrt(numerator/denominator);zero <- numerator==0
-    }
-    list(n=B,joint_counts=c0,mean=setNames(c(u/N,v/N),c('left','right')),
-         difference=d/N,sample_covariance=S,variance_numerator=numerator,
-         variance_denominator=denominator,mcse=mcse,observed_zero_variation=zero,
-         population_zero_variance_established=FALSE,
-         representation='exact_bounded_count_arithmetic_binary64_division_sqrt')
-}
+sl_w1g4_joint <- function(a,b) sl_c4_full_binary_joint(a,b)
 # Reconstruct source-bound port/role inventory once per scenario, including the
 # fixed represented reference. Only structurally validated local evidence enters.
 sl_w1g4_ports_local <- function(p,i) {

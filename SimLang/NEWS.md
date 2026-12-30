@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9137
+
+- C4.9 canonical L03 paired binary and root-risk comparison arithmetic; internal aligned multi-method linear and root-expectation contrasts with explicit joint populations and conditional numerical uncertainty premises. No cross-scenario authorization or scientific MCSE promotion. Native pending.
+
 # SimLang 0.0.0.9136
 
 - C4.8 canonical L03 registered delta and binary MCSE arithmetic, conditional internal identity/root/ratio numerical previews with explicit premises and nonregular dispositions. No general scientific MCSE admission or new public syntax. Native pending.

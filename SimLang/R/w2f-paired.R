@@ -21,7 +21,7 @@ sl_w2f4_pair_local <- function(left,right,B){
     if(any(unknown))return(out)
     if(A==0L){out$status<-'UndefinedEmptyCohort';out$reason<-'no_jointly_available_memberships';return(out)}
     l<-as.integer(left[both]=='Covered');r<-as.integer(right[both]=='Covered')
-    n<-list(n00=sum(l==0L&r==0L),n01=sum(l==0L&r==1L),n10=sum(l==1L&r==0L),n11=sum(l==1L&r==1L))
+    n<-sl_c4_binary_pair_counts(l,r)
     need(sum(unlist(n,use.names=FALSE))==A,'FAIL_PAIR_COUNTS','joint count mismatch')
     out$denominator<-A;out$joint_counts<-n
     out$left_coverage<-(n$n10+n$n11)/A;out$right_coverage<-(n$n01+n$n11)/A
