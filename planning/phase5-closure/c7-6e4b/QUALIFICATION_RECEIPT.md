@@ -1,0 +1,2 @@
+# E4B scoped native PASS
+Version .9178 commit 7ace7aaa5fa29721e97ebd8b5e4193aff2ed2b4a; run 52795523388 attempt 1; actual logs inspected 168 hashes/129 R files. E4B 72 assertions job 163419516368 artifact 18258643224 SHA256 acefb9c28f23dae157475751d854f5b60d1c2f0e78c76d2bb1d8da56cd8703d7; E4A 82 job 163419515828 artifact 18259297592 SHA256 7e01184c0feb1364f9f668dfd8d11bf32fa92b71c86780579d2b1ea69c51ea1b. 154 assertions. Fixed count multiple generated observations and private projection boundary, not general admission. No independent artifact replay.

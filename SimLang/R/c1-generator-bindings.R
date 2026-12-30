@@ -203,7 +203,7 @@ sl_c7_scalar_draw_record_local <- function(sample,t,name){
     o<-sl_a4_available(t,payload,prov)
     sl_e4_record(o,exact=rep(exact,count),proof=if(array)'replayed_batch_generator_sample'else'replayed_scalar_generator_sample',backend='R-C7-generator-r1')
 }
-sl_c7_scalar_generator_execute_local <- function(reg,task,profile){
+sl_c7_scalar_generator_execute_local <- function(reg,task,profile,stop_after=NULL){
     need<-sl_c12a_need
     sl_c7_scalar_generator_check_local(task,profile);sl_5a_check(reg)
     need(identical(reg$config$namespace,task$namespace)&&identical(reg$config$seed,task$seed),
@@ -214,9 +214,11 @@ sl_c7_scalar_generator_execute_local <- function(reg,task,profile){
     source<-rawToChar(task$source);Encoding(source)<-'UTF-8'
     ast<-sl_parse(task$source,profile,'module')$tree$declarations
     g<-Filter(function(x)identical(x$tag,'generate_declaration')&&identical(x$name,task$name),ast)[[1L]]
+    if(!is.null(stop_after))sl_5a_int(stop_after,0L,as.integer(length(task$generator$entries)-1L))
     env<-list();store<-list();records<-list();halt<-FALSE
     for(x in g$body){
         if(x$tag=='observe')next
+        if(!is.null(stop_after)&&length(records)>=stop_after)break
         n<-x$name;e<-task$generator$entries[[n]]
         if(halt){
             records[[n]]<-list(status='Blocked',parents=e$parents,reason='earlier_generator_value_unavailable',sample=NULL,result=NULL)
@@ -249,6 +251,9 @@ sl_c7_scalar_generator_execute_local <- function(reg,task,profile){
         need(identical(r$outcome$type,e$type),'STOCHASTIC_TYPE','realized scalar binding differs from declared type')
         env[[n]]<-sl_c_binding(e$type,authorized=TRUE);store[[n]]<-r
     }
+    if(!is.null(stop_after))return(list(schema='SimLang-C7-generator-prefix-v0.1',task=task,
+        stop_after=stop_after,records=records,observed=list(),status='Interrupted',
+        scientific_admission=FALSE,dispatch_authorized=FALSE))
     observed<-if(halt)list()else store[names(task$generator$observed)]
     list(schema=if(isTRUE(task$batch_profile))'SimLang-C7-batch-generator-receipt-v0.1'else'SimLang-C7-scalar-generator-receipt-v0.1',task=task,records=records,observed=observed,
         status=if(halt)'Withheld'else'ConditionalGeneratorPreview',scientific_admission=FALSE,
@@ -258,4 +263,127 @@ sl_c7_scalar_generator_replay_local <- function(reg,receipt,profile){
     z<-sl_c7_scalar_generator_execute_local(reg,receipt$task,profile)
     sl_c12a_need(identical(z,receipt),'STOCHASTIC_REPLAY','exact generator receipt reconstruction required')
     z
+}
+
+# E4C: fixed source-bound cohort custody via existing C5 event engine.
+# Registration order is authoritative; execution order does not reallocate.
+# Compact terminal receipts bind a full replay digest, not external values.
+# Trusted single-writer local RDS only, no adversarial authentication.
+sl_c7_generator_custody_plan_local <- function(reg,tasks,profile,max_attempts=3L){
+    need<-sl_c12a_need
+    sl_5a_check(reg);sl_5a_seq(tasks);sl_5a_int(max_attempts,1L,8L)
+    need(length(tasks)>0L&&length(tasks)<=8L,'GENERATOR_COHORT','bounded nonempty fixed cohort required')
+    tokens<-character();slots<-list()
+    for(t in tasks){
+        sl_c7_scalar_generator_check_local(t,profile)
+        need(identical(t$namespace,reg$config$namespace)&&identical(t$seed,reg$config$seed),
+            'STOCHASTIC_CONFIG','exact master configuration required')
+        a<-lapply(t$requests,function(q){
+            r<-sl_5a_lookup(reg,q$address)
+            need(identical(r$request,q),'STOCHASTIC_ALLOCATION','exact allocation request required')
+            r$slot
+        })
+        slots[[length(slots)+1L]]<-a
+        tokens<-c(tokens,vapply(t$requests,function(q)sl_5a_token(q$address),character(1),USE.NAMES=FALSE))
+    }
+    need(!anyDuplicated(tokens),'GENERATOR_COHORT','duplicate logical draw in cohort')
+    identity<-list(schema='SimLang-C7-generator-custody-plan-v0.1',registry_sha256=sl_w1e4_hash(reg),
+        task_sha256=lapply(tasks,sl_w1e4_hash),slots=slots,declared_units=as.integer(length(tasks)),
+        max_attempts=max_attempts,numerical_environment=list(R=R.version.string,platform=R.version$platform,arch=R.version$arch))
+    list(plan_id=sl_w1e4_hash(identity),identity=identity,registry=reg,tasks=tasks,
+        scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_generator_custody_check_local <- function(plan,profile){
+    sl_c12a_need(identical(plan,sl_c7_generator_custody_plan_local(plan$registry,plan$tasks,profile,plan$identity$max_attempts)),
+        'GENERATOR_COHORT','exact frozen cohort and allocation reconstruction required')
+    invisible(TRUE)
+}
+sl_c7_generator_custody_header_local <- function(plan)list(schema='SimLang-C7-generator-ledger-v0.1',
+    plan_id=plan$plan_id,declared_units=plan$identity$declared_units,max_attempts=plan$identity$max_attempts,
+    numerical_environment=plan$identity$numerical_environment,retention='compact_generator_replay_digest_r1',
+    custody='trusted_local_single_writer',dispatch_authorized=FALSE)
+sl_c7_generator_compact_local <- function(plan,slot,receipt){
+    need<-sl_c12a_need
+    t<-plan$tasks[[slot+1L]]
+    need(identical(receipt$task,t)&&receipt$status %in% c('ConditionalGeneratorPreview','Withheld'),
+        'GENERATOR_RECEIPT','complete aligned generator receipt required')
+    rows<-lapply(names(t$requests),function(n){
+        r<-receipt$records[[n]];q<-t$requests[[n]]
+        if(is.null(r$sample))return(list(name=n,status=r$status,used=0L,sample_sha256=NULL))
+        z<-r$sample
+        need(identical(z$start$record$request,q)&&identical(z$cursor$record,z$start$record)&&
+            identical(z$start$used,0L)&&identical(z$cursor$used,z$primitive_steps),
+            'GENERATOR_CONSUMPTION','draw must use its exact original reserved stream')
+        list(name=n,status=r$status,used=z$primitive_steps,sample_sha256=sl_w1e4_hash(z))
+    })
+    list(schema='SimLang-C7-generator-compact-v0.1',plan_id=plan$plan_id,slot=slot,
+        task_sha256=plan$identity$task_sha256[[slot+1L]],status=receipt$status,draws=rows,
+        observed_sha256=sl_w1e4_hash(receipt$observed),receipt_sha256=sl_w1e4_hash(receipt),
+        scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_generator_compact_check_local <- function(x,plan,slot){
+    need<-sl_c12a_need
+    sl_5a_fields(x,c('schema','plan_id','slot','task_sha256','status','draws','observed_sha256','receipt_sha256',
+        'scientific_admission','dispatch_authorized'))
+    t<-plan$tasks[[slot+1L]]
+    need(identical(x$schema,'SimLang-C7-generator-compact-v0.1')&&identical(x$plan_id,plan$plan_id)&&
+        identical(x$slot,slot)&&identical(x$task_sha256,plan$identity$task_sha256[[slot+1L]])&&
+        x$status %in% c('ConditionalGeneratorPreview','Withheld')&&identical(x$scientific_admission,FALSE)&&
+        identical(x$dispatch_authorized,FALSE)&&sl_w1g3_digest_ok(x$observed_sha256)&&sl_w1g3_digest_ok(x$receipt_sha256),
+        'GENERATOR_RECEIPT','exact compact generator identity required')
+    sl_5a_seq(x$draws)
+    need(length(x$draws)==length(t$requests),'GENERATOR_RECEIPT','complete draw inventory required')
+    for(i in seq_along(x$draws)){
+        r<-x$draws[[i]];q<-t$requests[[i]]
+        sl_5a_fields(r,c('name','status','used','sample_sha256'))
+        need(identical(r$name,names(t$requests)[[i]])&&r$status %in% c('Available','Unavailable','Blocked')&&
+            is.integer(r$used)&&length(r$used)==1L&&!is.na(r$used)&&r$used>=0L&&r$used<=q$budget,
+            'GENERATOR_CONSUMPTION','exact draw identity and bounded consumption required')
+        if(is.null(r$sample_sha256))need(r$status!='Available'&&r$used==0L,'GENERATOR_CONSUMPTION','unrealized draw has no consumption')
+        else need(sl_w1g3_digest_ok(r$sample_sha256)&&r$status!='Blocked','GENERATOR_CONSUMPTION','realized sample digest required')
+    }
+    if(x$status=='ConditionalGeneratorPreview')need(all(vapply(x$draws,function(r)r$status=='Available',logical(1))),
+        'GENERATOR_RECEIPT','successful projection requires available draws')
+    else need(identical(x$observed_sha256,sl_w1e4_hash(list())),'GENERATOR_RECEIPT','withheld projection must be empty')
+    invisible(TRUE)
+}
+sl_c7_generator_custody_scan_local <- function(path,plan,profile){
+    sl_c7_generator_custody_check_local(plan,profile)
+    sl_c5_event_scan_local(path,plan,sl_c7_generator_custody_header_local(plan),
+        validate=sl_c7_generator_compact_check_local,apply=sl_c5_event_apply_local,initial=sl_c5_event_base)
+}
+sl_c7_generator_custody_start_local <- function(path,plan,profile){
+    sl_c7_generator_custody_check_local(plan,profile)
+    sl_c5_event_start_local(path,sl_c7_generator_custody_header_local(plan))
+}
+sl_c7_generator_custody_event_local <- function(path,plan,profile,kind,slot,retry=FALSE,reason=NULL){
+    need<-sl_c12a_need
+    s<-sl_c7_generator_custody_scan_local(path,plan,profile)
+    slot<-sl_5a_int(slot,0L,plan$identity$declared_units-1L)
+    need(is.logical(retry)&&length(retry)==1L&&!is.na(retry),'LEDGER_BEGIN','explicit retry flag required')
+    i<-slot+1L
+    if(identical(kind,'begin')){
+        need(is.null(reason),'LEDGER_EVENT','no interruption reason on begin')
+        attempt<-s$attempts[i]+1L;detail<-list(retry=retry)
+    }else{
+        need(!retry&&identical(s$active,list(slot=slot,attempt=s$attempts[i])),'LEDGER_ACTIVE','exact active attempt required')
+        attempt<-s$attempts[i]
+        if(identical(kind,'interrupt'))detail<-list(reason=sl_i3_id(reason))
+        else if(identical(kind,'finish')){
+            need(is.null(reason),'LEDGER_EVENT','no interruption reason on finish')
+            r<-sl_c7_scalar_generator_execute_local(plan$registry,plan$tasks[[i]],profile)
+            detail<-sl_c7_generator_compact_local(plan,slot,r)
+        }else need(FALSE,'LEDGER_EVENT','unsupported custody event')
+    }
+    sl_c5_event_append_local(path,plan,s,kind,slot,attempt,detail,
+        validate=sl_c7_generator_compact_check_local,apply=sl_c5_event_apply_local)
+}
+sl_c7_generator_custody_audit_local <- function(path,plan,profile,slot){
+    s<-sl_c7_generator_custody_scan_local(path,plan,profile)
+    slot<-sl_5a_int(slot,0L,plan$identity$declared_units-1L)
+    sl_c12a_need(s$status[slot+1L]=='Recorded','GENERATOR_RECEIPT','terminal receipt required')
+    r<-sl_c7_scalar_generator_execute_local(plan$registry,plan$tasks[[slot+1L]],profile)
+    sl_c12a_need(identical(s$terminal[[slot+1L]],sl_c7_generator_compact_local(plan,slot,r)),
+        'STOCHASTIC_REPLAY','compact terminal evidence differs from fresh execution')
+    r
 }
