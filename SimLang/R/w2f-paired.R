@@ -2,16 +2,15 @@
 # Pure reducer only; evidence comes from source-reconstructed W2F3.
 sl_w2f4_pair_local <- function(left,right,B){
     need<-sl_w1b_need
-    labels<-c('Pending','Unresolved','TerminalScientificFailure','ValidReferenceUnavailable','Covered','Uncovered')
-    valid<-function(x)is.character(x)&&is.null(attributes(x))&&length(x)==B&&!anyNA(x)&&all(x %in% labels)
-    need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&valid(left)&&valid(right)&&identical(left=='Pending',right=='Pending'),
-        'FAIL_PAIR_ROSTER','same fixed eligible roster and pending status required')
-    available<-function(x)x %in% c('Covered','Uncovered')
-    unavailable<-function(x)x %in% c('TerminalScientificFailure','ValidReferenceUnavailable')
-    both<-available(left)&available(right)
-    excluded<-unavailable(left)|unavailable(right)
-    unknown<-!both&!excluded
-    A<-as.integer(sum(both))
+    lpop<-sl_c4_population_states(left,B,'FAIL_PAIR_ROSTER','same fixed eligible roster and pending status required')
+    rpop<-sl_c4_population_states(right,B,'FAIL_PAIR_ROSTER','same fixed eligible roster and pending status required')
+    need(identical(left=='Pending',right=='Pending'),'FAIL_PAIR_ROSTER','same fixed eligible roster and pending status required')
+    joint<-sl_c4_population_intersection(lpop$available,rpop$available)
+    pop<-sl_c4_population_summary(joint)
+    both<-!is.na(joint)&joint
+    excluded<-!is.na(joint)&!joint
+    unknown<-is.na(joint)
+    A<-pop$included
     out<-list(declared=B,recorded=as.integer(sum(left!='Pending')),jointly_available=A,
         known_excluded=as.integer(sum(excluded)),unknown=as.integer(sum(unknown)),
         classification_complete=!any(unknown),denominator=NULL,value=NULL,

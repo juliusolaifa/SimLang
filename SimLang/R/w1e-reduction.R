@@ -54,7 +54,7 @@ sl_w1e2_reduce <- function(plan,source,profile,namespace,revision,metadata,selec
             }
             rows <- lapply(ix,function(i)operand(verified[[i]],e,plan$selectors[[i]]))
             available <- vapply(rows,function(a)a$status=='Available',logical(1))
-            complete <- co$roster_complete&&length(rows)==co$declared&&all(available)&&co$declared>0L
+            complete <- sl_c4_population_complete(co$declared,length(rows),sum(available),co$roster_complete)
             z <- list(status='Withheld',value=NULL,reason=if(!co$roster_complete)'incomplete_declared_roster'else'incomplete_admitted_operands')
             if(complete) {
                 v <- vapply(rows,function(a)as.double(a$value),numeric(1))

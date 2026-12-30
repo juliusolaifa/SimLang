@@ -69,13 +69,11 @@ sl_fixed_terminal_failure_local <- function(B,P,U,F){
 }
 sl_w2f3_reduce_local <- function(states,B){
     need<-sl_w1b_need
-    labels<-c('Pending','Unresolved','TerminalScientificFailure','ValidReferenceUnavailable','Covered','Uncovered')
-    need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&is.character(states)&&is.null(attributes(states))&&
-         length(states)==B&&!anyNA(states)&&all(states %in% labels),'FAIL_POPULATION','complete fixed eligible state vector required')
-    counts<-setNames(lapply(labels,function(s)as.integer(sum(states==s))),labels)
+    population<-sl_c4_population_states(states,B)
+    counts<-population$counts
     P<-counts$Pending;U<-counts$Unresolved;F<-counts$TerminalScientificFailure;M<-counts$ValidReferenceUnavailable
     K<-counts$Covered;L<-counts$Uncovered;A<-K+L
-    known<-P+U==0L
+    known<-sl_c4_population_summary(population$available)$classification_complete
     result<-function(status,den=NULL,value=NULL,reason=NULL)list(status=status,denominator=den,value=value,reason=reason)
     why<-if(P>0L)'incomplete_declared_roster'else if(U>0L)'unresolved_method_outcomes'else if(M>0L)'reference_unavailable'else'terminal_refusal_without_membership'
     eligible<-if(A==B)result('Available',B,K/B)else result('Withheld',reason=why)

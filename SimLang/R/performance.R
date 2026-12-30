@@ -20,7 +20,7 @@ sl_6b_scenario<-function(c,rows,evaluations){
   rr<-Filter(function(r)identical(r$selector$scenario,c$scenario),rows)
   n<-length(rr);admitted<-Filter(function(r)identical(r$status,'Admitted'),rr)
   sl_6b_need(n==c$registered&&length(admitted)==c$counts$Admitted&&sum(unlist(c$counts))==n,'COHORT_ACCOUNTING','inconsistent replayed cohort')
-  complete<-c$unregistered==0L&&c$registered==c$declared&&length(admitted)==c$declared&&c$declared>0L
+  complete<-sl_c4_population_complete(c$declared,c$registered,length(admitted),c$unregistered==0L)
   # Canonical row order is inherited from I6A. No available-case estimates.
   errors<-if(complete)vapply(admitted,function(r){
     sl_6b_need(identical(r$estimate$role$identity,r$reference$truth_role$identity),'OPERAND_IDENTITY','target mismatch')
@@ -43,4 +43,43 @@ sl_6b_evaluate<-function(view,ledger,profile=sl_6b_profile()){
 sl_6b_check<-function(result,ledger,profile=sl_6b_profile()){
   z<-sl_6b_evaluate(result$admission,ledger,profile)
   sl_6b_need(identical(result,z),'PERFORMANCE_INTEGRITY','stale or modified performance view');z
+}
+
+# C4.1 (L03): pure cohort arithmetic over already reconstructed evidence.
+# No eligibility predicate or scientific admission is established here.
+sl_c4_population_complete <- function(declared,registered,available,roster_complete){
+  count<-function(x)is.numeric(x)&&length(x)==1L&&is.null(attributes(x))&&is.finite(x)&&x>=0&&x==floor(x)
+  sl_w1b_need(all(vapply(list(declared,registered,available),count,logical(1)))&&
+      available<=registered&&registered<=declared&&is.logical(roster_complete)&&
+      length(roster_complete)==1L&&!is.na(roster_complete),
+      'EVALUATION_POPULATION','valid nested cohort counts required')
+  roster_complete&&declared>0L&&registered==declared&&available==declared
+}
+sl_c4_population_summary <- function(membership){
+  sl_w1b_need(is.logical(membership)&&is.null(attributes(membership)),
+      'EVALUATION_POPULATION','plain logical membership vector required')
+  n<-as.integer(sum(membership,na.rm=TRUE));u<-as.integer(sum(is.na(membership)))
+  list(included=n,excluded=as.integer(length(membership)-n-u),unknown=u,
+       classification_complete=u==0L,denominator=if(u==0L&&n>0L)n else NULL,
+       status=if(u>0L)'UnknownMembership'else if(n==0L)'EmptyPopulation'else'ClassifiedPopulation',
+       scientific_admission=FALSE)
+}
+# Existing fixed eligible W2F state profile, not general failure semantics.
+sl_c4_population_states <- function(states,B,code='FAIL_POPULATION',message='complete fixed eligible state vector required'){
+  labels<-c('Pending','Unresolved','TerminalScientificFailure','ValidReferenceUnavailable','Covered','Uncovered')
+  sl_w1b_need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&is.character(states)&&
+       is.null(attributes(states))&&length(states)==B&&!anyNA(states)&&all(states %in% labels),code,message)
+  unknown<-states %in% c('Pending','Unresolved')
+  successful<-states %in% c('ValidReferenceUnavailable','Covered','Uncovered')
+  available<-states %in% c('Covered','Uncovered')
+  successful[unknown]<-NA;available[unknown]<-NA
+  list(counts=setNames(lapply(labels,function(s)as.integer(sum(states==s))),labels),
+       eligible=rep(TRUE,B),successful=successful,available=available)
+}
+# Roster identity/alignment belongs to the source-reconstructed caller.
+sl_c4_population_intersection <- function(left,right){
+  sl_w1b_need(is.logical(left)&&is.logical(right)&&is.null(attributes(left))&&
+       is.null(attributes(right))&&length(left)==length(right),
+       'EVALUATION_POPULATION','aligned plain population masks required')
+  left&right
 }

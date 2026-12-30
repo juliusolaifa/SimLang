@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9129
+
+- C4.1 shared scoped evaluation population classification and complete-cohort selection in L03; preserve unknown membership, explicit denominators, reference refusal and paired intersection. Native pending.
+
 # SimLang 0.0.0.9128
 
 - C3.8 integrated scoped qualification and per-requirement reconciliation; mathematical, scientific-contract, external-adapter and reconciliation suites split on one exact commit. No scientific algorithm or R source changes. Native pending.
