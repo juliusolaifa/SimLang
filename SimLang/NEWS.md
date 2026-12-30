@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9132
+
+- C4.4 internal fixed-reference scalar point-performance profiles for bias, RMSE, MSE, MAE, absolute bias and explicitly empirical estimator SD/variance (divisor R); no new native syntax, public operation, admission or MCSE. Native pending.
+
 # SimLang 0.0.0.9131
 
 - C4.3 canonical represented contribution and population functional contracts in L03, explicit complete-cohort and ordered block checks, separate error-factor and represented-square transforms. Native pending; no new metric syntax or general scientific admission.

@@ -1,0 +1,9 @@
+id	candidate_scope	remaining_gap
+LC91	Existing source bias/RMSE; internal point profiles	New public metric registration
+PM01	Existing bias parity	Broader populations and references
+PM02	Existing RMSE parity	Broader populations and references
+PM03	Internal complete fixed-reference MSE	Source-declared standalone operation
+PM04	Internal MAE and absolute bias	Source-declared operations
+PM05	Explicit empirical estimator SD/variance divisor R	Approved sample-variance procedure and source binding
+OP57	Existing bias unchanged	General applicability
+OP58	Existing RMSE unchanged	General applicability

@@ -218,3 +218,78 @@ sl_c4_squared_error_root_reduce <- function(v,B,recorded){
     out$denominator<-B;out$mean_squared_error<-m;out$value<-val;out$status<-'Available';out$reason<-NULL
     out
 }
+
+# C4.4: internal fixed-reference scalar point-performance profile.
+# The new functionals are numerical candidates, not registered public syntax.
+# Explicitly distinguish empirical distribution variability (divisor R) from
+# sample SD (R-1), which is a different estimator and not selected here.
+# No MCSE, ideal-law exactness, or general reference admission is implied.
+sl_c4_point_profiles <- function(){
+    list(bias=list(contribution='error',functional='identity_expectation',units='target'),
+         rmse=list(contribution='error_factor',functional='root_mean_square',units='target'),
+         mse=list(contribution='error_factor',functional='mean_square',units='target_squared'),
+         mae=list(contribution='absolute_error',functional='identity_expectation',units='target'),
+         absolute_bias=list(contribution='error',functional='absolute_expectation',units='target'),
+         empirical_estimator_sd=list(contribution='estimate',functional='empirical_centered_root_second_moment',units='target',divisor='R',sample_sd=FALSE),
+         empirical_estimator_variance=list(contribution='estimate',functional='empirical_centered_second_moment',units='target_squared',divisor='R',sample_variance=FALSE))
+}
+# Stable physical squared units, with explicit represented underflow/overflow
+# refusal. Scale before squaring, do not square the final rounded RMSE.
+sl_c4_point_scaled_square <- function(a,m){
+    if(a==0||m==0)return(0.0)
+    if(a>=1){v<-(a*m)*a}else{v<-(a*a)*m}
+    if(!is.finite(v)||v==0)NULL else v
+}
+sl_c4_point_functional <- function(estimates,truth,metric,B,recorded){
+    need<-sl_w1b_need
+    need(is.character(metric)&&length(metric)==1L&&!is.na(metric)&&metric %in% names(sl_c4_point_profiles()),
+        'POINT_PROFILE','explicit registered internal point profile required')
+    need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=0L&&
+        is.integer(recorded)&&length(recorded)==1L&&!is.na(recorded)&&recorded>=0L&&recorded<=B&&
+        is.double(estimates)&&is.null(attributes(estimates))&&length(estimates)==B&&!any(is.nan(estimates))&&
+        sum(!is.na(estimates))<=recorded&&is.double(truth)&&length(truth)==1L&&is.null(attributes(truth))&&is.finite(truth),
+        'POINT_CONTRIBUTIONS','aligned fixed-reference scalar contribution profile required')
+    n<-as.integer(sum(!is.na(estimates)))
+    out<-list(metric=metric,profile=sl_c4_point_profiles()[[metric]],declared=B,recorded=recorded,available=n,
+        denominator=NULL,value=NULL,status='Withheld',reason=if(recorded<B)'incomplete_declared_cohort'else'incomplete_admitted_operands',
+        representation='binary64_plugin_not_certified_exact',scientific_admission=FALSE,uncertainty_authorized=FALSE)
+    if(B==0L){out$status<-'UndefinedEmptyCohort';out$reason<-'empty_declared_cohort';return(out)}
+    if(!sl_c4_population_complete(B,recorded,n,recorded==B))return(out)
+    unavailable<-function(reason){z<-out;z$status<-'NumericalUnavailable';z$reason<-reason;z}
+    if(any(!is.finite(estimates)))return(unavailable('nonfinite_estimate'))
+    if(metric %in% c('empirical_estimator_sd','empirical_estimator_variance')){
+        # Use a direct centered difference from a retained estimate whenever
+        # finite, avoiding catastrophic cancellation for large common offsets.
+        d<-estimates-estimates[[1L]]
+        if(any(!is.finite(d))){
+            a<-max(abs(estimates));x<-estimates/a;d<-x-x[[1L]]
+        }else{
+            a<-max(abs(d));if(a>0)d<-d/a
+        }
+        m<-mean((d-mean(d))^2)
+        if(m==0&&any(estimates!=estimates[[1L]]))return(unavailable('unavailable_represented_variability'))
+        v<-if(metric=='empirical_estimator_sd')a*sqrt(m)else sl_c4_point_scaled_square(a,m)
+        if(is.null(v)||!is.finite(v)||(m>0&&v==0))return(unavailable('unavailable_represented_variability'))
+    }else{
+        e<-estimates-truth
+        if(any(!is.finite(e)))return(unavailable('nonfinite_represented_error'))
+        if(metric %in% c('bias','rmse')){
+            z<-sl_c4_scalar_functional(e,if(metric=='bias')'error_mean'else'error_root_mean_square')
+            if(z$status!='Available')return(unavailable(z$reason))
+            v<-z$value
+        }else if(metric=='absolute_bias'){
+            z<-sl_c4_scalar_functional(e,'error_mean')
+            if(z$status!='Available')return(unavailable(z$reason))
+            v<-abs(z$value)
+        }else if(metric=='mae'){
+            z<-sl_c4_scalar_functional(abs(e),'nonnegative_mean')
+            if(z$status!='Available')return(unavailable(z$reason))
+            v<-z$value
+        }else{
+            a<-max(abs(e));m<-if(a==0)0.0 else mean((e/a)^2)
+            v<-sl_c4_point_scaled_square(a,m)
+            if(is.null(v))return(unavailable('unavailable_represented_mean_squared_error'))
+        }
+    }
+    out$denominator<-B;out$value<-unname(v);out$status<-'Available';out$reason<-NULL;out
+}
