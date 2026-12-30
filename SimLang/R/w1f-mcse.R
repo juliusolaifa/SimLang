@@ -1,24 +1,7 @@
 # W1F3: bounded paired-coverage numerical MCSE, conditional on registered model.
 # Count arithmetic is exact within B<=24; division/sqrt are represented binary64.
 # Kernel alone neither establishes scientific custody nor admits uncertainty.
-sl_w1f3_binary_mcse <- function(counts) {
-    m <- sl_w1f2_binary_moments(counts)
-    B <- as.double(m$n)
-    d <- as.double(m$joint_counts$n10)-as.double(m$joint_counts$n01)
-    k <- as.double(m$joint_counts$n10)+as.double(m$joint_counts$n01)
-    numerator <- B*k-d*d
-    denominator <- B*B*(B-1)
-    sl_w1b_need(numerator>=0&&denominator>0,'MCSE_VARIANCE','nonnegative exact count numerator and positive denominator required')
-    v <- numerator/denominator
-    s <- sqrt(v)
-    sl_w1b_need(is.finite(v)&&is.finite(s)&&(numerator==0||s>0),'MCSE_NUMERICAL','finite represented MCSE required')
-    list(n=m$n,joint_counts=m$joint_counts,difference_mean=d/B,
-         variance_numerator=numerator,variance_denominator=denominator,
-         estimated_mean_variance=v,mcse=s,observed_zero_variation=numerator==0,
-         population_zero_variance_established=FALSE,
-         representation='bounded_exact_count_numerator_denominator_binary64_division_sqrt',
-         variance_convention='sample_variance_over_replication_count')
-}
+sl_w1f3_binary_mcse <- function(counts) sl_c4_paired_binary_mcse(counts)
 sl_w1f3_mcse <- function(plan,source,profile,namespace,revision,metadata,selectors,receipts,
                          procedure='fixed_iid_paired_coverage_v1') {
     need <- sl_w1b_need

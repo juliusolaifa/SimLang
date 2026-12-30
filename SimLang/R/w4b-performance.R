@@ -106,7 +106,7 @@ sl_w4b3_reduce_local <- function(states,B){
         else{
             K<-as.double(z$covered);N<-as.double(B)
             U$status<-'NumericalMCSEAvailable';U$denominator<-B
-            U$value<-sqrt(K*(N-K)/(N*N*(N-1)));U$reason<-NULL;U$observed_zero_variation<-K==0||K==N
+            U$value<-sl_c4_binary_rate_mcse(K,N);U$reason<-NULL;U$observed_zero_variation<-K==0||K==N
         }
     }
     list(declared=B,recorded=z$recorded,counts=z$counts,results=list(R=R,F=F,U=U),

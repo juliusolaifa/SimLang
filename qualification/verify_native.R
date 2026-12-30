@@ -1,56 +1,72 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C4.7 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C4.8 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 err<-function(x)inherits(tryCatch(force(x),error=function(e)e),"error")
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
 before<-seed();kind<-RNGkind()
 old<-new.env(parent=ns)
-for(p in c("uncertainty.R","w1f-moments.R")){
- h<-readLines(file.path(root,"c4-7-reference","SHA256SUMS"))
- check(paste(digest::digest(file=file.path(root,"c4-7-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
- sys.source(file.path(root,"c4-7-reference",p),old)
+for(p in c("uncertainty.R","w1f-mcse.R","w2e-uncertainty.R","w4b-performance.R")){
+ h<-readLines(file.path(root,"c4-8-reference","SHA256SUMS"))
+ check(paste(digest::digest(file=file.path(root,"c4-8-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
+ sys.source(file.path(root,"c4-8-reference",p),old)
 }
-f<-fn("sl_c4_joint_moments")
 close<-function(a,b)isTRUE(all.equal(a,b,tolerance=3e-13,check.attributes=FALSE))
-for(i in 1:100){
- B<-as.integer(3+i%%7);d<-as.integer(1+i%%5);u<-paste0("unit-",seq_len(B));cols<-paste0("h-",seq_len(d))
- H<-outer(seq_len(B),seq_len(d),function(r,j)((r*7+j*11+i*3)%%23-11)/4)
- v<-lapply(seq_len(d),function(j)as.double(H[,j]))
- z<-f(v,u,u,cols,cols,B)
- check(z$status=="MomentsAvailable"&&z$denominator==B&&!z$uncertainty_authorized&&!z$scientific_admission)
- # Independent pairwise-difference covariance identity.
- S<-matrix(0,d,d)
- for(r in seq_len(B))for(s in seq_len(B))S<-S+tcrossprod(H[r,]-H[s,])
- S<-S/(2*B*(B-1))
- check(close(z$physical_covariance,S)&&close(z$mean,colMeans(H)))
- check(close(z$normalized_covariance*outer(z$scale,z$scale),S))
- check(identical(z$observed_zero_variation,setNames(vapply(v,function(x)length(unique(x))==1L,logical(1)),cols)))
- e<-as.double(H[,1]);check(identical(fn("sl_6c_moments")(e),old$sl_6c_moments(e)))
+f<-fn("sl_c4_regular_delta")
+prem<-setNames(rep(TRUE,4),c("fixed_iid_outer","finite_second_moment","population_regular","reference_compatible"))
+run<-function(v,m,p=prem,recorded=as.integer(length(v[[1L]]))){
+ u<-paste0("unit-",seq_along(v[[1L]]));if(!length(v[[1L]]))u<-character()
+ co<-paste0("h-",seq_along(v));f(v,u,u,co,co,recorded,m,p)
 }
-for(e in list(0.0,c(0,0),c(1e300,-1e300),c(1e-300,-1e-300),c(1,Inf),c(1e16,1e16+2)))
+for(i in 1:100){
+ B<-as.integer(4+i%%7);x<-as.double((seq_len(B)*7+i*3)%%19+1)/4
+ y<-as.double((seq_len(B)+i)%%3!=0);z<-x*y
+ H<-cbind(x,z,y)
+ a<-run(list(x,z,y),"identity")
+ check(a$status=="ConditionalNumericalPreviewAvailable"&&!a$scientific_admission&&!a$uncertainty_authorized)
+ check(close(a$mcse,sqrt(diag(stats::cov(H))/B)))
+ check(close(a$covariance$normalized*outer(a$covariance$scale,a$covariance$scale),stats::cov(H)/B))
+ b<-run(list(x),"sqrt_expectation")
+ check(close(b$point,sqrt(mean(x)))&&close(b$mcse,stats::sd(x)/(2*sqrt(B*mean(x)))))
+ c0<-run(list(z,y),"conditional_ratio")
+ g<-c(1/mean(y),-mean(z)/mean(y)^2)
+ check(close(c0$point,sum(z)/sum(y))&&close(c0$jacobian,matrix(g,1L,2L)))
+ check(close(c0$mcse,sqrt(drop(t(g)%*%stats::cov(cbind(z,y))%*%g)/B)))
+ e<-x-mean(x)
  check(identical(fn("sl_6c_moments")(e),old$sl_6c_moments(e)))
-u<-c("a","b");cols<-c("left","right")
-z<-f(list(c(1e308,-1e308),c(1e-308,-1e-308)),u,u,cols,cols,2L)
-check(z$status=="MomentsAvailable"&&all(is.finite(z$normalized_covariance)))
-check(all(diag(z$physical_unrepresentable))&&close(z$physical_covariance[1,2],2))
-check(!z$population_zero_variance_established)
-z<-f(list(c(1e16,1e16+2),c(2,4)),u,u,cols,cols,2L)
-check(close(z$physical_covariance,matrix(2,2,2)))
-z<-f(list(c(1,1),c(2,2)),u,u,cols,cols,2L)
-check(all(z$observed_zero_variation)&&all(z$physical_covariance==0)&&!z$population_zero_variance_established)
-check(f(list(c(1,NA_real_),c(NA_real_,2)),u,u,cols,cols,2L)$status=="Withheld")
-check(f(list(1.0,2.0),"a","a",cols,cols,1L)$status=="InsufficientReplications")
-check(f(list(numeric(),numeric()),character(),character(),cols,cols,0L)$status=="Withheld")
-check(err(f(list(c(1,2),c(2,3)),rev(u),u,cols,cols,2L)))
-check(err(f(list(c(1,2),c(2,3)),u,u,rev(cols),cols,2L)))
-check(err(f(list(c(1,Inf),c(2,3)),u,u,cols,cols,2L)))
-for(B in 2:8)for(a in 0:B)for(b in 0:(B-a))for(c0 in 0:(B-a-b)){
+ check(identical(fn("sl_w2e4_delta_local")(x,B,B),old$sl_w2e4_delta_local(x,B,B)))
+}
+for(j in seq_along(prem))for(v in c(FALSE,NA)){
+ p<-prem;p[j]<-v
+ q<-run(list(c(1,2,3)),"identity",p)
+ check(q$status=="Withheld"&&q$reason=="model_premises_unestablished"&&is.null(q$mcse))
+}
+check(run(list(c(0,0)),"sqrt_expectation")$status=="NonregularObservedZeroRisk")
+check(run(list(c(0,0),c(0,0)),"conditional_ratio")$status=="UndefinedObservedDenominator")
+check(run(list(c(1,NA_real_)),"identity")$status=="Withheld")
+check(run(list(1.0),"identity")$status=="InsufficientReplications")
+check(run(list(c(1,1)),"identity")$mcse==0&&!run(list(c(1,1)),"identity")$population_zero_variance_established)
+check(err(run(list(c(1,2),c(0,1)),"conditional_ratio")))
+check(err(run(list(c(1,2),c(0.5,1)),"conditional_ratio")))
+check(err(run(list(c(-1,1)),"sqrt_expectation")))
+check(err(run(list(c(1,2)),"unknown")))
+check(err(run(list(c(1,2)),"identity",rep(TRUE,4))))
+for(B in 2:8)for(K in 0:B){
+ x<-c(rep(1,K),rep(0,B-K))
+ check(close(fn("sl_c4_binary_rate_mcse")(K,B),stats::sd(x)/sqrt(B)))
+}
+for(B in 2:6)for(a in 0:B)for(b in 0:(B-a))for(c0 in 0:(B-a-b)){
  cnt<-list(n00=a,n01=b,n10=c0,n11=B-a-b-c0)
- z<-fn("sl_w1f2_binary_moments")(cnt)
- check(identical(z,old$sl_w1f2_binary_moments(cnt)))
- H<-rbind(matrix(rep(c(0,0),a),ncol=2,byrow=TRUE),matrix(rep(c(0,1),b),ncol=2,byrow=TRUE),matrix(rep(c(1,0),c0),ncol=2,byrow=TRUE),matrix(rep(c(1,1),cnt$n11),ncol=2,byrow=TRUE))
- check(close(z$sample_covariance,stats::cov(H)))
+ check(identical(fn("sl_w1f3_binary_mcse")(cnt),old$sl_w1f3_binary_mcse(cnt)))
+}
+for(v in list(c(0,0),1.0,c(1,NA_real_),c(1e300,2e300),c(1e-300,2e-300),c(1e16,1e16+2))){
+ B<-length(v);check(identical(fn("sl_w2e4_delta_local")(v,B,B),old$sl_w2e4_delta_local(v,B,B)))
+}
+labels<-c("Pending","Unresolved","TerminalScientificFailure","ValidReferenceUnavailable","Covered","Uncovered")
+grid<-expand.grid(rep(list(labels),3),stringsAsFactors=FALSE)
+for(i in seq_len(nrow(grid))){
+ st<-as.character(unlist(grid[i,],use.names=FALSE))
+ check(identical(fn("sl_w4b3_reduce_local")(st,3L),old$sl_w4b3_reduce_local(st,3L)))
 }
 profile<-fn("sl_installed_profile")()
 source<-paste(c(
@@ -92,6 +108,8 @@ w<-fn("sl_6c_evaluate")(b,ledger,"fixed_iid_normal_mean_delta_v1",profile)
 check(identical(w,old$sl_6c_evaluate(b,ledger,"fixed_iid_normal_mean_delta_v1",profile)))
 check(identical(w,fn("sl_6c_check")(w,ledger,profile)))
 for(g in w$groups)check(g$declared==2L&&length(g$contribution_keys)==2L&&!is.null(g$moments)&&!is.null(g$joint))
-check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,"w1f2-verify_native.R")),shQuote(root),shQuote(lib))),0L))
+
+for(f0 in c("w1f3-verify_native.R","w2e4-verify_native.R"))
+ check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f0)),shQuote(root),shQuote(lib))),0L))
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf("C4.7 SCOPED NATIVE JOINT MOMENTS PASS; %d focused assertions; independent pairwise covariance, factored physical units, aligned blocks, exact binary count parity and actual I6C/W1F2 replay; no general scientific MCSE or independence qualification\n",k))
+cat(sprintf("C4.8 SCOPED NATIVE REGULAR DELTA PASS; %d focused assertions; independent Jacobians and covariance, explicit conditional premises, zero risk and denominator controls, I6C and registered W1F3/W2E4 replay, W4B reducer parity; no general scientific MCSE authorization\n",k))

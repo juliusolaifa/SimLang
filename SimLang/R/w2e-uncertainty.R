@@ -1,31 +1,6 @@
 # W2E4: model-conditional delta MCSE of the registered root expectation.
 # The pure kernel is not a scientific admission or external evidence API.
-sl_w2e4_delta_local <- function(v,B,recorded){
-    point<-sl_w2e3_reduce_local(v,B,recorded)
-    out<-list(status='Withheld',reason=point$reason,point=point$value,denominator=NULL,
-        mcse=NULL,scaled_sd=NULL,observed_zero_variation=NULL,population_zero_variance_established=FALSE,
-        representation='binary64_scaled_delta_plugin_not_certified_exact')
-    if(point$status!='Available')return(out)
-    if(B<2L){out$status<-'InsufficientReplications';out$reason<-'sample_variance_requires_two_units';return(out)}
-    if(point$mean_squared_error==0){out$status<-'NonregularZeroRisk';out$reason<-'sqrt_derivative_not_defined_at_zero';return(out)}
-    a<-max(v);w<-v/a;m<-mean(w)
-    # Scale centered differences before squaring; no raw fourth powers.
-    # Subtract the first original contribution before scaling so that a
-    # small representable difference is not erased by normalization.
-    d<-(v-v[[1L]])/a;d<-d-mean(d);s<-max(abs(d))
-    sd0<-if(s==0)0.0 else s*sqrt(sum((d/s)^2)/(B-1L))
-    equal<-all(v==v[[1L]])
-    if(!is.finite(sd0)||(!equal&&sd0==0)||!is.finite(m)||m<=0){
-        out$status<-'NumericalUnavailable';out$reason<-'scaled_moments_unavailable';return(out)
-    }
-    z<-(sqrt(a)/(2*sqrt(as.double(B))*sqrt(m)))*sd0
-    if(!is.finite(z)||(!equal&&z==0)){
-        out$status<-'NumericalUnavailable';out$reason<-'represented_delta_mcse_unavailable';return(out)
-    }
-    out$status<-'ModelBasedMCSEAvailable';out$reason<-NULL;out$denominator<-B
-    out$mcse<-z;out$scaled_sd<-sd0;out$observed_zero_variation<-equal
-    out
-}
+sl_w2e4_delta_local <- function(v,B,recorded) sl_c4_root_expectation_delta(v,B,recorded)
 sl_w2e4_run <- function(plan,source,profile,namespace,revision,slots){
     need<-sl_w1b_need
     z<-sl_w2e3_run(plan,source,profile,namespace,revision,slots)

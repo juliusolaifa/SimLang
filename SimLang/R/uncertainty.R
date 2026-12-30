@@ -18,7 +18,7 @@ sl_6c_moments<-function(e){
   h<-cbind(error=x,squared_error=x*x); q<-sl_c4_centered_covariance(h); m<-q$mean; S<-q$sample_covariance
   # Squared contributions normalized by a^2. No raw fourth powers formed.
   J<-matrix(c(1,0,0,if(a==0)0 else 1/(2*sqrt(m[2L]))),2L,2L,byrow=TRUE)
-  V<-J%*%S%*%t(J)/n; dimnames(V)<-list(lab,lab)
+  V<-sl_c4_delta_covariance(J,S,n); dimnames(V)<-list(lab,lab)
   se<-a*sqrt(diag(V)); status<-setNames(rep('Available',2L),lab)
   if(a==0){status['rmse']<-'NonregularObservedZeroRMSE';se['rmse']<-NA_real_;V[2L,]<-NA_real_;V[,2L]<-NA_real_}
   for(i in seq_along(se))if(status[i]=='Available'&&(!is.finite(se[i])||(se[i]==0&&V[i,i]>0&&a>0))){status[i]<-'NumericalUnavailable';se[i]<-NA_real_}
@@ -132,4 +132,124 @@ sl_c4_binary_count_moments <- function(counts) {
          observed_zero_variation=setNames(c(a==0||a==B,b==0||b==B),c('left','right')),
          representation='bounded_exact_count_numerators_binary64_division',
          population_zero_variance_established=FALSE)
+}
+
+# C4.8 L03: numerical first-order delta covariance on already compatible
+# represented coordinates. Neither this algebra nor a supplied Jacobian
+# proves differentiability, iid sampling, finite moments or admission.
+sl_c4_delta_covariance <- function(J,S,R){
+    sl_w1b_need(is.matrix(J)&&is.numeric(J)&&nrow(J)>=1L&&ncol(J)>=1L&&all(is.finite(J))&&
+        is.matrix(S)&&is.numeric(S)&&all(is.finite(S))&&nrow(S)==ncol(S)&&ncol(J)==nrow(S)&&
+        is.numeric(R)&&length(R)==1L&&is.finite(R)&&R>=2&&R==floor(R),
+        'DELTA_DOMAIN','compatible finite Jacobian and covariance with at least two replications required')
+    J%*%S%*%t(J)/R
+}
+# Exact-count profiles keep their established arithmetic ordering.
+sl_c4_binary_rate_mcse <- function(K,B){
+    sl_w1b_need(is.numeric(B)&&length(B)==1L&&is.finite(B)&&B>=2&&B==floor(B)&&
+        is.numeric(K)&&length(K)==1L&&is.finite(K)&&K>=0&&K<=B&&K==floor(K),
+        'MCSE_COUNTS','valid complete binary counts required')
+    K<-as.double(K);B<-as.double(B)
+    sqrt(K*(B-K)/(B*B*(B-1)))
+}
+# Explicit internal numerical preview. Only named, existing mathematical
+# transforms are considered; no arbitrary callbacks or new public syntax.
+# Premises are caller-declared conditions for a hypothetical model, NOT
+# authenticated evidence. Even when all are TRUE, scientific admission
+# and uncertainty authorization remain FALSE.
+sl_c4_regular_delta <- function(values,unit_keys,expected_units,columns,expected_columns,recorded,
+                                 transform,premises){
+    need<-sl_w1b_need
+    need(is.character(transform)&&length(transform)==1L&&!is.na(transform)&&
+        transform %in% c('identity','sqrt_expectation','conditional_ratio'),
+        'DELTA_PROFILE','explicit internal regular transform required')
+    labels<-c('fixed_iid_outer','finite_second_moment','population_regular','reference_compatible')
+    need(is.logical(premises)&&identical(names(premises),labels)&&length(premises)==4L,
+        'DELTA_PREMISES','explicit model-premise dispositions required')
+    q<-sl_c4_joint_moments(values,unit_keys,expected_units,columns,expected_columns,recorded)
+    out<-list(status='Withheld',reason=q$reason,transform=transform,premises=premises,
+        denominator=NULL,point=NULL,jacobian=NULL,mcse=NULL,covariance=NULL,moments=q,
+        population_zero_variance_established=FALSE,observed_zero_variation=NULL,
+        scientific_admission=FALSE,uncertainty_authorized=FALSE,
+        scope='conditional_numerical_delta_preview_not_scientific_mcse')
+    d<-length(columns)
+    if(transform=='sqrt_expectation')need(d==1L&&all(is.na(values[[1L]])|values[[1L]]>=0),
+        'DELTA_PROFILE','one nonnegative contribution column required')
+    if(transform=='conditional_ratio')need(d==2L&&all(is.na(values[[2L]])|values[[2L]] %in% 0:1)&&
+        all(is.na(values[[1L]])|is.na(values[[2L]])|values[[2L]]==1|values[[1L]]==0),
+        'DELTA_PROFILE','aligned numerator and binary eligibility contribution required')
+    if(q$status!='MomentsAvailable'){out$status<-q$status;return(out)}
+    m<-unname(q$mean);R<-q$denominator
+    if(transform=='sqrt_expectation'&&m[1L]<=0){out$status<-'NonregularObservedZeroRisk';out$reason<-'positive_represented_risk_required';return(out)}
+    if(transform=='conditional_ratio'&&m[2L]<=0){out$status<-'UndefinedObservedDenominator';out$reason<-'positive_represented_denominator_required';return(out)}
+    if(anyNA(premises)||!all(premises)){out$reason<-'model_premises_unestablished';return(out)}
+    J<-switch(transform,identity=diag(d),sqrt_expectation=matrix(1/(2*sqrt(m[1L])),1L,1L),
+        conditional_ratio=matrix(c(1/m[2L],-(m[1L]/m[2L])/m[2L]),1L,2L))
+    point<-switch(transform,identity=m,sqrt_expectation=sqrt(m[1L]),conditional_ratio=m[1L]/m[2L])
+    # Keep normalized covariance as the numerical authority for the preview.
+    # Refuse a nonfinite/underflowed scaled Jacobian or covariance instead
+    # of silently giving a zero standard error.
+    A<-sweep(J,2L,unname(q$scale),'*')
+    if(any(!is.finite(J))||any(!is.finite(point))||any(!is.finite(A))||
+        any(A==0&J!=0&matrix(rep(q$scale,each=nrow(J)),nrow(J))!=0)){
+        out$status<-'NumericalUnavailable';out$reason<-'unrepresentable_scaled_jacobian';return(out)}
+    # Normalize each output influence row before the quadratic form.
+    a<-apply(abs(A),1L,max);N<-A
+    for(i in seq_len(nrow(A)))if(a[i]>0)N[i,]<-A[i,]/a[i]
+    V<-sl_c4_delta_covariance(N,q$normalized_covariance,R)
+    if(any(!is.finite(V))||any(diag(V)<0)){
+        out$status<-'NumericalUnavailable';out$reason<-'unavailable_delta_covariance';return(out)}
+    se<-a*sqrt(diag(V))
+    if(any(!is.finite(se))||any(se==0&a>0&diag(V)>0)){
+        out$status<-'NumericalUnavailable';out$reason<-'unrepresentable_delta_mcse';return(out)}
+    out$status<-'ConditionalNumericalPreviewAvailable';out$reason<-NULL;out$denominator<-R
+    out$point<-point;out$jacobian<-J;out$mcse<-se
+    out$covariance<-list(scale=a,normalized=V,representation='factored_binary64_delta_covariance')
+    out$observed_zero_variation<-diag(V)==0;out
+}
+# Canonical registered numerical kernels, preserving predecessor arithmetic.
+sl_c4_paired_binary_mcse <- function(counts) {
+    m <- sl_c4_binary_count_moments(counts)
+    B <- as.double(m$n)
+    d <- as.double(m$joint_counts$n10)-as.double(m$joint_counts$n01)
+    k <- as.double(m$joint_counts$n10)+as.double(m$joint_counts$n01)
+    numerator <- B*k-d*d
+    denominator <- B*B*(B-1)
+    sl_w1b_need(numerator>=0&&denominator>0,'MCSE_VARIANCE','nonnegative exact count numerator and positive denominator required')
+    v <- numerator/denominator
+    s <- sqrt(v)
+    sl_w1b_need(is.finite(v)&&is.finite(s)&&(numerator==0||s>0),'MCSE_NUMERICAL','finite represented MCSE required')
+    list(n=m$n,joint_counts=m$joint_counts,difference_mean=d/B,
+         variance_numerator=numerator,variance_denominator=denominator,
+         estimated_mean_variance=v,mcse=s,observed_zero_variation=numerator==0,
+         population_zero_variance_established=FALSE,
+         representation='bounded_exact_count_numerator_denominator_binary64_division_sqrt',
+         variance_convention='sample_variance_over_replication_count')
+}
+
+sl_c4_root_expectation_delta <- function(v,B,recorded){
+    point<-sl_w2e3_reduce_local(v,B,recorded)
+    out<-list(status='Withheld',reason=point$reason,point=point$value,denominator=NULL,
+        mcse=NULL,scaled_sd=NULL,observed_zero_variation=NULL,population_zero_variance_established=FALSE,
+        representation='binary64_scaled_delta_plugin_not_certified_exact')
+    if(point$status!='Available')return(out)
+    if(B<2L){out$status<-'InsufficientReplications';out$reason<-'sample_variance_requires_two_units';return(out)}
+    if(point$mean_squared_error==0){out$status<-'NonregularZeroRisk';out$reason<-'sqrt_derivative_not_defined_at_zero';return(out)}
+    a<-max(v);w<-v/a;m<-mean(w)
+    # Scale centered differences before squaring; no raw fourth powers.
+    # Subtract the first original contribution before scaling so that a
+    # small representable difference is not erased by normalization.
+    d<-(v-v[[1L]])/a;d<-d-mean(d);s<-max(abs(d))
+    sd0<-if(s==0)0.0 else s*sqrt(sum((d/s)^2)/(B-1L))
+    equal<-all(v==v[[1L]])
+    if(!is.finite(sd0)||(!equal&&sd0==0)||!is.finite(m)||m<=0){
+        out$status<-'NumericalUnavailable';out$reason<-'scaled_moments_unavailable';return(out)
+    }
+    z<-(sqrt(a)/(2*sqrt(as.double(B))*sqrt(m)))*sd0
+    if(!is.finite(z)||(!equal&&z==0)){
+        out$status<-'NumericalUnavailable';out$reason<-'represented_delta_mcse_unavailable';return(out)
+    }
+    out$status<-'ModelBasedMCSEAvailable';out$reason<-NULL;out$denominator<-B
+    out$mcse<-z;out$scaled_sd<-sd0;out$observed_zero_variation<-equal
+    out
 }

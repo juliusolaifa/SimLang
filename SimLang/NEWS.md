@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9136
+
+- C4.8 canonical L03 registered delta and binary MCSE arithmetic, conditional internal identity/root/ratio numerical previews with explicit premises and nonregular dispositions. No general scientific MCSE admission or new public syntax. Native pending.
+
 # SimLang 0.0.0.9135
 
 - C4.7 canonical L03 centered covariance and bounded exact binary-count moments, ordered joint contribution block numerical profile with per-column scales and explicit physical covariance representability. Native pending; no independence or scientific uncertainty promotion.
