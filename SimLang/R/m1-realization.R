@@ -39,9 +39,21 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
     # observed projection. There is no numeric target/reference input.
     bindings <- lapply(m$inputs,function(b)sl_c_binding(b$expected,authorized=TRUE))
     for(n in names(bindings))sl_m1_access_local(context,key,"input",n)
-    inputs <- list(n=sl_m1_exact_scalar_local(m$inputs$n$expected,m$inputs$n$actual$value,"n"),
-        X=sl_a4_realize(m$inputs$X$expected,as.list(x),"native","observed-X",task$count))
-    sl_w1b_need(identical(inputs$X$status,"Available"),"M1_OBSERVED_VALUE","valid represented vector required")
+    inputs <- setNames(lapply(names(m$inputs),function(name){
+        b <- m$inputs[[name]]
+        if(identical(b$actual$source$form,"context"))
+            return(sl_m1_exact_scalar_local(b$expected,b$actual$value,name))
+        sl_w1b_need(identical(b$actual$source$form,"observed")&&
+            identical(b$actual$source$owner,task$port$producer)&&
+            identical(b$actual$source$name,task$port$output),"M1_OBSERVED_INPUT",
+            "exact authorized observation producer and projection required")
+        value <- sl_a4_realize(b$expected,as.list(x),"native",paste0("observed-",name),
+            if(context$m2)sl_c4_shape(b$expected)else task$count)
+        sl_w1b_need(identical(value$status,"Available"),
+            "M1_OBSERVED_VALUE","valid represented observation required")
+        value
+    }),names(m$inputs))
+    if(!context$m2)inputs <- inputs[c("n","X")]
     base <- sl_e4_start(bindings,inputs,context$profile)
     state <- sl_e4_replay(base,context$profile)
     outputs <- list()
@@ -65,12 +77,16 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
                 result <- sl_e4_record(sl_a4_unavailable(m$locals[[n]]$annotation$type,
                     "M1_LOCAL_DIAGNOSTIC",sl_a4_provenance(id,"method_local"),result$outcome$code))
             }
-            state <- sl_w1c4_add(state,n,result)
+            state <- sl_w1c4_add(state,n,result,arrays=context$m2)
         }else{
             role <- m$ports[[n]]$role
             sl_d_role_check(ir$rho,role)
-            if(identical(result$status,"Available"))
-                sl_w1b_need(identical(result$outcome$type,role$carrier),"M1_PORT_CARRIER","wrong realized carrier")
+            if(identical(result$status,"Available")){
+                t <- result$outcome$type
+                compatible <- if(context$m2)identical(t$kind,"array")&&sl_c_numeric(t)&&
+                    identical(sl_d_array_shape(t),sl_d_array_shape(role$carrier)) else identical(t,role$carrier)
+                sl_w1b_need(compatible,"M1_PORT_CARRIER","wrong realized carrier")
+            }
             row <- list(unit=task$unit,port=role$qualifiers$port,role=role,
                 definition=m$definition,procedure=m$procedure,plan_id=task$plan_id,
                 observation_sha256=observation_sha256,status=result$status,result=result)

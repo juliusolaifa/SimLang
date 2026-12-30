@@ -84,3 +84,42 @@ need(sum(vapply(observations,function(o)o$sample$primitive_steps,integer(1)))==6
 cat("M2B PASS: four fixed allocations, 64 exact CMRG numerators, exact start/end states and row-major reference draws\n")
 if(length(args)==3L&&args[[3L]]=="B") quit(status=0L)
 
+realize <- function(context,slot,o,x=NULL,rounded=TRUE) {
+    task <- fn("sl_m1_task_local")(context$plan,slot)
+    if(is.null(x)) x <- fn("sl_w3c2_decode")(o$sample,list(4L,2L))
+    lapply(context$plan$identity$methods,function(key)
+        fn("sl_m1_realize_method_local")(context,task,key,x,o$receipt_sha256,rounded))
+}
+method_values <- function(method,port) {
+    result <- method$outputs[[port]]$record$result
+    need(identical(result$status,"Available"))
+    fn("sl_c4_values")(result$outcome)
+}
+numerical <- function(methods,x){
+    z <- matrix(x,4,2,byrow=TRUE)
+    S <- stats::cov(z)
+    appropriate <- list(mean=list(estimate=colMeans(z),se=sqrt(diag(S)/4)),
+        covariance=list(estimate=as.vector(t(S)),
+            se=sqrt(c(2*S[1,1]^2,S[1,1]*S[2,2]+S[1,2]^2,2*S[2,2]^2)/3)))
+    for (m in methods) {
+        need(identical(m$executor,"m1-common-w1c-r1"))
+        ref <- appropriate[[m$outputs$estimate$record$procedure$witness$estimand]]
+        close(method_values(m,"estimate"),ref$estimate)
+        close(method_values(m,"standard_error"),ref$se)
+    }
+}
+fixture <- c(1,2,3,0,5,4,7,2)
+fixed <- realize(ctx,0L,observations[[1L]],fixture,rounded=FALSE)
+numerical(fixed,fixture)
+close(method_values(fixed[[1L]],"estimate"),c(4,2))
+close(method_values(fixed[[2L]],"estimate"),c(20,4,4,8)/3)
+close(method_values(fixed[[1L]],"standard_error"),sqrt(c(5,2)/3))
+close(method_values(fixed[[2L]],"standard_error"),sqrt(c(800,176,128)/27))
+for(slot in 0:3){
+    o <- observations[[slot+1L]]
+    methods <- realize(ctx,slot,o)
+    need(all(vapply(methods,function(m)identical(m$observation_sha256,o$receipt_sha256),logical(1))))
+    numerical(methods,fn("sl_w3c2_decode")(o$sample,list(4L,2L)))
+}
+cat("M2C PASS: shared W1C source-expression loop, deterministic rational fixture and independent statistics of four generated matrices\n")
+if(length(args)==3L&&args[[3L]]=="C") quit(status=0L)

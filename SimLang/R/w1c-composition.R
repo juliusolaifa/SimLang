@@ -59,8 +59,12 @@ sl_w1c4_start <- function(base,profile=sl_e4_profile())sl_a4_guard(function(){
     sl_e4_replay(base,profile)
     sl_i3_canonical(list(schema='SimLang-W1C4-session-v0.1',base=base,steps=list()))
 })
-sl_w1c4_add <- function(state,name,result) {
-    sl_a4_require(result$status %in% c('Available','Unavailable')&&sl_c_scalar_numeric(result$outcome$type),'W1C_BINDING','only numeric scalar local results in this profile')
+sl_w1c4_add <- function(state,name,result,arrays=FALSE) {
+    t <- result$outcome$type
+    supported <- sl_c_scalar_numeric(t) || (arrays && identical(t$kind,'array') &&
+        sl_c_numeric(t) && all(vapply(t$dimensions,function(d)d$status=='satisfied',logical(1))))
+    sl_a4_require(result$status %in% c('Available','Unavailable')&&supported,
+        'W1C_BINDING','local has no available typed mathematical binding in this profile')
     state$env[[name]] <- sl_c_binding(result$outcome$type,authorized=TRUE)
     state$store[[name]] <- result
     state
