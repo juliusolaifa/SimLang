@@ -422,7 +422,7 @@ sl_c7_se_pair_fixture_local <- function(reg,estimate_role,se_role,estimate_unit,
     need(is.null(scope$unit),'SE_UNIT','initial scenario-scoped estimand required')
     unit<-function(u){
         sl_i3_fields(u,c('study','scenario','replicate'))
-        need(identical(sl_key_check(u$study),scope$study)&&identical(u$scenario,scope$scenario),
+        need(identical(sl_key_token(u$study),sl_key_token(scope$study))&&identical(u$scenario,scope$scenario),
             'SE_UNIT','unit must match exact target study and scenario')
         list(study=scope$study,scenario=scope$scenario,replicate=sl_5a_int(u$replicate,1L,2147483647L))
     }
