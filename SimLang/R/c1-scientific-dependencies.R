@@ -1,9 +1,9 @@
 # C1.5A: source-derived structural computational DAG, using I3E.
 # Computational ancestry is not information provenance across a declared
 # observation boundary; explicit source/consumer authorization follows.
-sl_c15a_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE) {
+sl_c15a_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE) {
     need<-sl_c12a_need
-    q<-sl_c14d_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1)
+    q<-sl_c14d_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1,m2=m2)
     p<-q$ports;u<-p$inputs;d<-u$design;g<-u$generator_contract
     st<-u$structural;sk<-st$study
     root<-Filter(function(r)identical(r$study,sk),st$declaration$roots)[[1L]]

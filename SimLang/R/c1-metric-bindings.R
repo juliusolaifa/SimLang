@@ -1,8 +1,8 @@
 # C1.4D: bind registered staged metric contracts to common target/port
 # candidates. No numerical truth, population reduction or MCSE realization.
-sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE) {
+sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE) {
     need<-sl_c12a_need
-    q<-sl_c14c_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1)
+    q<-sl_c14c_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1,m2=m2)
     reg<-q$registry;st<-q$inputs$structural
     aliases<-st$declaration$index$authoring_aliases
     root<-Filter(function(r)identical(r$study,st$study),st$declaration$roots)[[1L]]
@@ -20,7 +20,7 @@ sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256
         x<-sl_reg_get(reg,k,"evaluation")$payload;a<-sl_b_ungroup(x$expression)
         need(a$tag=="call"&&a$callee$tag=="name","METRIC_CALL","registered metric call required")
         n<-a$callee$name
-        if(m1){
+        if(m1&&!m2){
             requests[[sl_key_token(k)]]<-sl_m1_evaluation_local(reg,aliases,scope,q$inventory,k,a)
             next
         }
@@ -39,15 +39,20 @@ sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256
         }
         mk<-sl_resolve(reg,aliases,mod,"metric",n)
         mt<-sl_reg_get(reg,mk,"metric")$payload
-        template<-sl_metric_rmse_template(mt,need)
+        template<-if(m2)sl_m2_metric_local(mt,profile)else sl_metric_rmse_template(mt,need)
         slots<-c(template$target_slot,template$estimate_slot,template$truth_slot)
         need(all(vapply(a$arguments,function(b)!is.null(b$name),logical(1))),
             "METRIC_ARGUMENTS","explicit named metric arguments required")
         an<-vapply(a$arguments,function(b)b$name,character(1))
-        need(!anyDuplicated(an)&&setequal(an,slots),"METRIC_ARGUMENTS","exact metric slots required")
+        need(!anyDuplicated(an)&&setequal(an,c(slots,if(m2)"uncertainty")),"METRIC_ARGUMENTS","exact metric slots required")
         actual<-setNames(lapply(a$arguments,function(b)sl_b_ungroup(b$expression)),an)
         tk<-target_key(actual[[slots[1L]]])
-        need(sl_b_type_same(sl_d_target_get(reg,tk)$carrier,sl_c_type("Real"))$status=="satisfied",
+        if(m2){
+            need(identical(actual$uncertainty$tag,"name")&&identical(actual$uncertainty$name,"none"),
+                 "M2_UNCERTAINTY","explicit uncertainty = none required")
+            need(identical(sl_d_target_get(reg,tk)$coordinates,template$coordinates),
+                 "M2_METRIC_COORDINATES","metric signature differs from exact target coordinates")
+        }else need(sl_b_type_same(sl_d_target_get(reg,tk)$carrier,sl_c_type("Real"))$status=="satisfied",
             "METRIC_TYPES","scalar Real target required")
         b<-actual[[slots[2L]]]
         need(b$tag=="field"&&b$object$tag=="name","METRIC_PORT","explicit method port required")

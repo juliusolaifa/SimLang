@@ -1,7 +1,7 @@
 # C1.2C: source-bound static generator bindings on the common declaration layer.
 # The direct stochastic-parent frontier is structural, not a realized law,
 # a randomization request, or an authorization grant.
-sl_c12c_resolve <- function(source,profile,namespace,revision,name,kind="template") {
+sl_c12c_resolve <- function(source,profile,namespace,revision,name,kind="template",m2=FALSE) {
     q<-sl_c12a_collect(source,profile,namespace,revision)
     need<-sl_c12a_need
     name<-sl_i3_id(name)
@@ -78,7 +78,8 @@ sl_c12c_resolve <- function(source,profile,namespace,revision,name,kind="templat
                 parents=a$parents,randomization_requested=FALSE,value=NULL)
         }else{
             law<-inspect(x$law,"stochastic");lt<-law$contract$type
-            need(identical(lt$kind,"distribution")&&sl_c12b_scalar(lt$sample),"GENERATOR_PROFILE","registered scalar-carrier law descriptor required",key)
+            vector_draw<-m2&&identical(lt$law,"MVNormal")&&identical(lt$sample$kind,"array")&&!is.null(x$count)
+            need(identical(lt$kind,"distribution")&&(sl_c12b_scalar(lt$sample)||vector_draw),"GENERATOR_PROFILE","registered scalar-carrier law descriptor required",key)
             count<-NULL;dim<-NULL;t<-lt$sample;parents<-law$parents
             if(!is.null(x$count)){
                 count<-inspect(x$count,"stochastic")
@@ -86,7 +87,7 @@ sl_c12c_resolve <- function(source,profile,namespace,revision,name,kind="templat
                 denv<-lapply(Filter(function(b)sl_c12b_scalar(b$type),env),function(b)
                     sl_b_dim_binding(b$type$domain,authorized=TRUE))
                 dim<-sl_b_dimension(x$count,denv,positive=FALSE)
-                t<-sl_c_type(lt$sample$domain,list(dim))
+                t<-sl_c_type(lt$sample$domain,c(list(dim),lt$sample$dimensions))
                 parents<-sorted(c(parents,count$parents))
             }
             if(length(x$parents)){

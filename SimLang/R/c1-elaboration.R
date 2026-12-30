@@ -1,8 +1,8 @@
 # C1.6A: one source-bound common elaboration entry, scoped normalized
 # scientific candidate. Book II root I=(v,s,rho,B). No new executor.
-sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=256L,m1=FALSE) {
+sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=256L,m1=FALSE,m2=FALSE) {
     need<-sl_c12a_need
-    q<-sl_c15c_resolve(source,profile,namespace,revision,study,max_rows,m1=m1)
+    q<-sl_c15c_resolve(source,profile,namespace,revision,study,max_rows,m1=m1,m2=m2)
     info<-q$information;m<-info$dependency$elaboration;p<-m$ports;u<-p$inputs
     st<-u$structural;sk<-st$study
     root<-Filter(function(r)identical(r$study,sk),st$declaration$roots)[[1L]]
@@ -117,7 +117,7 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
     # Verify referenced registered operations against the actual contract registry.
     for(b in q$reported_expression_candidates)for(o in b$operations)
         sl_reg_get(reg,sl_key("operation",sl_i3_path(o$form,o$id),o$revision),"operation")
-    candidate<-list(schema=if(m1)"SimLang-M1-static-v1"else"SimLang-C1.6A-static-v0.1",status="normalized_scientific_candidate",
+    candidate<-list(schema=if(m2)"SimLang-M2-static-v1"else if(m1)"SimLang-M1-static-v1"else"SimLang-C1.6A-static-v0.1",status="normalized_scientific_candidate",
         authority=sl_c16c_authority(),
         ir=ir,source_custody=list(source_sha256=st$declaration$source_sha256,
             syntax_index=st$declaration$index,pending_requests=st$declaration$index$requests),
@@ -127,16 +127,16 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
         validation=list(requirements=q$requirements,mechanical_evidence=q$mechanical_evidence,
             reported_expression_candidates=q$reported_expression_candidates,
             inventory=q$inventory,preflight=q$preflight,full_gate=q$full_gate),
-        limitations=list("scoped_inline_design_reusable_method_scalar_target_metric",
+        limitations=list(if(m2)"bounded_bivariate_normal_structured_moments"else"scoped_inline_design_reusable_method_scalar_target_metric",
             "no_general_normalization","no_reference_admission","no_realization",
             "no_aggregation","no_execution","legacy_default_not_migrated"),
         scientific_admission=FALSE,authorization_granted=FALSE,
         runnable=FALSE,dispatch_authorized=FALSE)
-    sl_c16c_boundary(candidate,m1=m1)
+    sl_c16c_boundary(candidate,m1=m1,m2=m2)
     candidate
 }
-sl_c16a_check <- function(candidate,source,profile,namespace,revision,study,max_rows=256L,m1=FALSE) {
-    sl_c12a_need(identical(candidate,sl_c16a_elaborate(source,profile,namespace,revision,study,max_rows,m1=m1)),
+sl_c16a_check <- function(candidate,source,profile,namespace,revision,study,max_rows=256L,m1=FALSE,m2=FALSE) {
+    sl_c12a_need(identical(candidate,sl_c16a_elaborate(source,profile,namespace,revision,study,max_rows,m1=m1,m2=m2)),
         "IR_REPLAY","normalized candidate differs from source reconstruction")
     invisible(TRUE)
 }

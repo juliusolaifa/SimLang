@@ -138,12 +138,16 @@ sl_d_role <- function(r,role,identity,carrier,qualifiers=list()) {
     if(!role %in% c('Estimate','Truth')||!identical(carrier,p$carrier))sl_d_fail('ROLE_CARRIER','matching index-set Estimate or Truth required')
   }
   else if(identical(p$carrier$kind,'array')){
-    if(!role %in% c('Estimate','Truth'))sl_d_fail('ROLE_CARRIER','only vector/matrix Estimate and Truth roles qualified')
+    if(role=='StandardError'&&!is.null(p$m2_axes)){
+      if(!identical(carrier,sl_m2_se_type_local(p)))sl_d_fail('ROLE_CARRIER','exact declared coordinate SE carrier required')
+    }else{
+    if(!role %in% c('Estimate','Truth'))sl_d_fail('ROLE_CARRIER','unsupported structured scientific carrier')
     p$carrier<-sl_d_target_array_type(p$carrier,p$context_schema,sl_d_context_values(identity))
     carrier<-sl_d_fixed_array_type(carrier)
     if(!identical(sl_d_array_shape(carrier),sl_d_array_shape(p$carrier))||
         (role=='Truth'&&!identical(carrier,p$carrier)))
       sl_d_fail('ROLE_CARRIER','array shape or truth carrier incompatible with target')
+    }
   }
   else if(role %in% c('ConfidenceSet','CredibleSet','PredictionSet')) {if(!identical(carrier,sl_d_set_type(p$carrier)))sl_d_fail('ROLE_CARRIER','explicit matching set carrier required')}
   else if(role %in% c('Posterior','PredictiveDistribution')) {if(!identical(carrier,sl_d_law_type(p$carrier)))sl_d_fail('ROLE_CARRIER','explicit matching probability law carrier required')}

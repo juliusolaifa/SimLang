@@ -90,13 +90,13 @@ sl_c14b_observed <- function(g,inputs,row,design,owner,inventory=FALSE) {
             need(all(unlist(d$dimension$dependencies,use.names=FALSE) %in% names(denv)),
                 "TEMPLATE_DIMENSION_SOURCE","observed count depends outside bound scalar premises")
             dim<-sl_b_dimension(d$dimension$expression,denv,positive=FALSE)
-            t<-sl_c_type(t$domain,list(dim))
+            t<-sl_c_type(t$domain,c(list(dim),t$dimensions[-1L]))
         }
         out[[n]]<-list(type=t,owner=owner,draw=d$id,status="conditional_unrealized_projection")
     }
     out
 }
-sl_c14b_resolve <- function(source,profile,namespace,revision,study,max_rows=256L) {
+sl_c14b_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,m2=FALSE) {
     need<-sl_c12a_need
     q<-sl_c14a_bind(source,profile,namespace,revision,study)
     design<-sl_c13f_resolve(source,profile,namespace,revision,study,"inline",max_rows)
@@ -106,7 +106,7 @@ sl_c14b_resolve <- function(source,profile,namespace,revision,study,max_rows=256
     mi<-Filter(function(v)v$kind=="method",q$invocations)
     need(length(gi)<=1L,"TEMPLATE_GENERATOR","one selected generator required")
     ginv<-if(length(gi))gi[[1L]]else NULL
-    if(is.null(ginv))g<-sl_c12c_resolve(source,profile,namespace,revision,study,"inline")
+    if(is.null(ginv))g<-sl_c12c_resolve(source,profile,namespace,revision,study,"inline",m2=m2)
     else {
         gd<-sl_reg_get(reg,ginv$definition,"generator")
         g<-sl_c12c_resolve(source,profile,namespace,revision,gd$payload$name,"template")
