@@ -57,7 +57,7 @@ sl_c6_validation_registry <- function(){
         'C5.1/C5.4; W3E','C5.1/C5.4; W3E','C5.1/C5.4; W3E','C5.3/C5.9','C5.6 actual first look')
     setNames(lapply(seq_along(caps),function(i)list(capability=caps[[i]],route=family[[i]],
         nominal_metadata=metadata[[i]],validation_scope=if(i==1L)'static_contract_only'else'prospective_plan_only',
-        internal_evidence=evidence[[i]],public_execution=FALSE,scientific_admission=FALSE)),caps)
+        internal_evidence=evidence[[i]],public_execution=identical(caps[[i]],'normal_estimation'),scientific_admission=FALSE)),caps)
 }
 # Public capability inventory; no claim of complete Book II conformance.
 # Software identity is verified, not guessed from an environment or path.
@@ -67,7 +67,7 @@ sl_capabilities <- function(){
         software_manifest_sha256=digest::digest(file=sl_installed_manifest(),algo='sha256',serialize=FALSE),
         validation=lapply(r,function(x)x[setdiff(names(x),'route')]),
         legacy_execution='sl_6d/6e bounded fixed Normal mean only',
-        unavailable=c('general_public_execution','native_execute_report_dispatch','single_source_extension',
+        unavailable=c('general_public_execution','general_native_execute_report_dispatch','single_source_extension',
             'parallel','foreign_evidence_admission','portable_interchange'),
         scope='registered_reference_host_capabilities_not_general_language_support',
         dispatch_authorized=FALSE)
@@ -156,7 +156,7 @@ sl_validate <- function(source,namespace,revision,capability,metadata=NULL,study
                 isFALSE(q$registered_state_realized)&&isFALSE(q$scientific_admission)&&isFALSE(q$dispatch_authorized),
                 'PUBLIC_PLAN_IDENTITY','exact prospective source and software-bound plan required')
             result$status<-'ProspectivePlanValidated'
-            result$readiness<-'PublicExecutionNotQualified'
+            result$readiness<-if(isTRUE(entry$public_execution))'RegisteredPublicLifecycleNotAuthorized'else'PublicExecutionNotQualified'
         }
         result$contract<-q
         result
@@ -203,4 +203,83 @@ sl_bind_requests <- function(source,execute_source,report_source,namespace,revis
         out$diagnostics<-list(sl_c6_diagnostic_local(e,'request_binding'))
         out
     })
+}
+
+# C6.3 U01/R03: explicit host custody of a validated request. No caller
+# supplied plan, result or state is an authority. Exact same-build source
+# reconstruction precedes all actions. The common event ledger owns science.
+sl_c6_execution_context_local <- function(source,execute_source,report_source,namespace,revision,capability,
+                                          store,snapshot_label,metadata){
+    sl_w1b_need(identical(capability,'normal_estimation'),'PUBLIC_EXECUTION_SCOPE',
+        'only the registered fixed Normal estimation lifecycle is enabled; no fallback')
+    b<-sl_bind_requests(source,execute_source,report_source,namespace,revision,capability,store,snapshot_label,metadata)
+    if(!identical(b$status,'RequestsBound'))
+        stop(structure(list(message='native source or request binding refused',call=NULL,code='PUBLIC_EXECUTION_BINDING',
+            diagnostics=b$diagnostics,validation=b$validation$status),class=c('simlang_public_error','error','condition')))
+    id<-list(schema='SimLang-C6-execution-binding-v0.1',request_id=b$request_id,request=b$request,
+        plan_id=b$validation$contract$plan_id,namespace=namespace,revision=revision,
+        custody='trusted_local_single_writer_same_build',dispatch_authorized=FALSE)
+    list(binding=list(identity=id,binding_id=sl_w1e4_hash(id)),plan=b$validation$contract,
+        profile=sl_installed_profile())
+}
+sl_c6_execution_paths_local <- function(path){
+    sl_w1b_need(is.character(path)&&is.null(attributes(path))&&length(path)==1L&&!is.na(path)&&nzchar(path),
+        'PUBLIC_STORE_PATH','explicit trusted host directory required')
+    list(root=path,binding=file.path(path,'binding.rds'),ledger=file.path(path,'ledger'))
+}
+sl_c6_execution_store_check_local <- function(paths,ctx){
+    sl_w1b_need(dir.exists(paths$root)&&
+        identical(sort(list.files(paths$root,all.files=TRUE,no..=TRUE)),c('binding.rds','ledger'))&&
+        dir.exists(paths$ledger)&&identical(sl_w1g3_read(paths$binding),ctx$binding),
+        'PUBLIC_STORE_BINDING','exact trusted local store and source-bound request required')
+    invisible(TRUE)
+}
+sl_c6_execution_view_local <- function(s,ctx,action,audited=NULL){
+    counts<-setNames(vapply(c('Pending','Running','Interrupted','Recorded'),function(k)as.integer(sum(s$status==k)),integer(1)),
+        c('Pending','Running','Interrupted','Recorded'))
+    list(schema='SimLang-C6-execution-view-v0.1',binding_id=ctx$binding$binding_id,
+        plan_id=ctx$plan$plan_id,action=action,
+        status=if(counts[['Running']]>0L)'ActiveAttempt'else if(counts[['Interrupted']]>0L)'Interrupted'else
+            if(counts[['Pending']]>0L)'Incomplete'else'CompleteRecorded',
+        declared=s$header$declared_units,recorded=counts[['Recorded']],counts=counts,
+        attempts=sum(s$attempts),sequence=s$sequence,tip=s$tip,active=s$active,
+        state=s,audited_slots=audited,scope='trusted_local_structural_receipts_not_general_scientific_admission',
+        scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+# Public fixed serial lifecycle. All selections are explicit. This is a
+# host function over the native request, not an R scientific declaration DSL.
+sl_execute <- function(source,execute_source,report_source,namespace,revision,capability,
+                       store,snapshot_label,path,action,metadata=NULL,slots=NULL,retry=FALSE,reason=NULL){
+    need<-sl_w1b_need
+    need(is.character(action)&&length(action)==1L&&!is.na(action)&&
+        action %in% c('start','run','restore','recover','audit'),
+        'PUBLIC_EXECUTION_ACTION','explicit registered lifecycle action required')
+    need(is.logical(retry)&&length(retry)==1L&&!is.na(retry)&&is.null(attributes(retry)),
+        'PUBLIC_EXECUTION_RETRY','explicit Boolean retry required')
+    if(action %in% c('run','audit'))sl_c5_roster_batch(slots,'PUBLIC_EXECUTION_SLOTS','one to 24 distinct integer slots required')
+    else need(is.null(slots),'PUBLIC_EXECUTION_SLOTS','slots only for run or audit')
+    need(action=='run'||!retry,'PUBLIC_EXECUTION_RETRY','retry only for run')
+    if(action=='recover')sl_i3_id(reason)else need(is.null(reason),'PUBLIC_EXECUTION_REASON','reason only for explicit recovery')
+    ctx<-sl_c6_execution_context_local(source,execute_source,report_source,namespace,revision,capability,
+        store,snapshot_label,metadata)
+    q<-ctx$plan;profile<-ctx$profile;paths<-sl_c6_execution_paths_local(path)
+    if(action=='start'){
+        need(dir.exists(dirname(path))&&!file.exists(path)&&isTRUE(dir.create(path)),
+            'PUBLIC_STORE_PATH','new trusted host directory required')
+        sl_c5_publish_new_local(paths$binding,ctx$binding,'.simlang-binding-',sl_w1g3_read,need,
+            'PUBLIC_STORE_EXISTS','PUBLIC_STORE_ROUNDTRIP','PUBLIC_STORE_PUBLISH')
+        s<-sl_w1g3_start(paths$ledger,q,source,profile,namespace,revision,metadata)
+    }else{
+        sl_c6_execution_store_check_local(paths,ctx)
+        # Explicitly retain existing event records and refuse implicit replay.
+        s<-switch(action,
+            run=sl_w1g3_run(paths$ledger,q,source,profile,namespace,revision,metadata,slots,retry),
+            restore=sl_w1g3_restore(paths$ledger,q,source,profile,namespace,revision,metadata),
+            recover=sl_w1g3_recover(paths$ledger,q,source,profile,namespace,revision,metadata,reason),
+            audit={
+                sl_w1g3_audit(paths$ledger,q,source,profile,namespace,revision,metadata,slots)
+                sl_w1g3_restore(paths$ledger,q,source,profile,namespace,revision,metadata)
+            })
+    }
+    sl_c6_execution_view_local(s,ctx,action,if(action=='audit')slots else NULL)
 }

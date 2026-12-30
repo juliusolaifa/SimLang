@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9153
+
+- C6.3 public fixed Normal estimation serial lifecycle over the existing source-bound compact event ledger. Explicit trusted host store, selected run, restore, recover and audit; no automatic full study or general dispatch. Native pending.
+
 # SimLang 0.0.0.9152
 
 - C6.2 common source-bound execute/report request binder and public sl_bind_requests(); exact logical labels, evaluation keys and registered summary selection. No filesystem action or dispatch. Native pending.
