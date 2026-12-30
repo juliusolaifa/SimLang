@@ -66,6 +66,11 @@ sl_5c_cutoff <- function(p){
 sl_5c_plan <- function(session,source,profile=sl_5c_profile()){
   source<-sl_i3_text(source)
   r<-sl_e4_evaluate(session,source,profile,id='sampling-law')
+  sl_5c_plan_result_local(session,source,r)
+}
+# Internal common law validation. Call only on fresh source evaluation
+# inside a replay-checked interpreter, never on caller-supplied results.
+sl_5c_plan_result_local <- function(session,source,r){
   if(r$status!='Available'){
     code<-if(r$status=='Diagnostic')r$outcome$code else r$outcome$reasons[[1L]]$code
     stop(structure(list(message='law realization is not Available; no random steps taken',call=NULL,code=code,law_result=r),class=c('simlang_i5c_law_error','error','condition')))
