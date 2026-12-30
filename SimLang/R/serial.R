@@ -316,3 +316,69 @@ sl_c5_checkpoint_verify_local <- function(path,s,anchor){
     sl_w1b_need(identical(readRDS(f),q),'CHECKPOINT_PREFIX','event prefix differs from anchored checkpoint')
     invisible(TRUE)
 }
+
+# C5.9 R03: named immutable trusted-local snapshot files. An independent
+# byte anchor is required on read. No mutable catalog, foreign import,
+# authenticity, concurrency or power-loss guarantee.
+sl_c5_seal_path_local <- function(store,label){
+    sl_w1b_need(is.character(store)&&length(store)==1L&&!is.na(store)&&dir.exists(store)&&
+        is.character(label)&&is.null(attributes(label))&&length(label)==1L&&!is.na(label)&&
+        grepl('^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$',label),
+        'SEAL_LABEL','existing trusted store and bounded simple snapshot label required')
+    file.path(store,paste0(label,'.rds'))
+}
+sl_c5_seal_bytes_local <- function(path,limit=64*1024^2){
+    n<-file.info(path)$size
+    sl_w1b_need(length(n)==1L&&!is.na(n)&&n>0&&n<=limit&&!dir.exists(path),
+        'SEAL_FILE','bounded retained trusted file required')
+    b<-readBin(path,'raw',n=as.integer(n)+1L)
+    sl_w1b_need(length(b)==n,'SEAL_FILE','complete retained file required')
+    b
+}
+sl_c5_seal_decode_local <- function(b){
+    con<-rawConnection(b,'rb');on.exit(close(con),add=TRUE)
+    readRDS(con)
+}
+sl_c5_seal_write_local <- function(store,label,x,validate){
+    f<-sl_c5_seal_path_local(store,label)
+    sl_c5_publish_new_local(f,x,'.simlang-seal-',function(p){
+        b<-sl_c5_seal_bytes_local(p);q<-sl_c5_seal_decode_local(b);validate(q);q
+    },sl_w1b_need,'SEAL_EXISTS','SEAL_ROUNDTRIP','SEAL_PUBLISH')
+    list(label=label,sha256=digest::digest(file=f,algo='sha256',serialize=FALSE),snapshot_id=x$identity$snapshot_id)
+}
+sl_c5_seal_read_local <- function(store,anchor,validate){
+    sl_5a_fields(anchor,c('label','sha256','snapshot_id'))
+    sl_w1b_need(sl_w1g3_digest_ok(anchor$sha256)&&sl_w1g3_digest_ok(anchor$snapshot_id),
+        'SEAL_ANCHOR','independent producer byte and snapshot anchors required')
+    b<-sl_c5_seal_bytes_local(sl_c5_seal_path_local(store,anchor$label))
+    sl_w1b_need(identical(digest::digest(b,algo='sha256',serialize=FALSE),anchor$sha256),
+        'SEAL_DIGEST','retained bytes differ from producer anchor')
+    x<-sl_c5_seal_decode_local(b);validate(x)
+    sl_w1b_need(identical(x$identity$snapshot_id,anchor$snapshot_id)&&identical(x$identity$label,anchor$label),
+        'SEAL_IDENTITY','retained label and snapshot identity differ')
+    x
+}
+# Retain exact event bytes, not merely their digests. Bounded profile
+# refuses active attempts and orphan files rather than discarding them.
+sl_c5_seal_event_bytes_local <- function(path,s){
+    sl_w1b_need(is.null(s$active)&&length(s$orphans)==0L&&s$sequence<=2048L,
+        'SEAL_SCOPE','inactive orphan-free prefix of at most 2048 events required')
+    names0<-c('header.rds',sl_c5_event_name_local(s$header,seq_len(s$sequence)))
+    sl_w1b_need(identical(sort(list.files(path,all.files=TRUE,no..=TRUE)),sort(names0)),
+        'SEAL_FILES','complete exact ledger file inventory required')
+    size<-file.info(file.path(path,names0))$size
+    sl_w1b_need(all(is.finite(size)&size>0&size<=1024^2)&&sum(size)<=32*1024^2,
+        'SEAL_SCOPE','bounded retained event bytes required')
+    setNames(lapply(names0,function(n)sl_c5_seal_bytes_local(file.path(path,n),1024^2)),names0)
+}
+sl_c5_seal_event_restore_local <- function(files,header,plan,validate,apply,initial){
+    sl_w1b_need(is.list(files)&&length(files)>=1L&&length(files)<=2049L&&
+        identical(names(files),c('header.rds',sl_c5_event_name_local(header,seq_len(length(files)-1L))))&&
+        all(vapply(files,function(b)is.raw(b)&&length(b)>0L&&length(b)<=1024^2,logical(1)))&&
+        sum(lengths(files))<=32*1024^2,'SEAL_FILES','exact complete ordered event bytes required')
+    sl_w1b_need(identical(sl_c5_seal_decode_local(files[[1L]]),header),'SEAL_HEADER','exact reconstructed header required')
+    s<-initial(header)
+    for(b in files[-1L])s<-apply(s,plan,sl_c5_seal_decode_local(b),validate)
+    sl_w1b_need(is.null(s$active),'SEAL_SCOPE','inactive sealed prefix required')
+    s
+}

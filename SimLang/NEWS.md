@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9149
+
+- C5.9 bounded named immutable W4 retention snapshots; original source, resolved contract/plan, exact event bytes and scientific projection; independent byte anchor and explicit selected replay. No automatic deletion or general interchange. Native pending.
+
 # SimLang 0.0.0.9148
 
 - C5.8 bounded local destination represented-port admission and complete-cohort RMSE/coverage evaluation, with distinct fresh and independently anchored origin custody. Common exact source reference and restricted method signature checks. Native pending.

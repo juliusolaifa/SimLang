@@ -135,3 +135,64 @@ sl_w4d4_table_check <- function(candidate,path,plan,source,profile,namespace,rev
         'W4_REPORT_TABLE_REPLAY','report differs from native request and trusted ledger')
     invisible(TRUE)
 }
+
+# C5.9: W4 source-bound retention adapter. All sealed event bytes are
+# retained, including interruptions, unresolved outcomes and contributions.
+# RET4 transient arrays are not fabricated or recovered by structural
+# restore. Selected native replay remains explicit and same-build only.
+sl_c5_w4_seal_record_local <- function(label,source,plan,p,files,snapshot){
+    manifest<-sl_c5_seal_bytes_local(sl_installed_manifest(),1024^2)
+    retention<-list(RET1='original_source_resolved_contract_plan_and_software_manifest',
+        RET2='all_committed_compact_outcomes_reference_operands_and_snapshot',
+        RET3='all_event_bytes_task_allocation_projection_and_selected_replay_contract',
+        RET4='no_additional_bulky_objects_in_registered_W4_compact_profile',
+        omitted_scope='transient_native_arrays_and_sessions_not_exact_historical_byte_recovery',
+        automatic_deletion=FALSE)
+    h<-list(schema='SimLang-C5-sealed-W4-snapshot-v0.1',label=label,
+        plan_id=plan$plan_id,snapshot_id=snapshot$snapshot_id,
+        source_sha256=digest::digest(source,algo='sha256',serialize=FALSE),
+        software_sha256=digest::digest(manifest,algo='sha256',serialize=FALSE),
+        contract_sha256=sl_w1e4_hash(p),files_sha256=sl_w1e4_hash(files),
+        retention=retention,scope='bounded_trusted_local_structural_snapshot_not_scientific_replay')
+    list(identity=h,seal_id=sl_w1e4_hash(h),source=source,software_manifest=manifest,
+        plan=plan,contracts=p,files=files,snapshot=snapshot,
+        scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+sl_c5_w4_seal_validate_local <- function(x,label,source,plan,p){
+    sl_5a_fields(x,c('identity','seal_id','source','software_manifest','plan','contracts','files','snapshot','scientific_admission','dispatch_authorized'))
+    sl_w1b_need(identical(x$source,source)&&identical(x$plan,plan)&&identical(x$contracts,p),
+        'SEAL_CONTEXT','exact source and resolved plan/contract required')
+    s<-sl_c5_seal_event_restore_local(x$files,sl_w4d3_header(plan),plan,
+        sl_w4d3_validator(p),sl_w4d3_apply_local,function(h)sl_w4d3_base_local(h,plan))
+    q<-sl_w4d4_snapshot_local(s,plan,p)
+    sl_w1b_need(identical(x,sl_c5_w4_seal_record_local(label,source,plan,p,x$files,q)),
+        'SEAL_SNAPSHOT','sealed scientific projection differs from retained event reconstruction')
+    invisible(TRUE)
+}
+sl_c5_w4_seal <- function(path,store,label,plan,source,profile,namespace,revision){
+    f<-sl_c5_seal_path_local(store,label)
+    sl_w1b_need(!file.exists(f),'SEAL_EXISTS','immutable snapshot label already exists')
+    p<-sl_w4d2_context_local(plan,source,profile,namespace,revision)
+    s<-sl_w4d3_scan_local(path,plan,p)
+    files<-sl_c5_seal_event_bytes_local(path,s)
+    q<-sl_w4d4_snapshot_local(s,plan,p)
+    x<-sl_c5_w4_seal_record_local(label,source,plan,p,files,q)
+    sl_c5_seal_write_local(store,label,x,function(v)sl_c5_w4_seal_validate_local(v,label,source,plan,p))
+}
+sl_c5_w4_seal_restore <- function(store,anchor,plan,source,profile,namespace,revision){
+    p<-sl_w4d2_context_local(plan,source,profile,namespace,revision)
+    sl_c5_seal_read_local(store,anchor,function(v)sl_c5_w4_seal_validate_local(v,anchor$label,source,plan,p))
+}
+# Explicit selected replay of compact scientific receipts only; no replay
+# during ordinary snapshot restore, no universal reconstructibility claim.
+sl_c5_w4_seal_audit <- function(store,anchor,plan,source,profile,namespace,revision,slots){
+    x<-sl_c5_w4_seal_restore(store,anchor,plan,source,profile,namespace,revision)
+    p<-sl_w4d2_context_local(plan,source,profile,namespace,revision)
+    s<-sl_c5_seal_event_restore_local(x$files,sl_w4d3_header(plan),plan,
+        sl_w4d3_validator(p),sl_w4d3_apply_local,function(h)sl_w4d3_base_local(h,plan))
+    sl_w4d3_slots(plan,slots)
+    sl_w1b_need(all(s$status[slots+1L]=='Recorded'),'SEAL_AUDIT','only retained recorded units may be replayed')
+    for(k in slots)sl_w1b_need(identical(s$terminal[[k+1L]],sl_w4d2_core_local(plan,p,profile,k)),
+        'SEAL_AUDIT','retained compact receipt differs from selected scientific replay')
+    invisible(TRUE)
+}
