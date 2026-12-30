@@ -683,3 +683,63 @@ sl_c7_uncertain_reference_check_local <- function(candidate,source,profile,names
     sl_c12a_need(identical(candidate,z),'REFERENCE_REPLAY','exact source, unit, use and reference premise replay required')
     z
 }
+
+# E7C: validated source-target enclosure for the existing scalar fixture.
+# Compare the exact decimal target against exact binary64 endpoint decimals.
+# The positive-magnitude comparator used by binary64 rounding must not be
+# applied directly to negative numbers.
+sl_c7_signed_decimal_cmp_local <- function(a,b){
+    if(a$sign!=b$sign)return(sign(a$sign-b$sign))
+    if(a$sign==0L)return(0)
+    s<-a$sign;a$sign<-1L;b$sign<-1L
+    s*sl_a4_decimal_cmp(a,b)
+}
+sl_c7_source_enclosure_local <- function(source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,lower_bits,upper_bits,max_rows=256L){
+    need<-sl_c12a_need
+    # The existing exact-source route reconstructs the decimal target even
+    # when its binary64 representation is not exact. No external truth or
+    # evidence flag is accepted at this boundary.
+    r<-sl_c7_interval_fixture_local(source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,'covers',max_rows)
+    ref<-r$reference
+    need(identical(ref$role$identity,r$receipt$role$identity)&&
+        identical(ref$role$carrier,sl_c_type('Real'))&&
+        identical(ref$descriptor$form,'Exact'),
+        'REFERENCE_ALIGNMENT','exact source scalar Real target required')
+    l<-sl_c3_represented_scalar(lower_bits,'REFERENCE_BITS','finite lower endpoint required')
+    u<-sl_c3_represented_scalar(upper_bits,'REFERENCE_BITS','finite upper endpoint required')
+    need(l<=u,'REFERENCE_ORDER','ordered reference enclosure required')
+    dl<-sl_a4_dyadic_decimal(l);du<-sl_a4_dyadic_decimal(u);t<-ref$exact_decimal
+    need(sl_c7_signed_decimal_cmp_local(dl,t)<=0&&sl_c7_signed_decimal_cmp_local(t,du)<=0,
+        'REFERENCE_ENCLOSURE','enclosure must contain exact source target')
+    bounds<-NULL;membership<-NULL;status<-'OperandUnavailable'
+    if(r$receipt$status=='Available'){
+        bounds<-sl_c7_bounded_membership_local(r$representation$lower_bits,r$representation$upper_bits,
+            lower_bits,upper_bits)
+        status<-'ValidatedFixtureBounds'
+        if(bounds$lower==bounds$upper){
+            membership<-bounds$lower;status<-'ValidatedFixtureMembership'
+        }
+        # When the original exact-reference route is available, it must
+        # agree with the bound; it never silently replaces a nonsingleton.
+        if(!is.null(r$membership))need(bounds$lower<=r$membership&&r$membership<=bounds$upper,
+            'REFERENCE_CONSISTENCY','source exact membership outside validated bounds')
+    }
+    list(schema='SimLang-C7-source-enclosure-fixture-v0.1',contract_id=r$contract_id,
+        procedure_id=r$procedure_id,unit=r$unit,port=r$port,source_sha256=r$source_sha256,
+        use='covers',receipt=r,reference=ref,enclosure=list(lower_bits=lower_bits,upper_bits=upper_bits),
+        reference_custody='exact_source_decimal_containment_replayed',
+        enclosure_validated=TRUE,membership_bounds=bounds,membership=membership,status=status,
+        scope='source_target_and_represented_interval_fixture_only',
+        registered_stochastic_admission=FALSE,scientific_admission=FALSE,
+        scientific_failure_admitted=FALSE,calibration_established=FALSE,
+        aggregation_authorized=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_source_enclosure_check_local <- function(candidate,source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,lower_bits,upper_bits,max_rows=256L){
+    z<-sl_c7_source_enclosure_local(source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,lower_bits,upper_bits,max_rows)
+    sl_c12a_need(identical(candidate,z),'REFERENCE_REPLAY','exact source, unit, enclosure and membership replay required')
+    z
+}

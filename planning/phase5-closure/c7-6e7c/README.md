@@ -1,0 +1,2 @@
+# E7C — source-validated enclosure fixture
+ST34/CG10: exact source decimal containment of supplied binary64 endpoints, including both signs and nonbinary source decimals. Reuse exact source reference recovery and E7B bounded indicator kernel. Singleton indicator bounds yield fixture membership; nonsingletons withheld. No new stochastic custody or external reference validation. E7A/E7B regression. ST33 terminal scientific failure and general ST34 uncertain-reference admission remain open, no scope transfer or E7 freeze. Candidate .9190.
