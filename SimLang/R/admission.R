@@ -229,6 +229,24 @@ sl_c5_extension_admit_local <- function(ctx,z,restored=FALSE){
         general_scientific_admission=FALSE,dispatch_authorized=FALSE)
 }
 
+# Recover original byte spans only from the original source, not from the
+# span-free scientific registry. Resolve the exact module method key, then
+# check the full normalized declaration before executing any source slice.
+sl_c7_method_source_local <- function(source,profile,namespace,revision,reg,definition){
+    need<-sl_c12a_need
+    definition<-sl_key_check(definition)
+    need(identical(definition$kind,'method')&&identical(definition$revision,revision),
+        'METHOD_SOURCE','exact module method revision required')
+    registered<-sl_reg_get(reg,definition,'method')$payload
+    ast<-sl_parse(source,profile,'module')
+    ds<-Filter(function(d)identical(d$tag,'method_declaration')&&
+        identical(sl_key('method',sl_i3_path(namespace,'module',d$name),revision),definition),
+        ast$tree$declarations)
+    need(length(ds)==1L&&identical(sl_i3_canonical(sl_ast_payload(ds[[1L]])),registered),
+        'METHOD_SOURCE','unique source method with exact normalized registry payload required')
+    ds[[1L]]
+}
+
 # E5C: source-replayed reusable scalar confidence-set fixture. This
 # is not a registered stochastic study, a calibration claim or a
 # capability token. Caller observations are represented fixture inputs.
@@ -295,7 +313,9 @@ sl_c7_interval_fixture_local <- function(source,profile,namespace,revision,study
     need(identical(base$schema,'SimLang-I4E-session-v0.1'),'INTERVAL_SESSION','valid fixture session required')
     session<-sl_w1c4_start(base,profile)
     text<-rawToChar(source);Encoding(text)<-'UTF-8'
-    body<-sl_reg_get(reg,m$identity$definition,'method')$payload$body
+    need(identical(digest::digest(source,algo='sha256',serialize=FALSE),q$identity$source_sha256),
+        'METHOD_SOURCE','exact source bytes required')
+    body<-sl_c7_method_source_local(source,profile,namespace,revision,reg,m$identity$definition)$body
     result<-NULL;blocked<-NULL;selected<-FALSE
     for(stmt in body){
         if(stmt$tag %in% c('input_slot','target_slot'))next
@@ -304,7 +324,8 @@ sl_c7_interval_fixture_local <- function(source,profile,namespace,revision,study
             b<-sl_w1c4_bind(session,stmt$name,sl_5d_text(text,stmt$expression),profile)
             if(identical(b$status,'Committed'))session<-b$session else blocked<-b
         }else if(stmt$tag=='output'&&identical(stmt$name,output)){
-            need(identical(stmt,port$syntax),'INTERVAL_PORT','exact source output syntax required')
+            need(identical(sl_i3_canonical(sl_ast_payload(stmt)),port$syntax),
+                'INTERVAL_PORT','exact normalized source output syntax required')
             if(is.null(blocked))result<-sl_w1c4_evaluate(session,sl_5d_text(text,stmt$expression),profile,id=paste0('output:',output))
             selected<-TRUE;break
         }
