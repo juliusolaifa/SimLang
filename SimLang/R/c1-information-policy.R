@@ -123,3 +123,98 @@ sl_c15b_check <- function(candidate,source,profile,namespace,revision,study,max_
         "INFORMATION_REPLAY","information policy differs from source reconstruction")
     invisible(TRUE)
 }
+
+# C7.6E2A: explicit positive oracle capability for direct truth-bearing
+# scalar context actuals of a reusable method. The original ordinary
+# source-bound policy is reconstructed unchanged. The oracle regime has
+# a distinct identity and cannot authorize execution or external adapters.
+# No native shorthand is defined by the adopted Book II grammar.
+sl_c7_oracle_policy_local <- function(source,profile,namespace,revision,study,grants,max_rows=256L){
+    need<-sl_c12a_need
+    base<-sl_c15b_resolve(source,profile,namespace,revision,study,max_rows)
+    need(is.list(grants)&&is.null(names(grants))&&length(grants)>0L,
+        'ORACLE_CONTRACT','explicit nonempty list of method-input oracle grants required')
+    q<-base$dependency$elaboration;p<-base$policy;ports<-q$ports
+    design<-ports$inputs$design
+    graph<-base$dependency$analysis$graph
+    node_id<-function(k,...)sl_i3_path(sl_key_token(k),...)
+    records<-list();allowed<-list()
+    for(g in grants){
+        need(is.list(g)&&identical(names(g),c('method','input','source','reason')),
+            'ORACLE_CONTRACT','exact method key, input name, source node and scientific reason required')
+        k<-sl_key_token(g$method);sl_i3_id(g$input);sl_i3_id(g$source);sl_i3_id(g$reason)
+        need(k %in% names(p$consumers)&&identical(p$consumers[[k]]$key,g$method)&&
+            identical(p$consumers[[k]]$role,'method'),
+            'ORACLE_CONSUMER','exact registered method invocation required')
+        hits<-Filter(function(z)identical(z$owner,g$method),ports$inventory)
+        need(length(hits)==1L,'ORACLE_CONSUMER','one selected method invocation required')
+        m<-hits[[1L]];input<-m$inputs[[g$input]]
+        need(!is.null(input)&&identical(input$actual$source$form,'context')&&
+            sl_c12b_scalar(input$actual$type)&&sl_c12b_scalar(input$expected),
+            'ORACLE_INPUT','explicit direct scalar context actual required')
+        n<-node_id(g$method,'input',g$input)
+        src<-node_id(design$owner,'factor',input$actual$source$name)
+        need(identical(src,g$source)&&src %in% names(base$source_nodes),
+            'ORACLE_SOURCE','grant must match bound source graph identity')
+        t<-base$source_nodes[[src]];a<-p$sources[[t]]
+        need(identical(a$class,'public')&&isTRUE(a$truth_bearing)&&
+            identical(base$information_origins[[n]],t)&&
+            identical(base$access[[n]]$status,'denied'),
+            'ORACLE_SOURCE','direct public-requested truth-bearing source with no additional ancestry required')
+        need(!n %in% names(records),'ORACLE_DUPLICATE','duplicate method-input grant')
+        records[[n]]<-list(method=g$method,input=g$input,source=src,source_token=t,reason=g$reason)
+        pair<-sl_i3_path(t,k)
+        # I3D grants are source-consumer scoped. Multiple explicitly
+        # enumerated ports may share a grant, but never widen it silently.
+        if(!pair %in% names(allowed))allowed[[pair]]<-list(source=t,consumer=g$method,reason=g$reason,inputs=list(n))
+        else{
+            need(identical(allowed[[pair]]$reason,g$reason),'ORACLE_CONTRACT','same source-consumer grant requires one scientific reason')
+            allowed[[pair]]$inputs<-c(allowed[[pair]]$inputs,list(n))
+        }
+    }
+    records<-records[sort(names(records),method='radix')]
+    allowed<-allowed[sort(names(allowed),method='radix')]
+    for(a in allowed){
+        k<-sl_key_token(a$consumer)
+        m<-Filter(function(z)identical(z$owner,a$consumer),ports$inventory)[[1L]]
+        for(n in names(m$inputs)){
+            key<-node_id(a$consumer,'input',n)
+            if(a$source %in% base$information_origins[[key]])
+                need(key %in% names(records)&&identical(records[[key]]$source_token,a$source),
+                    'ORACLE_SCOPE','unlisted input would inherit oracle access; enumerate direct inputs or refuse')
+        }
+        p<-sl_d_grant(p,a$source,a$consumer,'oracle',a$reason)
+    }
+    access<-base$access
+    for(n in names(access)){
+        v<-graph$nodes[[n]]
+        if(is.null(v$consumer)||is.null(access[[n]]$information))next
+        if(!any(vapply(allowed,function(a)identical(a$consumer,v$consumer),logical(1))))next
+        z<-sl_d_access(p,v$consumer,access[[n]]$information)
+        access[[n]]<-list(status=z$status,information=access[[n]]$information,access=z,realized_value=NULL)
+    }
+    for(n in names(records))need(identical(access[[n]]$status,'authorized')&&isTRUE(access[[n]]$access$oracle),
+        'ORACLE_ACCESS','explicit input must receive positive oracle disposition')
+    denied<-sort(as.character(names(Filter(function(z)z$status=='denied',access))),method='radix')
+    method_tokens<-sort(unique(vapply(records,function(r)sl_key_token(r$method),character(1))),method='radix')
+    regimes<-setNames(lapply(method_tokens,function(k){
+        g<-Filter(function(r)identical(sl_key_token(r$method),k),records)
+        identity<-list(schema='SimLang-C7-oracle-method-regime-v0.1',method=p$consumers[[k]]$key,
+            source_sha256=digest::digest(source,algo='sha256',serialize=FALSE),grants=g)
+        list(identity=identity,regime_id=sl_w1e4_hash(identity),ordinary_method_equivalent=FALSE)
+    }),method_tokens)
+    identity<-list(schema='SimLang-C7-explicit-oracle-policy-v0.1',source_sha256=digest::digest(source,algo='sha256',serialize=FALSE),
+        software_sha256=digest::digest(file=sl_installed_manifest(),algo='sha256',serialize=FALSE),
+        study=p$study,ordinary_policy_sha256=sl_w1e4_hash(base$policy),grants=records,
+        policy_sha256=sl_w1e4_hash(p),regimes=regimes,access_sha256=sl_w1e4_hash(access))
+    list(identity=identity,capability_id=sl_w1e4_hash(identity),ordinary=base,policy=p,access=access,
+        denied=as.list(denied),status=if(length(denied))'blocked_information_access'else'conditional_oracle_interface_authorized',
+        scope='declared_direct_scalar_oracle_inputs_only',external_adapter_sandbox=FALSE,
+        scientific_ir=FALSE,scientific_admission=FALSE,authorization_granted=FALSE,
+        sharing_authorized=FALSE,runnable=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_oracle_policy_check_local <- function(candidate,source,profile,namespace,revision,study,grants,max_rows=256L){
+    sl_c12a_need(identical(candidate,sl_c7_oracle_policy_local(source,profile,namespace,revision,study,grants,max_rows)),
+        'INFORMATION_REPLAY','exact source-bound oracle regime reconstruction required')
+    invisible(TRUE)
+}
