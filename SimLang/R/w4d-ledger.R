@@ -42,8 +42,9 @@ sl_w4d3_base_local <- function(header,plan){
     s
 }
 sl_w4d3_location_local <- function(plan,slot){
-    h<-plan$identity;slot<-sl_5a_int(slot,0L,h$declared_units-1L);B<-h$roster_per_scenario
-    list(index=as.integer(slot%/%B+1L),replicate=as.integer(slot%%B+1L))
+    slot<-sl_5a_int(slot,0L,plan$identity$declared_units-1L)
+    l<-sl_c5_roster_location(plan,slot)
+    list(index=l$scenario_index,replicate=l$replication)
 }
 sl_w4d3_guard_local <- function(s,plan,slot){
     if(plan$identity$capability=='sequential_precision'){
@@ -89,6 +90,14 @@ sl_w4d3_run <- function(path,plan,source,profile,namespace,revision,slots,retry=
     need<-sl_w1b_need;sl_w4d3_slots(plan,slots)
     need(is.logical(retry)&&length(retry)==1L&&!is.na(retry)&&is.null(attributes(retry)),'LEDGER_BATCH','explicit scalar retry required')
     p<-sl_w4d2_context_local(plan,source,profile,namespace,revision);s<-sl_w4d3_scan_local(path,plan,p)
+    sl_w4d3_run_validated_local(path,plan,p,profile,s,slots,retry)
+}
+# Internal only: plan/context and current state reconstructed in this call.
+# Retain exact existing batch/monitor guards and event validation.
+sl_w4d3_run_validated_local <- function(path,plan,p,profile,s,slots,retry=FALSE){
+    need<-sl_w1b_need;sl_w4d3_slots(plan,slots)
+    need(is.logical(retry)&&length(retry)==1L&&!is.na(retry)&&is.null(attributes(retry)),
+        'LEDGER_BATCH','explicit scalar retry required')
     adaptive<-plan$identity$capability=='sequential_precision'
     if(adaptive){
         sl_w4d3_guard_local(s,plan,slots[[1L]])
@@ -107,4 +116,35 @@ sl_w4d3_audit <- function(path,plan,source,profile,namespace,revision,slots){
     for(slot in slots)sl_w1b_need(identical(s$terminal[[slot+1L]],sl_w4d2_core_local(plan,p,profile,slot)),
         'LEDGER_SCIENTIFIC_REPLAY','compact evidence differs from deterministic task replay')
     invisible(TRUE)
+}
+
+# C5.6: bounded actual first-look driver for one registered scenario.
+# Reconstruct source and ledger once per call; no stale caller-supplied
+# state or implicit retry. Reuse the same bounded event loop, receipt
+# validation and exact conditional decision. First look only, not a
+# general automatic adaptive campaign or scientific admission.
+sl_c5_first_look_run <- function(path,plan,source,profile,namespace,revision,scenario,through){
+    need<-sl_w1b_need;through<-sl_5a_int(through,1L,1000L)
+    p<-sl_w4d2_context_local(plan,source,profile,namespace,revision);h<-plan$identity
+    need(identical(h$capability,'sequential_precision')&&
+        identical(h$replication$minimum,1000L)&&identical(h$replication$maximum,100000L)&&
+        identical(h$replication$monitor_every,1000L),
+        'PREC_FIRST_LOOK','exact registered adaptive profile required')
+    need(is.character(scenario)&&length(scenario)==1L&&!is.na(scenario)&&scenario %in% h$scenario_order,
+        'PREC_FIRST_LOOK','one registered scenario required')
+    s<-sl_w4d3_scan_local(path,plan,p);i<-match(scenario,h$scenario_order)
+    m<-s$monitors[[i]]
+    need(is.null(s$active)&&identical(m$status,'AwaitingLook')&&
+        identical(m$next_look,1000L)&&m$recorded<through&&
+        identical(s$status[h$blocks[[i]]$first_slot+m$recorded+1L],'Pending'),
+        'PREC_FIRST_LOOK','pending ordered first-look suffix required; resolve interruptions explicitly')
+    start<-h$blocks[[i]]$first_slot
+    # No new selection at or after the look, even if precision not met.
+    while(s$monitors[[i]]$recorded<through&&s$monitors[[i]]$status=='AwaitingLook'){
+        n<-s$monitors[[i]]$recorded
+        slots<-as.integer(start+seq.int(n,min(through-1L,n+23L)))
+        s<-sl_w4d3_run_validated_local(path,plan,p,profile,s,slots,FALSE)
+        if(!all(s$status[slots+1L]=='Recorded'))break
+    }
+    s
 }

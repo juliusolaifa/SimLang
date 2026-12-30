@@ -58,6 +58,8 @@ jobs:
             ${{ runner.temp }}/simlang-evidence/*/source-identity.txt
             ${{ runner.temp }}/simlang-evidence/*/native.log
             ${{ runner.temp }}/simlang-evidence/*/disposition.txt
+            ${{ runner.temp }}/simlang-evidence/*/c5-6-first-look.tsv
+            ${{ runner.temp }}/simlang-evidence/*/c5-6-first-look.rds
             ${{ runner.temp }}/simlang-dependencies.tsv
           retention-days: 14
           if-no-files-found: warn

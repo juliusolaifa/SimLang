@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9146
+
+- C5.6 bounded source-bound actual first-look runtime integration; one registered scenario, unchanged 1000–100000 schedule and C4 decision arithmetic. Shared validated event loop, no implicit retry or scientific promotion. Native pending.
+
 # SimLang 0.0.0.9145
 
 - C5.5 explicit every-100 distinct-recorded-unit anchored event-prefix checkpoint for the ordered W5 origin path; existing W5D2 record validation shared, existing source roster and scientific executor retained. Native pending.
