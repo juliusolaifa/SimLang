@@ -1,0 +1,5 @@
+# M2F integrated qualification gate
+
+The bound main baseline is df0a751b4ea32b54a2c279df5ea26c4bf19e1600 with the 175-entry package source manifest a96962584db76b04280ad7d942aff9938b4d35471ef45513bc564a984e5dfe3b. The Phase 5 freeze is 1cda84b1247e3a8cb46cae62455648dfaa6e836b with the 168-entry package source manifest 95f66a430d71ab7922c9e737c00dba51d90494cba680c6b1286ab8cdb59cb353. All source entries were checked against committed bytes and both remote refs were verified. The adopted design member manifest was checked against all eleven deliverables and the archive was verified.
+
+Run the M2 integrated suite and the affected M1, E3 and other shared-boundary regressions from the pinned M2 feature commit. The gate requires actual native logs, same-build artifact custody, all control groups and R CMD check. Retain unsuccessful development and CI attempts alongside the results. The previous seven M1 jobs in run 52850053161 are inheritance evidence under their original commit and scope. Historical campaigns remain outside this gate.

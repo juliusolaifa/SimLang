@@ -229,3 +229,5 @@ close(cells(snapshot)[[2L]]$value,colMeans(do.call(rbind,covariances)))
 need(identical(sl_m2_inspect_export(src,namespace,revision,study,checkpoint,checkpoint_anchor),partial_report))
 cat("M2E PASS: signed ordinary Real error carriers, exact scoped references, covariance aliases and complete first moments\n")
 if(length(args)==3L&&args[[3L]]=="E") quit(status=0L)
+
+source(file.path(root,"qualification","m2","integration-controls.R"),local=TRUE)

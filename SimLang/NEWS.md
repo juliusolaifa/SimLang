@@ -1,3 +1,11 @@
+# SimLang 0.0.0.9198
+
+- Added the bounded shared M2 bivariate identity-Normal scientific profile.
+- Added exact represented PSD(2) covariance admission, coordinate-associated
+  standard errors, and signed structured complete-cohort error reporting.
+- The original M1 scalar interfaces and scoped legacy routes retain their
+  established profiles.
+
 # SimLang 0.0.0.9159
 
 - C6.9 integrated public interface qualification candidate; no scientific R source changes; freeze remains pending review.

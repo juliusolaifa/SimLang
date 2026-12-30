@@ -1,0 +1,93 @@
+# M2.0 design specimen. Recognized by the adopted parser. Execution and
+# scientific admission require the M2 capabilities listed in the contract.
+# Ordered feature coordinates 1, 2. Covariance SE uses pairs 11, 12, 22.
+# Both methods consume the same ordered, row-major n-by-2 observed batch.
+
+method ColumnCenter {
+    input n : ℕ₊
+    input Z : ℝ(n, 2)
+    target T : ℝ(2)
+    m1 = mean(Z[:, 1])
+    m2 = mean(Z[:, 2])
+    s1 = sd(Z[:, 1])
+    s2 = sd(Z[:, 2])
+    output estimate : Estimate(T) = vector([m1, m2])
+    output standard_error : StandardError(T) = vector([s1 / sqrt(n), s2 / sqrt(n)])
+}
+
+method CenteredProducts {
+    input n : ℕ₊
+    input Z : ℝ(n, 2)
+    target T : PSD(2)
+    x = Z[:, 1]
+    y = Z[:, 2]
+    a = x - mean(x)
+    b = y - mean(y)
+    s11 = (a @ a) / (n - 1)
+    s12 = (a @ b) / (n - 1)
+    s22 = (b @ b) / (n - 1)
+    se11 = sqrt(2 * (s11^2) / (n - 1))
+    se12 = sqrt((s11 * s22 + s12^2) / (n - 1))
+    se22 = sqrt(2 * (s22^2) / (n - 1))
+    output estimate : Estimate(T) = matrix([[s11, s12], [s12, s22]])
+    output standard_error : StandardError(T) = vector([se11, se12, se22])
+}
+
+metric CenterErrorMoment {
+    target T : ℝ(2)
+    input estimate : Estimate(T)
+    input truth : Truth(T)
+    contribution = error(estimate, truth)
+    value = expectation(contribution)
+}
+
+metric ProductErrorMoment {
+    target T : PSD(2)
+    input estimate : Estimate(T)
+    input truth : Truth(T)
+    contribution = vector([error(estimate, truth)[1, 1],
+        error(estimate, truth)[1, 2], error(estimate, truth)[2, 2]])
+    value = expectation(contribution)
+}
+
+study ReboundBivariateMoments {
+    aims {
+        "Estimate the ordered population mean and covariance from the same bivariate observations."
+        "Summarize signed errors by declared coordinates over the registered cohort."
+    }
+    design {
+        n : ℕ₊ = 4
+        public(n)
+    }
+    generate {
+        Samples ~ MVNormal(zero(2), matrix([[1, 0], [0, 1]])) : n
+        observe(Samples)
+    }
+    targets {
+        center : ℝ(2) = zero(2)
+        scatter : PSD(2) = matrix([[1, 0], [0, 1]])
+    }
+    method CenterFit = ColumnCenter(n = context.n, Z = observed.Samples, T = targets.center)
+    method ProductFit = CenteredProducts(n = context.n, Z = observed.Samples, T = targets.scatter)
+    evaluate {
+        CenterError = CenterErrorMoment(T = targets.center,
+            estimate = CenterFit.estimate, truth = reference(targets.center), uncertainty = none)
+        ProductError = ProductErrorMoment(T = targets.scatter,
+            estimate = ProductFit.estimate, truth = reference(targets.scatter), uncertainty = none)
+    }
+    replication {
+        seed = 2026
+        replicates = 4
+    }
+}
+
+execute ReboundBivariateMoments {
+    backend = serial
+    store = "results/m2-rebound-bivariate"
+}
+
+report ReboundBivariateMoments {
+    store = "results/m2-rebound-bivariate"
+    snapshot = "m2-rebound-snapshot"
+    table(CenterError, ProductError)
+}
