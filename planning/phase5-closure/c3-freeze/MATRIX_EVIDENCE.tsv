@@ -1,0 +1,5 @@
+suite	run	attempt	job	result	observed_evidence
+c3-math	52640953568	1	162902337056	PASS	C1/C2 inherited full regression; C2.8 700 assertions; 84 IDs; 55 signatures; 12 sampler/family records
+c3-contracts	52640953568	1	162902337066	PASS	C3.1 248; C3.2 232; C3.3 509; C3.4 1006; C3.5 1061; C3.6 161; W1D4 199; W2B3 192; direct I6A
+c3-adapters	52640953568	1	162902337173	PASS	C3.7 196; W3D3 177; independent OLS/direct MASS references
+c3-reconciliation	52640953568	1	162902336481	PASS	241 assertions; 45 original IDs; five groups; seven receipts; no general promotion

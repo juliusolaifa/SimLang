@@ -1,0 +1,7 @@
+gate	disposition	evidence
+CG07	SCOPED_PASS_WITH_OPEN_GAPS	C3.1 exact source reference; bounded/approximate/estimated descriptors only
+CG08	SCOPED_PASS_WITH_OPEN_GAPS	C3.2 registered procedures and nominal metadata; general estimators open
+CG09	SCOPED_PASS_WITH_OPEN_GAPS	C3.3–4 exact hypothesis truth and represented comparison/membership; general predicates and calibration open
+CG10	SCOPED_PASS_WITH_OPEN_GAPS	C3.5–6 canonical ports and scoped admission; general use/reference/failure admission and C5 reuse open
+CG11	SCOPED_PASS_WITH_OPEN_GAPS	C3.7 registered OLS and robust adapter only
+C3.8	SCOPED_PASS	All four matrix suites; 241 reconciliation assertions; 45 requirement IDs
