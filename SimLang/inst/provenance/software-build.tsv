@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9140
-profile	C4.12 integrated scientific evaluation candidate
+version	0.0.0.9141
+profile	C5.1 canonical revision-bound roster candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -153,3 +153,4 @@ parent_c4_8_git_commit	ac607d6f027f8ddffa7dc53c81ffba8ff44408c2
 parent_c4_9_git_commit	187560b2d12ba226482f7216662d62ff8cfbbc62
 parent_c4_10_git_commit	0286f8a06fde95ea5a3df06d377bd3bc8da36497
 parent_c4_11_git_commit	c7890721d92ebd532a1c0fd5c98d699e02a7a674
+parent_c5_0_git_commit	a02181b3c49b3ffb807ee8371e97f598d033b2fd

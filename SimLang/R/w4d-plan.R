@@ -80,9 +80,9 @@ sl_w4d1_compile <- function(source,profile,namespace,revision){
         declared_streams=as.integer(total*mult),declared_inner=inner,streams_per_unit=mult,
         config=h$config,blocks=blocks,methods=list(p$method),evaluations=unname(p$evaluations),
         allocation='preserve_qualified_native_stream_slots_r1',slot_scope='prospective_capacity_not_execution_permission')
-    list(schema=id$schema,plan_id=sl_w1e4_hash(id),identity=id,native=native,
+    sl_c5_roster_plan_local(list(schema=id$schema,plan_id=sl_w1e4_hash(id),identity=id,native=native,
         identity_encoding='local_R_serialization_v3_not_portable',status='ProspectiveRoster',
-        registered_state_realized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
+        registered_state_realized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE))
 }
 sl_w4d1_check <- function(plan,source,profile,namespace,revision){
     sl_w1b_need(identical(plan,sl_w4d1_compile(source,profile,namespace,revision)),
@@ -90,8 +90,8 @@ sl_w4d1_check <- function(plan,source,profile,namespace,revision){
     invisible(TRUE)
 }
 sl_w4d1_task_local <- function(plan,slot){
-    h<-plan$identity;slot<-sl_5a_int(slot,0L,h$declared_units-1L);B<-h$roster_per_scenario
-    loc<-list(scenario_index=as.integer(slot%/%B+1L),replication=as.integer(slot%%B+1L))
+    h<-plan$identity;slot<-sl_5a_int(slot,0L,h$declared_units-1L)
+    loc<-sl_c5_roster_location(plan,slot)
     t<-sl_common_task_at_local(plan,slot,'SimLang-W4D1-common-task-v0.1',loc)
     b<-h$blocks[[loc$scenario_index]]
     for(i in seq_along(b$streams)){
@@ -111,8 +111,7 @@ sl_w4d1_task_local <- function(plan,slot){
     t$task_id<-sl_w1e4_hash(t$identity);t
 }
 sl_w4d1_select <- function(plan,source,profile,namespace,revision,slots){
-    sl_w1b_need(is.integer(slots)&&is.null(attributes(slots))&&length(slots)>=1L&&length(slots)<=24L&&!anyNA(slots)&&!anyDuplicated(slots),
-        'W4_TASK_BATCH','one to 24 distinct integer slots required')
+    sl_c5_roster_batch(slots,'W4_TASK_BATCH','one to 24 distinct integer slots required')
     sl_w4d1_check(plan,source,profile,namespace,revision)
     lapply(slots,function(k)sl_w4d1_task_local(plan,k))
 }

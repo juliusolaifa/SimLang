@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9141
+
+- C5.1 shared R02 prospective rectangular roster, source-produced plan validation, task projection and batch selection; preserve R01 allocation identities, native envelopes and adaptive capacity. Native pending.
+
 # SimLang 0.0.0.9140
 
 - C4.12 integrated scoped scientific-evaluation reconciliation; reject joint contribution blocks whose union of present units exceeds recorded count. Native matrix pending.

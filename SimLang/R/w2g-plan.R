@@ -91,9 +91,9 @@ sl_w2g1_compile <- function(source,profile,namespace,revision,metadata=NULL){
         scenario_order=ids,declared_units=total,declared_streams=as.integer(total*mult),streams_per_unit=mult,
         config=h$config,blocks=blocks,methods=methods,evaluations=evaluations,
         allocation='preserve_qualified_native_stream_slots_r1',slot_scope='immutable_complete_plan_not_subset_or_attempt_order')
-    list(schema=identity$schema,plan_id=sl_w1e4_hash(identity),identity=identity,native=native,
+    sl_c5_roster_plan_local(list(schema=identity$schema,plan_id=sl_w1e4_hash(identity),identity=identity,native=native,
         identity_encoding='local_R_serialization_v3_not_portable',status='ProspectiveCompleteRoster',
-        registered_state_realized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
+        registered_state_realized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE))
 }
 sl_w2g1_check <- function(plan,source,profile,namespace,revision,metadata=NULL){
     sl_w1b_need(identical(plan,sl_w2g1_compile(source,profile,namespace,revision,metadata)),
@@ -110,24 +110,9 @@ sl_fixed_common_task_local <- function(plan,slot,schema){
     sl_common_task_at_local(plan,slot,schema,loc)
 }
 # Shared envelope projection from an explicitly validated roster location.
-sl_common_task_at_local <- function(plan,slot,schema,loc){
-    need<-sl_w1b_need;h<-plan$identity
-    b<-h$blocks[[loc$scenario_index]]
-    selector<-sl_5e_selector(b$scenario,loc$replication)
-    records<-lapply(seq_along(b$streams),function(i){
-        s<-b$streams[[i]];a<-s$request_template$address;a$replicate<-loc$replication
-        q<-sl_5a_request(a,s$request_template$contract,s$request_template$budget)
-        k<-as.integer(slot*h$streams_per_unit+i-1L)
-        need(k>=0L&&k<h$config$capacity,'W2_TASK_STREAM_SLOT','declared native stream slot required')
-        list(component=s$component,visibility=s$visibility,count=s$count,record=sl_5a_record(q,k))
-    })
-    identity<-list(plan_id=plan$plan_id,slot=slot,selector=selector,streams=records,methods=h$methods,evaluations=h$evaluations)
-    list(schema=schema,task_id=sl_w1e4_hash(identity),identity=identity,
-        study=h$study,capability=h$capability,native_plan_id=h$native_plan_id,state_realized=FALSE,dispatch_authorized=FALSE)
-}
+sl_common_task_at_local <- function(plan,slot,schema,loc) sl_c5_common_task_at_local(plan,slot,schema,loc)
 sl_w2g1_select <- function(plan,source,profile,namespace,revision,slots,metadata=NULL){
-    sl_w1b_need(is.integer(slots)&&is.null(attributes(slots))&&length(slots)>=1L&&length(slots)<=24L&&!anyNA(slots)&&!anyDuplicated(slots),
-        'W2_TASK_BATCH','one to 24 distinct integer slots required')
+    sl_c5_roster_batch(slots,'W2_TASK_BATCH','one to 24 distinct integer slots required')
     sl_w2g1_check(plan,source,profile,namespace,revision,metadata)
     sl_w1g1_locations(plan,slots)
     lapply(slots,function(k)sl_w2g1_task_local(plan,k))

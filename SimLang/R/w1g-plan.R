@@ -45,10 +45,10 @@ sl_w1g1_plan <- function(source,profile,namespace,revision,metadata,profile_kind
         declared_units=total,config=config,blocks=blocks,methods=methods,evaluations=evaluations,
         allocation='canonical_scenario_then_replication_zero_based_full_stream_slots_r1',
         slot_scope='immutable_complete_plan_not_subset_or_attempt_order')
-    list(schema=identity$schema,plan_id=sl_w1e4_hash(identity),identity=identity,
+    sl_c5_roster_plan_local(list(schema=identity$schema,plan_id=sl_w1e4_hash(identity),identity=identity,
          identity_encoding='local_R_serialization_v3_not_portable',
          status='ProspectiveCompleteRoster',registered_state_realized=FALSE,
-         scientific_admission=FALSE,dispatch_authorized=FALSE)
+         scientific_admission=FALSE,dispatch_authorized=FALSE))
 }
 sl_w1g1_check <- function(plan,source,profile,namespace,revision,metadata) {
     sl_w1b_need(identical(plan,sl_w1g1_plan(source,profile,namespace,revision,metadata)),
@@ -56,31 +56,20 @@ sl_w1g1_check <- function(plan,source,profile,namespace,revision,metadata) {
     invisible(TRUE)
 }
 # Arithmetic projection of locally validated plan. Not an evidence admission API.
-sl_w1g1_locations <- function(plan,slots) {
-    need <- sl_w1b_need
-    h <- plan$identity; B <- h$replication$replicates
-    need(is.integer(slots)&&is.null(attributes(slots))&&length(slots)>0L&&
-         !anyNA(slots)&&all(slots>=0L&slots<h$declared_units),
-         'FULL_PLAN_SLOT','zero-based integer slots within the complete plan required')
-    list(scenario_index=as.integer(slots %/% B+1L),replication=as.integer(slots %% B+1L))
-}
+sl_w1g1_locations <- function(plan,slots) sl_c5_roster_location(plan,slots)
 sl_w1g1_task_local <- function(plan,slot) {
     sl_w1b_need(length(slot)==1L,'FULL_PLAN_SLOT','one slot required')
     l <- sl_w1g1_locations(plan,slot); h <- plan$identity
-    b <- h$blocks[[l$scenario_index]]; a <- b$request_template$address
-    a$replicate <- l$replication
+    b <- h$blocks[[l$scenario_index]]
     selector <- sl_5e_selector(b$scenario,l$replication)
-    q <- sl_5a_request(a,b$request_template$contract,b$request_template$budget)
     list(plan_id=plan$plan_id,selector=selector,
-         prospective_record=sl_5a_record(q,slot),methods=h$methods,
+         prospective_record=sl_c5_project_record(b$request_template,l$replication,slot),methods=h$methods,
          state_realized=FALSE,dispatch_authorized=FALSE)
 }
 # Externally supplied plan is replayed once for the whole batch. Caller order
 # cannot change allocation. No new scientific unit or stream is allocated.
 sl_w1g1_select <- function(plan,source,profile,namespace,revision,metadata,slots) {
-    sl_w1b_need(is.integer(slots)&&is.null(attributes(slots))&&length(slots)>=1L&&
-                length(slots)<=24L&&!anyNA(slots)&&!anyDuplicated(slots),
-                'FULL_PLAN_BATCH','one to 24 distinct integer slots required')
+    sl_c5_roster_batch(slots,'FULL_PLAN_BATCH','one to 24 distinct integer slots required')
     sl_w1g1_check(plan,source,profile,namespace,revision,metadata)
     sl_w1g1_locations(plan,slots)
     lapply(slots,function(s)sl_w1g1_task_local(plan,s))

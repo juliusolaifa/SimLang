@@ -1,46 +1,89 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
-fn<-function(n)get(n,asNamespace("SimLang"))
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C4.12 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C5.1 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 err<-function(x)inherits(tryCatch(force(x),error=function(e)e),"error")
-read<-function(p)read.delim(p,colClasses="character",check.names=FALSE,quote="",comment.char="")
-d<-file.path(root,"c4-12");base<-file.path(dirname(root),"planning","phase5-closure","c4-0")
-for(f in c("REQUIREMENTS.tsv","GROUPS.tsv","REQUIREMENT_SCHEDULE.tsv"))check(identical(readLines(file.path(d,f)),readLines(file.path(base,f))))
-q<-read(file.path(d,"REQUIREMENTS.tsv"));g<-read(file.path(d,"GROUPS.tsv"));s<-read(file.path(d,"REQUIREMENT_SCHEDULE.tsv"));r<-read(file.path(d,"RECONCILIATION.tsv"));e<-read(file.path(d,"EVIDENCE.tsv"))
-check(nrow(q)==65L&&nrow(r)==65L&&!anyDuplicated(r$id)&&identical(q$id,r$id))
-check(identical(q$original_register,r$original_register)&&identical(q$original_obligation,r$obligation)&&identical(q$original_group,r$group))
-check(nrow(g)==13L&&setequal(g$id,unique(r$group))&&identical(r$increment,s$proposed_increment[match(r$id,s$id)]))
-check(all(r$promotion=="NO_GENERAL_PROMOTION")&&all(nzchar(r$residual_gap))&&all(nzchar(r$qualified_scope)))
-check(all(r$disposition %in% c("SCOPED_SUPPORTED","INTERNAL_PREVIEW_ONLY","REGISTERED_CONDITIONAL_ONLY","GENERAL_GAP_OPEN")))
-check(nrow(e)==11L&&sum(as.integer(e$focused_assertions))==31666L)
-for(i in seq_len(nrow(r))){
- check(identical(r$native_run_attempt[i],e$run_attempt[match(r$increment[i],e$increment)]))
- for(f in strsplit(r$source_mapping[i],";",fixed=TRUE)[[1L]])check(file.exists(file.path(dirname(root),"SimLang","R",trimws(f))))
+seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
+before<-seed();kind<-RNGkind()
+old<-new.env(parent=ns)
+for(p in c("orchestration.R","w1g-plan.R","w2g-plan.R","w3e-plan.R","w4d-plan.R")){
+ h<-readLines(file.path(root,"c5-1-reference","SHA256SUMS"))
+ check(paste(digest::digest(file=file.path(root,"c5-1-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
+ sys.source(file.path(root,"c5-1-reference",p),old)
 }
-check(all(r$disposition[match(c("PM23","PM14","MC19"),r$id)]=="GENERAL_GAP_OPEN"))
-check(all(r$disposition[match(c("PM03","PM04","PM05","PM07","PM13","MC20","ST12"),r$id)]=="INTERNAL_PREVIEW_ONLY"))
-check(all(r$disposition[match(c("LC98","LC99","MC12"),r$id)]=="REGISTERED_CONDITIONAL_ONLY"))
-u<-paste0("u",1:4);cols<-c("left","right");block<-fn("sl_c4_contribution_block")
-for(i in 0:15)for(j in 0:15)for(B in 0:4){
- a<-as.logical(intToBits(i)[1:4]);b<-as.logical(intToBits(j)[1:4])
- x<-as.double(1:4);y<-as.double(5:8);x[!a]<-NA_real_;y[!b]<-NA_real_
- z<-tryCatch(block(list(x,y),u,u,cols,cols,as.integer(B)),error=function(e)e)
- if(sum(a|b)>B)check(inherits(z,"error"))
- else check(!inherits(z,"error")&&z$joint_available==sum(a&b)&&identical(z$complete,B==4L&&all(a&b))&&!z$scientific_admission)
+extent<-fn("sl_c5_roster_extent");loc<-fn("sl_c5_roster_location")
+for(n in 1:8)for(B in 1:12)for(m in 1:3){
+ ids<-paste0("s",seq_len(n));N<-as.integer(n*B);S<-as.integer(N*m)
+ q<-extent(ids,B,m,S);check(q$units==N&&q$streams==S)
+ check(err(extent(ids,B,m,S+1L)));check(identical(extent(ids,B,m,S+1L,FALSE),q))
+ h<-list(replication=list(replicates=B),declared_units=N);slots<-rev(seq_len(N)-1L)
+ x<-loc(list(identity=h),slots);g<-expand.grid(replication=seq_len(B),scenario_index=seq_len(n),KEEP.OUT.ATTRS=FALSE)
+ check(identical(x$scenario_index,g$scenario_index[slots+1L])&&identical(x$replication,g$replication[slots+1L]))
+ h$roster_per_scenario<-B;h$replication<-list(maximum=B)
+ check(identical(x,loc(list(identity=h),slots)))
 }
-v<-list(c(1,NA_real_),c(NA_real_,2));u<-c("u1","u2")
-check(err(fn("sl_c4_joint_moments")(v,u,u,cols,cols,1L)))
-prem<-setNames(rep(TRUE,4),c("fixed_iid_outer","finite_second_moment","population_regular","reference_compatible"))
-check(err(fn("sl_c4_regular_delta")(v,u,u,cols,cols,1L,"identity",prem)))
-cp<-setNames(rep(TRUE,6),c(names(prem),"joint_dependence_compatible","conditional_population_model"))
-C<-matrix(c(1,-1),1L,2L,dimnames=list("diff",cols))
-check(err(fn("sl_c4_comparison")(v,u,u,cols,cols,1L,list(c(TRUE,FALSE),c(FALSE,TRUE)),"jointly_available",C,"identity",cp,"s","s")))
-z<-fn("sl_c4_regular_delta")(list(c(1,4,9),c(1,2,3)),c("a","b","c"),c("a","b","c"),cols,cols,3L,"identity",prem)
-check(z$status=="ConditionalNumericalPreviewAvailable"&&!z$uncertainty_authorized)
-check(isTRUE(all.equal(unname(z$mcse),sqrt(diag(stats::cov(cbind(c(1,4,9),c(1,2,3))))/3),check.attributes=FALSE)))
-check(fn("sl_c4_sequence_decision")(100000L,50000L)$status=="BudgetExhausted")
-check(fn("sl_c4_sequence_decision")(30000L,28760L)$status=="PrecisionAchieved")
-check(fn("sl_c4_nested_outer_binary_reduce")(c("Covered","Uncovered"),2L)$results$U$denominator==2L)
-check(fn("sl_c4_nested_outer_binary_reduce")(c("Covered","Uncovered"),2L)$inner_replicates==999L)
-cat("C4.12 DISPOSITIONS:",paste(names(table(r$disposition)),as.integer(table(r$disposition)),collapse="; "),"\n")
-cat(sprintf("C4.12 SCOPED NATIVE RECONCILIATION PASS; %d focused assertions; 65 IDs, 13 groups, 11 prior run receipts, distinct-unit accounting correction; integrated freeze requires all matrix jobs and explicit approval\n",k))
+check(err(extent(c("a","a"),2L,1L,4L)));check(err(extent("a",2,1L,2L)))
+check(err(extent("a",1000000L,2L,1000000L)));check(err(extent("a",0L,1L,1L)))
+profile<-fn("sl_installed_profile")()
+source<-paste(c(
+"study ScalarMean {",
+"    aims { \"Estimate a normal mean.\" }",
+"    design {",
+"        n : ℕ₊ = 3",
+"        μ : ℝ = [0, 1]",
+"        σ : ℝ₊ = 2",
+"        public(n)",
+"    }",
+"    generate {",
+"        X ~ Normal(μ, σ²) : n",
+"        observe(X)",
+"    }",
+"    targets { center : ℝ = μ }",
+"    method Mean {",
+"        m = mean(X)",
+"        output μ̂ : Estimate(center) = m",
+"    }",
+"    evaluate {",
+"        B = bias(Mean.μ̂)",
+"        R = rmse(Mean.μ̂)",
+"    }",
+"    replication {",
+"        seed = 2026",
+"        replicates = 1",
+"    }",
+"}"),collapse="\n")
+Encoding(source)<-"UTF-8"
+
+
+source<-sub("replicates = 1","replicates = 2",source,fixed=TRUE)
+proc<-"fixed_iid_normal_mean_delta_v1"
+s<-fn("sl_6d_start")(source,"c5runtime","r1",proc,4L,profile)
+check(identical(fn("sl_6d_roster")(s$header),old$sl_6d_roster(s$header)))
+check(length(s$units)==4L&&identical(lapply(s$units,function(x)x$selector),fn("sl_6d_roster")(s$header)))
+s<-fn("sl_6d_run")(s,profile=profile)
+check(identical(fn("sl_6d_result")(s,proc,profile),old$sl_6d_result(s,proc,profile)))
+check(length(fn("sl_6d_pending")(s,profile))==0L)
+# Exact parent projection and plan bytes with real source reconstructions.
+# Manifest identity changes by version, so old functions run against the
+# same installed manifest; this compares algorithms, not cross-build reuse.
+for(n in c("BootstrapMean","PrecisionStudy")){
+ src<-sl_read(file.path(root,"wave4",paste0(n,".study.siml")))
+ p<-fn("sl_w4d1_compile")(src,profile,"wave4","r1")
+ check(identical(p,old$sl_w4d1_compile(src,profile,"wave4","r1")))
+ h<-p$identity
+ for(i in seq_along(h$blocks))for(j in unique(c(h$blocks[[i]]$first_slot,h$blocks[[i]]$last_slot,h$blocks[[i]]$first_slot+999L))){
+  check(identical(fn("sl_w4d1_task_local")(p,j),old$sl_w4d1_task_local(p,j)))
+ }
+ for(field in c("declared_units","declared_streams")){
+  bad<-p;bad$identity[[field]]<-bad$identity[[field]]-1L;bad$plan_id<-fn("sl_w1e4_hash")(bad$identity)
+  check(err(fn("sl_c5_roster_plan_local")(bad)))
+ }
+ bad<-p;bad$identity$blocks[[1L]]$last_slot<-0L;bad$plan_id<-fn("sl_w1e4_hash")(bad$identity);check(err(fn("sl_c5_roster_plan_local")(bad)))
+ bad<-p;bad$identity$blocks[[1L]]$streams[[1L]]$request_template$address$replicate<-2L
+ bad$plan_id<-fn("sl_w1e4_hash")(bad$identity);check(err(fn("sl_c5_roster_plan_local")(bad)))
+ bad<-p;bad$dispatch_authorized<-TRUE;check(err(fn("sl_c5_roster_plan_local")(bad)))
+}
+for(f in c("w1g1-verify_native.R","w4d1-verify_native.R"))
+ check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f)),shQuote(root),shQuote(lib))),0L))
+check(identical(before,seed())&&identical(kind,RNGkind()))
+cat(sprintf("C5.1 SCOPED NATIVE REVISION-BOUND ROSTER PASS; %d focused assertions; independent rectangular roster/slot references, actual bounded I6D, exact parent plan/task parity, W1G1 and W4D1 including W3E1/W2G1; no new scientific admission or execution authorization\n",k))

@@ -158,4 +158,6 @@ C4.8	Linux scoped native PASS; 1298 focused; W1F3 81920; W2E4 93; run 5265751467
 C4.9	Linux scoped native PASS; 3005 focused; W1E3 117; W2F4 1563; W2F3 1157; W3D4 1927; run 52659579743; no general scientific promotion
 C4.10	Linux scoped native PASS; 1097 focused plus W4B4 143; run 52662146133; general covariance estimation and reference propagation open
 C4.11	Linux scoped native PASS; 7736 focused; W4C2 5788; W4C3 893; W4C4 140; run 52662964037; actual first look open
-C4.12	65-ID reconciliation and distinct-unit accounting correction; integrated native matrix pending; no freeze approval yet
+C4.12	Linux integrated native PASS; 1594 focused; five matrix jobs 103010 assertions; run 52663929974; frozen main 08a4d0c77e6eb32d15cfc74f276401acc3469a9c
+C5.0	Inventory only; 13 requirements, 35 related RP gates, 25 cross-stage rows; no new native run
+C5.1	Canonical prospective roster and task projection; native pending; no execution authorization

@@ -86,9 +86,9 @@ sl_w3e1_compile <- function(source,profile,namespace,revision){
         scenario_order=ids,declared_units=total,declared_streams=as.integer(total*mult),streams_per_unit=mult,
         config=h$config,blocks=blocks,methods=methods,evaluations=evaluations,
         allocation='preserve_qualified_native_stream_slots_r1',slot_scope='immutable_complete_plan_not_subset_or_attempt_order')
-    list(schema=identity$schema,plan_id=sl_w1e4_hash(identity),identity=identity,native=native,
+    sl_c5_roster_plan_local(list(schema=identity$schema,plan_id=sl_w1e4_hash(identity),identity=identity,native=native,
         identity_encoding='local_R_serialization_v3_not_portable',status='ProspectiveCompleteRoster',
-        registered_state_realized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
+        registered_state_realized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE))
 }
 sl_w3e1_check <- function(plan,source,profile,namespace,revision){
     sl_w1b_need(identical(plan,sl_w3e1_compile(source,profile,namespace,revision)),
@@ -114,8 +114,7 @@ sl_w3e1_task_local <- function(plan,slot){
     t$task_id<-sl_w1e4_hash(t$identity);t
 }
 sl_w3e1_select <- function(plan,source,profile,namespace,revision,slots){
-    sl_w1b_need(is.integer(slots)&&is.null(attributes(slots))&&length(slots)>=1L&&length(slots)<=24L&&!anyNA(slots)&&!anyDuplicated(slots),
-        'W3_TASK_BATCH','one to 24 distinct integer slots required')
+    sl_c5_roster_batch(slots,'W3_TASK_BATCH','one to 24 distinct integer slots required')
     sl_w3e1_check(plan,source,profile,namespace,revision)
     sl_w1g1_locations(plan,slots)
     lapply(slots,function(k)sl_w3e1_task_local(plan,k))
