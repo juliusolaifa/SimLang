@@ -84,8 +84,4 @@ sl_w4c3_check <- function(candidate,contract,source,profile,namespace,revision,s
 }
 
 # Shared exact look disposition; no scientific evidence admitted here.
-sl_w4c3_decision_local <- function(N,K){
-    z<-sl_w4c2_counts_local(N,K)
-    status<-if(z$attained)'PrecisionAchieved'else if(N==100000L)'BudgetExhausted'else'AwaitingLook'
-    list(set=z,status=status,next_look=if(status=='AwaitingLook')N+1000L else NULL)
-}
+sl_w4c3_decision_local <- function(N,K) sl_c4_sequence_decision(N,K)

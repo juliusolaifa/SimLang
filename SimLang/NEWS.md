@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9139
+
+- C4.11 canonical L03 registered finite-look Bernoulli confidence sets and exact decision arithmetic; explicit conditional model-premise preview; preserve schedule, grid, width, cap and stopped-MCSE withholding. Native pending; actual monitoring and general sequential authorization open.
+
 # SimLang 0.0.0.9138
 
 - C4.10 canonical L03 registered finite-bootstrap outer binary uncertainty; explicit reference-evidence dispositions and supplied-model linear covariance preview for fixed weights, dependence, nested averages and shared references. No covariance estimation, general scientific MCSE or public registration. Native pending.
