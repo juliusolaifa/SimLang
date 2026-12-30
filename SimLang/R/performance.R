@@ -613,3 +613,81 @@ sl_c7_scenario_difference_check_local <- function(candidate,source,profile,names
     sl_w1b_need(identical(candidate,z),'SCENARIO_REPLAY','exact ordered scenario, source, functional and roster replay required')
     z
 }
+
+# E9B: explicit shared Normal primitive fixture, separate from registered
+# execution. The left source stream is replayed, never reassigned; right
+# observations are a counterfactual fixture, not an admitted right sample.
+sl_c7_coupled_binary_local <- function(a,b,B,recorded){
+    need<-sl_w1b_need
+    valid<-function(v)is.integer(v)&&is.null(attributes(v))&&length(v)==B&&all(is.na(v)|v %in% 0:1)
+    need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&
+        is.integer(recorded)&&length(recorded)==1L&&!is.na(recorded)&&recorded>=0L&&recorded<=B&&
+        valid(a)&&valid(b)&&sum(!is.na(a)|!is.na(b))<=recorded,
+        'COUPLING_ROSTER','aligned binary pair fixture or explicit absence required')
+    out<-list(status='Withheld',denominator=NULL,value=NULL,sample_covariance=NULL,
+        conditional_variance_preview=NULL,mcse=NULL,uncertainty_authorized=FALSE)
+    if(recorded!=B||anyNA(a)||anyNA(b))return(out)
+    out$status<-'FixtureDifferenceAvailable';out$denominator<-B;out$value<-mean(a-b)
+    if(B>=2L){
+        out$sample_covariance<-unname(stats::cov(a,b))
+        out$conditional_variance_preview<-unname(stats::var(a-b)/B)
+    }
+    out
+}
+sl_c7_shared_normal_fixture_local <- function(source,profile,namespace,revision,left,right,replicates,coupling){
+    need<-sl_w1b_need
+    need(identical(coupling,'shared_normal_primitives_left_anchor_fixture'),
+        'COUPLING_CONTRACT','explicit left-anchor shared Normal primitive fixture required')
+    p<-sl_w2f1_contracts(source,profile,namespace,revision)
+    plan<-sl_w2f2_plan(source,profile,namespace,revision);h<-plan$identity
+    valid<-function(x)is.character(x)&&length(x)==1L&&!is.na(x)&&x %in% h$scenario_order
+    need(valid(left)&&valid(right)&&!identical(left,right),'COUPLING_SCENARIO','distinct registered scenarios required')
+    i<-match(left,h$scenario_order);j<-match(right,h$scenario_order)
+    a<-p$scenarios[[i]];b<-p$scenarios[[j]];la<-h$laws[[i]];lb<-h$laws[[j]]
+    need(identical(a$count,b$count)&&identical(la$law$algorithm,'normal-box-muller-cos-two-uniform-r1')&&
+        identical(la$law$algorithm,lb$law$algorithm)&&identical(la$law$steps_per_sample,2L)&&
+        identical(lb$law$steps_per_sample,2L),
+        'COUPLING_LAW','compatible fixed-count Normal primitive consumption required')
+    B<-h$replicates
+    need(is.integer(replicates)&&is.null(attributes(replicates))&&length(replicates)>=1L&&
+        length(replicates)<=24L&&!anyNA(replicates)&&!anyDuplicated(replicates)&&all(replicates>=1L&replicates<=B),
+        'COUPLING_ROSTER','distinct declared replicate indices required')
+    slots<-as.integer((i-1L)*B+replicates-1L)
+    receipts<-sl_w2f2_execute(plan,source,profile,namespace,revision,slots)
+    param<-function(l,k)sl_c4_items(l$law$law$outcome$payload$parameters[[k]])[[1L]]
+    mu<-param(lb,'mean');variance<-param(lb,'variance')
+    event<-function(m)if(m$status %in% c('Valid','TerminalScientificFailure'))as.integer(m$status=='TerminalScientificFailure')else NA_integer_
+    rows<-lapply(seq_along(receipts),function(k){
+        q<-receipts[[k]];r<-q$receipt
+        u<-list(study=p$study,scenario=right,replicate=replicates[k])
+        out<-list(replicate=replicates[k],left_unit=r$unit,right_unit=u,
+            anchor_receipt_sha256=q$receipt_sha256,anchor_slot=q$slot,
+            numerators=NULL,right_observation_bits=NULL,left_event=NA_integer_,right_event=NA_integer_)
+        if(r$status!='RecordedMethodOutcomes')return(out)
+        z<-sl_5b_draw_local(r$sample$start,r$sample$primitive_steps)
+        need(identical(z$numerators,r$sample$numerators)&&identical(z$cursor,r$sample$cursor),
+            'COUPLING_ANCHOR','exact left primitive replay required')
+        out$numerators<-z$numerators
+        x<-lapply(seq_len(b$count),function(t)sl_5c_normal(mu,variance,z$uniforms[[2L*t-1L]],z$uniforms[[2L*t]]))
+        out$left_event<-event(r$restricted)
+        if(any(vapply(x,function(t)!is.null(t$code),logical(1))))return(out)
+        y<-vapply(x,function(t)t$value,numeric(1),USE.NAMES=FALSE)
+        m<-sl_w2f2_method_local(p,b,h,u,y,'restricted',profile)
+        out$right_observation_bits<-vapply(y,sl_a4_hex,character(1),USE.NAMES=FALSE)
+        out$right_event<-event(m)
+        out
+    })
+    av<-bv<-rep(NA_integer_,B)
+    for(k in seq_along(rows)){av[replicates[k]]<-rows[[k]]$left_event;bv[replicates[k]]<-rows[[k]]$right_event}
+    list(schema='SimLang-C7-shared-normal-fixture-v0.1',plan_id=plan$plan_id,
+        source_sha256=p$source_sha256,coupling=coupling,left=left,right=right,
+        left_target=a$truth$identity,right_target=b$truth$identity,producer=p$restricted,
+        replicates=replicates,rows=rows,comparison=sl_c7_coupled_binary_local(av,bv,B,as.integer(length(rows))),
+        right_registered_sample=FALSE,registered_stochastic_admission=FALSE,
+        independent_outer_law_established=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_shared_normal_fixture_check_local <- function(candidate,source,profile,namespace,revision,left,right,replicates,coupling){
+    z<-sl_c7_shared_normal_fixture_local(source,profile,namespace,revision,left,right,replicates,coupling)
+    sl_w1b_need(identical(candidate,z),'COUPLING_REPLAY','exact shared primitive fixture replay required')
+    z
+}
