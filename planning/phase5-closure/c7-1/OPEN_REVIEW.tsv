@@ -1,0 +1,25 @@
+id	owner_stage	disposition	remaining_limit	closure_action
+LC46	C1	GENERAL_GAP_OPEN	Weighted, tagged, continuous and adaptive design construction/evaluation require dedicated qualification; no authorized Phase6 deferral inferred	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+LC59	C1	REGISTERED_PROFILE_ONLY	Common C1 template path limited to scenario estimands; general unit/horizon and predictive targets open	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+LC80	C1	GENERAL_GAP_OPEN	No qualified positive explicit oracle capability or general oracle authorization; refusal evidence not proof of support	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+ST03	C1	GENERAL_GAP_OPEN	General vector and matrix target contracts/instances and use qualification	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+ST04	C1	REGISTERED_PROFILE_ONLY	General structured and set-valued target contracts, common template path and arbitrary carriers	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+ST05	C1	REGISTERED_PROFILE_ONLY	Common C1 template path limited to scenario estimands; general unit/horizon and predictive targets open	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+ST07	C1	REGISTERED_PROFILE_ONLY	General explicit relationships between distinct targets and their scientific admission; inspect in C7.2	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+LC51	C2	GENERAL_GAP_OPEN	general stochastic DAG realization unqualified	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+LC56	C2	GENERAL_GAP_OPEN	general stochastic DAG realization unqualified	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+OP38	C2	DESCRIPTOR_ONLY	no sampler, general density/mass, CDF, quantile or moment realization	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+OP39	C2	DESCRIPTOR_ONLY	no sampler, general density/mass, CDF, quantile or moment realization	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+OP40	C2	DESCRIPTOR_ONLY	no sampler, general density/mass, CDF, quantile or moment realization	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+OP41	C2	DESCRIPTOR_ONLY	no sampler, general density/mass, CDF, quantile or moment realization	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+OP42	C2	DESCRIPTOR_ONLY	no sampler, general density/mass, CDF, quantile or moment realization	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+OP44	C2	DESCRIPTOR_ONLY	no sampler, general density/mass, CDF, quantile or moment realization	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+OP49	C2	REGISTERED_ONLY	general binder realization unqualified	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+OP50	C2	REGISTERED_ONLY	general binder realization unqualified	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+OP52	C2	REGISTERED_ONLY	general binder realization unqualified	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+LAW:Binomial	C2	DESCRIPTOR_ONLY	no sampler, general density/mass, CDF, quantile or moment realization	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+LAW:Poisson	C2	DESCRIPTOR_ONLY	no sampler, general density/mass, CDF, quantile or moment realization	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+LAW:Uniform	C2	DESCRIPTOR_ONLY	no sampler, general density/mass, CDF, quantile or moment realization	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+LAW:Gamma	C2	DESCRIPTOR_ONLY	no sampler, general density/mass, CDF, quantile or moment realization	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+LAW:Exponential	C2	DESCRIPTOR_ONLY	no sampler, general density/mass, CDF, quantile or moment realization	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
+LAW:IndependentPoisson	C2	DESCRIPTOR_ONLY	no sampler, general density/mass, CDF, quantile or moment realization	C7.5 authority/applicability and C7.7 mandatory-gate decision; no automatic deferral or pass
