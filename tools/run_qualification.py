@@ -26,7 +26,7 @@ def checkout(dst):
             elif m.isfile(): p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(t.extractfile(m).read())
             else: require(False,'nonregular tracked path '+m.name)
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--verify-only',action='store_true');ap.add_argument('--profile-only',action='store_true',help='diagnostic only; not qualification');ap.add_argument('--evidence-dir',type=Path,default=ROOT.parent/'SimLang-native-evidence'); ap.add_argument('--suite',choices=['default','c3-math','c3-contracts','c3-adapters','c3-reconciliation'],default='default'); args=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--verify-only',action='store_true');ap.add_argument('--profile-only',action='store_true',help='diagnostic only; not qualification');ap.add_argument('--evidence-dir',type=Path,default=ROOT.parent/'SimLang-native-evidence'); ap.add_argument('--suite',choices=['default','c3-math','c3-contracts','c3-adapters','c3-reconciliation','c4-reconciliation','c4-contributions','c4-moments','c4-regularity','c4-comparisons'],default='default'); args=ap.parse_args()
     require(not git('status','--porcelain','--untracked-files=all').strip(),'commit or stash tracked/untracked changes before qualification')
     commit=git('rev-parse','HEAD').decode().strip()
     with tempfile.TemporaryDirectory(prefix='simlang-qualification-') as d:
@@ -35,7 +35,7 @@ def main():
         if args.verify_only:return
         require(shutil.which('R') and shutil.which('Rscript'),'R and Rscript required')
         require(not args.profile_only or args.suite=='default','profile and qualification suite are mutually exclusive')
-        suite='profile_native.R' if args.profile_only else {'default':'verify_native.R','c3-math':'c2-8-verify_native.R','c3-contracts':'c3-6-verify_native.R','c3-adapters':'c3-7-verify_native.R','c3-reconciliation':'verify_native.R'}[args.suite]
+        suite='profile_native.R' if args.profile_only else {'default':'verify_native.R','c3-math':'c2-8-verify_native.R','c3-contracts':'c3-6-verify_native.R','c3-adapters':'c3-7-verify_native.R','c3-reconciliation':'verify_native.R','c4-reconciliation':'verify_native.R','c4-contributions':'c4-3-verify_native.R','c4-moments':'c4-7-verify_native.R','c4-regularity':'c4-8-verify_native.R','c4-comparisons':'c4-9-verify_native.R'}[args.suite]
         require((q/suite).is_file(),'selected suite unavailable')
         ev=args.evidence_dir.expanduser().resolve();require(ROOT.resolve()!=ev and ROOT.resolve() not in ev.parents,'evidence must be outside repository');ev.mkdir(parents=True,exist_ok=True)
         work=Path(tempfile.mkdtemp(prefix=commit[:12]+'_',dir=ev));lib=work/'library';lib.mkdir()

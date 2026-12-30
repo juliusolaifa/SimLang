@@ -1,55 +1,46 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
-ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C4.11 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+fn<-function(n)get(n,asNamespace("SimLang"))
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C4.12 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 err<-function(x)inherits(tryCatch(force(x),error=function(e)e),"error")
-seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
-before<-seed();kind<-RNGkind()
-old<-new.env(parent=ns)
-for(p in c("uncertainty.R","w4c-sequence.R","w4c-stopping.R")){
- h<-readLines(file.path(root,"c4-11-reference","SHA256SUMS"))
- check(paste(digest::digest(file=file.path(root,"c4-11-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
- sys.source(file.path(root,"c4-11-reference",p),old)
+read<-function(p)read.delim(p,colClasses="character",check.names=FALSE,quote="",comment.char="")
+d<-file.path(root,"c4-12");base<-file.path(dirname(root),"planning","phase5-closure","c4-0")
+for(f in c("REQUIREMENTS.tsv","GROUPS.tsv","REQUIREMENT_SCHEDULE.tsv"))check(identical(readLines(file.path(d,f)),readLines(file.path(base,f))))
+q<-read(file.path(d,"REQUIREMENTS.tsv"));g<-read(file.path(d,"GROUPS.tsv"));s<-read(file.path(d,"REQUIREMENT_SCHEDULE.tsv"));r<-read(file.path(d,"RECONCILIATION.tsv"));e<-read(file.path(d,"EVIDENCE.tsv"))
+check(nrow(q)==65L&&nrow(r)==65L&&!anyDuplicated(r$id)&&identical(q$id,r$id))
+check(identical(q$original_register,r$original_register)&&identical(q$original_obligation,r$obligation)&&identical(q$original_group,r$group))
+check(nrow(g)==13L&&setequal(g$id,unique(r$group))&&identical(r$increment,s$proposed_increment[match(r$id,s$id)]))
+check(all(r$promotion=="NO_GENERAL_PROMOTION")&&all(nzchar(r$residual_gap))&&all(nzchar(r$qualified_scope)))
+check(all(r$disposition %in% c("SCOPED_SUPPORTED","INTERNAL_PREVIEW_ONLY","REGISTERED_CONDITIONAL_ONLY","GENERAL_GAP_OPEN")))
+check(nrow(e)==11L&&sum(as.integer(e$focused_assertions))==31666L)
+for(i in seq_len(nrow(r))){
+ check(identical(r$native_run_attempt[i],e$run_attempt[match(r$increment[i],e$increment)]))
+ for(f in strsplit(r$source_mapping[i],";",fixed=TRUE)[[1L]])check(file.exists(file.path(dirname(root),"SimLang","R",trimws(f))))
 }
-pr<-fn("sl_c4_sequence_procedure")()
-check(identical(pr,old$sl_w4c2_procedure())&&identical(pr,fn("sl_w4c2_procedure")()))
-check(identical(pr$looks,as.list(seq.int(1000L,100000L,1000L)))&&pr$grid_denominator==10000L&&pr$width_goal_ticks==100L)
-check(identical(pr$level,list(numerator=95L,denominator=100L))&&identical(pr$tail_budget,list(numerator=1L,denominator=4000L))&&pr$exponent==9L)
-# 200 tails with exp(-9)<1/4000, using a strict positive Taylor lower bound.
-check(sum(c(1,3,9/2,27/6,81/24))^3>4000&&200/4000==0.05)
-prem<-setNames(rep(TRUE,5L),c("complete_ordered_prefix","iid_binary_outer","common_probability","reference_compatible","registered_monitoring"))
-preview<-fn("sl_c4_sequence_preview")
-for(N in seq.int(1000L,100000L,1000L)){
- for(K in unique(as.integer(c(0,1,N*.01,N*.05,N*.2,N*.5,N*.8,N*.95,N*.99,N-1,N)))){
-  z<-fn("sl_c4_sequence_counts")(N,K);d<-fn("sl_c4_sequence_decision")(N,K)
-  check(identical(z,old$sl_w4c2_counts_local(N,K))&&identical(d,old$sl_w4c3_decision_local(N,K)))
-  check(identical(d,fn("sl_w4c3_decision_local")(N,K)))
-  j<-as.double(0:10000);m<-N/1000;e<-10*K-m*j
-  good<-j[1000*(e*e-60*abs(e))<=18*m*j*(10000-j)]
-  lo<-max(0,min(good)-1);hi<-min(10000,max(good)+1)
-  check(z$lower_tick==lo&&z$upper_tick==hi&&z$attained==(hi-lo<=100))
-  status<-if(hi-lo<=100)"PrecisionAchieved"else if(N==100000L)"BudgetExhausted"else"AwaitingLook"
-  check(d$status==status&&identical(d$next_look,if(status=="AwaitingLook")N+1000L else NULL))
-  a<-preview(pr,N,K,prem)
-  check(a$status=="ConditionalNumericalPreviewAvailable"&&identical(a$decision,d)&&!a$scientific_admission&&!a$stopping_authorized&&!a$uncertainty_authorized)
-  check(is.null(a$mcse)&&!a$stopped_fixed_time_mcse_is_valid&&!a$stopped_mean_unbiasedness_established)
-  check(identical(a$point,if(status=="AwaitingLook")NULL else K/N))
- }
+check(all(r$disposition[match(c("PM23","PM14","MC19"),r$id)]=="GENERAL_GAP_OPEN"))
+check(all(r$disposition[match(c("PM03","PM04","PM05","PM07","PM13","MC20","ST12"),r$id)]=="INTERNAL_PREVIEW_ONLY"))
+check(all(r$disposition[match(c("LC98","LC99","MC12"),r$id)]=="REGISTERED_CONDITIONAL_ONLY"))
+u<-paste0("u",1:4);cols<-c("left","right");block<-fn("sl_c4_contribution_block")
+for(i in 0:15)for(j in 0:15)for(B in 0:4){
+ a<-as.logical(intToBits(i)[1:4]);b<-as.logical(intToBits(j)[1:4])
+ x<-as.double(1:4);y<-as.double(5:8);x[!a]<-NA_real_;y[!b]<-NA_real_
+ z<-tryCatch(block(list(x,y),u,u,cols,cols,as.integer(B)),error=function(e)e)
+ if(sum(a|b)>B)check(inherits(z,"error"))
+ else check(!inherits(z,"error")&&z$joint_available==sum(a&b)&&identical(z$complete,B==4L&&all(a&b))&&!z$scientific_admission)
 }
-for(i in seq_along(prem))for(v in c(FALSE,NA)){
- p<-prem;p[i]<-v;a<-preview(pr,1000L,950L,p)
- check(a$status=="Withheld"&&is.null(a$decision)&&is.null(a$mcse)&&is.null(a$point))
-}
-for(N in c(999L,1001L,101000L))check(err(preview(pr,N,0L,prem)))
-for(K in c(-1,1001,950.5))check(err(preview(pr,1000L,K,prem)))
-for(field in c("width_goal_ticks","exponent","grid_denominator","looks","tail_budget")){
- p<-pr;p[[field]]<-NULL;check(err(preview(p,1000L,950L,prem)))
-}
-check(err(preview(pr,1000L,950L,rep(TRUE,5L))))
-check(fn("sl_c4_sequence_decision")(30000L,28760L)$status=="PrecisionAchieved")
+v<-list(c(1,NA_real_),c(NA_real_,2));u<-c("u1","u2")
+check(err(fn("sl_c4_joint_moments")(v,u,u,cols,cols,1L)))
+prem<-setNames(rep(TRUE,4),c("fixed_iid_outer","finite_second_moment","population_regular","reference_compatible"))
+check(err(fn("sl_c4_regular_delta")(v,u,u,cols,cols,1L,"identity",prem)))
+cp<-setNames(rep(TRUE,6),c(names(prem),"joint_dependence_compatible","conditional_population_model"))
+C<-matrix(c(1,-1),1L,2L,dimnames=list("diff",cols))
+check(err(fn("sl_c4_comparison")(v,u,u,cols,cols,1L,list(c(TRUE,FALSE),c(FALSE,TRUE)),"jointly_available",C,"identity",cp,"s","s")))
+z<-fn("sl_c4_regular_delta")(list(c(1,4,9),c(1,2,3)),c("a","b","c"),c("a","b","c"),cols,cols,3L,"identity",prem)
+check(z$status=="ConditionalNumericalPreviewAvailable"&&!z$uncertainty_authorized)
+check(isTRUE(all.equal(unname(z$mcse),sqrt(diag(stats::cov(cbind(c(1,4,9),c(1,2,3))))/3),check.attributes=FALSE)))
 check(fn("sl_c4_sequence_decision")(100000L,50000L)$status=="BudgetExhausted")
-check(fn("sl_c4_sequence_decision")(3000L,3000L)$status=="PrecisionAchieved")
-for(f in c("w4c2-verify_native.R","w4c3-verify_native.R","w4c4-verify_native.R"))
- check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f)),shQuote(root),shQuote(lib))),0L))
-check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf("C4.11 SCOPED NATIVE SEQUENTIAL UNCERTAINTY PASS; %d focused assertions; independent exact grid at all registered looks, conditional premise refusal, predecessor parity, W4C2/C3/C4 source and bounded actual-prefix regressions; no actual first look, general stopping or scientific admission\n",k))
+check(fn("sl_c4_sequence_decision")(30000L,28760L)$status=="PrecisionAchieved")
+check(fn("sl_c4_nested_outer_binary_reduce")(c("Covered","Uncovered"),2L)$results$U$denominator==2L)
+check(fn("sl_c4_nested_outer_binary_reduce")(c("Covered","Uncovered"),2L)$inner_replicates==999L)
+cat("C4.12 DISPOSITIONS:",paste(names(table(r$disposition)),as.integer(table(r$disposition)),collapse="; "),"\n")
+cat(sprintf("C4.12 SCOPED NATIVE RECONCILIATION PASS; %d focused assertions; 65 IDs, 13 groups, 11 prior run receipts, distinct-unit accounting correction; integrated freeze requires all matrix jobs and explicit approval\n",k))

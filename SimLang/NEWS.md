@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9140
+
+- C4.12 integrated scoped scientific-evaluation reconciliation; reject joint contribution blocks whose union of present units exceeds recorded count. Native matrix pending.
+
 # SimLang 0.0.0.9139
 
 - C4.11 canonical L03 registered finite-look Bernoulli confidence sets and exact decision arithmetic; explicit conditional model-premise preview; preserve schedule, grid, width, cap and stopped-MCSE withholding. Native pending; actual monitoring and general sequential authorization open.

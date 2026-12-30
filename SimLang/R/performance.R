@@ -144,6 +144,7 @@ sl_c4_contribution_block <- function(values,unit_keys,expected_units,columns,exp
         all(is.na(v)|is.finite(v))&&sum(!is.na(v))<=recorded,logical(1))),
         'CONTRIBUTION_VALUES','finite represented contributions or explicit absence required')
     present<-lapply(values,function(v)!is.na(v))
+    need(sum(Reduce('|',present))<=recorded,'CONTRIBUTION_VALUES','distinct units with any contribution cannot exceed recorded count')
     joint<-Reduce(sl_c4_population_intersection,present)
     list(units=unit_keys,columns=columns,values=values,declared=B,recorded=recorded,
          joint_available=sum(joint),complete=sl_c4_population_complete(B,recorded,sum(joint),recorded==B),
