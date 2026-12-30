@@ -121,10 +121,11 @@ sl_w1g4_snapshot <- function(path,plan,source,profile,namespace,revision,metadat
 }
 # C6.4: same reducer over a locally reconstructed state, so the report and
 # operational dispositions use the identical retained event prefix.
-sl_w1g4_snapshot_local <- function(s,plan,p,k) {
+sl_w1g4_snapshot_local <- function(s,plan,p,k,values_local=sl_w1g4_values_local,
+                                  ledger_plan_id=plan$plan_id,evidence_scope='trusted_local_fixed_normal_complete_cohort_reduction') {
     need <- sl_w1b_need
     h <- plan$identity; sem <- p$static$semantic; B <- h$replication$replicates
-    need(identical(p$study,h$study)&&identical(p$source_sha256,h$source_sha256)&&
+    need(identical(s$header$plan_id,ledger_plan_id)&&identical(p$study,h$study)&&identical(p$source_sha256,h$source_sha256)&&
          identical(sem$replication,h$replication)&&identical(h$replication$policy,'fixed')&&
          identical(h$replication$scope,'per_scenario')&&
          all(vapply(h$blocks,function(b)identical(b$law$law$algorithm,'normal-box-muller-cos-two-uniform-r1')&&
@@ -143,21 +144,21 @@ sl_w1g4_snapshot_local <- function(s,plan,p,k) {
             roster_complete=TRUE,recorded=sum(present),evidence_status='trusted_local_structural_replay',denominator=NULL)
         evs <- sl_w1e1_evaluations_local(p,p$scenarios[[i]],co)
         template <- sl_w1g4_ports_local(p,i)
-        values <- sl_w1g4_values_local(template,rr)
+        values <- values_local(template,rr)
         rows[[sid]] <- sl_w1g4_reduce_local(evs,template$ports,values,k)
         inventory[[sid]] <- vapply(rr,function(x)if(is.null(x))NA_character_ else sl_w1e4_hash(x),character(1))
     }
     nrecorded <- sum(s$status=='Recorded')
     flat <- unlist(rows,recursive=FALSE,use.names=FALSE)
     complete <- nrecorded==h$declared_units&&all(vapply(flat,function(r)identical(r$status,'Available'),logical(1)))
-    identity <- list(schema='SimLang-W1G4-snapshot-v0.1',plan_id=plan$plan_id,
+    identity <- list(schema='SimLang-W1G4-snapshot-v0.1',plan_id=ledger_plan_id,
         ordered_compact_evidence_sha256=sl_w1e4_hash(inventory),rows_sha256=sl_w1e4_hash(rows),procedure=k)
     list(schema=identity$schema,snapshot_id=sl_w1e4_hash(identity),identity=identity,
          identity_encoding='local_R_serialization_v3_not_portable',
          status=if(complete)'PerformanceAvailable'else'PerformanceIncomplete',
          declared=h$declared_units,recorded=nrecorded,attempts=sum(s$attempts),
          operational_tip=s$tip,rows=rows,ordered_compact_evidence=inventory,
-         scope='trusted_local_fixed_normal_complete_cohort_reduction',
+         scope=evidence_scope,
          evidence_assurance='structural_restore_not_independent_scientific_replay',
          ideal_law_exactness=FALSE,dispatch_authorized=FALSE)
 }
@@ -166,4 +167,34 @@ sl_w1g4_check <- function(candidate,path,plan,source,profile,namespace,revision,
     sl_w1b_need(identical(candidate,sl_w1g4_snapshot(path,plan,source,profile,namespace,revision,metadata,procedure)),
                 'FULL_REDUCTION_REPLAY','snapshot differs from independently restored compact evidence')
     invisible(TRUE)
+}
+
+# C7.6C3: convert validated W5 represented origin projections into the
+# same complete-roster contribution matrix. The common reducer owns
+# RMSE, coverage, missingness and denominators. No compact receipt is
+# fabricated and no unavailable value is interpreted as zero.
+sl_c7_origin_values_local <- function(template,records){
+    need<-sl_w1b_need
+    values<-matrix(NA_real_,length(records),length(template$ports))
+    if(is.null(template$truth_bits))return(values)
+    for(i in seq_along(records)){
+        x<-records[[i]]
+        if(is.null(x))next
+        a<-x$origin[[1L]]
+        if(a$observation$identity$status!='Available')next
+        for(j in seq_along(template$ports)){
+            t<-template$ports[[j]]
+            y<-a$candidate$methods[[t$method]]$outputs[[t$output]]
+            v<-a$projections[[t$method]][[t$output]]
+            need(!is.null(y)&&!is.null(v)&&identical(y$port,t$port)&&
+                identical(sl_w1e4_hash(y$role),t$role_sha256)&&identical(v$role,t$role),
+                'FULL_REDUCTION_PORT','exact retained origin port required')
+            if(v$status!='Available')next
+            if(t$role=='Estimate'){
+                e<-sl_a4_unhex(v$value$bits)-sl_a4_unhex(template$truth_bits)
+                if(is.finite(e))values[i,j]<-e
+            }else values[i,j]<-as.double(sl_w1d3_membership(v$value$lower_bits,v$value$upper_bits,template$truth_bits))
+        }
+    }
+    values
 }

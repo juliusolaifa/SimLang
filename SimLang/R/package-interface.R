@@ -49,16 +49,16 @@ sl_compile <- function(source, namespace, revision, study = NULL) {
 # operations or authorization. No wave name or study name selects a route.
 sl_c6_validation_registry <- function(){
     caps<-c('static','normal_estimation','hypothesis','prediction','composition','custom_metric',
-        'terminal_refusal','quadratic','support_recovery','regression_comparison','nested_bootstrap','sequential_precision')
-    family<-c('static','normal',rep('fixed_common',5L),rep('structured_fixed',3L),rep('nested_adaptive',2L))
-    metadata<-c('none','confidence','hypothesis',rep('none',9L))
+        'terminal_refusal','quadratic','support_recovery','regression_comparison','nested_bootstrap','sequential_precision','retained_origin')
+    family<-c('static','normal',rep('fixed_common',5L),rep('structured_fixed',3L),rep('nested_adaptive',2L),'retained_origin')
+    metadata<-c('none','confidence','hypothesis',rep('none',10L))
     evidence<-c('C1.6C scoped freeze','C5.1/C5.4; W1H','C5.1/C5.4; W2H',
         'C5.1/C5.4; W2H','C5.2; W2H','C5.2/C5.3; W2H','C5.4; W2H',
-        'C5.1/C5.4; W3E','C5.1/C5.4; W3E','C5.1/C5.4; W3E','C5.3/C5.9','C5.6 actual first look')
+        'C5.1/C5.4; W3E','C5.1/C5.4; W3E','C5.1/C5.4; W3E','C5.3/C5.9','C5.6 actual first look','C7.6C2 registered origin lifecycle')
     setNames(lapply(seq_along(caps),function(i)list(capability=caps[[i]],route=family[[i]],
         nominal_metadata=metadata[[i]],validation_scope=if(i==1L)'static_contract_only'else'prospective_plan_only',
         internal_evidence=evidence[[i]],public_execution=i!=1L,public_reporting=i!=1L,
-        execution_scope=if(i==1L)'none'else if(caps[[i]]=='sequential_precision')'explicit_ordered_batches_through_first_look_only'else'bounded_explicit_serial_batches',
+        execution_scope=if(i==1L)'none'else if(caps[[i]]=='sequential_precision')'explicit_ordered_batches_through_first_look_only'else if(caps[[i]]=='retained_origin')'ordered_periodic_full_result_retention'else'bounded_explicit_serial_batches',
         scientific_admission=FALSE)),caps)
 }
 # Public capability inventory; no claim of complete Book II conformance.
@@ -97,6 +97,7 @@ sl_c6_plan_local <- function(source,profile,namespace,revision,entry,metadata,st
     }
     # First check the selected existing capability discriminator. Do not
     # compile another route after a refusal or use name-based dispatch.
+    if(entry$route=='retained_origin')return(sl_c7_origin_plan_local(source,profile,namespace,revision)$plan)
     if(entry$route=='normal')return(sl_w1g1_plan(source,profile,namespace,revision,metadata))
     if(entry$route=='fixed_common'){
         actual<-sl_w2g1_capability(source,profile)$capability
@@ -190,7 +191,12 @@ sl_bind_requests <- function(source,execute_source,report_source,namespace,revis
     profile<-sl_installed_profile()
     tryCatch({
         summary<-switch(capability,sequential_precision='precision',terminal_refusal='failures',NULL)
-        q<-sl_c6_request_local(execute_source,report_source,source,profile,v$contract,store,snapshot_label,
+        if(identical(capability,'retained_origin')){
+            b<-sl_c7_origin_request_local(source,execute_source,report_source,profile,namespace,revision,store,snapshot_label)
+            need(identical(b$plan,v$contract),'PUBLIC_ORIGIN_PLAN','exact prospective validation required')
+            q<-b$identity$request
+            q$origin_binding_id<-b$binding_id
+        }else q<-sl_c6_request_local(execute_source,report_source,source,profile,v$contract,store,snapshot_label,
             summary=summary,allow_metric=identical(capability,'custom_metric'))
         q$schema<-'SimLang-C6-native-request-v0.1'
         q['summary']<-list(summary)
@@ -271,7 +277,7 @@ sl_c6_runtime_local <- function(ctx,paths,source,namespace,revision,metadata){
 # Public registered serial lifecycle. All selections are explicit. This is a
 # host function over the native request, not an R scientific declaration DSL.
 sl_execute <- function(source,execute_source,report_source,namespace,revision,capability,
-                       store,snapshot_label,path,action,metadata=NULL,slots=NULL,retry=FALSE,reason=NULL){
+                       store,snapshot_label,path,action,metadata=NULL,slots=NULL,retry=FALSE,reason=NULL,checkpoint_anchor=NULL){
     need<-sl_w1b_need
     need(is.character(action)&&length(action)==1L&&!is.na(action)&&
         action %in% c('start','run','restore','recover','audit'),
@@ -282,6 +288,16 @@ sl_execute <- function(source,execute_source,report_source,namespace,revision,ca
     else need(is.null(slots),'PUBLIC_EXECUTION_SLOTS','slots only for run or audit')
     need(action=='run'||!retry,'PUBLIC_EXECUTION_RETRY','retry only for run')
     if(action=='recover')sl_i3_id(reason)else need(is.null(reason),'PUBLIC_EXECUTION_REASON','reason only for explicit recovery')
+    if(identical(capability,'retained_origin')){
+        need(is.null(metadata),'PUBLIC_NOMINAL_METADATA','origin metadata derived from registered source contract')
+        z<-sl_c7_origin_lifecycle_local(source,execute_source,report_source,namespace,revision,store,snapshot_label,
+            path,action,slots,retry,checkpoint_anchor,reason)
+        view<-sl_c6_execution_view_local(z$state,list(binding=list(binding_id=z$binding_id),plan=list(plan_id=z$plan_id)),
+            action,if(action=='audit')slots else NULL)
+        view['checkpoint']<-list(z$checkpoint)
+        return(view)
+    }
+    need(is.null(checkpoint_anchor),'PUBLIC_ORIGIN_ANCHOR','checkpoint anchor only for retained origin')
     ctx<-sl_c6_execution_context_local(source,execute_source,report_source,namespace,revision,capability,
         store,snapshot_label,metadata)
     q<-ctx$plan;paths<-sl_c6_execution_paths_local(path)

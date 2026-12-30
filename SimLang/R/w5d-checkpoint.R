@@ -244,7 +244,7 @@ sl_c7_origin_lifecycle_local <- function(source,execute_source,report_source,nam
             need(n==0L||n%%100L!=0L,'CHECKPOINT_BOUNDARY','recovery after an anchored boundary requires separate qualification')
             s<-sl_c5_event_append_local(events,plan,s,'interrupt',s$active$slot,s$active$attempt,list(reason=reason),validate)
         }else{
-            if(!is.null(anchor)||n>0L&&n%%100L==0L)sl_c5_checkpoint_verify_local(path,s,anchor)
+            sl_c7_origin_verify_boundary_local(path,s,anchor)
             if(action=='audit'){
                 need(all(slots>=0L&slots<plan$identity$declared_units)&&all(s$status[slots+1L]=='Recorded'),
                     'LEDGER_AUDIT_STATUS','recorded origin units required')
@@ -255,4 +255,11 @@ sl_c7_origin_lifecycle_local <- function(source,execute_source,report_source,nam
     }
     list(binding_id=ctx$binding$binding_id,plan_id=plan$plan_id,state=s,checkpoint=cp,
         scope='trusted_local_source_bound_origin_lifecycle',scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+
+# Common boundary read for lifecycle and public report.
+sl_c7_origin_verify_boundary_local <- function(path,s,anchor){
+    n<-sl_c5_checkpoint_count_local(s)
+    if(!is.null(anchor)||n>0L&&n%%100L==0L)sl_c5_checkpoint_verify_local(path,s,anchor)
+    invisible(TRUE)
 }

@@ -143,13 +143,17 @@ sl_c7_periodic_policy_local <- function(fields){
 # invented. The prospective plan is not permission to execute, nor a
 # W5 source-pair receipt. A later lifecycle increment must bind actual
 # retained evidence and its verified compatibility to the origin identity.
-sl_c7_origin_request_local <- function(source,execute_source,report_source,profile,namespace,revision,store,snapshot_label){
+sl_c7_origin_plan_local <- function(source,profile,namespace,revision){
     need<-sl_w1b_need
     p<-sl_w5b1_contracts(source,profile,namespace,revision)
     need(length(p$specs)==1L&&identical(p$specs[[1L]]$critical_family,'StudentT')&&
         all(vapply(p$rows,function(x)identical(vapply(x$evaluations,function(e)e$operation,character(1),USE.NAMES=FALSE),c('rmse','coverage')),logical(1))),
         'PUBLIC_ORIGIN_SCOPE','registered single Student origin with RMSE and coverage required')
-    plan<-sl_w1g1_plan(source,profile,namespace,revision,p$metadata)
+    list(contract=p,plan=sl_w1g1_plan(source,profile,namespace,revision,p$metadata))
+}
+sl_c7_origin_request_local <- function(source,execute_source,report_source,profile,namespace,revision,store,snapshot_label){
+    z<-sl_c7_origin_plan_local(source,profile,namespace,revision)
+    p<-z$contract;plan<-z$plan
     request<-sl_c6_request_local(execute_source,report_source,source,profile,plan,store,snapshot_label,periodic_origin=TRUE)
     id<-list(schema='SimLang-C7-origin-request-v0.1',origin_contract=p$contract_id,plan_id=plan$plan_id,
         source_sha256=p$identity$source_sha256,software_manifest_sha256=p$identity$software_manifest_sha256,
@@ -162,9 +166,9 @@ sl_c7_origin_request_local <- function(source,execute_source,report_source,profi
 # C6.4 U02: exact registered Normal report, not a new scientific reducer.
 # Preserve each complete result record (including absent values and MCSE
 # premises), the current source-bound snapshot and operational dispositions.
-sl_c6_normal_report_local <- function(ctx,s,p){
+sl_c6_normal_report_local <- function(ctx,s,p,snap=NULL){
     q<-ctx$plan;h<-q$identity;request<-ctx$binding$identity$request
-    snap<-sl_w1g4_snapshot_local(s,q,p,sl_w1f1_procedure())
+    if(is.null(snap))snap<-sl_w1g4_snapshot_local(s,q,p,sl_w1f1_procedure())
     need<-sl_w1b_need
     need(identical(request$keys,h$evaluations)&&identical(names(snap$rows),h$scenario_order)&&
         identical(snap$operational_tip,s$tip),'PUBLIC_REPORT_BINDING','exact source report and event prefix required')
@@ -196,7 +200,12 @@ sl_c6_normal_report_local <- function(ctx,s,p){
 # only. It neither publishes a sealed snapshot nor restores a historical
 # one by name. No new event, sampling, task replay or implicit execution.
 sl_report <- function(source,execute_source,report_source,namespace,revision,capability,
-                      store,snapshot_label,path,metadata=NULL){
+                      store,snapshot_label,path,metadata=NULL,checkpoint_anchor=NULL){
+    if(identical(capability,'retained_origin')){
+        sl_w1b_need(is.null(metadata),'PUBLIC_NOMINAL_METADATA','origin metadata derived from source')
+        return(sl_c7_origin_report_local(source,execute_source,report_source,namespace,revision,store,snapshot_label,path,checkpoint_anchor))
+    }
+    sl_w1b_need(is.null(checkpoint_anchor),'PUBLIC_ORIGIN_ANCHOR','checkpoint anchor only for retained origin')
     ctx<-sl_c6_execution_context_local(source,execute_source,report_source,namespace,revision,capability,
         store,snapshot_label,metadata)
     paths<-sl_c6_execution_paths_local(path)
@@ -277,13 +286,13 @@ sl_c6_registered_report_local <- function(ctx,s,snap){
 # C6.7: locally reconstruct the same native report, never accept a caller
 # supplied report or an exported projection as scientific evidence.
 sl_c6_report_custody_local <- function(source,execute_source,report_source,namespace,revision,capability,
-                                       store,snapshot_label,path,metadata,seal_store,snapshot_anchor){
+                                       store,snapshot_label,path,metadata,seal_store,snapshot_anchor,checkpoint_anchor=NULL){
     need<-sl_w1b_need
     historical<-!is.null(seal_store)||!is.null(snapshot_anchor)
-    need(if(historical)is.null(path)&&!is.null(seal_store)&&!is.null(snapshot_anchor)&&is.null(metadata)
+    need(if(historical)is.null(path)&&!is.null(seal_store)&&!is.null(snapshot_anchor)&&is.null(metadata)&&is.null(checkpoint_anchor)
          else !is.null(path),'PUBLIC_REPORT_CUSTODY','choose live source-bound store or independently anchored W4 snapshot')
     if(!historical)return(sl_report(source,execute_source,report_source,namespace,revision,capability,
-        store,snapshot_label,path,metadata))
+        store,snapshot_label,path,metadata,checkpoint_anchor))
     x<-sl_snapshot(source,execute_source,report_source,namespace,revision,capability,store,snapshot_label,
         seal_store,'restore',anchor=snapshot_anchor)
     ctx<-sl_c6_execution_context_local(source,execute_source,report_source,namespace,revision,capability,
@@ -326,9 +335,9 @@ sl_c6_report_inspection_local <- function(r){
         scientific_admission=FALSE,dispatch_authorized=FALSE)
 }
 sl_inspect_report <- function(source,execute_source,report_source,namespace,revision,capability,
-                              store,snapshot_label,path=NULL,metadata=NULL,seal_store=NULL,snapshot_anchor=NULL){
+                              store,snapshot_label,path=NULL,metadata=NULL,seal_store=NULL,snapshot_anchor=NULL,checkpoint_anchor=NULL){
     r<-sl_c6_report_custody_local(source,execute_source,report_source,namespace,revision,capability,
-        store,snapshot_label,path,metadata,seal_store,snapshot_anchor)
+        store,snapshot_label,path,metadata,seal_store,snapshot_anchor,checkpoint_anchor)
     sl_c6_report_inspection_local(r)
 }
 # A same-build local export contains the exact report, source and provenance.
@@ -337,7 +346,7 @@ sl_inspect_report <- function(source,execute_source,report_source,namespace,revi
 # deserializes export bytes, even when a caller supplies a matching digest.
 sl_export_report <- function(source,execute_source,report_source,namespace,revision,capability,
                              store,snapshot_label,export_path,action,path=NULL,metadata=NULL,
-                             seal_store=NULL,snapshot_anchor=NULL,anchor=NULL){
+                             seal_store=NULL,snapshot_anchor=NULL,anchor=NULL,checkpoint_anchor=NULL){
     need<-sl_w1b_need
     need(is.character(action)&&length(action)==1L&&!is.na(action)&&action %in% c('publish','verify'),
         'PUBLIC_EXPORT_ACTION','explicit publish or verify required')
@@ -356,7 +365,7 @@ sl_export_report <- function(source,execute_source,report_source,namespace,revis
         need(all(vapply(anchor,sl_w1g3_digest_ok,logical(1))),'PUBLIC_EXPORT_ANCHOR','exact independent producer anchor required')
     }
     r<-sl_c6_report_custody_local(source,execute_source,report_source,namespace,revision,capability,
-        store,snapshot_label,path,metadata,seal_store,snapshot_anchor)
+        store,snapshot_label,path,metadata,seal_store,snapshot_anchor,checkpoint_anchor)
     z<-list(schema='SimLang-C6-report-export-v0.1',source=source,execute_source=execute_source,
         report_source=report_source,metadata=metadata,
         software_manifest=sl_c5_seal_bytes_local(sl_installed_manifest(),1024^2),
@@ -386,4 +395,20 @@ sl_export_report <- function(source,execute_source,report_source,namespace,revis
         'PUBLIC_EXPORT_IDENTITY','export does not describe reconstructed evidence prefix')
     need(identical(b,bytes)&&identical(anchor,expected),'PUBLIC_EXPORT_CONTENT','export differs from independently reconstructed projection')
     list(verified=TRUE,anchor=expected,scope=z$custody,scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+
+# C7.6C3: source-bound origin report is a current projection of retained
+# full records. No replay, sampling, new scientific reducer or import.
+sl_c7_origin_report_local <- function(source,execute_source,report_source,namespace,revision,store,snapshot_label,path,anchor){
+    profile<-sl_installed_profile()
+    ctx<-sl_c7_origin_context_local(source,execute_source,report_source,profile,namespace,revision,store,snapshot_label)
+    s<-sl_c5_event_scan_local(file.path(path,'events'),ctx$plan,sl_c7_origin_ledger_header_local(ctx),sl_c7_origin_validator_local(ctx))
+    sl_c7_origin_verify_boundary_local(path,s,anchor)
+    p<-ctx$origin$procedures;q<-ctx$binding$plan
+    # The roster is the original prospective source roster. The snapshot
+    # records the actual W5 lineage identity, not a substituted W1 allocation.
+    snap<-sl_w1g4_snapshot_local(s,q,p,sl_w1f1_procedure(),
+        values_local=sl_c7_origin_values_local,ledger_plan_id=ctx$plan$plan_id,
+        evidence_scope='trusted_local_retained_origin_complete_cohort_reduction')
+    sl_c6_normal_report_local(list(plan=q,binding=ctx$binding),s,p,snap)
 }

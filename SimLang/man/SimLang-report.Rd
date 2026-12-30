@@ -4,7 +4,8 @@
 \description{Project retained registered scientific evidence into the exact ordered evaluation table requested by native SimLang source. No task execution or independent scientific replay occurs.}
 \usage{
 sl_report(source, execute_source, report_source, namespace,
-    revision, capability, store, snapshot_label, path, metadata = NULL)
+    revision, capability, store, snapshot_label, path, metadata = NULL,
+    checkpoint_anchor = NULL)
 }
 \arguments{
 \item{source,execute_source,report_source}{Raw native source bytes.}
@@ -13,6 +14,7 @@ sl_report(source, execute_source, report_source, namespace,
 \item{store,snapshot_label}{Exact bound logical request labels. The label is not a sealed historical snapshot selector at this stage.}
 \item{path}{Existing trusted local source-bound store created by \code{sl_execute}.}
 \item{metadata}{Exact source-bound nominal metadata when required; otherwise NULL.}
+\item{checkpoint_anchor}{Independently retained producer anchor for a retained_origin report at a checkpoint boundary; otherwise NULL.}
 }
 \value{A report containing scientific snapshot and report identities, ordered columns, scenario rows, complete retained evaluation records, denominator and availability statuses, paired uncertainty contracts, operational counts, active attempt and orphan information.}
-\details{Existing scientific reducers supply results; fixed, jointly available, failure-bound and sequential populations retain their original distinct semantics. Custom metric MCSE retains its native mcse field. Failure and precision summaries retain their registered scope. Adaptive capacity is prospective, not a fixed denominator. Incomplete operands are withheld, not zero or available-case substitution. The registered Normal paired MCSE is conditional on the stated model assumptions; observed zero variation does not establish population zero variance. Operational completion is not general scientific admission. Reports are unsealed current views: later execution can change the report identity. No publication, historical snapshot restore, arbitrary table language, untrusted RDS import, full production qualification or cross-build interchange is claimed.}
+\details{The retained_origin capability reads validated full origin records and uses the existing RMSE and coverage reducer without resampling or replay. Existing scientific reducers supply results; fixed, jointly available, failure-bound and sequential populations retain their original distinct semantics. Custom metric MCSE retains its native mcse field. Failure and precision summaries retain their registered scope. Adaptive capacity is prospective, not a fixed denominator. Incomplete operands are withheld, not zero or available-case substitution. The registered Normal paired MCSE is conditional on the stated model assumptions; observed zero variation does not establish population zero variance. Operational completion is not general scientific admission. Reports are unsealed current views: later execution can change the report identity. No publication, historical snapshot restore, arbitrary table language, untrusted RDS import, full production qualification or cross-build interchange is claimed.}

@@ -1,0 +1,2 @@
+# C7.6C2 scoped PASS
+Commit 09b715a960747ce70e3305ce397e88cbd820020f; version .9162; run 52763529416 attempt 1 job 163310050565. Actual logs inspected: 168 hashes/129 R sources, 431 assertions; actual 100+1 retained units, 101 independent sample and Student method references, anchor, interruption and retry controls, two source-pair record comparisons. Artifact 18246347585 SHA256 613f316fcebf70f54fbf162273c3e99e65506e4e67f96622527a60a59ca629a1. No public reporting or general reuse admission.

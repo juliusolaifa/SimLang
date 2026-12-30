@@ -5,7 +5,8 @@
 \usage{
 sl_execute(source, execute_source, report_source, namespace,
     revision, capability, store, snapshot_label, path, action,
-    metadata = NULL, slots = NULL, retry = FALSE, reason = NULL)
+    metadata = NULL, slots = NULL, retry = FALSE, reason = NULL,
+    checkpoint_anchor = NULL)
 }
 \arguments{
 \item{source,execute_source,report_source}{Raw native source bytes.}
@@ -18,6 +19,7 @@ sl_execute(source, execute_source, report_source, namespace,
 \item{slots}{One to 24 distinct zero-based integer scientific slots for run or audit.}
 \item{retry}{Explicit retry of interrupted slots only, for run.}
 \item{reason}{Explicit interruption reason for recover only.}
+\item{checkpoint_anchor}{Independently retained producer checkpoint anchor for retained_origin boundary restoration, audit or continuation; otherwise NULL.}
 }
 \value{A source-bound execution view with structural ledger state, counts, attempt identities and retained receipts. Audit additionally returns the explicitly replayed slots. Returned views are not dispatch credentials.}
-\details{Start creates the trusted store binding and ledger, without sampling. Run executes only the explicit selection. Restore reads and validates the retained events, without scientific recomputation. Recover records interruption of an active attempt; retry is separate. Audit explicitly replays selected recorded units. CompleteRecorded describes custody, not universal scientific admission. Start publication may be incomplete after a host failure; no automatic deletion or repair. Trusted-local RDS only, same build and numerical environment; no concurrency, authentication, complete-tail-deletion detection, power-loss durability or cross-build portability. Sequential precision is limited to explicit ordered batches through the first registered look; no automatic stopping or general parallel execution. Other capabilities retain their original bounded serial scope.}
+\details{Start creates the trusted store binding and ledger, without sampling. Run executes only the explicit selection. Restore reads and validates the retained events, without scientific recomputation. Recover records interruption of an active attempt; retry is separate. Audit explicitly replays selected recorded units. CompleteRecorded describes custody, not universal scientific admission. Start publication may be incomplete after a host failure; no automatic deletion or repair. Trusted-local RDS only, same build and numerical environment; no concurrency, authentication, complete-tail-deletion detection, power-loss durability or cross-build portability. Sequential precision is limited to explicit ordered batches through the first registered look; no automatic stopping or general parallel execution. The retained_origin capability binds the original every-100 checkpoint and full replicate-results retention to ordered execution, returning a producer checkpoint anchor at each boundary. Recovery after an anchored boundary is not qualified. Other capabilities retain their original bounded serial scope.}
