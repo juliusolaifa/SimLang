@@ -1,0 +1,3 @@
+id	candidate_scope	remaining_gap
+LC57	Existing W2D2 source producer port realization and repeated local consumer reads	General source multi-method graph, persistent or cross-unit reuse
+LC79	Canonical R02 ephemeral producer records and exact authorized consumption	General shared operation registration and task graph scheduling

@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9142
+
+- C5.2 canonical R02 ephemeral source-bound producer-port realization and immutable record reads, retaining existing C03 authorization and C04 admission. No general task graph or cross-unit memoization. Native pending.
+
 # SimLang 0.0.0.9141
 
 - C5.1 shared R02 prospective rectangular roster, source-produced plan validation, task projection and batch selection; preserve R01 allocation identities, native envelopes and adaptive capacity. Native pending.

@@ -134,3 +134,46 @@ sl_c5_common_task_at_local <- function(plan,slot,schema,loc){
     list(schema=schema,task_id=sl_w1e4_hash(identity),identity=identity,
         study=h$study,capability=h$capability,native_plan_id=h$native_plan_id,state_realized=FALSE,dispatch_authorized=FALSE)
 }
+
+# C5.2 R02: ephemeral, source-bound producer-port realization. Callbacks
+# are internal closures built by the qualified scientific adapter, not a
+# public operation extension or authorization mechanism. No persistent
+# memoization, cross-unit reuse or automatic retry of unavailable results.
+sl_c5_producer_records_local <- function(unit,ports,sources,authorize,realize){
+    need<-sl_w1b_need
+    keys<-names(ports)
+    need(is.list(ports)&&length(ports)>0L&&is.character(keys)&&!anyNA(keys)&&
+        all(nzchar(keys))&&!anyDuplicated(keys)&&identical(names(sources),keys)&&
+        is.list(sources)&&all(vapply(sources,function(x)is.character(x)&&length(x)==1L&&!is.na(x),logical(1)))&&
+        !anyDuplicated(lapply(ports,function(p)p$port)),
+        'COMP_OPERATION_CUSTODY','distinct ordered source producer ports required')
+    rows<-list()
+    for(k in keys){
+        port<-ports[[k]];ac<-authorize(port)
+        need(identical(ac$status,'authorized')&&!ac$oracle,'COMP_ACCESS','operation information not authorized')
+        r<-realize(k,sources[[k]])
+        if(r$status=='Available')need(identical(r$outcome$type,port$type),'COMP_PORT_TYPE','realized port carrier mismatch')
+        rows[[k]]<-list(unit=unit,port=port$port,type=port$type,source=sources[[k]],
+            information=ac$information,result=r,result_sha256=sl_w1e4_hash(r))
+    }
+    rows
+}
+# Consumer reads the original record only. C03 supplies the authorization
+# and exact local port relation; C04 independently checks admission.
+# Structural integrity is not authentication or foreign receipt admission.
+sl_c5_producer_read_local <- function(ops,unit,operation,ports,sources,name,local_port,access){
+    need<-sl_w1b_need
+    need(identical(ops$unit,unit)&&identical(ops$operation,operation)&&
+        identical(names(ops$ports),names(ports))&&identical(names(sources),names(ports))&&
+        is.character(name)&&length(name)==1L&&!is.na(name)&&name %in% names(ports),
+        'COMP_OPERATION_CUSTODY','same unit and exact operation inventory required')
+    a<-ops$ports[[name]];port<-ports[[name]]
+    need(identical(a$unit,unit)&&identical(a$port,port$port)&&identical(a$type,port$type)&&
+         identical(a$source,sources[[name]])&&
+         identical(a$result_sha256,sl_w1e4_hash(a$result))&&identical(access$status,'authorized')&&!access$oracle&&
+         identical(a$information$sources,access$information$sources)&&identical(a$port,local_port$port)&&
+         identical(a$type,local_port$type)&&
+         (a$result$status!='Available'||identical(a$result$outcome$type,a$type)),
+         'COMP_ALIAS_CUSTODY','aligned source operation record required')
+    a
+}

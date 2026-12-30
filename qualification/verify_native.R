@@ -1,89 +1,79 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C5.1 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C5.2 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 err<-function(x)inherits(tryCatch(force(x),error=function(e)e),"error")
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
 before<-seed();kind<-RNGkind()
 old<-new.env(parent=ns)
-for(p in c("orchestration.R","w1g-plan.R","w2g-plan.R","w3e-plan.R","w4d-plan.R")){
- h<-readLines(file.path(root,"c5-1-reference","SHA256SUMS"))
- check(paste(digest::digest(file=file.path(root,"c5-1-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
- sys.source(file.path(root,"c5-1-reference",p),old)
+for(p in c("orchestration.R","w2d-realization.R")){
+ h<-readLines(file.path(root,"c5-2-reference","SHA256SUMS"))
+ check(paste(digest::digest(file=file.path(root,"c5-2-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
+ sys.source(file.path(root,"c5-2-reference",p),old)
 }
-extent<-fn("sl_c5_roster_extent");loc<-fn("sl_c5_roster_location")
-for(n in 1:8)for(B in 1:12)for(m in 1:3){
- ids<-paste0("s",seq_len(n));N<-as.integer(n*B);S<-as.integer(N*m)
- q<-extent(ids,B,m,S);check(q$units==N&&q$streams==S)
- check(err(extent(ids,B,m,S+1L)));check(identical(extent(ids,B,m,S+1L,FALSE),q))
- h<-list(replication=list(replicates=B),declared_units=N);slots<-rev(seq_len(N)-1L)
- x<-loc(list(identity=h),slots);g<-expand.grid(replication=seq_len(B),scenario_index=seq_len(n),KEEP.OUT.ATTRS=FALSE)
- check(identical(x$scenario_index,g$scenario_index[slots+1L])&&identical(x$replication,g$replication[slots+1L]))
- h$roster_per_scenario<-B;h$replication<-list(maximum=B)
- check(identical(x,loc(list(identity=h),slots)))
-}
-check(err(extent(c("a","a"),2L,1L,4L)));check(err(extent("a",2,1L,2L)))
-check(err(extent("a",1000000L,2L,1000000L)));check(err(extent("a",0L,1L,1L)))
 profile<-fn("sl_installed_profile")()
-source<-paste(c(
-"study ScalarMean {",
-"    aims { \"Estimate a normal mean.\" }",
-"    design {",
-"        n : ℕ₊ = 3",
-"        μ : ℝ = [0, 1]",
-"        σ : ℝ₊ = 2",
-"        public(n)",
-"    }",
-"    generate {",
-"        X ~ Normal(μ, σ²) : n",
-"        observe(X)",
-"    }",
-"    targets { center : ℝ = μ }",
-"    method Mean {",
-"        m = mean(X)",
-"        output μ̂ : Estimate(center) = m",
-"    }",
-"    evaluate {",
-"        B = bias(Mean.μ̂)",
-"        R = rmse(Mean.μ̂)",
-"    }",
-"    replication {",
-"        seed = 2026",
-"        replicates = 1",
-"    }",
-"}"),collapse="\n")
-Encoding(source)<-"UTF-8"
-
-
-source<-sub("replicates = 1","replicates = 2",source,fixed=TRUE)
-proc<-"fixed_iid_normal_mean_delta_v1"
-s<-fn("sl_6d_start")(source,"c5runtime","r1",proc,4L,profile)
-check(identical(fn("sl_6d_roster")(s$header),old$sl_6d_roster(s$header)))
-check(length(s$units)==4L&&identical(lapply(s$units,function(x)x$selector),fn("sl_6d_roster")(s$header)))
-s<-fn("sl_6d_run")(s,profile=profile)
-check(identical(fn("sl_6d_result")(s,proc,profile),old$sl_6d_result(s,proc,profile)))
-check(length(fn("sl_6d_pending")(s,profile))==0L)
-# Exact parent projection and plan bytes with real source reconstructions.
-# Manifest identity changes by version, so old functions run against the
-# same installed manifest; this compares algorithms, not cross-build reuse.
-for(n in c("BootstrapMean","PrecisionStudy")){
- src<-sl_read(file.path(root,"wave4",paste0(n,".study.siml")))
- p<-fn("sl_w4d1_compile")(src,profile,"wave4","r1")
- check(identical(p,old$sl_w4d1_compile(src,profile,"wave4","r1")))
- h<-p$identity
- for(i in seq_along(h$blocks))for(j in unique(c(h$blocks[[i]]$first_slot,h$blocks[[i]]$last_slot,h$blocks[[i]]$first_slot+999L))){
-  check(identical(fn("sl_w4d1_task_local")(p,j),old$sl_w4d1_task_local(p,j)))
- }
- for(field in c("declared_units","declared_streams")){
-  bad<-p;bad$identity[[field]]<-bad$identity[[field]]-1L;bad$plan_id<-fn("sl_w1e4_hash")(bad$identity)
-  check(err(fn("sl_c5_roster_plan_local")(bad)))
- }
- bad<-p;bad$identity$blocks[[1L]]$last_slot<-0L;bad$plan_id<-fn("sl_w1e4_hash")(bad$identity);check(err(fn("sl_c5_roster_plan_local")(bad)))
- bad<-p;bad$identity$blocks[[1L]]$streams[[1L]]$request_template$address$replicate<-2L
- bad$plan_id<-fn("sl_w1e4_hash")(bad$identity);check(err(fn("sl_c5_roster_plan_local")(bad)))
- bad<-p;bad$dispatch_authorized<-TRUE;check(err(fn("sl_c5_roster_plan_local")(bad)))
+txt<-rawToChar(sl_read(file.path(root,"wave2","ComposedMean.study.siml")));Encoding(txt)<-"UTF-8"
+src<-charToRaw(enc2utf8(sub("replicates = 2000","replicates = 2",txt,fixed=TRUE)))
+p<-fn("sl_w2d1_contracts")(src,profile,"wave2","r1")
+plan<-fn("sl_w2d2_plan")(src,profile,"wave2","r1");h<-plan$identity
+check(identical(plan,old$sl_w2d2_plan(src,profile,"wave2","r1")))
+# Instrument a local copy of the real runtime adapter, not the package
+# namespace. Count actual calls to its original qualified evaluator.
+e<-new.env(parent=ns);e$calls<-character()
+e$sl_w1c4_core<-function(base,state,text,profile,id,...){
+ e$calls<-c(e$calls,id);fn("sl_w1c4_core")(base,state,text,profile,id,...)
 }
-for(f in c("w1g1-verify_native.R","w4d1-verify_native.R"))
+for(n in c("sl_w2d2_operations_local","sl_w2d2_method_local","sl_w2d2_unit_local")){
+ f<-fn(n);environment(f)<-e;assign(n,f,e)
+}
+hash<-fn("sl_w1e4_hash")
+read0<-fn("sl_c5_producer_read_local");make0<-fn("sl_c5_producer_records_local")
+for(slot in c(0L,1L,3L,5L,7L,9L,11L)){
+ e$calls<-character()
+ z<-e$sl_w2d2_unit_local(plan,p,profile,slot)
+ check(identical(z,old$sl_w2d2_unit_local(plan,p,profile,slot)))
+ check(identical(e$calls,c(paste0("operation:",names(p$ports)),"student-quantile","student-interval")))
+ r<-z$receipt;s<-p$scenarios[[slot%/%h$replicates+1L]]
+ check(r$status=="ComposedIntervalPreviewAvailable")
+ # Repeated consumers receive the identical record. No claim of arbitrary
+ # source multi-method graph support: this exercises repeated registered
+ # consumer invocations in a single trusted scope.
+ e$calls<-character()
+ for(j in 1:3)check(identical(e$sl_w2d2_method_local(p,s,h,r$unit,r$operation,profile),r$method))
+ check(identical(e$calls,rep(c("student-quantile","student-interval"),3L)))
+ for(k0 in names(h$aliases)){
+  name<-h$aliases[[k0]]
+  ac<-fn("sl_e_check_access")(p$analysis,p$policy,p$method_nodes[[k0]]$node)
+  a<-read0(r$operation,r$unit,p$operation,p$ports,h$operation_sources,name,s$local_ports[[k0]],ac)
+  check(identical(a,r$operation$ports[[name]]))
+  bad<-r$operation;bad$ports[[name]]$source<-"other"
+  check(err(read0(bad,r$unit,p$operation,p$ports,h$operation_sources,name,s$local_ports[[k0]],ac)))
+  bad<-r$operation;bad$ports[[name]]$result_sha256<-"bad"
+  check(err(read0(bad,r$unit,p$operation,p$ports,h$operation_sources,name,s$local_ports[[k0]],ac)))
+  ac$status<-"denied";check(err(read0(r$operation,r$unit,p$operation,p$ports,h$operation_sources,name,s$local_ports[[k0]],ac)))
+ }
+ bad<-r$operation;bad$unit$replicate<-r$unit$replicate+1L
+ check(err(e$sl_w2d2_method_local(p,s,h,r$unit,bad,profile)))
+ bad<-r$operation;bad$ports<-rev(bad$ports)
+ check(err(e$sl_w2d2_method_local(p,s,h,r$unit,bad,profile)))
+ # Explicit unavailable result: no producer retry, no method completion.
+ bad<-r$operation;name<-h$aliases[[1L]];bad$ports[[name]]$result$status<-"Unavailable";bad$ports[[name]]$result_sha256<-hash(bad$ports[[name]]$result)
+ e$calls<-character();q<-e$sl_w2d2_method_local(p,s,h,r$unit,bad,profile)
+ check(q$status=="OperationUnavailable"&&is.null(q$interval)&&length(e$calls)==0L)
+}
+# Independently counted local contract callback controls: refused producer
+# is not invoked; duplicate port identity rejected before any invocation.
+unit<-list(study=p$study,scenario=p$scenarios[[1L]]$id,replicate=1L)
+calls<-character()
+authorize<-function(port)list(status="authorized",oracle=FALSE,information=list(sources=list()))
+realize<-function(k0,src0){calls<<-c(calls,k0);list(status="Available",outcome=list(type=p$ports[[k0]]$type))}
+q<-make0(unit,p$ports,h$operation_sources,authorize,realize)
+check(identical(calls,names(p$ports))&&identical(names(q),names(p$ports)))
+calls<-character();bad<-p$ports;bad[[2L]]$port<-bad[[1L]]$port
+check(err(make0(unit,bad,h$operation_sources,authorize,realize))&&length(calls)==0L)
+check(err(make0(unit,p$ports,rev(h$operation_sources),authorize,realize))&&length(calls)==0L)
+check(err(make0(unit,p$ports,h$operation_sources,function(port)list(status="denied",oracle=FALSE),realize))&&length(calls)==0L)
+for(f in c("w2d2-verify_native.R","w2d3-verify_native.R","w2g2-verify_native.R"))
  check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f)),shQuote(root),shQuote(lib))),0L))
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf("C5.1 SCOPED NATIVE REVISION-BOUND ROSTER PASS; %d focused assertions; independent rectangular roster/slot references, actual bounded I6D, exact parent plan/task parity, W1G1 and W4D1 including W3E1/W2G1; no new scientific admission or execution authorization\n",k))
+cat(sprintf("C5.2 SCOPED NATIVE SHARED PRODUCER PASS; %d focused assertions; actual instrumented port invocation counts, repeated consumer record parity, source/authorization/custody refusal, unavailable propagation, W2D2/W2D3/W2G2 regressions; no arbitrary source fan-out or persistent reuse\n",k))

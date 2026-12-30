@@ -49,16 +49,9 @@ sl_w2d2_operations_local <- function(p,s,h,unit,x,profile){
     env <- setNames(list(sl_c_binding(t,authorized=TRUE)),h$observed)
     inputs <- setNames(list(sl_a4_realize(t,as.list(x),'native',h$observed,s$count)),h$observed)
     base <- sl_e4_start(env,inputs,profile);state <- sl_e4_replay(base,profile)
-    rows <- list()
-    for(k in names(h$operation_sources)){
-        port <- p$ports[[k]]
-        ac <- sl_e_check_access(p$analysis,p$policy,port$node)
-        need(identical(ac$status,'authorized')&&!ac$oracle,'COMP_ACCESS','operation information not authorized')
-        r <- sl_w1c4_core(base,state,h$operation_sources[[k]],profile,paste0('operation:',k))
-        if(r$status=='Available')need(identical(r$outcome$type,port$type),'COMP_PORT_TYPE','realized port carrier mismatch')
-        rows[[k]] <- list(unit=unit,port=port$port,type=port$type,source=h$operation_sources[[k]],
-            information=ac$information,result=r,result_sha256=sl_w1e4_hash(r))
-    }
+    rows <- sl_c5_producer_records_local(unit,p$ports,h$operation_sources,
+        function(port)sl_e_check_access(p$analysis,p$policy,port$node),
+        function(k,source)sl_w1c4_core(base,state,source,profile,paste0('operation:',k)))
     list(unit=unit,operation=p$operation,ports=rows,observation_sha256=sl_w1e4_hash(as.list(vapply(x,sl_a4_hex,character(1),USE.NAMES=FALSE))),
          scope='represented_observation_single_operation_realization',ideal_law_exactness=FALSE)
 }
@@ -73,12 +66,9 @@ sl_w2d2_method_local <- function(p,s,h,unit,ops,profile){
     state <- sl_e4_replay(base,profile)
     out <- list(unit=unit,role=s$role,operation_sha256=sl_w1e4_hash(ops),aliases=list(),quantile=NULL,interval=NULL,status='OperationUnavailable',scientific_admission=FALSE)
     for(k in names(h$aliases)){
-        name <- h$aliases[[k]];a <- ops$ports[[name]];port <- p$ports[[name]]
+        name <- h$aliases[[k]]
         ac <- sl_e_check_access(p$analysis,p$policy,p$method_nodes[[k]]$node)
-        need(identical(a$unit,unit)&&identical(a$port,port$port)&&identical(a$type,port$type)&&
-             identical(a$result_sha256,sl_w1e4_hash(a$result))&&identical(ac$status,'authorized')&&!ac$oracle&&
-             identical(a$information$sources,ac$information$sources)&&identical(a$port,s$local_ports[[k]]$port),
-             'COMP_ALIAS_CUSTODY','aligned source operation record required')
+        a <- sl_c5_producer_read_local(ops,unit,p$operation,p$ports,h$operation_sources,name,s$local_ports[[k]],ac)
         out$aliases[[k]] <- list(port=a$port,result_sha256=a$result_sha256,information=a$information)
         if(a$result$status!='Available')return(out)
         state <- sl_w1c4_add(state,k,a$result)
