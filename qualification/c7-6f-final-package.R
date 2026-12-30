@@ -25,13 +25,13 @@ check(identical(caps$software_manifest_sha256,digest::digest(file=m,algo='sha256
 check(length(list.files(where,all.files=TRUE,no..=TRUE))==0L)
 # Prove that each escape-only edit reconstructs the exact predecessor
 # bytes and parses to identical R expressions. No scientific code changes.
-prior<-c(
+prior_source_sha256<-c(
     'SimLang/R/w2d-composition.R'='d44c7b0eecd10e326d73c773752cbc56d6fe704aa034654bce12b73f5e6c8b03',
     'SimLang/R/w2f-contracts.R'='f0f938bc663b3c7b54a935b620ce4d8983443f0fbabb55f617b5e84315131898',
     'SimLang/R/w3d-contracts.R'='d562d69c9ed6b44ab8b49fec08f08094107381d110f5c1ed3d6a7c6a27ac5fa5',
     'SimLang/R/w4c-contracts.R'='1622794a3d1a2d0a0eaa071e739980c603c3bdda70e9746a7553e934890c9fb9',
     'SimLang/R/w5b-contracts.R'='5191d6de502500ba1028bb02fb96e262c97dfd4c2ce76ee26e1b4ae0430f11de')
-for(p in names(prior)){
+for(p in names(prior_source_sha256)){
     path<-file.path(dirname(root),p)
     bytes<-readBin(path,'raw',n=file.info(path)$size)
     txt<-rawToChar(bytes)
@@ -39,10 +39,11 @@ for(p in names(prior)){
     esc<-if(grepl('w4c-contracts.R',p,fixed=TRUE)) '\\u2264' else '\\u00d7'
     char<-if(grepl('w4c-contracts.R',p,fixed=TRUE)) '\u2264' else '\u00d7'
     restored<-sub(esc,char,txt,fixed=TRUE)
-    check(identical(digest::digest(charToRaw(enc2utf8(restored)),algo='sha256',serialize=FALSE),unname(prior[[p]])))
+    check(identical(digest::digest(charToRaw(enc2utf8(restored)),algo='sha256',serialize=FALSE),unname(prior_source_sha256[[p]])))
     check(identical(parse(text=txt,keep.source=FALSE),parse(text=restored,keep.source=FALSE)))
 }
 check(identical(get('pchisq',envir=ns,inherits=TRUE),stats::pchisq))
+check(identical(seed(),prior)&&identical(RNGkind(),kind))
 
 # Modify only disposable installed copies. Always restore exact resource.
 tamper<-function(path,call,missing_msg,bad_msg){
