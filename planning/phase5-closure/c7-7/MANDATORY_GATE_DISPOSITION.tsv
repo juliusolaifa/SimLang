@@ -1,0 +1,9 @@
+item	decision	evidence	limit
+M01	SCOPED_PASS	C7.6B and final c7-null	Registered ideal-law null only
+M02	SCOPED_PASS_TERMINAL_OPEN	C7.6D two actual looks and terminal controls	Actual terminal run open; no automatic campaign
+M03	SCOPED_PASS	C7.6C and final c7-origin-reuse	Native registered retention and anchored reuse only
+M04	SCOPED_BASELINE_APPROVED_RESIDUAL_OPEN	RETAINED_OBLIGATIONS.tsv; explicit user approval 2026-12-30	All fourteen general gaps and terminal obligation retained; other descriptor and preview limits unchanged
+M05	SCOPED_PASS	E10B-R1 actual log 375 assertions, 143 changed names, 877 inferred references, 21 boundaries	Static and selected native boundary review; not complete dynamic dependency proof
+M06	SCOPED_PASS	FINAL_QUALIFICATION.tsv; R3 Status OK and 61 assertions	No PDF manual or remote CRAN incoming checks; no bitwise rebuild or network isolation claim
+M07	OUTSIDE_ORIGINAL_BASELINE	E10C AG03 and S0E prior disposition	Optional R front end unqualified
+M08	SCOPED_BASELINE_FREEZE_APPROVED	Explicit user approval 2026-12-30 and 14 passing final suites	Not full language conformance, release or Phase6 entry

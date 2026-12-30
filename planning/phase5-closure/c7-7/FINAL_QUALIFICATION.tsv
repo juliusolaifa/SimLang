@@ -1,0 +1,15 @@
+suite	run_id	attempt	job_id	artifact_id	assertions	qualified_commit	version	result	scope
+c7-final-package	52836443307	1	163558866217	18276192194	61	bf0602f5539ab35ed1cbd0ce18a90a35ad31f45b	0.0.0.9196	PASS	Native package checks; R CMD check Status OK
+c7-null	52835945433	1	163557191455	18275946929	275	c0e054376b8f339d8877a9e160db4516f92bd51c	0.0.0.9196	PASS	24 independent ideal-law tail references
+c7-origin-reuse	52835945433	1	163557191484	18276306783	47	c0e054376b8f339d8877a9e160db4516f92bd51c	0.0.0.9196	PASS	100 actual origin units plus 101st continuation; exact anchored reuse
+c7-integrated-design	52835945433	1	163557191589	18275303380	49	c0e054376b8f339d8877a9e160db4516f92bd51c	0.0.0.9196	PASS	Finite/tagged design, selection and weighting
+c7-composed-information	52835945433	1	163557191467	18275578077	41	c0e054376b8f339d8877a9e160db4516f92bd51c	0.0.0.9196	PASS	Known/oracle information isolation
+c7-structured-error	52835945433	1	163557191667	18275697576	96	c0e054376b8f339d8877a9e160db4516f92bd51c	0.0.0.9196	PASS	Structured target and represented error
+c7-integrated-generator	52835945433	1	163557191496	18275028077	71	c0e054376b8f339d8877a9e160db4516f92bd51c	0.0.0.9196	PASS	Conditional and batch generator custody
+c7-integrated-interval-r2	52835945433	1	163557191465	18275088098	78	c0e054376b8f339d8877a9e160db4516f92bd51c	0.0.0.9196	PASS	Registered estimator and interval
+c7-se-integrated	52835945433	1	163557191486	18275677310	108	c0e054376b8f339d8877a9e160db4516f92bd51c	0.0.0.9196	PASS	Standard error association
+c7-registered-failure	52835945433	1	163557191405	18275698099	93	c0e054376b8f339d8877a9e160db4516f92bd51c	0.0.0.9196	PASS	Declared terminal failure
+c7-source-enclosure	52835945433	1	163557191532	18276381324	187	c0e054376b8f339d8877a9e160db4516f92bd51c	0.0.0.9196	PASS	Exact represented decimal enclosure
+c7-integrated-operational	52835945433	1	163557191032	18276343199	120	c0e054376b8f339d8877a9e160db4516f92bd51c	0.0.0.9196	PASS	Penalty/runtime separation
+c7-integrated-comparison	52835945433	1	163557191401	18276481299	38	c0e054376b8f339d8877a9e160db4516f92bd51c	0.0.0.9196	PASS	Marginal versus shared fixture separation
+c6-exports	52835945433	1	163557191681	18276348064	406	c0e054376b8f339d8877a9e160db4516f92bd51c	0.0.0.9196	PASS	Five public profiles, report and export custody
