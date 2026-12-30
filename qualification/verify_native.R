@@ -68,7 +68,7 @@ bad<-q$execution;bad$destination[["0"]]$unit$replicate<-2L
 check(err(admit(ctx,rehash(bad))))
 unlink(path)
 cat("C5.8 ACTUAL SMALL COMPLETE COHORT: 9 destination units; 4 reused observations and methods; 5 new datasets; 14 new methods; 9 marginal evaluation cells; anchored restore zero origin calls; independent R and parent fixture parity\n");flush.console()
-for(f in c("w5c2-verify_native.R","w1e2-verify_native.R"))
+for(f in c("w5c2-verify_native.R","verify_native_W1E2.R"))
  check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f)),shQuote(root),shQuote(lib))),0L))
 check(identical(before,seed())&&identical(kind,RNGkind()))
 cat(sprintf("C5.8 SCOPED NATIVE DESTINATION REPRESENTED ADMISSION PASS; %d focused assertions; fresh and anchored local evidence, exact destination roles/reference, full reduced cohort and incomplete original roster withholding, independent R evaluation, mutation refusals and W5C2/W1E2 regression; no general admission or full campaign\n",k))
