@@ -1,0 +1,93 @@
+# M2.0 design specimen. Recognized by the adopted parser. Execution and
+# scientific admission require the M2 capabilities listed in the contract.
+# Ordered feature coordinates 1, 2. Covariance SE uses pairs 11, 12, 22.
+# Both methods consume the same ordered, row-major n-by-2 observed batch.
+
+method BivariateMean {
+    input n : ℕ₊
+    input Z : ℝ(n, 2)
+    target T : ℝ(2)
+    m1 = mean(Z[:, 1])
+    m2 = mean(Z[:, 2])
+    s1 = sd(Z[:, 1])
+    s2 = sd(Z[:, 2])
+    output estimate : Estimate(T) = vector([m1, m2])
+    output standard_error : StandardError(T) = vector([s1 / sqrt(n), s2 / sqrt(n)])
+}
+
+method BivariateCovariance {
+    input n : ℕ₊
+    input Z : ℝ(n, 2)
+    target T : PSD(2)
+    x = Z[:, 1]
+    y = Z[:, 2]
+    a = x - mean(x)
+    b = y - mean(y)
+    s11 = (a @ a) / (n - 1)
+    s12 = (a @ b) / (n - 1)
+    s22 = (b @ b) / (n - 1)
+    se11 = sqrt(2 * (s11^2) / (n - 1))
+    se12 = sqrt((s11 * s22 + s12^2) / (n - 1))
+    se22 = sqrt(2 * (s22^2) / (n - 1))
+    output estimate : Estimate(T) = matrix([[s11, s12], [s12, s22]])
+    output standard_error : StandardError(T) = vector([se11, se12, se22])
+}
+
+metric MeanErrorMoment {
+    target T : ℝ(2)
+    input estimate : Estimate(T)
+    input truth : Truth(T)
+    contribution = error(estimate, truth)
+    value = expectation(contribution)
+}
+
+metric CovarianceErrorMoment {
+    target T : PSD(2)
+    input estimate : Estimate(T)
+    input truth : Truth(T)
+    contribution = vector([error(estimate, truth)[1, 1],
+        error(estimate, truth)[1, 2], error(estimate, truth)[2, 2]])
+    value = expectation(contribution)
+}
+
+study BivariateNormalMoments {
+    aims {
+        "Estimate the ordered population mean and covariance from the same bivariate observations."
+        "Summarize signed errors by declared coordinates over the registered cohort."
+    }
+    design {
+        n : ℕ₊ = 4
+        public(n)
+    }
+    generate {
+        Z ~ MVNormal(zero(2), matrix([[1, 0], [0, 1]])) : n
+        observe(Z)
+    }
+    targets {
+        location : ℝ(2) = zero(2)
+        dispersion : PSD(2) = matrix([[1, 0], [0, 1]])
+    }
+    method Location = BivariateMean(n = context.n, Z = observed.Z, T = targets.location)
+    method Dispersion = BivariateCovariance(n = context.n, Z = observed.Z, T = targets.dispersion)
+    evaluate {
+        LocationError = MeanErrorMoment(T = targets.location,
+            estimate = Location.estimate, truth = reference(targets.location), uncertainty = none)
+        DispersionError = CovarianceErrorMoment(T = targets.dispersion,
+            estimate = Dispersion.estimate, truth = reference(targets.dispersion), uncertainty = none)
+    }
+    replication {
+        seed = 2026
+        replicates = 4
+    }
+}
+
+execute BivariateNormalMoments {
+    backend = serial
+    store = "results/m2-bivariate-normal-moments"
+}
+
+report BivariateNormalMoments {
+    store = "results/m2-bivariate-normal-moments"
+    snapshot = "m2-snapshot-001"
+    table(LocationError, DispersionError)
+}
