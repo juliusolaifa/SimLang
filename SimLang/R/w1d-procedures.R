@@ -92,3 +92,92 @@ sl_c3_procedure_role <- function(reg,role){
        level=q$level,nominal_only=!is.null(q$level),calibration_established=FALSE,
        scientific_admission=FALSE,dispatch_authorized=FALSE)
 }
+
+# E5A: one source-bound estimator procedure per invocation, with explicit
+# named output specification. Compose the existing C1 target/input/port
+# and E2 information capabilities, not a second estimator engine.
+sl_c7_estimator_contracts_local <- function(source,profile,namespace,revision,study,metadata,
+        oracle_grants=list(),known_grants=list(),max_rows=256L){
+    need<-sl_c12a_need
+    z<-sl_c7_information_policy_local(source,profile,namespace,revision,study,oracle_grants,known_grants,max_rows)
+    q<-z$ordinary$dependency$elaboration$ports;reg<-q$registry;sk<-q$inputs$structural$study
+    sha<-digest::digest(source,algo='sha256',serialize=FALSE)
+    sl_i3_fields(metadata,c('schema','source_sha256','study','entries'))
+    need(identical(metadata$schema,'SimLang-C7-estimator-metadata-v0.1')&&
+        identical(metadata$source_sha256,sha)&&identical(sl_key_check(metadata$study),sl_key_check(sk))&&
+        is.list(metadata$entries)&&is.null(names(metadata$entries)),
+        'ESTIMATOR_METADATA','exact source/study-bound estimator declarations required')
+    token<-sl_c3_procedure_port_token
+    expected<-list();owners<-list()
+    for(m in q$inventory)for(o in m$ports){
+        k<-token(o$port);expected[[k]]<-o;owners[[k]]<-m
+    }
+    need(length(expected)>0L,'ESTIMATOR_PROFILE','at least one registered estimate port required')
+    records<-list()
+    for(e in metadata$entries){
+        sl_i3_fields(e,c('port','target','definition','basis'))
+        sl_i3_fields(e$port,c('producer','output'))
+        port<-sl_d_port(reg,e$port$producer,e$port$output);k<-token(port)
+        need(k %in% names(expected)&&!k %in% names(records),'ESTIMATOR_PORT','unexpected or duplicate estimate port')
+        o<-expected[[k]];m<-owners[[k]]
+        need(identical(sl_key_check(e$target),sl_key_check(o$target)),'ESTIMATOR_TARGET','exact declared target required')
+        need(identical(sl_key_check(e$definition),sl_key_check(m$definition)),'ESTIMATOR_DEFINITION','exact procedure definition required')
+        records[[k]]<-list(port=port,target=o$target,definition=m$definition,basis=sl_i3_id(e$basis))
+    }
+    need(setequal(names(records),names(expected)),'ESTIMATOR_MISSING','complete named estimate port inventory required')
+    records<-records[names(expected)]
+    graph<-z$ordinary$dependency$analysis$graph
+    method_contract<-function(m,scenario=NULL){
+        mk<-sl_key_token(m$owner)
+        nodes<-names(Filter(function(n)!is.null(n$consumer)&&identical(sl_key_token(n$consumer),mk),graph$nodes))
+        access<-z$access[nodes];need(length(access)==length(nodes),'ESTIMATOR_ACCESS','complete consumer access records required')
+        permitted<-all(vapply(access,function(a)a$status %in% c('authorized','no_external_information'),logical(1)))
+        regime<-z$identity$regimes[[mk]]
+        outs<-lapply(m$ports,function(o){
+            k<-token(o$port);n<-sl_i3_path(mk,'port',o$port$output)
+            need(n %in% nodes&&!is.null(z$access[[n]]),'ESTIMATOR_ACCESS','exact output dependency node required')
+            a<-z$access[[n]]
+            proc<-if(is.null(o$role))NULL else sl_c3_procedure_role(reg,o$role)
+            if(!is.null(proc)){
+                need(identical(proc$port,sl_i3_canonical(o$port))&&identical(sl_key_check(proc$producer),sl_key_check(m$owner))&&
+                    identical(sl_key_check(proc$target$key),sl_key_check(o$target)),
+                    'ESTIMATOR_ALIGNMENT','registered output identity differs')
+            }
+            list(specification=records[[k]],carrier=o$expression$contract$type,syntax=o$syntax,
+                role=o$role,procedure=proc,information_origins=z$information_origins[[n]],access=a$status,
+                validation='exact_role_carrier_port_and_target_required',realized_value=NULL,admitted=FALSE)
+        })
+        ident<-list(schema='SimLang-C7-estimator-procedure-v0.1',study=sk,source_sha256=sha,
+            invocation=m$owner,definition=m$definition,
+            input_declarations=lapply(m$inputs,function(x)list(formal=x$formal,source=x$actual$source)),
+            output_specifications=lapply(outs,function(o)o$specification),
+            information_regime=if(is.null(regime))NULL else regime$regime_id)
+        # No applicability or numerical success assertion inferred from
+        # interface authorization. Configuration uses only declared actuals.
+        list(identity=ident,procedure_id=sl_w1e4_hash(ident),scenario=scenario,
+            inputs=m$inputs,configuration=lapply(m$inputs,function(x)x$actual$source),
+            applicability='Unresolved',information_status=if(permitted)'ConditionalInterfaceAuthorized'else'BlockedInformationAccess',
+            information_access=access,outputs=outs,scientific_admission=FALSE,runnable=FALSE)
+    }
+    inventory<-lapply(q$inventory,method_contract)
+    scenarios<-lapply(names(q$scenarios),function(id){
+        out<-lapply(q$scenarios[[id]]$methods,method_contract,scenario=id)
+        for(k in names(out))need(identical(out[[k]]$procedure_id,inventory[[k]]$procedure_id),
+            'ESTIMATOR_IDENTITY','scenario must preserve registered procedure identity')
+        out
+    })
+    names(scenarios)<-names(q$scenarios)
+    identity<-list(schema='SimLang-C7-estimator-contracts-v0.1',study=sk,source_sha256=sha,
+        software_sha256=digest::digest(file=sl_installed_manifest(),algo='sha256',serialize=FALSE),
+        information_capability=z$capability_id,metadata=records,
+        procedures=lapply(inventory,function(m)m$procedure_id))
+    list(identity=identity,contract_id=sl_w1e4_hash(identity),registry=reg,information=z,
+        inventory=inventory,scenarios=scenarios,scientific_admission=FALSE,authorization_granted=FALSE,
+        runnable=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_estimator_contracts_check_local <- function(candidate,source,profile,namespace,revision,study,metadata,
+        oracle_grants=list(),known_grants=list(),max_rows=256L){
+    sl_c12a_need(identical(candidate,sl_c7_estimator_contracts_local(source,profile,namespace,revision,study,
+        metadata,oracle_grants,known_grants,max_rows)),'ESTIMATOR_REPLAY','exact estimator contract reconstruction required')
+    invisible(TRUE)
+}

@@ -1,0 +1,2 @@
+# E4D scoped native PASS
+Version .9179 commit edb745b1d483e72baff73a308906bfa22d834823; run 52797415438 attempt 1 job 163426003810. Actual logs inspected 168 hashes/129 R files; 71 new assertions; unchanged package source from E4C, 190 inherited assertions, total 261. Artifact 18259279168 SHA256 c52b73a84257bbf531f4b3ed81cf396cfb10470ef7ff6379519d7c7f9c6ccbc3. Mixed cohort, endpoint consumption, independent values, retry and six frozen sampler comparisons. General LC51/LC56 open; no independent artifact replay.
