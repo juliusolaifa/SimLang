@@ -79,10 +79,7 @@ def main():
             log=work/'SimLang.Rcheck/00check.log'
             require(log.is_file(),'R CMD check log missing')
             text=log.read_text(encoding='utf-8',errors='replace')
-            require(re.search(r'(?m)^Status: OK\s*(('Diagnostic only; no native qualification claimed.\n' if args.profile_only else 'Focused native runner returned success; interpret its scoped assertions and limitations.\n'),encoding='utf-8')
-        print('Evidence:',work,flush=True)
-if __name__=='__main__':main()
-,text) is not None,'R CMD check not Status OK; inspect full retained log')
+            require('Status: OK' in text.splitlines(),'R CMD check not Status OK; inspect full retained log')
             print('C7.6F FINAL R CMD CHECK STATUS OK; exact tarball '+sha(a),flush=True)
         (work/'disposition.txt').write_text(('Diagnostic only; no native qualification claimed.\n' if args.profile_only else 'Focused native runner returned success; interpret its scoped assertions and limitations.\n'),encoding='utf-8')
         print('Evidence:',work,flush=True)
