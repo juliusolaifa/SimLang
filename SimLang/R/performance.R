@@ -414,3 +414,61 @@ sl_c5_extension_evaluate_local <- function(ctx,a){
         results=rows,scope='complete_destination_cohort_represented_plugin_only',
         ideal_law_exactness=FALSE,uncertainty_authorized=FALSE,dispatch_authorized=FALSE)
 }
+
+# E8A: explicit conditional operational loss contract for registered W2F.
+# This is an internal evaluator-side profile, not new source syntax.
+# Loss on success = 1 - coverage; on declared terminal refusal = penalty.
+# Unknown method or missing valid-port membership is never a failure.
+sl_c7_penalty_contract_local <- function(p,penalty_literal){
+    need<-sl_w1b_need
+    need(is.character(penalty_literal)&&length(penalty_literal)==1L&&!is.na(penalty_literal),
+        'PENALTY_LITERAL','explicit decimal penalty required')
+    o<-sl_a4_realize(sl_c_type('NonnegativeReal'),list(penalty_literal),'literal','penalty')
+    need(identical(o$status,'Available')&&identical(o$payload$items[[1L]]$relation,'exact'),
+        'PENALTY_LITERAL','exact finite nonnegative represented penalty required')
+    list(schema='SimLang-C7-penalty-contract-v0.1',source_sha256=p$source_sha256,
+        producer=p$restricted,loss='one_minus_resolved_coverage_on_valid_port',
+        failure_event='declared_terminal_scientific_port_refusal',
+        penalty_literal=penalty_literal,penalty_bits=o$payload$items[[1L]]$bits,
+        population='complete_declared_eligible_scenario',
+        authorization='explicit_evaluator_fixture_contract_not_source_declaration')
+}
+sl_c7_penalty_contribution_local <- function(state,penalty){
+    sl_w1b_need(is.character(state)&&length(state)==1L&&!is.na(state)&&
+        state %in% c('Pending','Unresolved','TerminalScientificFailure','ValidReferenceUnavailable','Covered','Uncovered')&&
+        is.double(penalty)&&length(penalty)==1L&&is.finite(penalty)&&penalty>=0,
+        'PENALTY_OPERAND','known state and finite nonnegative penalty required')
+    switch(state,Covered=0.0,Uncovered=1.0,TerminalScientificFailure=penalty,NA_real_)
+}
+sl_c7_penalty_reduce_local <- function(states,B,penalty){
+    p<-sl_c4_population_states(states,B)
+    v<-vapply(states,sl_c7_penalty_contribution_local,numeric(1),penalty=penalty,USE.NAMES=FALSE)
+    n<-as.integer(sum(states!='Pending'))
+    complete<-sl_c4_nonnegative_contributions(v,B,n,'PENALTY_REDUCTION','valid penalty contributions required')$complete
+    z<-if(complete)sl_c4_scalar_functional(v,'nonnegative_mean')else list(status='Withheld',value=NULL,reason='incomplete_penalty_contributions')
+    list(states=states,counts=p$counts,contributions=v,declared=B,recorded=n,
+        denominator=if(all(!is.na(v)))B else NULL,
+        status=z$status,value=z$value,reason=z$reason,
+        representation='binary64_plugin_not_certified_exact')
+}
+sl_c7_registered_penalty_local <- function(source,profile,namespace,revision,slots,penalty_literal){
+    p<-sl_w2f1_contracts(source,profile,namespace,revision)
+    contract<-sl_c7_penalty_contract_local(p,penalty_literal)
+    penalty<-sl_c3_represented_scalar(contract$penalty_bits,'PENALTY_LITERAL','finite penalty required')
+    plan<-sl_w2f2_plan(source,profile,namespace,revision)
+    z<-sl_w2f3_run(plan,source,profile,namespace,revision,slots)
+    rows<-lapply(z$rows,function(r){
+        q<-sl_c7_penalty_reduce_local(r$states,r$declared,penalty)
+        q$scenario<-r$scenario;q$target<-r$target;q
+    })
+    list(schema='SimLang-C7-registered-penalty-v0.1',contract=contract,
+        plan_id=plan$plan_id,base_snapshot_id=z$snapshot_id,slots=slots,rows=rows,
+        scope='registered_W2F_explicit_evaluator_penalty_fixture',
+        source_penalty_declaration=FALSE,scientific_admission=FALSE,
+        uncertainty_authorized=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_registered_penalty_check_local <- function(candidate,source,profile,namespace,revision,slots,penalty_literal){
+    z<-sl_c7_registered_penalty_local(source,profile,namespace,revision,slots,penalty_literal)
+    sl_w1b_need(identical(candidate,z),'PENALTY_REPLAY','exact source, roster and penalty contract replay required')
+    z
+}
