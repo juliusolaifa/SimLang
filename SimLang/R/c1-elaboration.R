@@ -1,8 +1,8 @@
 # C1.6A: one source-bound common elaboration entry, scoped normalized
 # scientific candidate. Book II root I=(v,s,rho,B). No new executor.
-sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=256L) {
+sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=256L,m1=FALSE) {
     need<-sl_c12a_need
-    q<-sl_c15c_resolve(source,profile,namespace,revision,study,max_rows)
+    q<-sl_c15c_resolve(source,profile,namespace,revision,study,max_rows,m1=m1)
     info<-q$information;m<-info$dependency$elaboration;p<-m$ports;u<-p$inputs
     st<-u$structural;sk<-st$study
     root<-Filter(function(r)identical(r$study,sk),st$declaration$roots)[[1L]]
@@ -17,7 +17,7 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
         reg<<-sl_reg_add(reg,sl_record(k,payload,edges))
     }
     # Registered mathematical operations are shared, exact declarations.
-    for(r in sl_c_registry()$records)reg<-sl_reg_add(reg,r)
+    for(r in (if(m1)sl_c2_registry("W1C")else sl_c_registry())$records)reg<-sl_reg_add(reg,r)
     for(k in B$A)put(k,list(question=sl_reg_get(syntax,k,"aim")$payload,
         evaluation_link_status="pending_aim_interpretation"))
     d<-u$design;dc<-d$composition$source_contract
@@ -65,9 +65,14 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
             # Target slots are a named map; registry dependencies are a sequence.
             edges<-c(edges,lapply(unname(tk),function(t)sl_edge("descriptive",t)))
         }
-        put(k,list(definition=v$definition,inputs=v$inputs,targets=v$targets,
+        payload<-list(definition=v$definition,inputs=v$inputs,targets=v$targets,
             locals=v$locals,local_order=as.list(names(v$locals)),ports=v$ports,
-            failure_policy="pending",sharing_authorized=FALSE),edges)
+            failure_policy="pending",sharing_authorized=FALSE)
+        if(m1){
+            payload$procedure<-v$procedure
+            payload$failure_policy<-v$procedure$witness$exact_zero_sd
+        }
+        put(k,payload,edges)
     }
     mt<-list()
     for(v in m$requests)if(v$form=="metric"){
@@ -112,7 +117,7 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
     # Verify referenced registered operations against the actual contract registry.
     for(b in q$reported_expression_candidates)for(o in b$operations)
         sl_reg_get(reg,sl_key("operation",sl_i3_path(o$form,o$id),o$revision),"operation")
-    candidate<-list(schema="SimLang-C1.6A-static-v0.1",status="normalized_scientific_candidate",
+    candidate<-list(schema=if(m1)"SimLang-M1-static-v1"else"SimLang-C1.6A-static-v0.1",status="normalized_scientific_candidate",
         authority=sl_c16c_authority(),
         ir=ir,source_custody=list(source_sha256=st$declaration$source_sha256,
             syntax_index=st$declaration$index,pending_requests=st$declaration$index$requests),
@@ -127,11 +132,11 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
             "no_aggregation","no_execution","legacy_default_not_migrated"),
         scientific_admission=FALSE,authorization_granted=FALSE,
         runnable=FALSE,dispatch_authorized=FALSE)
-    sl_c16c_boundary(candidate)
+    sl_c16c_boundary(candidate,m1=m1)
     candidate
 }
-sl_c16a_check <- function(candidate,source,profile,namespace,revision,study,max_rows=256L) {
-    sl_c12a_need(identical(candidate,sl_c16a_elaborate(source,profile,namespace,revision,study,max_rows)),
+sl_c16a_check <- function(candidate,source,profile,namespace,revision,study,max_rows=256L,m1=FALSE) {
+    sl_c12a_need(identical(candidate,sl_c16a_elaborate(source,profile,namespace,revision,study,max_rows,m1=m1)),
         "IR_REPLAY","normalized candidate differs from source reconstruction")
     invisible(TRUE)
 }

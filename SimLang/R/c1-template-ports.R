@@ -46,7 +46,7 @@ sl_c14c_targets <- function(q,root,structured=FALSE) {
     sl_reg_check(reg)
     list(registry=reg,targets=targets)
 }
-sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confidence=NULL) {
+sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confidence=NULL,m1=FALSE) {
     need<-sl_c12a_need
     d<-sl_reg_get(reg,inv$definition,"method")$payload
     formal_targets<-Filter(function(b)b$formal$tag=="target_slot",inv$bindings)
@@ -97,7 +97,7 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
         # constructor from the common exact registry. Use the SAME catalog
         # for dependency extraction and type inference; no implicit expansion
         # of the estimator-only or scalar local-expression profile.
-        catalog<-sl_c_catalog()
+        catalog<-if(m1)sl_w1c_catalog()else sl_c_catalog()
         if(!is.null(confidence)&&x$tag=='output'&&sl_f_call(sl_b_ungroup(x$type),'ConfidenceSet',1L)){
             sig<-sl_c2_stat_signature('interval')
             catalog[[sl_i3_path(sig$form,sig$id)]]<-sig
@@ -179,13 +179,15 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
     list(owner=inv$owner,definition=inv$definition,inputs=inputs,targets=targets,locals=locals,ports=ports,
         authorization_granted=FALSE,runnable=FALSE,sharing_authorized=FALSE)
 }
-sl_c14c_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL) {
+sl_c14c_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE) {
     q<-sl_c14b_resolve(source,profile,namespace,revision,study,max_rows)
     sk<-q$structural$study
     root<-Filter(function(r)identical(r$study,sk),q$structural$declaration$roots)[[1L]]
     tc<-sl_c14c_targets(q,root);reg<-tc$registry
     mi<-Filter(function(v)v$kind=="method",q$structural$invocations)
     sl_c12a_need(length(mi)==length(root$B$M),"TEMPLATE_METHOD_PROFILE","reusable method references required in this increment")
+    registration<-if(m1)sl_m1_procedures_local(source,profile,q$structural)else NULL
+    if(m1)confidence_metadata<-registration$confidence
     confidence<-NULL
     if(!is.null(confidence_metadata)){
         sl_c3_procedure_metadata(source,sk,confidence_metadata,'confidence')
@@ -198,8 +200,12 @@ sl_c14c_resolve <- function(source,profile,namespace,revision,study,max_rows=256
             confidence[[k]]<-e
         }
     }
-    methods<-function(r,instances=NULL)lapply(mi,function(v)
-        sl_c14c_method(v,r$method_inputs[[sl_key_token(v$owner)]],reg,instances,confidence=confidence))
+    methods<-function(r,instances=NULL)lapply(mi,function(v) {
+        key<-sl_key_token(v$owner)
+        result<-sl_c14c_method(v,r$method_inputs[[key]],reg,instances,confidence=confidence,m1=m1)
+        if(m1)result$procedure<-registration$procedures[[key]]
+        result
+    })
     inventory<-methods(q$inventory)
     if(!is.null(confidence)){
         expected<-unlist(lapply(inventory,function(m)lapply(Filter(function(o)!is.null(o$confidence),m$ports),

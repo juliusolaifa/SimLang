@@ -1,8 +1,8 @@
 # C1.4D: bind registered staged metric contracts to common target/port
 # candidates. No numerical truth, population reduction or MCSE realization.
-sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL) {
+sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE) {
     need<-sl_c12a_need
-    q<-sl_c14c_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata)
+    q<-sl_c14c_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1)
     reg<-q$registry;st<-q$inputs$structural
     aliases<-st$declaration$index$authoring_aliases
     root<-Filter(function(r)identical(r$study,st$study),st$declaration$roots)[[1L]]
@@ -20,6 +20,10 @@ sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256
         x<-sl_reg_get(reg,k,"evaluation")$payload;a<-sl_b_ungroup(x$expression)
         need(a$tag=="call"&&a$callee$tag=="name","METRIC_CALL","registered metric call required")
         n<-a$callee$name
+        if(m1){
+            requests[[sl_key_token(k)]]<-sl_m1_evaluation_local(reg,aliases,scope,q$inventory,k,a)
+            next
+        }
         if(n=="mcse"){
             need(sl_f_call(a,"mcse",1L),"METRIC_MCSE","one preceding evaluation required")
             b<-sl_b_ungroup(a$arguments[[1L]]$expression)
@@ -71,7 +75,7 @@ sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256
             truth<-sl_d_role(reg,"Truth",id,sl_d_target_get(reg,r$target)$carrier)
             # Exact is a requested reference form, not admitted evidence.
             ref<-sl_d_reference(reg,id,"Exact","source_target_request","source_target_contract")
-            relation<-sl_d_relation(reg,"error",p,truth,ref)
+            relation<-sl_d_relation(reg,if(m1&&r$template$operation=="coverage")"covers"else"error",p,truth,ref)
             out[[sl_key_token(r$key)]]<-list(contract=r,estimate=p,truth=truth,reference=ref,
                 relation=relation,reference_admitted=FALSE,aggregation_authorized=FALSE,
                 value=NULL,status="ContractCandidate")
