@@ -1,0 +1,20 @@
+{
+  "schema": "simlang-autonomy-policy-v1",
+  "enabled": false,
+  "network_agent_calls": false,
+  "repository_write_agent": false,
+  "automatic_main_promotion": false,
+  "automatic_release": false,
+  "automatic_reference_deployment": false,
+  "max_agent_calls": 0,
+  "max_correction_attempts": 0,
+  "max_api_spend_usd": 0,
+  "max_scientific_runs": 0,
+  "fail_closed": true,
+  "require_exact_run_attempt_commit": true,
+  "require_actual_logs": true,
+  "require_artifact_digest": true,
+  "require_preserved_failure_evidence": true,
+  "require_human_approval_for_scope_change": true,
+  "require_human_approval_for_freeze": true
+}

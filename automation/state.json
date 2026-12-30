@@ -1,0 +1,18 @@
+{
+  "schema": "simlang-autonomy-state-v1",
+  "mode": "disabled",
+  "active_writer": null,
+  "active_milestone": null,
+  "expected_commit": null,
+  "processed_runs": [],
+  "last_frozen": {
+    "stage": "C3",
+    "commit": "5bfbec7b4718ca5757057a150b455f0baec5376a",
+    "version": "0.0.0.9128",
+    "candidate": "9a880d44e60002ccd8fd9903737ab7cede248398",
+    "run_id": 52640953568,
+    "attempt": 1,
+    "disposition": "scoped_freeze_recorded"
+  },
+  "stop_reason": "AD1 contract only; no runtime or scientific execution authorized"
+}

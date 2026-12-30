@@ -1,0 +1,157 @@
+{
+  "schema": "simlang-autonomy-ad1-v1",
+  "repository": "juliusolaifa/SimLang",
+  "authority_commit": "5bfbec7b4718ca5757057a150b455f0baec5376a",
+  "authority_blobs": [
+    {
+      "path": "SimLang/dev/architecture/SimLang_S0A_Architecture_v1.0.0/ROADMAP.md",
+      "git_blob_sha1": "578ddcf7a4bd9a197a629dc1be80a9ecbfe441f3"
+    },
+    {
+      "path": "planning/phase5-closure/v0.1.0/README.md",
+      "git_blob_sha1": "433f36a8909c0d31207a3f61ae57d1acf7ba5c22"
+    },
+    {
+      "path": "planning/phase5-closure/v0.1.0/STAGES.tsv",
+      "git_blob_sha1": "ddb1b639dbcf26a016339111d7ea10d4fc090e1b"
+    },
+    {
+      "path": "planning/phase5-closure/v0.1.0/DEPENDENCIES.tsv",
+      "git_blob_sha1": "a69c1f1869af83df2a3a415c69a68446575cc30c"
+    },
+    {
+      "path": "planning/phase5-closure/c3-freeze/README.md",
+      "git_blob_sha1": "827ceb1b4817c112b377703b84554970eac6b8d4"
+    },
+    {
+      "path": "planning/phase5-closure/c3-freeze/MATRIX_EVIDENCE.tsv",
+      "git_blob_sha1": "6e14a38d4b86a7e218f047705eda7a4ea8d41f05"
+    },
+    {
+      "path": ".github/workflows/native-qualification.yml",
+      "git_blob_sha1": "6e3e387b70626b3d9a88e185ead755187756d958"
+    }
+  ],
+  "scientific_stages": [
+    {
+      "id": "C1",
+      "requires": [],
+      "status": "frozen_scoped"
+    },
+    {
+      "id": "C2",
+      "requires": [
+        "C1"
+      ],
+      "status": "frozen_scoped"
+    },
+    {
+      "id": "C3",
+      "requires": [
+        "C1",
+        "C2"
+      ],
+      "status": "frozen_scoped"
+    },
+    {
+      "id": "C4",
+      "requires": [
+        "C3"
+      ],
+      "status": "awaiting_bounded_contract"
+    },
+    {
+      "id": "C5",
+      "requires": [
+        "C1",
+        "C2",
+        "C3",
+        "C4"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "C6",
+      "requires": [
+        "C5"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "C7",
+      "requires": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "Phase6",
+      "requires": [
+        "C7"
+      ],
+      "status": "blocked"
+    }
+  ],
+  "automation_stages": [
+    {
+      "id": "AD1",
+      "title": "Contract and registry",
+      "requires": [],
+      "status": "candidate"
+    },
+    {
+      "id": "AD2",
+      "title": "Deterministic controller",
+      "requires": [
+        "AD1"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "AD3",
+      "title": "Codex integration",
+      "requires": [
+        "AD2"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "AD4",
+      "title": "Independent qualification and recovery",
+      "requires": [
+        "AD3"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "AD5",
+      "title": "One real milestone",
+      "requires": [
+        "AD4"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "AD6",
+      "title": "Multiple consecutive milestones",
+      "requires": [
+        "AD5"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "AD7",
+      "title": "Reference synchronization",
+      "requires": [
+        "AD6"
+      ],
+      "status": "blocked"
+    }
+  ],
+  "authorized_scientific_milestones": []
+}
