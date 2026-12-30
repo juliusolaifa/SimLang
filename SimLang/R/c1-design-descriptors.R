@@ -101,6 +101,17 @@ sl_c7_design_rat_op_local <- function(a,b,op){
     sl_c12a_need(!is.null(z),'DESIGN_EXACT_UNRESOLVED','weighted arithmetic outside inherited exact rational budget')
     z
 }
+sl_c7_design_weights_local <- function(weights,assignments){
+    need<-sl_c12a_need
+    w<-sl_c7_design_map_local(weights,'DESIGN_WEIGHT_ALIGNMENT')
+    need(length(assignments)>0L&&identical(names(w),sort(names(assignments),method='radix')),
+        'DESIGN_WEIGHT_ALIGNMENT','exact complete realized scenario weight inventory required')
+    w<-lapply(w,sl_c7_design_rat_local)
+    need(all(vapply(w,function(x)x[1L]>=0,logical(1))),'DESIGN_WEIGHT_DOMAIN','nonnegative scientific weights required')
+    total<-Reduce(function(a,b)sl_c7_design_rat_op_local(a,b,'+'),w,init=c(0,1))
+    need(all(total==c(1,1)),'DESIGN_WEIGHT_NORMALIZATION','exact unit total required; no implicit normalization')
+    w
+}
 sl_c7_design_measure_local <- function(source,profile,namespace,revision,design,weights,meaning,max_rows=256L,branches=NULL){
     need<-sl_c12a_need
     sl_i3_text(meaning);need(nzchar(meaning),'DESIGN_WEIGHT_MEANING','explicit scientific weighting objective required')
@@ -113,13 +124,7 @@ sl_c7_design_measure_local <- function(source,profile,namespace,revision,design,
         q<-sl_c7_tagged_design_local(source,profile,namespace,revision,branches,max_rows)
         assignments<-q$identity$assignments;owner<-list(kind='tagged',design_id=q$design_id)
     }
-    w<-sl_c7_design_map_local(weights,'DESIGN_WEIGHT_ALIGNMENT')
-    need(length(assignments)>0L&&identical(names(w),sort(names(assignments),method='radix')),
-        'DESIGN_WEIGHT_ALIGNMENT','exact complete realized scenario weight inventory required')
-    w<-lapply(w,sl_c7_design_rat_local)
-    need(all(vapply(w,function(x)x[1L]>=0,logical(1))),'DESIGN_WEIGHT_DOMAIN','nonnegative scientific weights required')
-    total<-Reduce(function(a,b)sl_c7_design_rat_op_local(a,b,'+'),w,init=c(0,1))
-    need(all(total==c(1,1)),'DESIGN_WEIGHT_NORMALIZATION','exact unit total required; no implicit normalization')
+    w<-sl_c7_design_weights_local(weights,assignments)
     id<-list(schema='SimLang-C7-finite-scientific-measure-v0.1',namespace=namespace,revision=revision,
         source_sha256=digest::digest(source,algo='sha256',serialize=FALSE),
         software_sha256=digest::digest(file=sl_installed_manifest(),algo='sha256',serialize=FALSE),
@@ -134,14 +139,18 @@ sl_c7_design_weighted_preview_local <- function(measure,source,profile,namespace
     need<-sl_c12a_need
     need(identical(measure,sl_c7_design_measure_local(source,profile,namespace,revision,design,weights,meaning,max_rows,branches)),
         'DESIGN_REPLAY','exact scientific measure reconstruction required')
+    sl_c7_design_weighted_values_local(measure$measure_id,metric,measure$identity$weights,values)
+}
+
+sl_c7_design_weighted_values_local <- function(measure_id,metric,w,values){
+    need<-sl_c12a_need
     sl_i3_id(metric)
     values<-sl_c7_design_map_local(values,'DESIGN_WEIGHT_ALIGNMENT')
-    w<-measure$identity$weights
     need(identical(names(values),names(w)),'DESIGN_WEIGHT_ALIGNMENT','full aligned scenario value map required')
     v<-lapply(values,sl_c7_design_rat_local)
     a<-Map(function(x,y)sl_c7_design_rat_op_local(x,y,'*'),w,v)
     total<-Reduce(function(x,y)sl_c7_design_rat_op_local(x,y,'+'),a,init=c(0,1))
-    list(measure_id=measure$measure_id,metric=metric,values=v,weighted_contributions=a,
+    list(measure_id=measure_id,metric=metric,values=v,weighted_contributions=a,
         exact=total,value=total[1L]/total[2L],scope='supplied_scenario_values_conditional_arithmetic_only',
         scientific_admission=FALSE,uncertainty_authorized=FALSE,dispatch_authorized=FALSE)
 }
@@ -383,4 +392,81 @@ sl_c7_adaptive_design_check_local <- function(candidate,source,profile,namespace
         meaning,policy,outcomes,max_rows,max_records)),
         'DESIGN_REPLAY','exact policy, outcome prefix and selection reconstruction required')
     invisible(TRUE)
+}
+
+# C7.6E1D: explicit same-tag branchwise algebra. Reuse common C1 set,
+# join and projection operations; no implicit cross-tag schema mapping.
+sl_c7_tagged_algebra_local <- function(source,profile,namespace,revision,left,op,right=NULL,factors=NULL,max_rows=256L){
+    need<-sl_c12a_need
+    need(is.character(op)&&length(op)==1L&&!is.na(op)&&op %in% c('union','intersect','difference','cross','join','project'),
+        'DESIGN_OPERATOR','registered tagged branchwise operator required')
+    l<-sl_c7_tagged_design_local(source,profile,namespace,revision,left,max_rows)
+    tags<-names(l$identity$schemas);r<-NULL
+    if(op=='project'){
+        need(is.null(right),'DESIGN_ARGUMENT','projection has no right operand')
+        factors<-sl_c7_design_map_local(factors,'DESIGN_TAGS')
+        need(identical(names(factors),tags),'DESIGN_TAGS','explicit factor selection for every retained tag required')
+    }else{
+        need(is.null(factors),'DESIGN_ARGUMENT','binary algebra has no projection selection')
+        r<-sl_c7_tagged_design_local(source,profile,namespace,revision,right,max_rows)
+        need(identical(names(r$identity$schemas),tags),'DESIGN_TAGS','same tag inventory required; no implicit mapping')
+    }
+    branches<-list();schemas<-list();rows<-list();common<-list()
+    for(tag in tags){
+        u<-l$branch_contracts[[tag]]
+        if(op=='project'){
+            f<-factors[[tag]]
+            need(is.character(f)&&!anyNA(f)&&is.null(attributes(f))&&!anyDuplicated(f),
+                'DESIGN_ARGUMENT','explicit distinct coordinate names required')
+            ast<-list(tag='sequence',items=lapply(f,function(n)list(tag='string',value=n)))
+            z<-sl_c13e_project(u,ast,max_rows)
+        }else{
+            v<-r$branch_contracts[[tag]]
+            need(identical(l$identity$schemas[[tag]]$meaning,r$identity$schemas[[tag]]$meaning),
+                'DESIGN_TAGS','same declared scientific meaning required for matching tag')
+            z<-if(op %in% c('cross','join'))sl_c13d_combine(op,u,v,max_rows)else sl_c13e_sets(op,u,v,max_rows)
+        }
+        for(n in intersect(names(common),names(z$types)))need(identical(common[[n]],z$types[[n]]),
+            'DESIGN_SCHEMA','conflicting result factor type across alternatives')
+        common<-c(common,z$types[setdiff(names(z$types),names(common))])
+        branches[[tag]]<-z
+        schemas[[tag]]<-list(meaning=l$identity$schemas[[tag]]$meaning,types=z$types,public_requested=z$public_requested)
+        need(length(rows)+length(z$assignments)<=max_rows,'DESIGN_RESOURCE','tagged result materialization budget exceeded')
+        for(id in names(z$assignments)){
+            key<-sl_i3_path('tagged_scenario',tag,id)
+            rows[[key]]<-list(tag=tag,assignment_id=id,assignment=z$assignments[[id]])
+        }
+    }
+    if(length(rows))rows<-rows[sort(names(rows),method='radix')]
+    id<-list(schema='SimLang-C7-tagged-algebra-v0.1',op=op,left=l$design_id,right=if(is.null(r))NULL else r$design_id,
+        schemas=schemas,assignments=rows,branch_results_sha256=sl_w1e4_hash(branches),materialization_budget=max_rows)
+    list(identity=id,design_id=sl_w1e4_hash(id),branch_results=branches,left=l,right=r,
+        scope='explicit_same_tag_branchwise_algebra',scientific_admission=FALSE,authorization_granted=FALSE,runnable=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_tagged_algebra_check_local <- function(candidate,source,profile,namespace,revision,left,op,right=NULL,factors=NULL,max_rows=256L){
+    sl_c12a_need(identical(candidate,sl_c7_tagged_algebra_local(source,profile,namespace,revision,left,op,right,factors,max_rows)),
+        'DESIGN_REPLAY','exact source-bound tagged algebra reconstruction required')
+    invisible(TRUE)
+}
+# A scientific measure over the distinct scenarios of a selected set.
+# Exact selection reconstruction retains multiplicities but does not use
+# them as weights. Only supplied-value conditional arithmetic is claimed.
+sl_c7_selected_measure_local <- function(source,profile,namespace,revision,design,coordinates,meaning,
+        mode,selection,provenance,weights,weight_meaning,max_rows=256L,max_records=1024L){
+    sl_i3_text(weight_meaning)
+    sl_c12a_need(nzchar(weight_meaning),'DESIGN_WEIGHT_MEANING','explicit scientific weighting objective required')
+    q<-sl_c7_selection_local(source,profile,namespace,revision,design,coordinates,meaning,
+        mode,selection,provenance,max_rows,max_records)
+    w<-sl_c7_design_weights_local(weights,q$identity$assignments)
+    id<-list(schema='SimLang-C7-selected-scientific-measure-v0.1',selection_id=q$selection_id,domain_id=q$domain$domain_id,
+        meaning=weight_meaning,weights=w,scope='distinct_selected_scenarios_not_selection_multiplicity')
+    list(identity=id,measure_id=sl_w1e4_hash(id),selection=q,scientific_admission=FALSE,global_domain_inference=FALSE,
+        runnable=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_selected_weighted_preview_local <- function(measure,source,profile,namespace,revision,design,coordinates,meaning,
+        mode,selection,provenance,weights,weight_meaning,metric,values,max_rows=256L,max_records=1024L){
+    sl_c12a_need(identical(measure,sl_c7_selected_measure_local(source,profile,namespace,revision,design,coordinates,meaning,
+        mode,selection,provenance,weights,weight_meaning,max_rows,max_records)),
+        'DESIGN_REPLAY','exact selected scientific measure reconstruction required')
+    sl_c7_design_weighted_values_local(measure$measure_id,metric,measure$identity$weights,values)
 }

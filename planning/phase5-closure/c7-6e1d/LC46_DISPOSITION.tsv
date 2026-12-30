@@ -1,0 +1,7 @@
+obligation	entry	candidate_scope	remaining_limit	status
+finite weights	sl_c7_design_measure_local;sl_c7_design_weighted_preview_local	exact weights over complete finite/tagged scenario set and supplied-value arithmetic	admitted evaluation identity and weighted scientific uncertainty	SCOPED_PENDING_NATIVE
+tagged schemas	sl_c7_tagged_design_local;sl_c7_tagged_algebra_local	finite typed branches and same-tag union/intersection/difference/join/cross/projection	general schema mapping and native surface grammar	SCOPED_PENDING_NATIVE
+continuous domain	sl_c7_domain_contract_local	bounded typed product domains with exact endpoint membership	arbitrary dependent and continuous constraints	SCOPED_PENDING_NATIVE
+selection custody	sl_c7_selection_local;sl_c7_selected_measure_local	exact finite selected assignments and ordered repeated selections; explicit weights over distinct set	general random selection realization and population inference	SCOPED_PENDING_NATIVE
+adaptive policy	sl_c7_adaptive_design_local	deterministic threshold replay on supplied outcomes	authenticated scientific outcomes, randomized or general adaptive policy, scientific inference	SCOPED_PENDING_NATIVE
+LC46	all above	Book I/II scoped typed internal contracts	native construction/evaluation generality and residual scientific qualification; explicit final disposition required	GENERAL_GAP_OPEN_NO_PHASE6_TRANSFER
