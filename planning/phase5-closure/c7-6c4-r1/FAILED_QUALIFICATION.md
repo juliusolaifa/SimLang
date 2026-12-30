@@ -1,0 +1,2 @@
+# R1 failed qualification — retained
+Commit a7d90f67eb84a40356cf714e940262c9c89478e2, version .9164, run 52768191357 attempt 1 job 163325873194. Actual log inspected: static source integrity and package build/install PASS; native runner stopped in recursive AST helper with Error in x[[i]] : subscript out of bounds; Calls: walk -> walk -> walk -> walk. Recursive [[<- on NULL may delete an argument. No scientific assertion reached. Artifact 18248086777 SHA256 a1ef16ce0f51102f762f04b1336a55ba422b4a58171b5f6c852e70412fb8203d. Preserve exact R1 runner and logs.
