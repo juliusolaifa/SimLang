@@ -1,0 +1,2 @@
+# C7.6C3 scoped PASS
+Commit 3327d85bd6aa458c182e0be2e7b00652ec52c2aa; version .9163; run 52765466643 attempt 1 job 163316612222. Actual logs inspected: 168 hashes/129 R files, 38 assertions; 100+1 actual public origin units, anchored report/inspection/export, four reduced complete units and independent RMSE/coverage references. Artifact 18247074316 SHA256 39252f7a75893f1cadf77d6d3b54a3ab5680d47a7a7e8977c0f2984ae58ea37b. No general reuse/full campaign.

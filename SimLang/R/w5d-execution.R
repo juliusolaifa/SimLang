@@ -127,3 +127,53 @@ sl_w5d1_origin_record_local <- function(ctx,source,profile,slot){
     v<-sl_w5d1_values_local(p,source,profile,u,obs,names(p$rows[[u$scenario]]$methods))
     list(observation=obs,candidate=v,projections=sl_w5d1_projections_local(p,u,v))
 }
+
+# C7.6C4 R02/R03/C04: standalone periodic origin evidence may cross into
+# the existing W5 extension engine only through source-reconstructed,
+# independently anchored current boundary custody. This adapter never
+# calls the origin scientific executor or treats a missing record as new.
+sl_c7_extension_from_origin_local <- function(old_source,new_source,origin_execute_source,origin_report_source,
+        profile,namespace,old_revision,new_revision,old_store,origin_snapshot_label,path,anchor,destination_slots){
+    need<-sl_w1b_need
+    sl_c5_roster_batch(destination_slots,'EXT_EXEC_SLOTS','one to 24 distinct destination slots required')
+    need(is.character(path)&&length(path)==1L&&!is.na(path)&&dir.exists(path)&&!is.null(anchor),
+        'EXT_ORIGIN_CUSTODY','existing trusted origin directory and independent checkpoint anchor required')
+    origin<-sl_c7_origin_context_local(old_source,origin_execute_source,origin_report_source,
+        profile,namespace,old_revision,old_store,origin_snapshot_label)
+    s<-sl_c5_event_scan_local(file.path(path,'events'),origin$plan,
+        sl_c7_origin_ledger_header_local(origin),sl_c7_origin_validator_local(origin))
+    # Current exact boundary only; no silent historical-prefix selection.
+    sl_c5_checkpoint_verify_local(path,s,anchor)
+    need(length(s$orphans)==0L,'EXT_ORIGIN_CUSTODY','orphan-free anchored prefix required')
+    ctx<-sl_w5d2_context(old_source,new_source,profile,namespace,old_revision,new_revision)
+    h<-ctx$plan$identity;o<-origin$plan$identity
+    need(identical(origin$origin,ctx$origin)&&identical(o$origin_contract,h$origin_contract)&&
+        identical(o$config,h$config)&&identical(o$origin_templates,h$origin_templates)&&
+        identical(o$origin_units,h$origin_units)&&identical(o$origin_replicates,h$origin_replicates),
+        'EXT_ORIGIN_COMPATIBILITY','exact origin source, contracts and reserved allocation required')
+    need(all(destination_slots>=0L&destination_slots<h$destination_units),'EXT_EXEC_SLOTS','declared destination slots required')
+    # Only requested inherited slots enter the bounded cache. Other origin
+    # records remain in their original ledger; absent inherited slots block.
+    tasks<-lapply(sort(destination_slots),function(k){
+        sid<-names(h$rows)[[k%/%h$destination_replicates+1L]]
+        sl_w5b2_task_local(ctx$plan,sid,as.integer(k%%h$destination_replicates+1L))
+    })
+    inherited<-Filter(function(t)identical(t$identity$allocation_status,'OriginAllocationCandidate'),tasks)
+    slots<-sort(unique(vapply(inherited,function(t)t$identity$allocation_record$slot,integer(1))))
+    slots<-slots[s$status[slots+1L]=='Recorded']
+    cache<-setNames(lapply(slots,function(k){
+        x<-s$terminal[[k+1L]]
+        sl_c7_origin_validator_local(origin)(x,origin$plan,k)
+        a<-x$origin[[1L]]
+        need(identical(a$observation$identity$record,sl_w5b2_origin_local(ctx$plan,k)),
+            'EXT_ORIGIN_COMPATIBILITY','exact retained allocation record required')
+        a
+    }),as.character(slots))
+    z<-sl_w5d1_core_local(ctx,old_source,new_source,profile,slots,destination_slots,restored=cache)
+    a<-sl_c5_extension_admit_local(ctx,z,TRUE)
+    list(execution=z,admission=a,evaluation=sl_c5_extension_evaluate_local(ctx,a),
+        checkpoint_sha256=anchor$sha256,origin_custody=list(binding_id=origin$binding$binding_id,
+            plan_id=origin$plan$plan_id,anchor=anchor,sequence=s$sequence,tip=s$tip,
+            selected_origin_slots=slots,origin_replayed=FALSE),
+        scope='bounded_registered_local_extension_evaluation',general_scientific_admission=FALSE,dispatch_authorized=FALSE)
+}

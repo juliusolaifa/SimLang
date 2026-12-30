@@ -68,7 +68,8 @@ sl_capabilities <- function(){
     list(schema='SimLang-C6-capabilities-v0.1',
         software_manifest_sha256=digest::digest(file=sl_installed_manifest(),algo='sha256',serialize=FALSE),
         validation=lapply(r,function(x)x[setdiff(names(x),'route')]),
-        extension=list(entry='sl_extend',scope='bounded_explicit_serial_source_pair_same_build',parallel=FALSE),
+        extension=list(entry='sl_extend',scope='bounded_explicit_serial_source_pair_same_build',
+            retained_origin='independently_anchored_current_periodic_boundary',parallel=FALSE),
         retained_snapshot=list(entry='sl_snapshot',capabilities=c('nested_bootstrap','sequential_precision'),scope='trusted_local_independently_anchored'),
         report_custody=list(inspect='sl_inspect_report',export='sl_export_report',scope='same_build_current_or_anchored_W4_projection',portable=FALSE),
         legacy_execution='sl_6d/6e bounded fixed Normal mean only',
@@ -385,19 +386,31 @@ sl_c6_extension_request_local <- function(old_source,new_source,execute_source,r
 }
 sl_extend <- function(old_source,new_source,execute_source,report_source,namespace,
                       old_revision,new_revision,old_store,store,snapshot_label,action,
-                      origin_slots=integer(),destination_slots=integer(),checkpoint=NULL,expected_sha256=NULL){
+                      origin_slots=integer(),destination_slots=integer(),checkpoint=NULL,expected_sha256=NULL,
+                      origin_execute_source=NULL,origin_report_source=NULL,origin_snapshot_label=NULL,
+                      origin_path=NULL,origin_checkpoint_anchor=NULL){
     need<-sl_w1b_need
     need(is.character(action)&&length(action)==1L&&!is.na(action)&&
-        action %in% c('publish_origin','evaluate_fresh','extend_retained'),
+        action %in% c('publish_origin','evaluate_fresh','extend_retained','extend_origin'),
         'PUBLIC_EXTENSION_ACTION','explicit origin publication, fresh evaluation or retained extension required')
     profile<-sl_installed_profile()
     request<-sl_c6_extension_request_local(old_source,new_source,execute_source,report_source,
         profile,old_store,store,snapshot_label)
-    need(if(action=='publish_origin')!is.null(checkpoint)&&is.null(expected_sha256)&&identical(destination_slots,integer())
+    origin_args<-list(origin_execute_source,origin_report_source,origin_snapshot_label,origin_path,origin_checkpoint_anchor)
+    need(if(action=='extend_origin')all(!vapply(origin_args,is.null,logical(1)))&&
+            is.null(checkpoint)&&is.null(expected_sha256)&&identical(origin_slots,integer())
+        else all(vapply(origin_args,is.null,logical(1))),
+        'PUBLIC_EXTENSION_CUSTODY','exact standalone origin request, store and independent anchor only for extend_origin')
+    need(if(action=='extend_origin')TRUE
+        else if(action=='publish_origin')!is.null(checkpoint)&&is.null(expected_sha256)&&identical(destination_slots,integer())
         else if(action=='evaluate_fresh')is.null(checkpoint)&&is.null(expected_sha256)
         else !is.null(checkpoint)&&!is.null(expected_sha256)&&identical(origin_slots,integer()),
         'PUBLIC_EXTENSION_CUSTODY','action-specific explicit checkpoint custody required')
-    value<-if(action=='publish_origin')
+    value<-if(action=='extend_origin')
+        sl_c7_extension_from_origin_local(old_source,new_source,origin_execute_source,origin_report_source,
+            profile,namespace,old_revision,new_revision,old_store,origin_snapshot_label,
+            origin_path,origin_checkpoint_anchor,destination_slots)
+    else if(action=='publish_origin')
         sl_w5d2_publish(checkpoint,old_source,new_source,profile,namespace,old_revision,new_revision,origin_slots)
     else sl_c5_extension_evaluate(old_source,new_source,profile,namespace,old_revision,new_revision,
         origin_slots,destination_slots,checkpoint,expected_sha256)
