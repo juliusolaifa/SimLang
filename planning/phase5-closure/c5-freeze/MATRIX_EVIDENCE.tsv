@@ -1,0 +1,8 @@
+suite	run	attempt	job	tested_commit	result	assertions	artifact	observed_evidence
+c5-reconciliation	52721027250	1	163166564416	d14504e355ea4a4e2a2e52b0a68f3eab389f32d5	PASS	133	18227603053	13 primary;25 cross-stage;35 RP;88 architecture;64 authority blobs
+c5-plans	52720195755	1	163163752525	38a9b0c020d47c85f9b5ff3d82277215d6ba7ced	PASS	3760	18227962917	C5.1/C5.2 and registered regressions
+c5-nested	52720195755	1	163163752037	38a9b0c020d47c85f9b5ff3d82277215d6ba7ced	PASS	4022	18227957515	C5.3; 999 inner resamples; exact allocation ledger
+c5-custody	52720195755	1	163163752502	38a9b0c020d47c85f9b5ff3d82277215d6ba7ced	PASS	1529	18228034065	C5.4/C5.9; immutable event bytes and snapshots
+c5-checkpoint	52720195755	1	163163752724	38a9b0c020d47c85f9b5ff3d82277215d6ba7ced	PASS	60	18228551257	C5.5 actual 100-unit checkpoint; 101st continuation
+c5-sequential	52720195755	1	163163752469	38a9b0c020d47c85f9b5ff3d82277215d6ba7ced	PASS	4038	18228037916	C5.6 actual N1000 K949 ticks9069:9737; AwaitingLook next2000
+c5-extension	52720195755	1	163163752386	38a9b0c020d47c85f9b5ff3d82277215d6ba7ced	PASS	1256	18230071026	C5.7/C5.8; bounded actual incremental work and nine reduced evaluation cells

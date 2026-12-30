@@ -1,0 +1,8 @@
+gate	disposition	evidence
+CG32	SCOPED_PASS_WITH_OPEN_GAPS	13 IDs; 11 scoped supported; LC100 conditional; LC107 runtime only; bounded source-bound runtime
+CG10	PRIOR_DISPOSITION_RETAINED	C5.8 local represented destination evidence only; general C04 admission open
+CG31	REGISTERED_CONDITIONAL_ONLY	C5.6 actual first look; later looks and general applicability open
+CG33	PRIOR_DISPOSITION_RETAINED	Explicit interruption and recovery; general diagnostics C7
+RP06;RP09;RP10;RP11;RP12	FULL_GATES_OPEN	35 gate rows reconciled; scoped evidence only; full campaigns and Phase6 parallel execution open
+S0 architecture	C7_RECONCILIATION_REQUIRED	88 gate rows; PG13 general interchange gap; no automatic final promotion
+C5.10-R1	SCOPED_PASS	Six original scientific jobs plus corrected reconciliation; 14798 assertions; identical package blobs
