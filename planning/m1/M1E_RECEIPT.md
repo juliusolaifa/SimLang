@@ -1,0 +1,7 @@
+# M1E local native qualification
+
+Candidate 0.0.0.9197, R 4.5.2, integrated source manifest a96962584db76b04280ad7d942aff9938b4d35471ef45513bc564a984e5dfe3b (175 entries). A fresh local build and isolated installation of the candidate produced archive SHA-256 66fece6d79e37dc6b242b68f097b011a7c14584284cb8a37fdfa58cf29a1b23b. R CMD check with no PDF manual and remote CRAN incoming checks disabled reported Status: OK.
+
+The independent native runner reported M1A and M1E PASS. Original and rebound sources each produced eight authenticated observations and sixteen shared-executor method invocations. Exact CMRG primitives, independent Normal transforms, direct sample moments, both SEs, independently inverted Student quantiles, represented membership, and both scenario report rows passed. Same-target equal-valued wrong SE and interval producers, denied information, wrong target, unsupported backend, stale revisions, tampered export and repeated terminal execution were refused. Selected same-build scientific replay and sealed export inspection passed. The integrated run rechecked the frozen default compiler refusal. M1D's active-attempt interruption/retry and partial-case holdback were independently qualified. The focused GitHub Actions matrix is registered at this commit; remote status is captured separately with actual logs.
+
+The independent numerical tolerance was abs(actual-reference) <= 5e-12 * max(1, abs(reference)); no tolerance was used for provenance, allocation, represented membership, or same-build replay.

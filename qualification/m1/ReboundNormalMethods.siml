@@ -1,0 +1,68 @@
+method AveragingProcedure {
+    input n : ℕ₊
+    input X : ℝ(n)
+    target T : ℝ
+    m = mean(X)
+    s = sd(X)
+    s2 = s^2
+    se = sqrt(s2 / n)
+    c = quantile(StudentT(n - 1), 0.975)
+    h = c * se
+    output estimate : Estimate(T) = m
+    output standard_error : StandardError(T) = se
+    output interval95 : ConfidenceSet(T) = interval(m - h, m + h)
+}
+
+method CenteredSquareProcedure {
+    input n : ℕ₊
+    input X : ℝ(n)
+    target T : ℝ
+    s = sd(X)
+    s2 = s^2
+    se = sqrt(2 * (s2^2) / (n - 1))
+    output estimate : Estimate(T) = s2
+    output standard_error : StandardError(T) = se
+}
+
+study ReboundNormalMethods {
+    aims {
+        "Estimate Normal location and variance with procedure-specific standard errors."
+        "Record represented Student interval coverage for the location target."
+    }
+    design {
+        count : ℕ₊ = [4, 8]
+        mu : ℝ = 0
+        v : ℝ₊ = 4
+        public(count)
+    }
+    generate {
+        Y ~ Normal(mu, v) : count
+        observe(Y)
+    }
+    targets {
+        location : ℝ = mu
+        variance : ℝ = v
+    }
+    method Center = AveragingProcedure(n = context.count, X = observed.Y, T = targets.location)
+    method Spread = CenteredSquareProcedure(n = context.count, X = observed.Y, T = targets.variance)
+    evaluate {
+        LocationBias = bias(Center.estimate, uncertainty = none)
+        VarianceBias = bias(Spread.estimate, uncertainty = none)
+        LocationCoverage = coverage(Center.interval95, uncertainty = none)
+    }
+    replication {
+        seed = 2026
+        replicates = 4
+    }
+}
+
+execute ReboundNormalMethods {
+    backend = serial
+    store = "results/m1-normal-location-variance"
+}
+
+report ReboundNormalMethods {
+    store = "results/m1-normal-location-variance"
+    snapshot = "m1-snapshot-001"
+    table(LocationBias, VarianceBias, LocationCoverage)
+}

@@ -128,6 +128,7 @@ check_methods <- function(receipt,x) {
             near(a$estimate,ref$mean)
             near(a$standard_error,ref$mean_se)
             near(a$interval95,ref$interval)
+            near(diff(a$interval95)/(2*a$standard_error),student_quantile(length(x)-1L))
         }else{
             near(a$estimate,ref$variance)
             near(a$standard_error,ref$variance_se)
@@ -198,3 +199,114 @@ if(stage=="D"){
     cat("M1D PASS: registered partial cohort, same-slot explicit recover/retry, report holdback, anchored retained prefix, replay, and duplicate refusal.\n")
     quit(save="no")
 }
+# M1E: actual complete original and independently rebound native programs.
+run_complete <- function(raw,selected,label){
+    path <<- tempfile(paste0("m1-",label,"-"))
+    initial <- execute("start",raw=raw,selected=selected)
+    check(initial$sequence==0L)
+    state <- execute("run",as.integer(c(7,0,3,1,2,4,6,5)),raw=raw,selected=selected)
+    check(identical(state$status,rep("Recorded",8L)) && state$sequence==16L)
+    trace <- list()
+    estimates <- vector("list",8L)
+    memberships <- integer(8L)
+    for(i in seq_len(8L)){
+        slot <- i-1L
+        receipt <- state$terminal[[i]]
+        n <- if(slot<4L)4L else 8L
+        x <- check_observation(receipt$record$observation,slot,n)
+        check_methods(receipt,x)
+        moments <- independent_estimates(x)
+        estimators <- receipt$record$methods
+        mean_method <- Filter(function(m)length(m$outputs)==3L,estimators)[[1L]]
+        variance_method <- Filter(function(m)length(m$outputs)==2L,estimators)[[1L]]
+        endpoints <- method_values(mean_method)$interval95
+        estimates[[i]] <- moments
+        memberships[[i]] <- as.integer(endpoints[[1]]<=0 && 0<=endpoints[[2]])
+        for(m in list(mean_method,variance_method)){
+            pr <- m$outputs$estimate$record$procedure
+            values <- method_values(m)
+            trace[[length(trace)+1L]] <- data.frame(
+                variant=label,slot=slot,source_sha256=pr$source_sha256,
+                plan=receipt$record$plan_id,unit=receipt$record$unit$replicate,
+                scenario=receipt$record$unit$scenario,n=n,executor=m$executor,
+                definition=m$definition$id,invocation=m$invocation$id,
+                target=pr$target$id,observation=m$observation_sha256,
+                sample_slot=receipt$record$observation$sample$start$record$slot,
+                primitive_steps=receipt$record$observation$sample$primitive_steps,
+                estimate=values$estimate,standard_error=values$standard_error,
+                ci_lower=if(is.null(values$interval95))NA_real_ else values$interval95[[1L]],
+                ci_upper=if(is.null(values$interval95))NA_real_ else values$interval95[[2L]],
+                estimate_receipt=m$outputs$estimate$sha256,se_receipt=m$outputs$standard_error$sha256,
+                estimate_admission=m$admission$estimate$status,se_admission=m$admission$standard_error$status,
+                stringsAsFactors=FALSE)
+        }
+    }
+    report <- report_study(raw,selected)
+    for(j in 1:2){
+        ix <- seq.int((j-1L)*4L+1L,j*4L)
+        cells <- report$rows[[j]]$cells
+        near(cells$LocationBias$value,sum(vapply(estimates[ix],function(e)e$mean,numeric(1)))/4)
+        near(cells$VarianceBias$value,sum(vapply(estimates[ix],function(e)e$variance-4,numeric(1)))/4)
+        check(identical(cells$LocationCoverage$value,sum(memberships[ix])/4))
+        check(identical(vapply(cells$LocationCoverage$contributions,function(x)x$value,integer(1)),memberships[ix]))
+        check(all(vapply(cells,function(c) c$eligible==4L && c$evaluable==4L &&
+            c$recorded==4L && c$denominator==4L && c$uncertainty=="NotRequested",logical(1))))
+    }
+    records <- do.call(rbind,trace)
+    check(nrow(records)==16L && length(unique(records$observation))==8L)
+    check(all(table(records$observation)==2L) && length(unique(records$executor))==1L)
+    list(state=state,report=report,trace=records,path=path)
+}
+
+primary <- run_complete(source,study,"adopted")
+variant <- sl_read(file.path(root,"qualification","m1","ReboundNormalMethods.siml"))
+rebound <- run_complete(variant,"ReboundNormalMethods","rebound")
+check(!identical(primary$report$identity$plan_id,rebound$report$identity$plan_id))
+check(!any(primary$trace$definition %in% rebound$trace$definition))
+check(identical(primary$trace$executor,rebound$trace$executor))
+write.table(rbind(primary$trace,rebound$trace),"m1-execution-trace.tsv",sep="\t",quote=FALSE,row.names=FALSE)
+saveRDS(list(adopted=primary$report,rebound=rebound$report),"m1-report-evidence.rds",version=3)
+
+path <- primary$path
+refuse(sl_m1_execute(source,namespace,"r2",study,path,"restore"),"LEDGER_HEADER")
+refuse(execute("run",0L),"LEDGER_SELECTION")
+check(identical(execute("audit",c(0L,7L))$terminal,primary$state$terminal))
+out <- tempfile("m1-export-");check(dir.create(out))
+anchor <- sl_m1_export(source,namespace,revision,study,path,out)
+check(identical(primary$report,sl_m1_inspect_export(source,namespace,revision,study,out,anchor)))
+bad <- anchor; bad$snapshot_id <- strrep("0",64)
+refuse(sl_m1_inspect_export(source,namespace,revision,study,out,bad),"SEAL_IDENTITY")
+dest <- tempfile("m1-tamper-");check(dir.create(dest))
+name <- paste0(anchor$label,".rds")
+check(file.copy(file.path(out,name),file.path(dest,name)))
+cat("tampered",file=file.path(dest,name),append=TRUE)
+refuse(sl_m1_inspect_export(source,namespace,revision,study,dest,anchor),"SEAL_DIGEST")
+write.table(as.data.frame(anchor),"m1-report-anchor.tsv",sep="\t",quote=FALSE,row.names=FALSE)
+check(file.copy(file.path(out,name),"m1-anchored-report.rds"))
+
+same <- sl_read(file.path(root,"qualification","m1","EqualPayloadProducers.siml"))
+alias_ctx <- fn("sl_m1_context_local")(same,namespace,revision,"EqualPayloadProducers")
+alias <- fn("sl_m1_unit_local")(alias_ctx,0L)
+first <- alias$record$methods[[1L]]
+second <- alias$record$methods[[2L]]
+check(identical(method_values(first),method_values(second)) && !identical(first$invocation,second$invocation))
+check(all(vapply(first$admission,function(x)x$status=="Admitted",logical(1))))
+check(all(vapply(second$admission,function(x)x$status=="Admitted",logical(1))))
+wrong <- first$outputs
+wrong$standard_error <- second$outputs$standard_error
+refuse(fn("sl_m1_admit_method_local")(alias_ctx,fn("sl_m1_task_local")(alias_ctx$plan,0L),
+    first$invocation,wrong,first$observation_sha256,rounded=TRUE),"OUTPUT_PORT_IDENTITY")
+wrong$standard_error <- first$outputs$standard_error
+wrong$interval95 <- second$outputs$interval95
+refuse(fn("sl_m1_admit_method_local")(alias_ctx,fn("sl_m1_task_local")(alias_ctx$plan,0L),
+    first$invocation,wrong,first$observation_sha256,rounded=TRUE),"OUTPUT_PORT_IDENTITY")
+x <- tempfile("m1-denied-store-")
+refuse(sl_m1_execute(mutate(source,"backend = serial","backend = parallel"),namespace,revision,study,x,"start"),
+    "M1_BACKEND")
+check(!file.exists(x))
+refuse(sl_m1_plan(mutate(source,"T = targets.location","T = targets.variance"),namespace,revision,study),
+    "M1_TARGET")
+refuse(sl_m1_plan(mutate(source,"public(n)","public(n, v)"),namespace,revision,study),"M1_INFORMATION")
+check(identical(seed_before, if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL))
+check(identical(rng_before,RNGkind()))
+cat("M1E PASS: original and rebound full native studies, exact CMRG and receipts, independent estimators/SEs/Student and reported cells, same-target equal producer refusals, denied information, unsupported backend, anchored custody and selected replay.\n")
