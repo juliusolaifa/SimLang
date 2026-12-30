@@ -1,0 +1,2 @@
+# E5A-R1 scoped native PASS
+Version .9180 commit eeb129677730f1064b4f684a22f5639e12d5ddc6, run 52800239444 attempt 1 job 163435571910. Actual logs inspected 168 hashes/129 R files; 217 assertions. Artifact 18261967031 SHA256 e56e1a65163c53aba5d636295384dcc02f86b548665da22d2d37b6042f0c6c8c. 41 E2C assertions inherited from byte-identical source. Corrected definition fixture only. No general admission or independent artifact replay.

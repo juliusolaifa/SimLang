@@ -1,8 +1,8 @@
 # C1.4D: bind registered staged metric contracts to common target/port
 # candidates. No numerical truth, population reduction or MCSE realization.
-sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256L) {
+sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL) {
     need<-sl_c12a_need
-    q<-sl_c14c_resolve(source,profile,namespace,revision,study,max_rows)
+    q<-sl_c14c_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata)
     reg<-q$registry;st<-q$inputs$structural
     aliases<-st$declaration$index$authoring_aliases
     root<-Filter(function(r)identical(r$study,st$study),st$declaration$roots)[[1L]]
@@ -49,7 +49,7 @@ sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256
         need(b$tag=="field"&&b$object$tag=="name","METRIC_PORT","explicit method port required")
         pk<-sl_resolve(reg,aliases,scope,"method",b$object$name)
         port<-q$inventory[[sl_key_token(pk)]]$ports[[b$name]]
-        need(!is.null(port),"METRIC_PORT","known estimate port required")
+        need(!is.null(port)&&is.null(port$confidence),"METRIC_PORT","known estimate port required")
         need(identical(sl_key_token(port$target),sl_key_token(tk)),"METRIC_TARGET_ALIGNMENT","estimate target differs from metric target")
         t<-actual[[slots[3L]]]
         need(sl_f_call(t,"reference",1L),"METRIC_REFERENCE","explicit reference request required")

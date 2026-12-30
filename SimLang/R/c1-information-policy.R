@@ -1,9 +1,9 @@
 # C1.5B: scoped declared-interface authorization using I3D. The I3E
 # computational graph is not itself an access policy. Direct observed draws
 # introduce an explicitly declared observation source, not raw parameter access.
-sl_c15b_resolve <- function(source,profile,namespace,revision,study,max_rows=256L) {
+sl_c15b_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL) {
     need<-sl_c12a_need
-    q<-sl_c15a_resolve(source,profile,namespace,revision,study,max_rows)
+    q<-sl_c15a_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata)
     m<-q$elaboration;p<-m$ports;u<-p$inputs;d<-u$design;g<-u$generator_contract
     st<-u$structural;sk<-st$study;reg<-p$registry
     root<-Filter(function(r)identical(r$study,sk),st$declaration$roots)[[1L]]
@@ -329,14 +329,16 @@ sl_c7_known_policy_check_local <- function(candidate,source,profile,namespace,re
 # one exact ordinary policy. Reuse I3D grants and access checks; no
 # new source class, release rule, numerical target read or dispatcher.
 sl_c7_information_policy_local <- function(source,profile,namespace,revision,study,
-        oracle_grants=list(),known_grants=list(),max_rows=256L){
+        oracle_grants=list(),known_grants=list(),max_rows=256L,confidence_metadata=NULL){
     need<-sl_c12a_need
     need(is.list(oracle_grants)&&is.null(names(oracle_grants))&&
         is.list(known_grants)&&is.null(names(known_grants)),
         'INFORMATION_CONTRACT','explicit capability grant sequences required')
+    need(is.null(confidence_metadata)||(!length(oracle_grants)&&!length(known_grants)),
+        'INFORMATION_CONTRACT','confidence profile currently supports ordinary information only')
     o<-if(length(oracle_grants))sl_c7_oracle_policy_local(source,profile,namespace,revision,study,oracle_grants,max_rows)else NULL
     k<-if(length(known_grants))sl_c7_known_policy_local(source,profile,namespace,revision,study,known_grants,max_rows)else NULL
-    base<-if(!is.null(o))o$ordinary else if(!is.null(k))k$ordinary else sl_c15b_resolve(source,profile,namespace,revision,study,max_rows)
+    base<-if(!is.null(o))o$ordinary else if(!is.null(k))k$ordinary else sl_c15b_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata)
     if(!is.null(k))need(identical(k$ordinary,base),'INFORMATION_SCOPE','identical reconstructed ordinary policy required')
     p<-if(is.null(k))base$policy else k$policy
     if(!is.null(o)){

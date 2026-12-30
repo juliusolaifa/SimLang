@@ -16,12 +16,7 @@ sl_w1d1_contracts <- function(source, profile, namespace, revision, metadata) {
         sl_i3_fields(e$port,c('producer','output'))
         port <- sl_d_port(r,e$port$producer,e$port$output); k <- token(port)
         need(k %in% names(expected) && !k %in% names(supplied),'PROCEDURE_PORT','unexpected or duplicate confidence port')
-        need(identical(sl_key_check(e$target),expected[[k]]$target),'PROCEDURE_TARGET','target mismatch')
-        need(is.character(e$level)&&length(e$level)==1L&&!is.na(e$level),'PROCEDURE_LEVEL','exact decimal text required')
-        level <- sl_d_level(e$level)
-        need(identical(e$representation,'closed_interval'),'PROCEDURE_REPRESENTATION','only closed intervals in initial profile')
-        basis <- sl_i3_id(e$basis)
-        supplied[[k]] <- list(port=port,target=expected[[k]]$target,procedure=port$producer,level=level,representation=e$representation,basis=basis)
+        supplied[[k]] <- sl_c7_confidence_metadata_entry_local(e,port,expected[[k]]$target)
     }
     need(length(supplied)==length(expected)&&all(names(expected) %in% names(supplied)),'PROCEDURE_MISSING','every confidence port requires explicit metadata')
     # Canonical order is the source order, not the metadata submission order.
@@ -93,13 +88,24 @@ sl_c3_procedure_role <- function(reg,role){
        scientific_admission=FALSE,dispatch_authorized=FALSE)
 }
 
+# E5B: share the nominal metadata validation with the original W1D
+# route. A declared level is not a calibration or admission statement.
+sl_c7_confidence_metadata_entry_local <- function(e,port,target){
+    need<-sl_w1b_need
+    sl_i3_fields(e,c('port','target','level','representation','basis'))
+    need(identical(sl_key_check(e$target),sl_key_check(target)),'PROCEDURE_TARGET','target mismatch')
+    need(is.character(e$level)&&length(e$level)==1L&&!is.na(e$level),'PROCEDURE_LEVEL','exact decimal text required')
+    level<-sl_d_level(e$level)
+    need(identical(e$representation,'closed_interval'),'PROCEDURE_REPRESENTATION','only closed intervals in initial profile')
+    list(port=port,target=target,procedure=port$producer,level=level,representation=e$representation,basis=sl_i3_id(e$basis))
+}
 # E5A: one source-bound estimator procedure per invocation, with explicit
 # named output specification. Compose the existing C1 target/input/port
 # and E2 information capabilities, not a second estimator engine.
 sl_c7_estimator_contracts_local <- function(source,profile,namespace,revision,study,metadata,
-        oracle_grants=list(),known_grants=list(),max_rows=256L){
+        oracle_grants=list(),known_grants=list(),max_rows=256L,confidence_metadata=NULL){
     need<-sl_c12a_need
-    z<-sl_c7_information_policy_local(source,profile,namespace,revision,study,oracle_grants,known_grants,max_rows)
+    z<-sl_c7_information_policy_local(source,profile,namespace,revision,study,oracle_grants,known_grants,max_rows,confidence_metadata)
     q<-z$ordinary$dependency$elaboration$ports;reg<-q$registry;sk<-q$inputs$structural$study
     sha<-digest::digest(source,algo='sha256',serialize=FALSE)
     sl_i3_fields(metadata,c('schema','source_sha256','study','entries'))
@@ -123,6 +129,7 @@ sl_c7_estimator_contracts_local <- function(source,profile,namespace,revision,st
         need(identical(sl_key_check(e$target),sl_key_check(o$target)),'ESTIMATOR_TARGET','exact declared target required')
         need(identical(sl_key_check(e$definition),sl_key_check(m$definition)),'ESTIMATOR_DEFINITION','exact procedure definition required')
         records[[k]]<-list(port=port,target=o$target,definition=m$definition,basis=sl_i3_id(e$basis))
+        if(!is.null(o$confidence))records[[k]]$confidence<-o$confidence
     }
     need(setequal(names(records),names(expected)),'ESTIMATOR_MISSING','complete named estimate port inventory required')
     records<-records[names(expected)]
@@ -176,8 +183,8 @@ sl_c7_estimator_contracts_local <- function(source,profile,namespace,revision,st
         runnable=FALSE,dispatch_authorized=FALSE)
 }
 sl_c7_estimator_contracts_check_local <- function(candidate,source,profile,namespace,revision,study,metadata,
-        oracle_grants=list(),known_grants=list(),max_rows=256L){
+        oracle_grants=list(),known_grants=list(),max_rows=256L,confidence_metadata=NULL){
     sl_c12a_need(identical(candidate,sl_c7_estimator_contracts_local(source,profile,namespace,revision,study,
-        metadata,oracle_grants,known_grants,max_rows)),'ESTIMATOR_REPLAY','exact estimator contract reconstruction required')
+        metadata,oracle_grants,known_grants,max_rows,confidence_metadata)),'ESTIMATOR_REPLAY','exact estimator contract reconstruction required')
     invisible(TRUE)
 }

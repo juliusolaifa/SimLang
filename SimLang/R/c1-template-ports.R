@@ -46,7 +46,7 @@ sl_c14c_targets <- function(q,root,structured=FALSE) {
     sl_reg_check(reg)
     list(registry=reg,targets=targets)
 }
-sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE) {
+sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confidence=NULL) {
     need<-sl_c12a_need
     d<-sl_reg_get(reg,inv$definition,"method")$payload
     formal_targets<-Filter(function(b)b$formal$tag=="target_slot",inv$bindings)
@@ -96,21 +96,37 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE) {
         z<-inspect(x$expression);t<-z$contract$type
         array_output<-isTRUE(structured)&&x$tag=='output'&&identical(t$kind,'array')&&
             sl_c_numeric(t)&&all(vapply(t$dimensions,function(d)d$status=='satisfied',logical(1)))
-        need(sl_c12b_scalar(t)||array_output,"TEMPLATE_BODY_PROFILE","scalar local or resolved structured estimate expression required")
+        interval_output<-!is.null(confidence)&&x$tag=='output'&&identical(t,sl_d_set_type(sl_c_type('Real')))
+        need(sl_c12b_scalar(t)||array_output||interval_output,"TEMPLATE_BODY_PROFILE","scalar local or resolved supported output expression required")
         if(x$tag=="binding"){
             ann<-sl_c12b_annotation(x,t)
             add(x$name,ann$type,"local")
             locals[[x$name]]<-list(syntax=x,expression=z,annotation=ann,value=NULL)
         }else{
             a<-sl_b_ungroup(x$type)
-            need(a$tag=="call"&&a$callee$tag=="name"&&identical(a$callee$name,"Estimate")&&
+            allowed<-if(is.null(confidence))'Estimate'else c('Estimate','ConfidenceSet')
+            need(a$tag=="call"&&a$callee$tag=="name"&&a$callee$name %in% allowed&&
                  length(a$arguments)==1L&&is.null(a$arguments[[1L]]$name),
-                "TEMPLATE_PORT_PROFILE","Estimate(formal_target) only in this increment")
+                "TEMPLATE_PORT_PROFILE","explicit supported scientific output role required")
             b<-sl_b_ungroup(a$arguments[[1L]]$expression)
             need(b$tag=="name"&&b$name %in% names(targets),"TEMPLATE_PORT_TARGET","bound formal target required")
             need(!x$name %in% names(ports),"TEMPLATE_PORT_NAME","duplicate output port")
             tg<-targets[[b$name]]
             p<-sl_d_target_get(reg,tg$key)
+            if(a$callee$name=='ConfidenceSet'){
+                port<-sl_d_port(reg,inv$owner,x$name)
+                k<-sl_c3_procedure_port_token(port);e<-confidence[[k]]
+                need(!is.null(e),'PROCEDURE_MISSING','confidence port requires exact nominal metadata')
+                nominal<-sl_c7_confidence_metadata_entry_local(e,port,tg$key)
+                need(interval_output&&identical(tg$carrier,sl_c_type('Real'))&&sl_f_call(sl_b_ungroup(x$expression),'interval',2L),
+                    'PROCEDURE_REPRESENTATION','explicit scalar Real closed interval constructor required')
+                role<-if(is.null(tg$identity))NULL else sl_d_role(reg,'ConfidenceSet',tg$identity,t,
+                    list(port=port,procedure=port$producer,level=sl_d_level_literal(nominal$level),
+                         representation=nominal$representation,scale=p$scale,coordinates=p$coordinates))
+                ports[[x$name]]<-list(port=port,target=tg$key,expression=z,syntax=x,role=role,
+                    status='conditional_port_candidate',value=NULL,admitted=FALSE,confidence=nominal)
+                next
+            }
             if(array_output){
                 need(identical(tg$carrier$kind,'array'),'TEMPLATE_PORT_CARRIER','array output requires structured target')
                 t<-sl_d_fixed_array_type(sl_c_type(t$domain,lapply(t$dimensions,function(d)sl_c_dim(d$value))))
@@ -128,16 +144,33 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE) {
     list(owner=inv$owner,definition=inv$definition,inputs=inputs,targets=targets,locals=locals,ports=ports,
         authorization_granted=FALSE,runnable=FALSE,sharing_authorized=FALSE)
 }
-sl_c14c_resolve <- function(source,profile,namespace,revision,study,max_rows=256L) {
+sl_c14c_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL) {
     q<-sl_c14b_resolve(source,profile,namespace,revision,study,max_rows)
     sk<-q$structural$study
     root<-Filter(function(r)identical(r$study,sk),q$structural$declaration$roots)[[1L]]
     tc<-sl_c14c_targets(q,root);reg<-tc$registry
     mi<-Filter(function(v)v$kind=="method",q$structural$invocations)
     sl_c12a_need(length(mi)==length(root$B$M),"TEMPLATE_METHOD_PROFILE","reusable method references required in this increment")
+    confidence<-NULL
+    if(!is.null(confidence_metadata)){
+        sl_c3_procedure_metadata(source,sk,confidence_metadata,'confidence')
+        confidence<-list()
+        for(e in confidence_metadata$entries){
+            sl_i3_fields(e,c('port','target','level','representation','basis'))
+            sl_i3_fields(e$port,c('producer','output'))
+            port<-sl_d_port(reg,e$port$producer,e$port$output);k<-sl_c3_procedure_port_token(port)
+            sl_c12a_need(!k %in% names(confidence),'PROCEDURE_PORT','duplicate confidence port')
+            confidence[[k]]<-e
+        }
+    }
     methods<-function(r,instances=NULL)lapply(mi,function(v)
-        sl_c14c_method(v,r$method_inputs[[sl_key_token(v$owner)]],reg,instances))
+        sl_c14c_method(v,r$method_inputs[[sl_key_token(v$owner)]],reg,instances,confidence=confidence))
     inventory<-methods(q$inventory)
+    if(!is.null(confidence)){
+        expected<-unlist(lapply(inventory,function(m)lapply(Filter(function(o)!is.null(o$confidence),m$ports),
+            function(o)sl_c3_procedure_port_token(o$port))),use.names=FALSE)
+        sl_c12a_need(setequal(as.character(expected),names(confidence)),'PROCEDURE_PORT','unexpected confidence metadata port')
+    }
     scenarios<-list()
     for(id in names(q$scenarios)){
         row<-q$design$assignments[[id]]
