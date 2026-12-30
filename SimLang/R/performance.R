@@ -557,3 +557,59 @@ sl_c7_registered_runtime_local <- function(source,profile,namespace,revision,slo
         timing_replayable=FALSE,scientific_admission=FALSE,uncertainty_authorized=FALSE,
         dispatch_authorized=FALSE)
 }
+
+# E9A: ordered difference of two scenario-specific functionals, not a
+# paired comparison. Reuse the declared W2F failure rate and joint event
+# contracts. No cross-scenario stochastic coupling is qualified here.
+sl_c7_scenario_difference_local <- function(source,profile,namespace,revision,slots,left,right,metric,comparison='difference'){
+    need<-sl_w1b_need
+    need(identical(comparison,'difference'),'SCENARIO_COMPARISON',
+        'only ordered marginal difference qualified; paired comparisons require a separate coupling contract')
+    need(is.character(metric)&&length(metric)==1L&&!is.na(metric)&&
+        metric %in% c('failure_rate','joint_success_coverage'),
+        'SCENARIO_METRIC','registered common scalar probability functional required')
+    p<-sl_w2f1_contracts(source,profile,namespace,revision)
+    plan<-sl_w2f2_plan(source,profile,namespace,revision);h<-plan$identity
+    valid<-function(x)is.character(x)&&length(x)==1L&&!is.na(x)&&x %in% h$scenario_order
+    need(valid(left)&&valid(right)&&!identical(left,right),
+        'SCENARIO_SELECTOR','two distinct exact registered scenario identities required')
+    z<-sl_w2f3_run(plan,source,profile,namespace,revision,slots)
+    idx<-if(metric=='failure_rate')4L else 3L
+    getrow<-function(id){
+        s<-p$scenarios[[match(id,h$scenario_order)]]
+        r<-z$rows[[id]];e<-r$results[[idx]]
+        need(identical(r$scenario,id)&&identical(e$contract,s$evaluations[[idx]])&&
+            identical(e$contract$operation,metric)&&identical(e$contract$population,'eligible')&&
+            identical(e$contract$ports,list(s$restricted$qualifiers$port))&&
+            identical(e$contract$target,r$target),
+            'SCENARIO_CONTRACT','exact scenario, common evaluation, target and producer required')
+        if(e$status=='Available')need(identical(e$denominator,h$replicates)&&
+            is.numeric(e$value)&&length(e$value)==1L&&is.finite(e$value)&&e$value>=0&&e$value<=1,
+            'SCENARIO_POPULATION','complete eligible scenario probability required')
+        list(scenario=id,target=r$target,design=s$design,contract=e$contract,
+            declared=r$declared,recorded=r$recorded,counts=r$counts,
+            status=e$status,denominator=e$denominator,value=e$value,reason=e$reason)
+    }
+    a<-getrow(left);b<-getrow(right)
+    need(identical(a$contract$key,b$contract$key)&&
+        identical(a$contract$ports,b$contract$ports)&&
+        identical(a$contract$contribution,b$contract$contribution)&&
+        identical(a$contract$denominator_policy,b$contract$denominator_policy),
+        'SCENARIO_CONTRACT','compatible functional and population policies required')
+    complete<-a$status=='Available'&&b$status=='Available'
+    list(schema='SimLang-C7-scenario-difference-v0.1',source_sha256=p$source_sha256,
+        plan_id=plan$plan_id,base_snapshot_id=z$snapshot_id,slots=slots,
+        metric=metric,comparison=comparison,orientation='left_minus_right',
+        left=a,right=b,status=if(complete)'Available'else'Withheld',
+        value=if(complete)a$value-b$value else NULL,
+        reason=if(complete)NULL else'incomplete_marginal_functionals',
+        common_denominator=NULL,paired_contributions=NULL,covariance=NULL,mcse=NULL,
+        coupling='not_declared_or_qualified',uncertainty_status='NotQualified',
+        scope='registered_W2F_distinct_scenario_marginal_difference_only',
+        uncertainty_authorized=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_scenario_difference_check_local <- function(candidate,source,profile,namespace,revision,slots,left,right,metric,comparison='difference'){
+    z<-sl_c7_scenario_difference_local(source,profile,namespace,revision,slots,left,right,metric,comparison)
+    sl_w1b_need(identical(candidate,z),'SCENARIO_REPLAY','exact ordered scenario, source, functional and roster replay required')
+    z
+}
