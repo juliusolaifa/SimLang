@@ -743,3 +743,62 @@ sl_c7_source_enclosure_check_local <- function(candidate,source,profile,namespac
     sl_c12a_need(identical(candidate,z),'REFERENCE_REPLAY','exact source, unit, enclosure and membership replay required')
     z
 }
+
+# E7D: per-use admission of the existing registered scientific refusal.
+# Only source and stream reconstruction may establish terminal evidence.
+# Failure rate does not consume truth. Membership remains a separate use.
+sl_c7_registered_failure_local <- function(source,profile,namespace,revision,slots,method,use='failure_evidence'){
+    need<-sl_c12a_need
+    need(identical(use,'failure_evidence')||identical(use,'covers'),
+        'FAILURE_USE','explicit failure evidence or coverage use required')
+    p<-sl_w2f1_contracts(source,profile,namespace,revision)
+    plan<-sl_w2f2_plan(source,profile,namespace,revision);h<-plan$identity
+    mk<-sl_key_token(method)
+    w<-if(identical(mk,sl_key_token(p$restricted)))'restricted'else
+        if(identical(mk,sl_key_token(p$regular)))'regular'else NULL
+    need(!is.null(w),'FAILURE_PRODUCER','exact registered producer required')
+    if(use=='failure_evidence')need(identical(w,'restricted'),
+        'FAILURE_APPLICABILITY','declared failure-rate evaluation binds restricted producer only')
+    # Existing W2F2 reconstructs all scientific inputs and receipts.
+    receipts<-sl_w2f2_execute(plan,source,profile,namespace,revision,slots)
+    rows<-lapply(receipts,function(q){
+        a<-sl_w2f3_operand_local(q,plan,p)
+        s<-p$scenarios[[q$slot%/%h$replicates+1L]]
+        role<-s[[w]];e<-s$evaluations[[if(use=='failure_evidence')4L else 1L]]
+        # Coverage evaluation here is the declared restricted-port use.
+        need(identical(e$ports,list(role$qualifiers$port)),
+            'FAILURE_APPLICABILITY','declared evaluation and selected port must align')
+        st<-a[[paste0(w,'_status')]]
+        membership<-a[[paste0(w,'_membership')]]
+        event<-NULL;status<-'Withheld';reason<-a$reason;access<-NULL
+        if(identical(q$receipt$status,'RecordedMethodOutcomes')){
+            info<-sl_d_derive(h$policy,list(sl_d_information(h$policy,h$observed_token),
+                sl_d_information(h$policy,h$public_token)))
+            if(use=='covers')info<-sl_d_derive(h$policy,list(info,q$receipt$reference$access$information))
+            access<-sl_d_access(h$policy,e$key,info)
+            need(identical(access$status,'authorized')&&!access$oracle,
+                'FAILURE_ACCESS','declared per-use evaluation information required')
+            if(use=='failure_evidence'&&st %in% c('Valid','TerminalScientificFailure')){
+                event<-as.integer(st=='TerminalScientificFailure')
+                status<-'RegisteredFailureEvidenceAdmitted';reason<-NULL
+            }
+            if(use=='covers'&&st=='Valid'&&!is.null(membership)){
+                status<-'RegisteredMembershipAdmitted';reason<-NULL
+            }
+        }
+        list(unit=a$unit,slot=a$slot,target=a$target,port=role$qualifiers$port,evaluation=e$key,
+            use=use,applicability='DeclaredEligibleUnit',method_status=st,status=status,reason=reason,
+            failure_event=event,membership=if(use=='covers')membership else NULL,
+            access=access,receipt_sha256=q$receipt_sha256,
+            denominator=NULL,penalty=NULL,ideal_law_exactness=FALSE)
+    })
+    list(schema='SimLang-C7-registered-failure-v0.1',plan_id=plan$plan_id,
+        source_sha256=p$source_sha256,producer=method,use=use,slots=slots,receipts=receipts,rows=rows,
+        scope='registered_W2F_declared_port_and_use_only',aggregation_authorized=FALSE,
+        dispatch_authorized=FALSE)
+}
+sl_c7_registered_failure_check_local <- function(candidate,source,profile,namespace,revision,slots,method,use='failure_evidence'){
+    z<-sl_c7_registered_failure_local(source,profile,namespace,revision,slots,method,use)
+    sl_c12a_need(identical(candidate,z),'FAILURE_REPLAY','exact source, stream, producer, use and receipt replay required')
+    z
+}
