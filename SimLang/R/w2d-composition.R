@@ -60,7 +60,7 @@ sl_w2d1_contracts <- function(source,profile,namespace,revision){
     # Compare canonical mathematical syntax after normalizing multiplication glyph.
     norm <- function(a){
         z <- sl_ast_payload(a)
-        walk <- function(v){if(!is.list(v))return(if(is.character(v)&&identical(v,'×'))'*'else v);lapply(v,walk)}
+        walk <- function(v){if(!is.list(v))return(if(is.character(v)&&identical(v,'\u00d7'))'*'else v);lapply(v,walk)}
         walk(z)
     }
     need(identical(norm(o$expression),norm(sl_parse(charToRaw(enc2utf8(template)),profile,'expression')$tree)),'COMP_INTERVAL','registered symmetric Student interval required')

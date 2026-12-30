@@ -40,7 +40,7 @@ sl_w4c1_contracts <- function(source,profile,namespace,revision){
     need(minimum==1000L&&maximum==100000L&&step==1000L,'PREC_LOOKS','registered original 100-look schedule required')
     until<-sl_b_ungroup(rp[[6L]]$expression)
     # Compare exact source expression against a structurally derived template.
-    template<-paste0('width(confidence_sequence(',en[[1L]],', level = 0.95)) ≤ 0.01')
+    template<-paste0('width(confidence_sequence(',en[[1L]],', level = 0.95)) \u2264 0.01')
     expected<-sl_parse(charToRaw(enc2utf8(template)),profile,'expression')$tree
     need(identical(sl_ast_payload(until),sl_ast_payload(expected)),'PREC_STOP','registered confidence-sequence width goal required')
     looks<-as.list(seq.int(minimum,maximum,by=step))

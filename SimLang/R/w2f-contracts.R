@@ -137,7 +137,7 @@ sl_fixed_student_specs_local <- function(methods,profile,fn,x,n,tt,mn){
     args<-function(a)lapply(sl_b_ungroup(a)$arguments,function(q)sl_b_ungroup(q$expression))
     argnames<-function(a)lapply(sl_b_ungroup(a)$arguments,function(q)q$name)
     norm<-function(a){
-        walk<-function(v){if(!is.list(v))return(if(is.character(v)&&identical(v,'×'))'*'else v);lapply(v,walk)}
+        walk<-function(v){if(!is.list(v))return(if(is.character(v)&&identical(v,'\u00d7'))'*'else v);lapply(v,walk)}
         walk(sl_ast_payload(a))
     }
     lapply(methods,function(m){

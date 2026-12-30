@@ -13,7 +13,7 @@ sl_w3d1_contracts <- function(source,profile,namespace,revision){
     block<-function(t)bs[[match(t,tags)]]$body
     name_is<-function(a,n){a<-sl_b_ungroup(a);identical(a$tag,'name')&&identical(a$name,n)}
     args<-function(a)lapply(sl_b_ungroup(a)$arguments,function(q)sl_b_ungroup(q$expression))
-    norm<-function(a){walk<-function(v){if(!is.list(v))return(if(is.character(v)&&identical(v,'×'))'*'else v);lapply(v,walk)};walk(sl_ast_payload(a))}
+    norm<-function(a){walk<-function(v){if(!is.list(v))return(if(is.character(v)&&identical(v,'\u00d7'))'*'else v);lapply(v,walk)};walk(sl_ast_payload(a))}
     matches<-function(a,t)identical(norm(a),norm(sl_parse(charToRaw(enc2utf8(t)),profile,'expression')$tree))
     field_is<-function(a,m,o){a<-sl_b_ungroup(a);identical(a$tag,'field')&&name_is(a$object,m)&&identical(a$name,o)}
     fs<-block('design')

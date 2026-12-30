@@ -1,4 +1,4 @@
-importFrom(stats,setNames)
+importFrom(stats,setNames,pchisq)
 importFrom(utils,head,tail,combn,read.delim,object.size)
 export(sl_read)
 export(sl_parse_source)

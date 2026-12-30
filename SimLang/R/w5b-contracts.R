@@ -12,7 +12,7 @@ sl_w5b1_contracts <- function(source,profile,namespace,revision){
     ms<-bs[tags=='inline_method'];mn<-vapply(ms,function(m)m$name,character(1))
     need(length(ms)>=1L&&length(ms)<=2L&&!anyDuplicated(mn),'EXT_METHODS','one or two distinct ordinary interval methods required')
     norm<-function(a){
-        walk<-function(v){if(!is.list(v))return(if(is.character(v)&&identical(v,'×'))'*'else v);lapply(v,walk)}
+        walk<-function(v){if(!is.list(v))return(if(is.character(v)&&identical(v,'\u00d7'))'*'else v);lapply(v,walk)}
         walk(sl_ast_payload(a))
     }
     expr<-function(s)sl_parse(charToRaw(enc2utf8(s)),profile,'expression')$tree
