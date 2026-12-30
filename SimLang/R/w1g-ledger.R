@@ -14,16 +14,9 @@ sl_w1g3_read <- function(path) {
                 'LEDGER_FILE','bounded local checkpoint file required')
     readRDS(path)
 }
-sl_w1g3_publish <- function(path,x) {
-    need <- sl_w1b_need
-    need(dir.exists(dirname(path))&&!file.exists(path),'LEDGER_EXISTS','new checkpoint file required')
-    tmp <- tempfile('.simlang-w1g3-',tmpdir=dirname(path))
-    on.exit(unlink(tmp),add=TRUE)
-    saveRDS(x,tmp,version=3,compress=FALSE)
-    need(identical(sl_w1g3_read(tmp),x),'LEDGER_ROUNDTRIP','checkpoint readback differs')
-    need(!file.exists(path)&&isTRUE(file.rename(tmp,path)),'LEDGER_PUBLISH','checkpoint publication failed')
-    invisible(path)
-}
+sl_w1g3_publish <- function(path,x)
+    sl_c5_publish_new_local(path,x,'.simlang-w1g3-',sl_w1g3_read,sl_w1b_need,
+        'LEDGER_EXISTS','LEDGER_ROUNDTRIP','LEDGER_PUBLISH')
 # Internal compact projection of a fresh locally reconstructed W1G2 receipt.
 # Retain the full receipt digest, not its large interpreter sessions.
 sl_w1g3_compact_local <- function(q) {
@@ -108,92 +101,20 @@ sl_w1g3_compact_check_local <- function(x,plan,slot) {
          'LEDGER_STATUS','receipt disposition inconsistent with rows')
     invisible(TRUE)
 }
-sl_w1g3_base <- function(header) {
-    n <- header$declared_units
-    list(header=header,sequence=0L,tip=sl_w1e4_hash(header),
-         status=rep('Pending',n),attempts=integer(n),active=NULL,
-         terminal=vector('list',n),orphans=character(),
-         scope='trusted_local_structural_integrity_not_scientific_replay',
-         dispatch_authorized=FALSE)
-}
-# Replay structural state only; does not silently rerun completed science.
-sl_w1g3_apply_local <- function(s,plan,event,validate=sl_w1g3_compact_check_local) {
-    need <- sl_w1b_need
-    sl_5a_fields(event,c('record','sha256')); e <- event$record
-    sl_5a_fields(e,c('sequence','previous_sha256','plan_id','kind','slot','attempt','detail'))
-    need(identical(event$sha256,sl_w1e4_hash(e))&&identical(e$sequence,s$sequence+1L)&&
-         identical(e$previous_sha256,s$tip)&&identical(e$plan_id,plan$plan_id),
-         'LEDGER_CHAIN','checkpoint chain or plan identity differs')
-    sl_w1b_need(is.integer(e$slot)&&length(e$slot)==1L&&!is.na(e$slot)&&e$slot>=0L&&e$slot<s$header$declared_units,
-                'LEDGER_SLOT','declared slot required')
-    i <- e$slot+1L
-    need(is.integer(e$attempt)&&length(e$attempt)==1L&&!is.na(e$attempt)&&
-         e$attempt>=1L&&e$attempt<=s$header$max_attempts,'LEDGER_ATTEMPT','bounded attempt required')
-    a <- list(slot=e$slot,attempt=e$attempt)
-    if(identical(e$kind,'begin')) {
-        need(is.null(s$active)&&s$status[i] %in% c('Pending','Interrupted')&&
-             identical(e$attempt,s$attempts[i]+1L)&&
-             identical(e$detail,list(retry=s$status[i]=='Interrupted')),
-             'LEDGER_BEGIN','pending unit or explicit interrupted retry required')
-        s$status[i] <- 'Running'; s$attempts[i] <- e$attempt; s$active <- a
-    } else {
-        need(identical(s$active,a)&&identical(s$status[i],'Running'),'LEDGER_ACTIVE','exact active attempt required')
-        if(identical(e$kind,'interrupt')) {
-            sl_5a_fields(e$detail,'reason');sl_i3_id(e$detail$reason)
-            s$status[i] <- 'Interrupted'
-        } else if(identical(e$kind,'finish')) {
-            validate(e$detail,plan,e$slot)
-            need(is.null(s$terminal[[i]]),'LEDGER_TERMINAL','immutable terminal receipt required')
-            s$terminal[i] <- list(e$detail); s$status[i] <- 'Recorded'
-        } else need(FALSE,'LEDGER_EVENT','unknown event')
-        s['active'] <- list(NULL)
-    }
-    s$sequence <- e$sequence; s$tip <- event$sha256
-    s
-}
+sl_w1g3_base <- function(header)sl_c5_event_base(header)
+sl_w1g3_apply_local <- function(s,plan,event,validate=sl_w1g3_compact_check_local)
+    sl_c5_event_apply_local(s,plan,event,validate)
 # Old headers retain six digits; larger rosters bind a new filename policy.
-sl_w1g3_event_digits_local <- function(header){
-    d<-header[['event_digits',exact=TRUE]]
-    if(is.null(d))d<-6L
-    sl_w1b_need(identical(d,6L)||identical(d,8L),'LEDGER_EVENT_WIDTH','supported filename policy required')
-    d
-}
-sl_w1g3_event_name_local <- function(header,sequence){
-    d<-sl_w1g3_event_digits_local(header)
-    sl_w1b_need(is.integer(sequence)&&!anyNA(sequence)&&all(sequence>=1L&sequence<10^d),
-        'LEDGER_EVENT_SEQUENCE','sequence fits filename policy')
-    sprintf(paste0('e-%0',d,'d.rds'),sequence)
-}
+sl_w1g3_event_digits_local <- function(header)sl_c5_event_digits_local(header)
+sl_w1g3_event_name_local <- function(header,sequence)sl_c5_event_name_local(header,sequence)
 sl_w1g3_scan_local <- function(path,plan,header=sl_w1g3_header(plan),validate=sl_w1g3_compact_check_local,
-                              apply=sl_w1g3_apply_local,initial=sl_w1g3_base) {
-    need<-sl_w1b_need
-    need(dir.exists(path),'LEDGER_PATH','existing trusted checkpoint directory required')
-    need(identical(sl_w1g3_read(file.path(path,'header.rds')),header),'LEDGER_HEADER','complete plan or numerical environment differs')
-    files<-list.files(path,all.files=TRUE,no..=TRUE)
-    d<-sl_w1g3_event_digits_local(header)
-    events<-sort(grep(paste0('^e-[0-9]{',d,'}[.]rds$'),files,value=TRUE),method='radix')
-    orphans<-grep('^[.]simlang-w1g3-',files,value=TRUE)
-    need(all(files %in% c('header.rds',events,orphans))&&length(events)<=2L*header$max_attempts*header$declared_units&&
-        identical(events,sl_w1g3_event_name_local(header,seq_along(events))),
-        'LEDGER_FILES','missing or unexpected checkpoint files')
-    s<-initial(header);s$orphans<-orphans
-    for(f in events)s<-apply(s,plan,sl_w1g3_read(file.path(path,f)),validate)
-    s
-}
-sl_w1g3_append_local <- function(path,plan,s,kind,slot,attempt,detail,validate=sl_w1g3_compact_check_local,apply=sl_w1g3_apply_local) {
-    e<-list(sequence=s$sequence+1L,previous_sha256=s$tip,plan_id=plan$plan_id,kind=kind,slot=slot,attempt=attempt,detail=detail)
-    event<-list(record=e,sha256=sl_w1e4_hash(e))
-    z<-apply(s,plan,event,validate)
-    sl_w1g3_publish(file.path(path,sl_w1g3_event_name_local(s$header,e$sequence)),event)
-    z
-}
+                              apply=sl_w1g3_apply_local,initial=sl_w1g3_base)
+    sl_c5_event_scan_local(path,plan,header,validate,apply,initial)
+sl_w1g3_append_local <- function(path,plan,s,kind,slot,attempt,detail,validate=sl_w1g3_compact_check_local,apply=sl_w1g3_apply_local)
+    sl_c5_event_append_local(path,plan,s,kind,slot,attempt,detail,validate,apply)
 sl_w1g3_start <- function(path,plan,source,profile,namespace,revision,metadata) {
     sl_w1g1_check(plan,source,profile,namespace,revision,metadata)
-    sl_w1b_need(is.character(path)&&length(path)==1L&&!is.na(path)&&nzchar(path)&&
-                dir.exists(dirname(path))&&!file.exists(path)&&isTRUE(dir.create(path)),
-                'LEDGER_PATH','new trusted checkpoint directory required')
-    h <- sl_w1g3_header(plan);sl_w1g3_publish(file.path(path,'header.rds'),h)
-    sl_w1g3_base(h)
+    sl_c5_event_start_local(path,sl_w1g3_header(plan))
 }
 sl_w1g3_restore <- function(path,plan,source,profile,namespace,revision,metadata) {
     sl_w1g1_check(plan,source,profile,namespace,revision,metadata)
@@ -213,23 +134,9 @@ sl_w1g3_run <- function(path,plan,source,profile,namespace,revision,metadata,slo
          'LEDGER_BATCH','explicit distinct bounded slots and retry flag required')
     s <- sl_w1g3_restore(path,plan,source,profile,namespace,revision,metadata)
     sl_w1g1_locations(plan,slots)
-    need(is.null(s$active)&&all(s$status[slots+1L]==if(retry)'Interrupted'else'Pending')&&
-         all(s$attempts[slots+1L]<s$header$max_attempts),
-         'LEDGER_SELECTION','resolve open attempts; no implicit retry or recorded-unit rerun')
     p <- sl_w1d1_contracts(source,profile,namespace,revision,metadata)
-    for(slot in slots) {
-        attempt <- s$attempts[slot+1L]+1L
-        s <- sl_w1g3_append_local(path,plan,s,'begin',slot,attempt,list(retry=retry))
-        result <- tryCatch(sl_w1g3_compact_local(sl_w1g2_core_local(plan,p,source,profile,slot)),
-                           error=function(e)e)
-        if(inherits(result,'error')) {
-            reason <- if(is.character(result$code)&&length(result$code)==1L&&!is.na(result$code))result$code else 'HOST_ERROR'
-            s <- sl_w1g3_append_local(path,plan,s,'interrupt',slot,attempt,list(reason=paste0('executor_error:',reason)))
-            break
-        }
-        s <- sl_w1g3_append_local(path,plan,s,'finish',slot,attempt,result)
-    }
-    s
+    sl_c5_event_run_local(path,plan,s,slots,retry,sl_w1g3_compact_check_local,
+        function(slot)sl_w1g3_compact_local(sl_w1g2_core_local(plan,p,source,profile,slot)))
 }
 # Independent exact scientific replay for explicit selected recorded units.
 # Ordinary restore is deliberately not this expensive operation.

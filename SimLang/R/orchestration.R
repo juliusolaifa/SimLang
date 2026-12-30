@@ -177,3 +177,23 @@ sl_c5_producer_read_local <- function(ops,unit,operation,ports,sources,name,loca
          'COMP_ALIAS_CUSTODY','aligned source operation record required')
     a
 }
+
+# C5.4 R02: shared bounded compact-event lifecycle; no scientific fallback.
+sl_c5_executor_reason <- function(q)
+    paste0('executor_error:',if(is.character(q$code)&&length(q$code)==1L&&!is.na(q$code))q$code else 'HOST_ERROR')
+sl_c5_event_run_local <- function(path,plan,s,slots,retry,validate,execute,
+                                     apply=sl_w1g3_apply_local,continue_after=function(s,slot)TRUE){
+    need<-sl_w1b_need
+    need(is.null(s$active)&&all(s$status[slots+1L]==if(retry)'Interrupted'else'Pending')&&all(s$attempts[slots+1L]<s$header$max_attempts),
+        'LEDGER_SELECTION','resolve active attempts; no implicit retry or replacement')
+    for(slot in slots){
+        a<-s$attempts[slot+1L]+1L;s<-sl_w1g3_append_local(path,plan,s,'begin',slot,a,list(retry=retry),validate,apply)
+        q<-tryCatch({v<-execute(slot);validate(v,plan,slot);v},error=function(e)e)
+        if(inherits(q,'error')){
+            s<-sl_w1g3_append_local(path,plan,s,'interrupt',slot,a,list(reason=sl_c5_executor_reason(q)),validate,apply);break
+        }
+        s<-sl_w1g3_append_local(path,plan,s,'finish',slot,a,q,validate,apply)
+        if(!continue_after(s,slot))break
+    }
+    s
+}

@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9144
+
+- C5.4 canonical R03 trusted-local event custody and no-overwrite publication, shared R02 compact-event loop across W1–W4, I5E retains full replay and distinct conflict model. W1 validator failure now records explicit interruption rather than leaving open attempt. Native pending.
+
 # SimLang 0.0.0.9143
 
 - C5.3 canonical R01 fixed child reservations and complete-group chunk accounting, existing W4B nested execution and W4D compaction use the common contract. W5 record projection shares R02 helper without changing lineage allocation or reuse authority. Native pending.

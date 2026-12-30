@@ -1,0 +1,2 @@
+id	candidate_scope	remaining_gap
+LC106	Common trusted-local single-writer compact event custody and shared no-overwrite RDS publication; existing I5E replay retained	General transactional concurrency, portable persistence and authenticated external evidence; checkpoint policy C5.5

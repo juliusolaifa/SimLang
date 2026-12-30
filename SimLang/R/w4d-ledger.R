@@ -66,9 +66,7 @@ sl_w4d3_apply_local <- function(s,plan,event,validate){
 sl_w4d3_validator <- function(p)function(x,plan,slot)sl_w4d2_validate_local(x,plan,slot,p)
 sl_w4d3_start <- function(path,plan,source,profile,namespace,revision){
     sl_w4d1_check(plan,source,profile,namespace,revision)
-    sl_w1b_need(is.character(path)&&length(path)==1L&&!is.na(path)&&nzchar(path)&&dir.exists(dirname(path))&&!file.exists(path)&&isTRUE(dir.create(path)),
-        'LEDGER_PATH','new trusted checkpoint directory required')
-    h<-sl_w4d3_header(plan);sl_w1g3_publish(file.path(path,'header.rds'),h);sl_w4d3_base_local(h,plan)
+    sl_c5_event_start_local(path,sl_w4d3_header(plan),function(h)sl_w4d3_base_local(h,plan))
 }
 sl_w4d3_scan_local <- function(path,plan,p)
     sl_w1g3_scan_local(path,plan,sl_w4d3_header(plan),sl_w4d3_validator(p),sl_w4d3_apply_local,function(h)sl_w4d3_base_local(h,plan))

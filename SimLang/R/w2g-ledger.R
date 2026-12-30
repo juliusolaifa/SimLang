@@ -132,9 +132,7 @@ sl_w2g3_validate_local <- function(x,plan,slot,p){
 sl_w2g3_validator <- function(p)function(x,plan,slot)sl_w2g3_validate_local(x,plan,slot,p)
 sl_w2g3_start <- function(path,plan,source,profile,namespace,revision,metadata=NULL){
     sl_w2g1_check(plan,source,profile,namespace,revision,metadata)
-    sl_w1b_need(is.character(path)&&length(path)==1L&&!is.na(path)&&nzchar(path)&&dir.exists(dirname(path))&&!file.exists(path)&&isTRUE(dir.create(path)),
-        'LEDGER_PATH','new trusted checkpoint directory required')
-    h<-sl_w2g3_header(plan);sl_w1g3_publish(file.path(path,'header.rds'),h);sl_w1g3_base(h)
+    sl_c5_event_start_local(path,sl_w2g3_header(plan))
 }
 sl_w2g3_scan_local <- function(path,plan,p)sl_w1g3_scan_local(path,plan,sl_w2g3_header(plan),sl_w2g3_validator(p))
 sl_w2g3_restore <- function(path,plan,source,profile,namespace,revision,metadata=NULL){
@@ -161,22 +159,8 @@ sl_w2g3_run <- function(path,plan,source,profile,namespace,revision,slots,retry=
 }
 # Shared single-writer event loop, profile-specific validation and execution.
 sl_fixed_ledger_run_local <- function(path,plan,s,slots,retry,validate,execute,
-                                     apply=sl_w1g3_apply_local,continue_after=function(s,slot)TRUE){
-    need<-sl_w1b_need
-    need(is.null(s$active)&&all(s$status[slots+1L]==if(retry)'Interrupted'else'Pending')&&all(s$attempts[slots+1L]<s$header$max_attempts),
-        'LEDGER_SELECTION','resolve active attempts; no implicit retry or replacement')
-    for(slot in slots){
-        a<-s$attempts[slot+1L]+1L;s<-sl_w1g3_append_local(path,plan,s,'begin',slot,a,list(retry=retry),validate,apply)
-        q<-tryCatch({v<-execute(slot);validate(v,plan,slot);v},error=function(e)e)
-        if(inherits(q,'error')){
-            reason<-if(is.character(q$code)&&length(q$code)==1L&&!is.na(q$code))q$code else 'HOST_ERROR'
-            s<-sl_w1g3_append_local(path,plan,s,'interrupt',slot,a,list(reason=paste0('executor_error:',reason)),validate,apply);break
-        }
-        s<-sl_w1g3_append_local(path,plan,s,'finish',slot,a,q,validate,apply)
-        if(!continue_after(s,slot))break
-    }
-    s
-}
+                                     apply=sl_w1g3_apply_local,continue_after=function(s,slot)TRUE)
+    sl_c5_event_run_local(path,plan,s,slots,retry,validate,execute,apply,continue_after)
 sl_w2g3_audit <- function(path,plan,source,profile,namespace,revision,slots,metadata=NULL){
     sl_w2g3_slots(plan,slots);p<-sl_w2g2_context_local(plan,source,profile,namespace,revision,metadata);s<-sl_w2g3_scan_local(path,plan,p)
     sl_w1b_need(all(s$status[slots+1L]=='Recorded'),'LEDGER_AUDIT_STATUS','recorded units required')
