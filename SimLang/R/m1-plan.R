@@ -45,7 +45,8 @@ sl_m1_context_local <- function(source, namespace, revision, study, candidate=NU
     scenarios <- sort(names(design$assignments),method="radix")
     sl_w1b_need(identical(replication$policy,"fixed") && replication$replicates %in% 1:4 &&
         length(scenarios) %in% 1:2, "M1_ROSTER", "bounded fixed cohort required")
-    if(m2)sl_w1b_need(length(scenarios)==1L&&identical(replication$replicates,4L),
+    if(m2)sl_w1b_need(length(scenarios)==1L&&identical(replication$replicates,4L)&&
+        identical(replication$seed,2026L),
         "M2_ROSTER","exact four-replication bivariate fixture required")
     capacity <- as.integer(length(scenarios)*replication$replicates)
     config <- sl_5a_config(namespace,replication$seed,capacity)

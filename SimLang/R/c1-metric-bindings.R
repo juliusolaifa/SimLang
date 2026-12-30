@@ -70,6 +70,10 @@ sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256
             denominator_policy="complete_declared_eligible_cohort",missing_operands="withhold_point_estimate",
             replication_obligation="pending_replication_contract",status="ContractCandidate",value=NULL)
     }
+    if(m2)need(length(requests)==2L&&setequal(
+        vapply(requests,function(r)r$template$coordinates,character(1)),
+        c("m2_bivariate_features_r1","m2_bivariate_covariance_r1")),
+        "M2_EVALUATIONS","one registered evaluation required per structured target")
     scenarios<-lapply(q$scenarios,function(z){
         out<-list()
         for(r in requests){

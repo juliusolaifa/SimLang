@@ -147,3 +147,4 @@ Collate:
     'm1-lifecycle.R'
     'm2-normalization.R'
     'm2-membership.R'
+    'm2-evaluation.R'

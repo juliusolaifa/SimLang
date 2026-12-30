@@ -3,11 +3,20 @@ stopifnot(length(args)>=2L)
 root <- normalizePath(args[[1L]])
 library(SimLang,lib.loc=normalizePath(args[[2L]]))
 fn <- function(name) get(name,asNamespace("SimLang"))
-need <- function(ok) stopifnot(isTRUE(ok))
+need <- function(ok) {
+    if(!isTRUE(ok))stop("M2 assertion failed: ",paste(deparse(substitute(ok)),collapse=" "),call.=FALSE)
+    invisible(TRUE)
+}
 refuse <- function(expr,code=NULL) {
     e <- tryCatch(force(expr),error=identity)
-    need(inherits(e,"error")&&(is.null(code)||identical(e$code,code)))
+    if(!inherits(e,"error"))stop("expected refusal: ",paste(deparse(substitute(expr)),collapse=" "),call.=FALSE)
+    if(!is.null(code)&&!identical(e$code,code))
+        stop("expected ",code,", got ",e$code,": ",conditionMessage(e),call.=FALSE)
 }
+rng_seed <- function() if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))
+    get(".Random.seed",.GlobalEnv,inherits=FALSE) else NULL
+rng_before <- RNGkind()
+seed_before <- rng_seed()
 bytes <- function(text) charToRaw(enc2utf8(text))
 file <- file.path(root,"SimLang","inst","examples","m2","BivariateNormalMoments.siml")
 src <- sl_read(file)
@@ -169,3 +178,54 @@ partial <- admit(cov,outputs)
 need(identical(partial$estimate$status,"Admitted")&&identical(partial$standard_error$reason,"UNRESOLVED_ZERO_SE"))
 cat("M2D PASS:",nrow(psd_cases),"Python exact rational PSD references, refusal shapes, and independent per-port dispositions\n")
 if(length(args)==3L&&args[[3L]]=="D") quit(status=0L)
+
+evidence <- Sys.getenv("M2_EVIDENCE_DIR",unset="")
+if(!nzchar(evidence))evidence <- tempfile("m2-evidence-")
+dir.create(evidence,recursive=TRUE,showWarnings=FALSE)
+ledger <- file.path(evidence,"original-ledger")
+execute <- function(action,slots=NULL,retry=FALSE,reason=NULL)
+    sl_m2_execute(src,namespace,revision,study,ledger,action,slots,retry,reason)
+report <- function() sl_m2_report(src,namespace,revision,study,ledger)
+cells <- function(x) x$rows[[1L]]$cells
+invisible(execute("start"))
+empty <- report()
+need(all(vapply(cells(empty),function(c)c$status=="Withheld"&&c$pending==4L,logical(1))))
+invisible(execute("run",2L))
+partial_report <- report()
+need(all(vapply(cells(partial_report),function(c)
+    c$status=="Withheld"&&is.null(c$denominator)&&c$declared==4L&&c$evaluable==1L,logical(1))))
+checkpoint <- file.path(evidence,"checkpoint")
+dir.create(checkpoint)
+checkpoint_anchor <- sl_m2_export(src,namespace,revision,study,ledger,checkpoint)
+need(identical(sl_m2_inspect_export(src,namespace,revision,study,checkpoint,checkpoint_anchor),partial_report))
+invisible(execute("run",c(0L,3L,1L)))
+snapshot <- report()
+state <- execute("restore")
+need(sum(state$attempts)==4L&&all(state$status=="Recorded"))
+means <- covariances <- list()
+for(i in seq_along(state$terminal)){
+    unit_result <- state$terminal[[i]]$record
+    x <- matrix(fn("sl_w3c2_decode")(unit_result$observation$sample,list(4L,2L)),4,2,byrow=TRUE)
+    sp <- stats::cov(x)-diag(2L)
+    means[[i]] <- colMeans(x)
+    covariances[[i]] <- c(sp[1,1],sp[1,2],sp[2,2])
+    for(j in 1:2){
+        cell <- cells(snapshot)[[j]]
+        contribution <- cell$contributions[[i]]
+        need(identical(contribution$error$role,"Error")&&
+             identical(contribution$error$signed$outcome$type$domain,"Real")&&
+             identical(contribution$error$reference_sha256,cell$reference$sha256))
+        close(contribution$value,if(j==1L)means[[i]]else covariances[[i]])
+        close(fn("sl_c4_values")(contribution$error$signed$outcome),
+              if(j==1L)means[[i]]else as.vector(t(sp)))
+    }
+}
+for(c in cells(snapshot)){
+    need(c$status=="Available"&&c$declared==4L&&c$denominator==4L&&c$evaluable==4L&&c$pending==0L)
+    need(c$uncertainty=="NotRequested"&&c$reference$record$admission=="Admitted")
+}
+close(cells(snapshot)[[1L]]$value,colMeans(do.call(rbind,means)))
+close(cells(snapshot)[[2L]]$value,colMeans(do.call(rbind,covariances)))
+need(identical(sl_m2_inspect_export(src,namespace,revision,study,checkpoint,checkpoint_anchor),partial_report))
+cat("M2E PASS: signed ordinary Real error carriers, exact scoped references, covariance aliases and complete first moments\n")
+if(length(args)==3L&&args[[3L]]=="E") quit(status=0L)
