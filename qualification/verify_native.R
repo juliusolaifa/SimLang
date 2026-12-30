@@ -57,7 +57,8 @@ for(a in cases){
  bytes<-inventory();r<-report();check(r$recorded==2L&&r$attempts==2L&&identical(r$columns,b$request$columns))
  check(identical(r,report())&&identical(bytes,inventory()))
  check(identical(z$state,act("restore")$state)&&!identical(r$report_id,partial$report_id))
- err(act("run",0L),"LEDGER_SELECTION");check(identical(bytes,inventory()))
+ # C6.5-R1: adaptive prefix guard precedes generic duplicate selection.
+ err(act("run",0L),if(adaptive)"W4_LEDGER_PREFIX" else "LEDGER_SELECTION");check(identical(bytes,inventory()))
  ledger<-file.path(path,"ledger")
  direct<-switch(w,wave1=fn("sl_w1g4_snapshot")(ledger,q,s,profile,w,"r1",m),
  wave2=old$sl_w2g4_snapshot(ledger,q,s,profile,w,"r1",m),
