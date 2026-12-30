@@ -72,13 +72,7 @@ sl_w2e2_reference_local <- function(p,s,h){
 }
 # Bounded represented squared error: no silent overflow or nonzero underflow.
 sl_w2e2_square_local <- function(estimate_bits,truth_bits){
-    need<-sl_w1b_need
-    decode<-function(bits){
-        v<-sl_a4_unhex(bits);need(is.finite(v)&&identical(sl_a4_hex(v),bits),'METRIC_BITS','canonical finite represented operand required');v
-    }
-    e<-decode(estimate_bits)-decode(truth_bits);z<-e*e
-    if(!is.finite(e)||!is.finite(z)||(z==0&&e!=0))return(list(status='ContributionUnavailable',error_bits=NULL,squared_error_bits=NULL))
-    list(status='RegisteredAdmitted',error_bits=sl_a4_hex(if(e==0)0.0 else e),squared_error_bits=sl_a4_hex(if(z==0)0.0 else z))
+    sl_c4_metric_square(estimate_bits,truth_bits)
 }
 # Internal only, sample and unit reconstructed from validated plan.
 sl_w2e2_finish_local <- function(p,s,h,u,sample,profile){

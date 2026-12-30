@@ -59,7 +59,7 @@ sl_w2e3_run <- function(plan,source,profile,namespace,revision,slots){
             need(j>=1L&&j<=B&&identical(j,a$unit$replicate)&&identical(a$identity,s$role$identity),'METRIC_COHORT_UNIT','aligned declared unit required')
             if(a$status=='Available')v[[j]]<-sl_a4_unhex(a$squared_error_bits)
         }
-        row<-sl_w2e3_reduce_local(v,B,recorded)
+        row<-sl_c4_metric_template_reduce(p$template,v,B,recorded)
         row$scenario<-sid;row$evaluation<-p$evaluation;row$template<-p$metric;row$target<-s$role$identity
         row$estimate_port<-s$role$qualifiers$port
         law<-h$laws[[i]]$law$law$outcome$payload

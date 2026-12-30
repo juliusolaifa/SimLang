@@ -340,3 +340,37 @@ sl_c4_interval_length <- function(lower_bits,upper_bits){
 sl_c4_interval_length_reduce <- function(lengths,B,recorded){
     sl_fixed_nonnegative_mean_local(lengths,B,recorded,'mean_interval_length','INTERVAL_LENGTH_REDUCTION')
 }
+
+# C4.6 L03 bridge for the existing C1-validated staged metric template.
+# The source binder owns syntax and role identity. This boundary accepts
+# only the exact reconstructed descriptor, never arbitrary callbacks.
+sl_c4_metric_profile <- function(template){
+    need<-sl_w1b_need
+    need(is.list(template)&&identical(template$contribution,'squared_error')&&
+        identical(template$functional,'sqrt_expectation')&&
+        identical(template$contribution_stage,'replicate')&&
+        identical(template$functional_stage,'population')&&
+        identical(sl_i3_canonical(template$contribution_type),sl_i3_canonical(sl_c_type('NonnegativeReal')))&&
+        identical(sl_i3_canonical(template$value_type),sl_i3_canonical(sl_c_type('NonnegativeReal'))),
+        'METRIC_PROFILE','existing staged squared-error root-expectation contract required')
+    list(contribution='represented_squared_error',functional='squared_error_root_mean',
+         population='eligible',denominator_policy='complete_declared_eligible_cohort',
+         missing_operands='withhold_point_estimate',scientific_admission=FALSE)
+}
+# Source-reconstructed W2E and C1 descriptors share the numerical contract.
+# A descriptor alone does not authorize a contribution or a reduction.
+sl_c4_metric_template_reduce <- function(template,v,B,recorded){
+    p<-sl_c4_metric_profile(template)
+    sl_w1b_need(identical(p$functional,'squared_error_root_mean'),'METRIC_PROFILE','registered functional required')
+    sl_c4_squared_error_root_reduce(v,B,recorded)
+}
+# Existing represented contribution arithmetic, relocated unchanged.
+sl_c4_metric_square <- function(estimate_bits,truth_bits){
+    need<-sl_w1b_need
+    decode<-function(bits){
+        v<-sl_a4_unhex(bits);need(is.finite(v)&&identical(sl_a4_hex(v),bits),'METRIC_BITS','canonical finite represented operand required');v
+    }
+    e<-decode(estimate_bits)-decode(truth_bits);z<-e*e
+    if(!is.finite(e)||!is.finite(z)||(z==0&&e!=0))return(list(status='ContributionUnavailable',error_bits=NULL,squared_error_bits=NULL))
+    list(status='RegisteredAdmitted',error_bits=sl_a4_hex(if(e==0)0.0 else e),squared_error_bits=sl_a4_hex(if(z==0)0.0 else z))
+}

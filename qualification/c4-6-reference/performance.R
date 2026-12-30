@@ -1,0 +1,342 @@
+# I6B: declared scenario-specific complete-cohort plug-in estimates only.
+sl_6b_profile<-function()sl_installed_profile()
+sl_6b_need<-sl_6a_need
+# Internal reducer, not a scientific admission API. Shared scaling avoids
+# overflow/underflow from directly forming squared errors or a raw sum.
+sl_6b_reduce<-function(e,contract){
+  sl_6b_need(is.numeric(e)&&is.null(dim(e))&&length(e)>0L,'REDUCTION_DOMAIN','nonempty error vector required')
+  valid<-identical(contract$metric,'bias')&&identical(contract$contribution,'error')&&identical(contract$transform,'identity') || identical(contract$metric,'rmse')&&identical(contract$contribution,'squared_error')&&identical(contract$transform,'sqrt')
+  sl_6b_need(valid,'REDUCTION_CONTRACT','unsupported contribution or transform')
+  if(any(!is.finite(e)))return(list(status='NumericalUnavailable',value=NULL,reason='nonfinite_represented_error'))
+  a<-max(abs(e))
+  if(a==0)return(list(status='Available',value=0,reason=NULL))
+  z<-sl_c4_scalar_functional(e,if(contract$metric=='bias')'error_mean'else'error_root_mean_square')
+  if(z$status!='Available')return(list(status='NumericalUnavailable',value=NULL,reason='nonfinite_reduction'))
+  list(status='Available',value=z$value,reason=NULL)
+}
+sl_6b_scenario<-function(c,rows,evaluations){
+  rr<-Filter(function(r)identical(r$selector$scenario,c$scenario),rows)
+  n<-length(rr);admitted<-Filter(function(r)identical(r$status,'Admitted'),rr)
+  sl_6b_need(n==c$registered&&length(admitted)==c$counts$Admitted&&sum(unlist(c$counts))==n,'COHORT_ACCOUNTING','inconsistent replayed cohort')
+  complete<-sl_c4_population_complete(c$declared,c$registered,length(admitted),c$unregistered==0L)
+  # Canonical row order is inherited from I6A. No available-case estimates.
+  errors<-if(complete)vapply(admitted,function(r){
+    sl_6b_need(identical(r$estimate$role$identity,r$reference$truth_role$identity),'OPERAND_IDENTITY','target mismatch')
+    sl_c4_values(r$estimate$outcome)[[1L]]-sl_c4_values(r$reference$outcome)[[1L]]
+  },numeric(1),USE.NAMES=FALSE)else NULL
+  lapply(evaluations,function(ev){
+    k<-ev$contract
+    sl_6b_need(identical(k$population,'eligible')&&identical(k$eligibility,'all_registered_outer_units_in_scenario')&&identical(k$missing_operands,'withhold_point_estimate'),'EVALUATION_CONTRACT','unsupported denominator contract')
+    z<-if(complete)sl_6b_reduce(errors,k)else list(status='Withheld',value=NULL,reason=if(c$unregistered>0L)'incomplete_declared_roster'else'incomplete_admitted_operands')
+    list(scenario=c$scenario,evaluation=ev$key,contract=k,declared=c$declared,registered=c$registered,unregistered=c$unregistered,admitted=length(admitted),counts=c$counts,denominator=if(complete)c$declared else NULL,contribution_keys=if(complete)vapply(admitted,function(r)r$key,character(1),USE.NAMES=FALSE)else NULL,status=z$status,value=z$value,reason=z$reason,representation='binary64_plugin_not_certified_exact',uncertainty=list(status='NotQualified',value=NULL))
+  })
+}
+# The caller cannot supply a denominator, metric, error vector, or eligibility.
+# Admission must be replay-verified against the current ledger on each use.
+sl_6b_evaluate<-function(view,ledger,profile=sl_6b_profile()){
+  a<-sl_6a_check(view,ledger,profile)
+  results<-unlist(lapply(a$cohort,sl_6b_scenario,rows=a$rows,evaluations=a$evaluations),recursive=FALSE,use.names=FALSE)
+  list(schema='SimLang-I6B-performance-v0.1',admission=a,results=results,scope='declared_bias_rmse_complete_scenario',uncertainty_authorized=FALSE,dispatch_authorized=FALSE)
+}
+sl_6b_check<-function(result,ledger,profile=sl_6b_profile()){
+  z<-sl_6b_evaluate(result$admission,ledger,profile)
+  sl_6b_need(identical(result,z),'PERFORMANCE_INTEGRITY','stale or modified performance view');z
+}
+
+# C4.1 (L03): pure cohort arithmetic over already reconstructed evidence.
+# No eligibility predicate or scientific admission is established here.
+sl_c4_population_complete <- function(declared,registered,available,roster_complete){
+  count<-function(x)is.numeric(x)&&length(x)==1L&&is.null(attributes(x))&&is.finite(x)&&x>=0&&x==floor(x)
+  sl_w1b_need(all(vapply(list(declared,registered,available),count,logical(1)))&&
+      available<=registered&&registered<=declared&&is.logical(roster_complete)&&
+      length(roster_complete)==1L&&!is.na(roster_complete),
+      'EVALUATION_POPULATION','valid nested cohort counts required')
+  roster_complete&&declared>0L&&registered==declared&&available==declared
+}
+sl_c4_population_summary <- function(membership){
+  sl_w1b_need(is.logical(membership)&&is.null(attributes(membership)),
+      'EVALUATION_POPULATION','plain logical membership vector required')
+  n<-as.integer(sum(membership,na.rm=TRUE));u<-as.integer(sum(is.na(membership)))
+  list(included=n,excluded=as.integer(length(membership)-n-u),unknown=u,
+       classification_complete=u==0L,denominator=if(u==0L&&n>0L)n else NULL,
+       status=if(u>0L)'UnknownMembership'else if(n==0L)'EmptyPopulation'else'ClassifiedPopulation',
+       scientific_admission=FALSE)
+}
+# Existing fixed eligible W2F state profile, not general failure semantics.
+sl_c4_population_states <- function(states,B,code='FAIL_POPULATION',message='complete fixed eligible state vector required'){
+  labels<-c('Pending','Unresolved','TerminalScientificFailure','ValidReferenceUnavailable','Covered','Uncovered')
+  sl_w1b_need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&is.character(states)&&
+       is.null(attributes(states))&&length(states)==B&&!anyNA(states)&&all(states %in% labels),code,message)
+  unknown<-states %in% c('Pending','Unresolved')
+  successful<-states %in% c('ValidReferenceUnavailable','Covered','Uncovered')
+  available<-states %in% c('Covered','Uncovered')
+  successful[unknown]<-NA;available[unknown]<-NA
+  list(counts=setNames(lapply(labels,function(s)as.integer(sum(states==s))),labels),
+       eligible=rep(TRUE,B),successful=successful,available=available)
+}
+# Roster identity/alignment belongs to the source-reconstructed caller.
+sl_c4_population_intersection <- function(left,right){
+  sl_w1b_need(is.logical(left)&&is.logical(right)&&is.null(attributes(left))&&
+       is.null(attributes(right))&&length(left)==length(right),
+       'EVALUATION_POPULATION','aligned plain population masks required')
+  left&right
+}
+
+# C4.2 (L03): failure-aware fixed-eligible arithmetic, not admission.
+# The roster and the required scientific port must already be reconstructed.
+# Pending/unresolved are not terminal failures; reference availability is
+# irrelevant to a method-failure indicator.
+sl_fixed_terminal_failure_local <- function(B,P,U,F){
+    sl_w1b_need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&
+        all(vapply(list(P,U,F),function(x)is.integer(x)&&length(x)==1L&&!is.na(x)&&x>=0L,logical(1)))&&
+        as.double(P)+U+F<=B,'FAIL_POPULATION','valid fixed eligible failure counts required')
+    if(P+U==0L)list(status='Available',denominator=B,value=F/B,reason=NULL)
+    else list(status='Withheld',denominator=NULL,value=NULL,reason=if(P>0L)'incomplete_declared_roster'else'unresolved_method_outcomes')
+}
+
+# Existing fixed-eligible binary coverage profile only. This explicit joint
+# event has zero contribution on known scientific failure, unlike coverage.
+# Never use a failure zero as a missing coverage membership.
+sl_c4_joint_success_coverage <- function(B,K,L,F){
+    sl_w1b_need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&
+        all(vapply(list(K,L,F),function(x)is.integer(x)&&length(x)==1L&&!is.na(x)&&x>=0L,logical(1)))&&
+        as.double(K)+L+F<=B,'FAIL_POPULATION','valid fixed eligible binary joint counts required')
+    if(as.double(K)+L+F==B)list(status='Available',denominator=B,value=K/B,reason=NULL)
+    else list(status='Withheld',denominator=NULL,value=NULL,reason=NULL)
+}
+# Full hypothetical binary completion cube, not a sampling confidence set
+# or proof of existence of a valid counterfactual scientific outcome.
+sl_c4_binary_completion_bounds <- function(B,K,L){
+    sl_w1b_need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&
+        all(vapply(list(K,L),function(x)is.integer(x)&&length(x)==1L&&!is.na(x)&&x>=0L,logical(1)))&&
+        as.double(K)+L<=B,'FAIL_POPULATION','valid fixed eligible binary completion counts required')
+    A<-K+L
+    list(status='CompletionBoundsAvailable',denominator=B,
+        value=list(lower=K/B,upper=(as.double(K)+B-A)/B),reason=NULL,
+        resolved_favorable=K,resolved_unfavorable=L,unresolved=B-A,
+        scope='hypothetical_binary_outer_completion_not_sampling_confidence_interval')
+}
+
+# C4.3 (L03): represented, complete-eligible contribution contracts.
+# A source-reconstructed caller binds exact evaluation, target, port and roster.
+# Neither a raw numerical vector nor this descriptor establishes admission.
+sl_c4_contribution_profiles <- function(){
+    list(error_mean=list(carrier='Real',representation='error_factor',functional='identity_expectation'),
+         error_root_mean_square=list(carrier='Real',representation='error_factor_square_implicit',functional='root_mean_square'),
+         nonnegative_mean=list(carrier='NonnegativeReal',representation='represented_contribution',functional='identity_expectation'),
+         squared_error_root_mean=list(carrier='NonnegativeReal',representation='represented_squared_error',functional='sqrt_expectation'),
+         binary_mean=list(carrier='Probability',representation='represented_binary_indicator',functional='identity_expectation'))
+}
+# Column identity and ordering are not inferred from shape. The caller must
+# supply its verified source-derived keys and exact required roster.
+# This pure numerical boundary is not a new language type or admission API.
+sl_c4_contribution_block <- function(values,unit_keys,expected_units,columns,expected_columns,recorded){
+    need<-sl_w1b_need
+    keys<-function(k)is.character(k)&&is.null(attributes(k))&&!anyNA(k)&&all(nzchar(k))&&!anyDuplicated(k)
+    need(keys(unit_keys)&&keys(expected_units)&&identical(unit_keys,expected_units)&&
+        keys(columns)&&keys(expected_columns)&&identical(columns,expected_columns)&&length(columns)>0L,
+        'CONTRIBUTION_ALIGNMENT','exact ordered unit and contribution identities required')
+    need(is.list(values)&&is.null(attributes(values))&&length(values)==length(columns)&&
+        is.integer(recorded)&&length(recorded)==1L&&!is.na(recorded)&&recorded>=0L&&recorded<=length(unit_keys),
+        'CONTRIBUTION_SHAPE','ordered contribution columns and valid recorded count required')
+    B<-length(unit_keys)
+    need(all(vapply(values,function(v)is.double(v)&&is.null(attributes(v))&&length(v)==B&&!any(is.nan(v))&&
+        all(is.na(v)|is.finite(v))&&sum(!is.na(v))<=recorded,logical(1))),
+        'CONTRIBUTION_VALUES','finite represented contributions or explicit absence required')
+    present<-lapply(values,function(v)!is.na(v))
+    joint<-Reduce(sl_c4_population_intersection,present)
+    list(units=unit_keys,columns=columns,values=values,declared=B,recorded=recorded,
+         joint_available=sum(joint),complete=sl_c4_population_complete(B,recorded,sum(joint),recorded==B),
+         scientific_admission=FALSE,uncertainty_authorized=FALSE)
+}
+# Shared vector validation for the existing represented nonnegative profiles.
+# The shape is a declared cohort vector, not a newly inferred scientific type.
+sl_c4_nonnegative_contributions <- function(v,B,recorded,code,message){
+    sl_w1b_need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=1L&&
+         is.integer(recorded)&&length(recorded)==1L&&!is.na(recorded)&&recorded>=0L&&recorded<=B&&
+         is.double(v)&&is.null(attributes(v))&&length(v)==B&&!any(is.nan(v))&&
+         all(is.na(v)|is.finite(v)&v>=0)&&sum(!is.na(v))<=recorded,code,message)
+    available<-as.integer(sum(!is.na(v)))
+    list(available=available,complete=sl_c4_population_complete(B,recorded,available,recorded==B))
+}
+# Shared finite scalar numerical transforms. Keep different representations:
+# error factors are not interchangeable with already rounded squares.
+sl_c4_scalar_functional <- function(v,profile){
+    need<-sl_w1b_need
+    need(is.character(profile)&&length(profile)==1L&&!is.na(profile)&&
+        profile %in% names(sl_c4_contribution_profiles()),'CONTRIBUTION_PROFILE','registered scalar functional required')
+    need(is.numeric(v)&&is.null(dim(v))&&length(v)>0L,
+        'CONTRIBUTION_VALUES','nonempty numerical vector required')
+    if(any(!is.finite(v)))return(list(status='NumericalUnavailable',value=NULL,moment=NULL,reason='nonfinite_contribution'))
+    if(profile %in% c('nonnegative_mean','squared_error_root_mean'))
+        need(all(v>=0),'CONTRIBUTION_DOMAIN','nonnegative contributions required')
+    if(profile=='binary_mean')need(all(v %in% 0:1),'CONTRIBUTION_DOMAIN','binary indicators required')
+    a<-max(abs(v))
+    if(profile=='error_root_mean_square'){
+        z<-if(a==0)0 else a*sqrt(mean((v/a)^2))
+        return(list(status=if(is.finite(z))'Available'else'NumericalUnavailable',value=if(is.finite(z))unname(z)else NULL,moment=NULL,
+                    reason=if(is.finite(z))NULL else'nonfinite_reduction'))
+    }
+    if(profile=='squared_error_root_mean'){
+        m<-if(a==0)0.0 else a*mean(v/a)
+        if(!is.finite(m)||(m==0&&a>0))return(list(status='NumericalUnavailable',value=NULL,moment=NULL,reason='unavailable_represented_mean_squared_error'))
+        z<-sqrt(m)
+        if(!is.finite(z)||(z==0&&m>0))return(list(status='NumericalUnavailable',value=NULL,moment=NULL,reason='unavailable_represented_root'))
+        return(list(status='Available',value=z,moment=m,reason=NULL))
+    }
+    z<-mean(v)
+    ok<-is.finite(z)&&!(profile=='nonnegative_mean'&&z==0&&any(v>0))
+    list(status=if(ok)'Available'else'NumericalUnavailable',value=if(ok)unname(z)else NULL,
+         moment=if(ok)unname(z)else NULL,reason=if(ok)NULL else'unavailable_represented_mean')
+}
+
+sl_fixed_nonnegative_mean_local <- function(losses,B,recorded,operation,code){
+    q<-sl_c4_nonnegative_contributions(losses,B,recorded,code,'aligned nonnegative represented losses required')
+    available<-q$available
+    out <- list(operation=operation,declared=B,recorded=recorded,available=available,
+         denominator=NULL,value=NULL,status='Withheld',reason=if(recorded<B)'incomplete_declared_cohort'else'incomplete_admitted_operands',
+         mcse=NULL,representation='binary64_plugin_not_certified_exact')
+    if(!q$complete)return(out)
+    z<-sl_c4_scalar_functional(losses,'nonnegative_mean')
+    if(z$status!='Available'){out$reason<-z$reason;return(out)}
+    v<-z$value
+    out$denominator <- B;out$value <- v;out$status <- 'Available';out$reason <- NULL
+    out
+}
+
+sl_c4_squared_error_root_reduce <- function(v,B,recorded){
+    q<-sl_c4_nonnegative_contributions(v,B,recorded,'METRIC_REDUCTION','aligned finite nonnegative squares required')
+    available<-q$available
+    out<-list(operation='sqrt_expectation',contribution='squared_error',declared=B,recorded=recorded,available=available,
+        denominator=NULL,mean_squared_error=NULL,value=NULL,status='Withheld',
+        reason=if(recorded<B)'incomplete_declared_cohort'else'incomplete_admitted_operands',
+        representation='binary64_plugin_not_certified_exact',mcse=NULL)
+    if(!q$complete)return(out)
+    z<-sl_c4_scalar_functional(v,'squared_error_root_mean')
+    if(z$status!='Available'){out$status<-z$status;out$reason<-z$reason;return(out)}
+    m<-z$moment;val<-z$value
+    out$denominator<-B;out$mean_squared_error<-m;out$value<-val;out$status<-'Available';out$reason<-NULL
+    out
+}
+
+# C4.4: internal fixed-reference scalar point-performance profile.
+# The new functionals are numerical candidates, not registered public syntax.
+# Explicitly distinguish empirical distribution variability (divisor R) from
+# sample SD (R-1), which is a different estimator and not selected here.
+# No MCSE, ideal-law exactness, or general reference admission is implied.
+sl_c4_point_profiles <- function(){
+    list(bias=list(contribution='error',functional='identity_expectation',units='target'),
+         rmse=list(contribution='error_factor',functional='root_mean_square',units='target'),
+         mse=list(contribution='error_factor',functional='mean_square',units='target_squared'),
+         mae=list(contribution='absolute_error',functional='identity_expectation',units='target'),
+         absolute_bias=list(contribution='error',functional='absolute_expectation',units='target'),
+         empirical_estimator_sd=list(contribution='estimate',functional='empirical_centered_root_second_moment',units='target',divisor='R',sample_sd=FALSE),
+         empirical_estimator_variance=list(contribution='estimate',functional='empirical_centered_second_moment',units='target_squared',divisor='R',sample_variance=FALSE))
+}
+# Stable physical squared units, with explicit represented underflow/overflow
+# refusal. Scale before squaring, do not square the final rounded RMSE.
+sl_c4_point_scaled_square <- function(a,m){
+    if(a==0||m==0)return(0.0)
+    if(a>=1){v<-(a*m)*a}else{v<-(a*a)*m}
+    if(!is.finite(v)||v==0)NULL else v
+}
+sl_c4_point_functional <- function(estimates,truth,metric,B,recorded){
+    need<-sl_w1b_need
+    need(is.character(metric)&&length(metric)==1L&&!is.na(metric)&&metric %in% names(sl_c4_point_profiles()),
+        'POINT_PROFILE','explicit registered internal point profile required')
+    need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=0L&&
+        is.integer(recorded)&&length(recorded)==1L&&!is.na(recorded)&&recorded>=0L&&recorded<=B&&
+        is.double(estimates)&&is.null(attributes(estimates))&&length(estimates)==B&&!any(is.nan(estimates))&&
+        sum(!is.na(estimates))<=recorded&&is.double(truth)&&length(truth)==1L&&is.null(attributes(truth))&&is.finite(truth),
+        'POINT_CONTRIBUTIONS','aligned fixed-reference scalar contribution profile required')
+    n<-as.integer(sum(!is.na(estimates)))
+    out<-list(metric=metric,profile=sl_c4_point_profiles()[[metric]],declared=B,recorded=recorded,available=n,
+        denominator=NULL,value=NULL,status='Withheld',reason=if(recorded<B)'incomplete_declared_cohort'else'incomplete_admitted_operands',
+        representation='binary64_plugin_not_certified_exact',scientific_admission=FALSE,uncertainty_authorized=FALSE)
+    if(B==0L){out$status<-'UndefinedEmptyCohort';out$reason<-'empty_declared_cohort';return(out)}
+    if(!sl_c4_population_complete(B,recorded,n,recorded==B))return(out)
+    unavailable<-function(reason){z<-out;z$status<-'NumericalUnavailable';z$reason<-reason;z}
+    if(any(!is.finite(estimates)))return(unavailable('nonfinite_estimate'))
+    if(metric %in% c('empirical_estimator_sd','empirical_estimator_variance')){
+        # Use a direct centered difference from a retained estimate whenever
+        # finite, avoiding catastrophic cancellation for large common offsets.
+        d<-estimates-estimates[[1L]]
+        if(any(!is.finite(d))){
+            a<-max(abs(estimates));x<-estimates/a;d<-x-x[[1L]]
+        }else{
+            a<-max(abs(d));if(a>0)d<-d/a
+        }
+        m<-mean((d-mean(d))^2)
+        if(m==0&&any(estimates!=estimates[[1L]]))return(unavailable('unavailable_represented_variability'))
+        v<-if(metric=='empirical_estimator_sd')a*sqrt(m)else sl_c4_point_scaled_square(a,m)
+        if(is.null(v)||!is.finite(v)||(m>0&&v==0))return(unavailable('unavailable_represented_variability'))
+    }else{
+        e<-estimates-truth
+        if(any(!is.finite(e)))return(unavailable('nonfinite_represented_error'))
+        if(metric %in% c('bias','rmse')){
+            z<-sl_c4_scalar_functional(e,if(metric=='bias')'error_mean'else'error_root_mean_square')
+            if(z$status!='Available')return(unavailable(z$reason))
+            v<-z$value
+        }else if(metric=='absolute_bias'){
+            z<-sl_c4_scalar_functional(e,'error_mean')
+            if(z$status!='Available')return(unavailable(z$reason))
+            v<-abs(z$value)
+        }else if(metric=='mae'){
+            z<-sl_c4_scalar_functional(abs(e),'nonnegative_mean')
+            if(z$status!='Available')return(unavailable(z$reason))
+            v<-z$value
+        }else{
+            a<-max(abs(e));m<-if(a==0)0.0 else mean((e/a)^2)
+            v<-sl_c4_point_scaled_square(a,m)
+            if(is.null(v))return(unavailable('unavailable_represented_mean_squared_error'))
+        }
+    }
+    out$denominator<-B;out$value<-unname(v);out$status<-'Available';out$reason<-NULL;out
+}
+
+# C4.5: internal represented inferential and structured contribution profiles.
+# Truth comes from the source-bound caller, never the observed decision.
+# These routines do not create procedure roles, authorize operands or certify
+# coverage/calibration. No new source syntax or operation registration.
+sl_c4_hypothesis_eligibility <- function(population,truth){
+    sl_w1b_need(is.character(population)&&length(population)==1L&&!is.na(population)&&
+        population %in% c('eligible','null','alternative')&&is.logical(truth)&&length(truth)==1L,
+        'TEST_ELIGIBILITY','registered population and source Boolean truth required')
+    switch(population,eligible=TRUE,null=truth,alternative=!truth)
+}
+# Binary rate over the explicitly selected complete eligible population.
+# NA is absence of a membership or decision, not a zero.
+sl_c4_inferential_binary <- function(values,B,recorded,metric,truth=NA){
+    need<-sl_w1b_need
+    need(is.character(metric)&&length(metric)==1L&&!is.na(metric)&&
+        metric %in% c('coverage','noncoverage','rejection_rate','size','power'),
+        'INFERENTIAL_PROFILE','registered internal binary metric required')
+    need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=0L&&is.integer(recorded)&&
+        length(recorded)==1L&&!is.na(recorded)&&recorded>=0L&&recorded<=B&&
+        (is.numeric(values)||is.logical(values))&&is.null(attributes(values))&&
+        length(values)==B&&!any(is.nan(values))&&all(is.na(values)|values %in% 0:1)&&
+        sum(!is.na(values))<=recorded,
+        'INFERENTIAL_CONTRIBUTIONS','aligned binary contributions or explicit absence required')
+    eligible<-sl_c4_hypothesis_eligibility(switch(metric,size='null',power='alternative','eligible'),truth)
+    out<-list(status='Withheld',denominator=NULL,value=NULL,reason='incomplete_admitted_operands')
+    if(is.na(eligible)){out$reason<-'unknown_eligibility';return(out)}
+    if(!eligible||B==0L){out$status<-'EmptyEligibleCohort';out$reason<-'no_eligible_units';return(out)}
+    if(!sl_c4_population_complete(B,recorded,sum(!is.na(values)),recorded==B))return(out)
+    # Retain sum/B convention of the registered rejection reducer.
+    # Complement indicators before aggregation, not a failure imputation.
+    v<-if(metric=='noncoverage')1-values else values
+    out$status<-'Available';out$denominator<-B;out$value<-sum(v)/B;out$reason<-NULL;out
+}
+# Length of a finite represented closed scalar interval. A reference is not
+# required for this operation; no coverage membership is manufactured.
+sl_c4_interval_length <- function(lower_bits,upper_bits){
+    a<-sl_c3_represented_scalar(lower_bits,'INTERVAL_LENGTH_BITS','finite canonical represented endpoint required')
+    b<-sl_c3_represented_scalar(upper_bits,'INTERVAL_LENGTH_BITS','finite canonical represented endpoint required')
+    sl_w1b_need(a<=b,'INTERVAL_LENGTH_ORDER','ordered closed interval required')
+    d<-b-a
+    if(!is.finite(d))return(list(status='NumericalUnavailable',value=NULL,reason='unrepresentable_interval_length'))
+    list(status='Available',value=if(d==0)0.0 else d,reason=NULL)
+}
+sl_c4_interval_length_reduce <- function(lengths,B,recorded){
+    sl_fixed_nonnegative_mean_local(lengths,B,recorded,'mean_interval_length','INTERVAL_LENGTH_REDUCTION')
+}
