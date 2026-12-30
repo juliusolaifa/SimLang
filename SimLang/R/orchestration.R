@@ -236,3 +236,21 @@ sl_c5_extension_counts_local <- function(origin,destination,restored){
         reused_methods=n(vapply(methods,function(m)identical(m$status,'ReusedMethod'),logical(1))),
         blocked_units=n(vapply(destination,function(r)r$status %in% c('Blocked','ObservationUnavailable'),logical(1))))
 }
+
+# R02/R03 shared periodic continuation; both source-pair and origin-only
+# adapters reconstruct their own exact header and scientific callbacks.
+sl_c5_periodic_run_local <- function(path,plan,s,slots,retry,anchor,validate,execute){
+    need<-sl_w1b_need
+    sl_c5_roster_batch(slots,'LEDGER_BATCH','one to 24 distinct origin slots required')
+    n<-sl_c5_checkpoint_count_local(s)
+    need(identical(slots,as.integer(seq.int(n,length.out=length(slots))))&&
+        all(slots<plan$identity$declared_units)&&tail(slots,1L)<(n%/%100L+1L)*100L&&
+        is.logical(retry)&&length(retry)==1L&&!is.na(retry)&&(!retry||length(slots)==1L),
+        'CHECKPOINT_SELECTION','ordered origin batch ending at or before next boundary required')
+    if(n>0L&&n%%100L==0L)sl_c5_checkpoint_verify_local(path,s,anchor)
+    z<-sl_c5_event_run_local(file.path(path,'events'),plan,s,slots,retry,
+        validate,execute)
+    m<-sl_c5_checkpoint_count_local(z)
+    a<-if(m>n&&m%%100L==0L)sl_c5_checkpoint_seal_local(path,z)else NULL
+    list(state=z,checkpoint=a)
+}

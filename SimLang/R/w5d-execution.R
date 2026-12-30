@@ -25,23 +25,13 @@ sl_w5d1_core_local <- function(ctx,old_source,new_source,profile,origin_slots,de
     counts<-c(origin_data=0L,origin_methods=0L,destination_data=0L,destination_methods=0L,
         reused_data=0L,reused_methods=0L,blocked_units=0L)
     tick<-function(n,k=1L)counts[[n]]<<-as.integer(counts[[n]]+k)
-    compute<-function(p,source,u,obs,selected){
-        if(!length(selected)||obs$identity$status!='Available')return(NULL)
-        v<-sl_w5c2_values_local(p,source,profile,u$scenario,u$replicate,obs,unname(selected))
-        need(setequal(names(v$methods),selected),'EXT_EXEC_METHODS','selected execution inventory mismatch')
-        v
-    }
-    projections<-function(p,u,v){
-        if(is.null(v))return(list())
-        setNames(lapply(names(v$methods),function(m)sl_w5c2_projection_local(p,u$scenario,m,v)),names(v$methods))
-    }
+    compute<-function(p,source,u,obs,selected)sl_w5d1_values_local(p,source,profile,u,obs,selected)
+    projections<-sl_w5d1_projections_local
     # Only freshly generated receipts enter this lexical local cache.
     old<-if(persistent)restored else setNames(lapply(origin_slots,function(k){
-        tick('origin_data');obs<-sl_w5c1_origin_local(ctx,k);u<-obs$identity$unit
-        ms<-names(ctx$origin$rows[[u$scenario]]$methods)
-        v<-compute(ctx$origin,old_source,u,obs,ms)
-        tick('origin_methods',as.integer(length(v$methods)))
-        list(observation=obs,candidate=v,projections=projections(ctx$origin,u,v))
+        a<-sl_w5d1_origin_record_local(ctx,old_source,profile,k)
+        tick('origin_data');tick('origin_methods',as.integer(length(a$candidate$methods)))
+        a
     }),as.character(origin_slots))
     dest<-setNames(lapply(destination_slots,function(k){
         B<-h$destination_replicates;sid<-names(h$rows)[[k%/%B+1L]];j<-as.integer(k%%B+1L)
@@ -119,4 +109,21 @@ sl_c5_extension_evaluate <- function(old_source,new_source,profile,namespace,old
     list(execution=z,admission=a,evaluation=sl_c5_extension_evaluate_local(ctx,a),
         checkpoint_sha256=expected_sha256,scope='bounded_registered_local_extension_evaluation',
         general_scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+
+# Single shared scientific origin realization, independent of any destination.
+sl_w5d1_values_local <- function(p,source,profile,u,obs,selected){
+    if(!length(selected)||obs$identity$status!='Available')return(NULL)
+    v<-sl_w5c2_values_local(p,source,profile,u$scenario,u$replicate,obs,unname(selected))
+    sl_w1b_need(setequal(names(v$methods),selected),'EXT_EXEC_METHODS','selected execution inventory mismatch')
+    v
+}
+sl_w5d1_projections_local <- function(p,u,v){
+    if(is.null(v))return(list())
+    setNames(lapply(names(v$methods),function(m)sl_w5c2_projection_local(p,u$scenario,m,v)),names(v$methods))
+}
+sl_w5d1_origin_record_local <- function(ctx,source,profile,slot){
+    obs<-sl_w5c1_origin_local(ctx,slot);u<-obs$identity$unit;p<-ctx$origin
+    v<-sl_w5d1_values_local(p,source,profile,u,obs,names(p$rows[[u$scenario]]$methods))
+    list(observation=obs,candidate=v,projections=sl_w5d1_projections_local(p,u,v))
 }

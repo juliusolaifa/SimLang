@@ -28,7 +28,7 @@ sl_w5b2_plan <- function(old_source,new_source,profile,namespace,old_revision,ne
     ta<-templates(a,pa);tb<-templates(b,pb)
     N<-as.integer(length(ta)*A);M<-as.integer(length(tb)*B)
     # Reserve enough slots for both bounded source rosters from the outset.
-    config<-sl_5a_config(namespace,a$identity$replication$seed,24000L)
+    config<-sl_w5_origin_config_local(namespace,a$identity$replication$seed)
     all_templates<-c(unname(ta),unname(tb))
     need(!anyDuplicated(vapply(all_templates,function(r)sl_5a_token(r$address),character(1))),
         'EXT_ADDRESS','revision-qualified origin and destination addresses must be distinct')
@@ -80,3 +80,6 @@ sl_w5b2_check <- function(plan,old_source,new_source,profile,namespace,old_revis
         'EXT_ALLOCATION_REPLAY','source-reconstructed allocation required')
     invisible(TRUE)
 }
+
+# Shared reserved lineage for standalone origins and later source pairs.
+sl_w5_origin_config_local <- function(namespace,seed)sl_5a_config(namespace,seed,24000L)
