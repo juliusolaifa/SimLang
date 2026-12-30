@@ -1,0 +1,15 @@
+suite	purpose
+c7-final-package	fresh installed resources, namespace, RNG/directory, tamper refusal, build/install/check
+c7-null	RP03 analytical reference
+c7-origin-reuse	RP10 anchored compatible reuse
+c7-integrated-design	E1 design
+c7-composed-information	E2 information
+c7-structured-error	E3 structured target
+c7-integrated-generator	E4 stochastic custody
+c7-integrated-interval-r2	E5 estimator and confidence
+c7-se-integrated	E6 standard error
+c7-registered-failure	E7 declared failure
+c7-source-enclosure	E7 uncertain reference
+c7-integrated-operational	E8 operational penalties and runtime
+c7-integrated-comparison	E9 marginal and coupled fixture
+c6-exports	public report and export regression
