@@ -1,0 +1,3 @@
+# M1C local native qualification
+
+Candidate manifest e946c885f391794f4bcdd0275bffc4478a243c4ce57ff1575c9c462040f5059c (173 files), R 4.5.2. Native command `Rscript --vanilla qualification/m1/verify.R . ../m1-library C` reported M1C PASS. Two selected generated samples were evaluated through the shared typed method loop. Independent moments, SEs and Student-CDF inversion passed at n=4 and n=8. The runner refused an equal-payload wrong producer and unauthorized private context, and distinguished exact constant fixture terminal interval failure from rounded constant withholding. Preserved development failures: two registry key/canonical comparison probes and a test helper scope failure, followed by the scoped pass.

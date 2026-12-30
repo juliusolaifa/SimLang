@@ -28,6 +28,8 @@ check(all(vapply(ir[c("scientific_admission","runnable","dispatch_authorized","a
 check(identical(ir$validation$preflight$status,"blocked"))
 check(identical(ir$validation$full_gate$status,"blocked"))
 check(length(ir$scenarios)==2L && length(ir$ir$B$M)==2L && length(ir$ir$B$E)==3L)
+mutate <- function(raw, pattern, replacement) charToRaw(sub(pattern,replacement,rawToChar(raw),fixed=TRUE))
+if(stage %in% c("A","E")){
 check(identical(fn("sl_m1_verified_ir_local")(ir,source,profile,namespace,revision,study),ir$ir))
 bad <- ir
 bad$dispatch_authorized <- TRUE
@@ -38,12 +40,12 @@ for (key in ir$ir$B$M) {
     check(identical(method$procedure$source_sha256,fn("sl_m1_source_hash")(source)))
     check(identical(method$ports$standard_error$standard_error,method$ports$estimate$port))
 }
-mutate <- function(raw, pattern, replacement) charToRaw(sub(pattern,replacement,rawToChar(raw),fixed=TRUE))
 refuse(sl_m1_compile(mutate(source,"mean(X)","mean(X) + 1"),namespace,revision,study),"M1_PROCEDURE_UNSUPPORTED")
 refuse(sl_m1_compile(mutate(source,"uncertainty = none","uncertainty = delta"),namespace,revision,study),"M1_UNCERTAINTY")
 check(identical(seed_before, if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL))
 check(identical(rng_before,RNGkind()))
 cat("M1A PASS: checked adopted bytes, common static IR replay, typed producer and SE association, explicit uncertainty, legacy refusal and negative witnesses.\n")
+}
 if (stage=="A") quit(save="no")
 context <- fn("sl_m1_context_local")(source,namespace,revision,study,ir)
 plan <- context$plan
@@ -88,5 +90,77 @@ if (stage=="B") {
     check(identical(seed_before, if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL))
     check(identical(rng_before,RNGkind()))
     cat("M1B PASS: eight exact planned reservations, two independent Normal/CMRG probes, selected replay and custody refusal.\n")
+    quit(save="no")
+}
+student_quantile <- function(df) {
+    density <- function(x) gamma((df+1)/2)/(sqrt(df*pi)*gamma(df/2))*(1+x*x/df)^(-(df+1)/2)
+    uniroot(function(x) integrate(density,0,x,rel.tol=1e-13)$value-0.475,c(0,10),tol=1e-13)$root
+}
+independent_estimates <- function(x) {
+    n <- length(x)
+    centered <- x - sum(x)/n
+    variance <- sum(centered^2)/(n-1)
+    mean_se <- sqrt(variance/n)
+    bound <- student_quantile(n-1)*mean_se
+    list(mean=sum(x)/n,variance=variance,mean_se=mean_se,
+        variance_se=variance*sqrt(2/(n-1)),interval=sum(x)/n+c(-bound,bound))
+}
+method_values <- function(m) {
+    lapply(m$outputs,function(port){
+        result <- port$record$result
+        if(result$status!="Available") return(NULL)
+        val <- result$outcome$payload
+        if(val$kind=="closed_interval")
+            return(vapply(val[c("lower_bits","upper_bits")],fn("sl_a4_unhex"),numeric(1),USE.NAMES=FALSE))
+        fn("sl_a4_unhex")(val$items[[1L]]$bits)
+    })
+}
+check_methods <- function(receipt,x) {
+    ref <- independent_estimates(x)
+    methods <- receipt$record$methods
+    check(length(methods)==2L)
+    for(m in methods){
+        a <- method_values(m)
+        check(m$executor=="m1-common-w1c-r1" &&
+            identical(m$observation_sha256,receipt$record$observation$receipt_sha256))
+        check(all(vapply(m$admission,function(x)x$status=="Admitted",logical(1))))
+        if(length(a)==3L){
+            near(a$estimate,ref$mean)
+            near(a$standard_error,ref$mean_se)
+            near(a$interval95,ref$interval)
+        }else{
+            near(a$estimate,ref$variance)
+            near(a$standard_error,ref$variance_se)
+        }
+    }
+}
+if (stage=="C") {
+    for (slot in c(0L,4L)){
+        receipt <- fn("sl_m1_unit_local")(context,slot)
+        check(fn("sl_m1_unit_check_local")(context,slot,receipt))
+        x <- check_observation(receipt$record$observation,slot,if(slot==0L)4L else 8L)
+        check_methods(receipt,x)
+    }
+    task <- fn("sl_m1_task_local")(plan,0L)
+    key <- plan$identity$methods[[1L]]
+    fake <- strrep("a",64)
+    constants <- rep(2,4)
+    exact <- fn("sl_m1_realize_method_local")(context,task,key,constants,fake,rounded=FALSE)
+    rounded <- fn("sl_m1_realize_method_local")(context,task,key,constants,fake,rounded=TRUE)
+    admitted <- fn("sl_m1_admit_method_local")(context,task,key,exact$outputs,fake,rounded=FALSE)
+    check(identical(vapply(admitted,function(x)x$status,character(1)),
+        c(estimate="Admitted",standard_error="Admitted",interval95="TerminalScientificFailure")))
+    check(admitted$interval95$reason=="EXACT_ZERO_SD" && method_values(exact)$standard_error==0)
+    a <- fn("sl_m1_admit_method_local")(context,task,key,rounded$outputs,fake,rounded=TRUE)
+    check(a$estimate$status=="Admitted" && a$standard_error$status=="Withheld" &&
+        a$interval95$status=="Withheld" && is.null(method_values(rounded)$standard_error))
+    wrong <- exact$outputs
+    wrong$estimate$record$port$producer <- plan$identity$methods[[2L]]
+    wrong$estimate$sha256 <- fn("sl_w1e4_hash")(wrong$estimate$record)
+    check(identical(method_values(exact)$estimate,method_values(list(outputs=wrong))$estimate))
+    refuse(fn("sl_m1_admit_method_local")(context,task,key,wrong,fake,rounded=FALSE),"OUTPUT_PORT_IDENTITY")
+    refuse(sl_m1_compile(mutate(source,"n = context.n","n = context.v"),namespace,revision,study),
+        "TEMPLATE_SOURCE_PRIVATE")
+    cat("M1C PASS: shared execution, moment/SE/Student references, wrong-equal producer, and exact versus rounded zero-SD dispositions.\n")
     quit(save="no")
 }

@@ -1,0 +1,207 @@
+# C04/R02: both method definitions are realized by one typed expression loop.
+# Exactness on the represented input is not exactness of the ideal draw.
+sl_m1_access_local <- function(context,key,kind,name=NULL) {
+    parts <- c(list(sl_key_token(key),kind),if(!is.null(name))list(name))
+    node <- do.call(sl_i3_path,parts)
+    a <- context$verified$access[[node]]
+    sl_w1b_need(!is.null(a) && a$status %in% c("authorized","no_external_information"),
+        "M1_ACCESS","unresolved scientific information use")
+    if(!is.null(a$information)){
+        fresh <- sl_d_access(context$verified$policy,key,a$information)
+        sl_w1b_need(identical(fresh,a$access)&&fresh$status=="authorized"&&!fresh$oracle,
+            "M1_ACCESS","exact consumer grant required for realized input")
+    }
+    invisible(TRUE)
+}
+
+sl_m1_numeric_bits_local <- function(result, code) {
+    x <- result$outcome
+    sl_w1b_need(identical(result$status,"Available") && identical(x$type$kind,"scalar") &&
+        length(x$payload$items)==1L && identical(x$payload$items[[1L]]$kind,"binary64"),
+        code,"available represented scalar required")
+    sl_c3_represented_scalar(x$payload$items[[1L]]$bits,code,"finite represented scalar required")
+}
+
+sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rounded) {
+    ir <- context$verified$ir
+    token <- sl_key_token(key)
+    m <- context$verified$scenarios[[task$unit$scenario]]$methods[[token]]
+    registered <- sl_reg_get(ir$rho,key,"method")$payload
+    def <- sl_reg_get(ir$rho,m$definition,"method")$payload
+    declarations <- Filter(function(y)y$tag=="method_declaration" &&
+        identical(sl_key("method",sl_i3_path(ir$rho$lineage,"module",y$name),key$revision),m$definition),
+        context$ast)
+    sl_w1b_need(length(declarations)==1L &&
+        identical(sl_i3_canonical(sl_ast_payload(declarations[[1L]]$body)),def$body) &&
+        identical(sl_i3_canonical(m$procedure),registered$procedure),
+        "M1_METHOD_CUSTODY","exact normalized definition and invocation required")
+    # The verified plan restricts the inputs to the public extent and the
+    # observed projection. There is no numeric target/reference input.
+    bindings <- lapply(m$inputs,function(b)sl_c_binding(b$expected,authorized=TRUE))
+    for(n in names(bindings))sl_m1_access_local(context,key,"input",n)
+    inputs <- list(n=sl_m1_exact_scalar_local(m$inputs$n$expected,m$inputs$n$actual$value,"n"),
+        X=sl_a4_realize(m$inputs$X$expected,as.list(x),"native","observed-X",task$count))
+    sl_w1b_need(identical(inputs$X$status,"Available"),"M1_OBSERVED_VALUE","valid represented vector required")
+    base <- sl_e4_start(bindings,inputs,context$profile)
+    state <- sl_e4_replay(base,context$profile)
+    outputs <- list()
+    for(stmt in declarations[[1L]]$body) {
+        if(!stmt$tag %in% c("binding","output"))next
+        n <- stmt$name
+        sl_m1_access_local(context,key,if(stmt$tag=="binding")"local"else"port",n)
+        expr <- sl_5d_text(context$text,stmt$expression)
+        id <- paste0(stmt$tag,":",n)
+        result <- sl_w1c4_core(base,state,expr,context$profile,id)
+        if(stmt$tag=="binding"){
+            # The W1C evaluator treats submitted binary64 operands as exact
+            # represented inputs. An all-equal rounded draw cannot certify
+            # exact mathematical zero SD for the registered procedure.
+            if(rounded && sl_f_call(stmt$expression,"sd",1L) &&
+                identical(result$status,"Available") && sl_m1_numeric_bits_local(result,"M1_SD")==0){
+                result <- sl_e4_record(sl_a4_unavailable(result$outcome$type,"UNRESOLVED_ZERO_SD",
+                    sl_a4_provenance(id,"sample_sd"),"rounded observation does not establish zero ideal SD"))
+            }
+            if(identical(result$status,"Diagnostic")){
+                result <- sl_e4_record(sl_a4_unavailable(m$locals[[n]]$annotation$type,
+                    "M1_LOCAL_DIAGNOSTIC",sl_a4_provenance(id,"method_local"),result$outcome$code))
+            }
+            state <- sl_w1c4_add(state,n,result)
+        }else{
+            role <- m$ports[[n]]$role
+            sl_d_role_check(ir$rho,role)
+            if(identical(result$status,"Available"))
+                sl_w1b_need(identical(result$outcome$type,role$carrier),"M1_PORT_CARRIER","wrong realized carrier")
+            row <- list(unit=task$unit,port=role$qualifiers$port,role=role,
+                definition=m$definition,procedure=m$procedure,plan_id=task$plan_id,
+                observation_sha256=observation_sha256,status=result$status,result=result)
+            outputs[[n]] <- list(record=row,sha256=sl_w1e4_hash(row))
+        }
+    }
+    sl_w1b_need(identical(names(outputs),names(m$ports)),"M1_METHOD_PORTS","exact output inventory required")
+    list(executor="m1-common-w1c-r1",invocation=key,definition=m$definition,
+        unit=task$unit,observation_sha256=observation_sha256,outputs=outputs)
+}
+
+sl_m1_port_check_local <- function(context,task,key,name,receipt,observation_sha256) {
+    ir <- context$verified$ir
+    m <- context$verified$scenarios[[task$unit$scenario]]$methods[[sl_key_token(key)]]
+    row <- receipt$record
+    sl_c3_output_port_view(ir$rho,m$ports[[name]]$role,row,task$unit)
+    sl_w1b_need(identical(receipt$sha256,sl_w1e4_hash(row)) &&
+        identical(row$definition,m$definition) && identical(row$procedure,m$procedure) &&
+        identical(row$observation_sha256,observation_sha256) &&
+        identical(row$plan_id,task$plan_id) && identical(row$status,row$result$status),
+        "M1_PORT_CUSTODY","exact producer, procedure, observation and result version required")
+    if(identical(row$status,"Available")){
+        sl_w1b_need(identical(row$result$outcome$type,row$role$carrier),
+            "M1_PORT_CARRIER","wrong represented scientific carrier")
+        if(row$role$role=="ConfidenceSet"){
+            sl_w1b_need(identical(row$result$outcome$schema,"SimLang-W1C4-interval-preview-v0.1") &&
+                identical(row$result$outcome$payload$kind,"closed_interval"),
+                "M1_INTERVAL_CARRIER","represented closed interval required")
+            p <- row$result$outcome$payload
+            lo <- sl_c3_represented_scalar(p$lower_bits,"M1_INTERVAL_BITS","finite lower endpoint required")
+            hi <- sl_c3_represented_scalar(p$upper_bits,"M1_INTERVAL_BITS","finite upper endpoint required")
+            sl_w1b_need(lo<=hi,"M1_INTERVAL_ORDER","closed endpoints out of order")
+        }else sl_m1_numeric_bits_local(row$result,"M1_SCALAR_PORT")
+    }
+    invisible(TRUE)
+}
+
+sl_m1_admit_method_local <- function(context,task,key,outputs,observation_sha256,rounded) {
+    ir <- context$verified$ir
+    m <- context$verified$scenarios[[task$unit$scenario]]$methods[[sl_key_token(key)]]
+    sl_w1b_need(identical(names(outputs),names(m$ports)),
+        "M1_METHOD_PORTS","exact method output inventory required")
+    for(n in names(outputs))sl_m1_port_check_local(context,task,key,n,outputs[[n]],observation_sha256)
+    rule <- m$procedure$witness
+    estimate <- outputs[[rule$estimate]]
+    se <- outputs[[rule$se]]
+    relation <- sl_d_relation(ir$rho,"se_association",estimate$record$role,se$record$role)
+    pair <- identical(estimate$record$status,"Available") && identical(se$record$status,"Available")
+    se_value <- if(pair)sl_m1_numeric_bits_local(se$record$result,"M1_SE")else NULL
+    sl_w1b_need(!pair || se_value>=0,"M1_SE","represented SE must be nonnegative")
+    lapply(outputs,function(receipt){
+        row <- receipt$record
+        role <- row$role$role
+        status <- if(row$status=="Available")"Admitted"else"Withheld"
+        reason <- if(status=="Withheld")row$result$outcome$reasons[[1L]]$code else NULL
+        if(role=="StandardError"&&!pair){
+            status <- "Withheld"
+            reason <- if(is.null(reason))"ESTIMATOR_ASSOCIATION_UNAVAILABLE"else reason
+        }
+        if(role=="ConfidenceSet"){
+            if(!pair || status!="Admitted"){
+                status <- "Withheld"
+                reason <- if(is.null(reason))"STUDENT_OPERAND_UNAVAILABLE"else reason
+            }else{
+                value <- row$result$outcome$payload
+                width_ok <- sl_a4_unhex(value$lower_bits)<sl_a4_unhex(value$upper_bits)
+                if(se_value==0 && !rounded && identical(rule$exact_zero_sd,"terminal_interval_failure")){
+                    status <- "TerminalScientificFailure"
+                    reason <- "EXACT_ZERO_SD"
+                }else if(se_value<=0 || !width_ok){
+                    status <- "Withheld"
+                    reason <- "STUDENT_POSITIVE_WIDTH_UNRESOLVED"
+                }
+            }
+        }
+        list(role=row$role,port=row$port,unit=task$unit,status=status,reason=reason,
+            represented_status=row$status,output_sha256=receipt$sha256,
+            estimate_sha256=if(role!="Estimate")estimate$sha256 else NULL,
+            se_sha256=if(role=="ConfidenceSet")se$sha256 else NULL,
+            association=if(role=="StandardError")relation else NULL,
+            scope="registered_represented_procedure",ideal_law_exactness=FALSE)
+    })
+}
+
+sl_m1_unit_local <- function(context,slot) {
+    task <- sl_m1_task_local(context$plan,slot)
+    observation <- sl_m1_observe_local(context,slot)
+    sl_m1_observation_check_local(context,slot,observation)
+    methods <- setNames(vector("list",length(context$plan$identity$methods)),
+        vapply(context$plan$identity$methods,sl_key_token,character(1)))
+    sample <- observation$sample
+    if(sample$status=="Available"){
+        x <- vapply(sample$payload$items,function(i)
+            sl_c3_represented_scalar(i$bits,"M1_OBSERVATION_BITS","finite represented observation required"),numeric(1))
+        for(key in context$plan$identity$methods){
+            result <- sl_m1_realize_method_local(context,task,key,x,observation$receipt_sha256,rounded=TRUE)
+            result$admission <- sl_m1_admit_method_local(context,task,key,result$outputs,
+                observation$receipt_sha256,rounded=TRUE)
+            methods[[sl_key_token(key)]] <- result
+        }
+    }
+    receipt <- list(schema="SimLang-M1-unit-v1",plan_id=task$plan_id,slot=slot,unit=task$unit,
+        observation=observation,methods=methods,status=if(sample$status=="Available")"Recorded"else"GeneratorUnavailable")
+    list(record=receipt,sha256=sl_w1e4_hash(receipt))
+}
+
+sl_m1_unit_check_local <- function(context,slot,receipt) {
+    task <- sl_m1_task_local(context$plan,slot)
+    r <- receipt$record
+    sl_w1b_need(identical(r$schema,"SimLang-M1-unit-v1") &&
+        identical(receipt$sha256,sl_w1e4_hash(r)) && identical(r$plan_id,task$plan_id) &&
+        identical(r$slot,slot) && identical(r$unit,task$unit) &&
+        identical(names(r$methods),vapply(context$plan$identity$methods,sl_key_token,character(1))),
+        "M1_UNIT_CUSTODY","exact planned unit receipt required")
+    sl_m1_observation_check_local(context,slot,r$observation)
+    if(r$observation$sample$status!="Available"){
+        sl_w1b_need(identical(r$status,"GeneratorUnavailable")&&all(vapply(r$methods,is.null,logical(1))),
+            "M1_UNIT_STATUS","generator unavailability cannot produce a method result")
+        return(invisible(TRUE))
+    }
+    sl_w1b_need(identical(r$status,"Recorded"),"M1_UNIT_STATUS","recorded generated cohort required")
+    for(key in context$plan$identity$methods){
+        m <- r$methods[[sl_key_token(key)]]
+        expected <- sl_reg_get(context$verified$ir$rho,key,"method")$payload
+        sl_w1b_need(identical(m$executor,"m1-common-w1c-r1")&&identical(m$invocation,key)&&
+            identical(sl_key_check(m$definition),sl_key_check(expected$definition))&&identical(m$unit,task$unit)&&
+            identical(m$observation_sha256,r$observation$receipt_sha256),
+            "M1_METHOD_CUSTODY","method did not bind the effective producer and sample")
+        sl_w1b_need(identical(m$admission,sl_m1_admit_method_local(context,task,key,m$outputs,
+            r$observation$receipt_sha256,rounded=TRUE)),
+            "M1_PORT_ADMISSION","admission differs from exact role and procedure checks")
+    }
+    invisible(TRUE)
+}
