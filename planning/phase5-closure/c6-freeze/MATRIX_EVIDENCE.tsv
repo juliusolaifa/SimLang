@@ -1,0 +1,6 @@
+suite	run	attempt	job	tested_commit	result	assertions	artifact	artifact_sha256	observed_evidence
+c6-reconciliation	52750171480	1	163264898042	3243a8fc6059852d20e1de3b14bc80308d992a98	PASS	245	18240559328	15aab9259a2415f39f82c6844c9ead3ba7de8913c127350f08f112adcec9867c	2 primary;2 cross-stage;7 RP01;88 architecture;77 authority blobs;21 exports
+c6-rp01	52750171480	1	163264898272	3243a8fc6059852d20e1de3b14bc80308d992a98	PASS	224	18240933289	65a2a15e41cd3276e5385437233efcbbdda0dff3b602c37bca417a6cbbb01956	12 reduced units;6 scenarios;30 independent R references;operational recovery and nesting
+c6-profiles	52750171480	1	163264898218	3243a8fc6059852d20e1de3b14bc80308d992a98	PASS	238	18242050180	6c80f083d6d33b72864bf2eaa26aa2511b0999d69db4c073cc73ae218cef9206	11 profiles;22 actual units;exact native report parity
+c6-extension	52750171480	1	163264897589	3243a8fc6059852d20e1de3b14bc80308d992a98	PASS	33	18239719215	b5f1829a41a987dbf746a80b86fee5bf32c3c08dbd16ac5067005ed1e8ed7b36	9-unit reduced extension;4 reused origin;W4 snapshot;parallel refusal
+c6-exports	52750171480	1	163264897959	3243a8fc6059852d20e1de3b14bc80308d992a98	PASS	406	18240598564	f1f9ccdab4cbe6b472a1f35ea4df94d5d6542d8b2551aa845c9bf8decce026b7	5 profiles;typed inspection;historical export;tampered and stale refusal

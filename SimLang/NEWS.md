@@ -1,3 +1,39 @@
+# SimLang 0.0.0.9159
+
+- C6.9 integrated public interface qualification candidate; no scientific R source changes; freeze remains pending review.
+
+# SimLang 0.0.0.9158
+
+- C6.8 candidate: public host documentation, installed reduced native examples, exact export/help inventory and inherited workflow compatibility. No R implementation changes or live reference deployment.
+
+# SimLang 0.0.0.9157
+
+- C6.7 candidate: lossless typed scientific report inspection and bounded independently anchored local report export, verified against reconstructed live or retained W4 evidence; no new scientific reducer or projection-based admission.
+
+# SimLang 0.0.0.9156
+
+- C6.6 candidate: explicit source-pair serial compatible extension and independently anchored W4 retained snapshots through existing scientific engines. No parallel fallback, public untrusted import, automatic scheduling or general scientific admission.
+
+# SimLang 0.0.0.9155
+
+- C6.5 common public serial lifecycle and current report for eleven registered prospective capabilities; explicit first-look bound for sequential precision, original typed results and uncertainty restrictions retained. Native pending.
+
+# SimLang 0.0.0.9154
+
+- C6.4 public native fixed Normal scientific report over the existing complete-cohort reducer. Exact requested columns, typed cells, populations, paired MCSE premises and operational evidence. Unsealed current view only; no implicit science. Native pending.
+
+# SimLang 0.0.0.9153
+
+- C6.3 public fixed Normal estimation serial lifecycle over the existing source-bound compact event ledger. Explicit trusted host store, selected run, restore, recover and audit; no automatic full study or general dispatch. Native pending.
+
+# SimLang 0.0.0.9152
+
+- C6.2 common source-bound execute/report request binder and public sl_bind_requests(); exact logical labels, evaluation keys and registered summary selection. No filesystem action or dispatch. Native pending.
+
+# SimLang 0.0.0.9151
+
+- C6.1 public scoped capability inventory and source validation; explicit existing route, exact prospective plans, static obligations and typed refusal evidence. No public execution or scientific admission promotion. Native pending.
+
 # SimLang 0.0.0.9150
 
 - C5.10 integrated scientific runtime reconciliation and targeted native matrix; no R implementation changes. Scoped freeze pending actual matrix evidence and explicit approval.

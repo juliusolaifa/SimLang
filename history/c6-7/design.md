@@ -1,0 +1,3 @@
+# C6.7 — report inspection and export custody
+
+Parent 29807f3cde108cc08aa31bb782a8334545a5a216 (C6.6 run 52740735773, 33 assertions). C6.0 LC113/LC114 and cross-stage LC116 govern this increment. Reconstruct current public reports or independently anchored W4 historical snapshots with existing reducers. Inspect complete native typed cells without inventing fields. Same-build bounded R serialization v2 export is a projection, not scientific custody; verify bytes against separately retained anchor and independently reconstructed report, without deserializing exported bytes. No general interchange, signature, concurrent publication or scientific admission. Scientific engines and original native report remain unchanged. C6.8 documentation and C6.9 integration remain open.

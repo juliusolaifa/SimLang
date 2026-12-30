@@ -1,0 +1,35 @@
+path	frozen_git_blob	review_scope
+SimLang/R/package-interface.R	2f38ef997017c344826962458557e5db61a65d79	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/validation.R	3c622120c8eeeaa54f7c2b90d40a7834caf1d146	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/c1-validation.R	1ca16563b63c88bbd8e74a256837f5ed6d141364	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/orchestration.R	3330597f0923cbd811e419ec8ba1e7a80d14630d	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/report.R	a25c7a7a234dbebfc2ead3da462b9f62ed3fede7	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/w1d-procedures.R	043e9d75c05d51c7cbeb3aa972d7a8b2fce7e9d5	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/w1g-plan.R	a6b5a2161e5c3620046701b54b543da7bff68291	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/w1g-ledger.R	7ef39b382a887a4c125adb80d8a89eb8127de1a7	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/w1g-reduction.R	8c0d6ce07694c22e9a8247bbedba1b824581c77b	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/w1e-snapshot.R	57393f7035c81baea75f4c9e2c6a31eb839369c9	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/w1f-snapshot.R	e8bc31ac7de8e8a5eb5f873cef4c3dd5997616fe	Inventory only; inspect full source before implementation
+SimLang/R/w2g-plan.R	d12a2dc362e502f1977437e8897abe49e2fd6aa1	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/w2g-ledger.R	0a5e92cad76c078deee2ab94169dfdf61fc4d90f	Inventory only; inspect full source before implementation
+SimLang/R/w2g-report.R	21866ebd530bedb5f02463e4aa5fde4dc6afe8c9	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/w3e-plan.R	2280912c16f494d32d1e111cb3a5bc5d825b308c	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/w3e-ledger.R	43323ae351f3cc8f8586cd8791a834e165856e71	Inventory only; inspect full source before implementation
+SimLang/R/w3e-report.R	ca9b4dad15d0b6106b4b89a3982ccf438da4ef79	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/w4d-plan.R	8a7ce1b8da0ac9de52fd895c01bd2558555ddc4f	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/w4d-ledger.R	b6a6921e0fdeb81f778270abc02feb487c7c69cb	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/w4d-report.R	870d5316d28a15aa450d937c835f5499446bc2e7	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/w5b-allocation.R	17d5facf7f850e4e9db9ff09ee77832bcf0e206b	Inventory only; inspect full source before implementation
+SimLang/R/w5d-execution.R	7b9678154979f275a15a8af4d3ac8da56018ea98	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/w5d-checkpoint.R	ccf86a4d1c35258e8f29f7a9118f39c0bc3d5d51	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/serial.R	43c1a8ff0a7cf9afc7662309c1457c65f9de9465	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/admission.R	84a8fcd1dd63b2ed5935bf5225ccac1b3dcecd9e	Inventory only; inspect full source before implementation
+SimLang/R/performance.R	d6dca51c09c13a074819bbcab7b8a2808fa63707	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/R/uncertainty.R	c8cfe44405b72154b9dc85a885d772a25e468f77	Inventory only; inspect full source before implementation
+SimLang/R/runtime.R	66317e08d0ced37dfc5f40d9c445816a4e66e1fd	Inventory only; inspect full source before implementation
+SimLang/NAMESPACE	8194a9eb999b812efd69640ebddb001ae8c362df	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/DESCRIPTION	01154aec4f595cf5a250f960463ef7170720cb4b	Inventory only; inspect full source before implementation
+SimLang/README.md	21fd4495988153a88e1c513ec2a9d48171cdb870	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/man/SimLang-source.Rd	132398204cd80335d9570a1dd7ba2a6537c1d39b	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/man/SimLang-baseline.Rd	98436b247a3fa50cbe2b1d6a3c4eb72df41da1aa	Relevant contents or interfaces previously inspected; re-open before changes
+SimLang/inst/examples/normal-baseline.sim	7b7643403009c90dd63a0c138fdef805cbbd1e5c	Inventory only; inspect full source before implementation

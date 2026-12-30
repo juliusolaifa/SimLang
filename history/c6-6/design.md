@@ -1,0 +1,3 @@
+# C6.6 — public compatible extension and retained snapshots
+
+Parent f05088f8558de3fabf03a86824aceb5c07c85c17 (C6.5-R1 run 52737836889, 238 assertions). C6.0 LC113/LC114 and cross-stage LC116 govern the bounded adapter. Reuse C5.7/C5.8 source-pair execution/evaluation and C5.9 W4 seal/restore/audit; no new scientific engine. Native serial extension request is explicit, original parallel request refused. Origin publication is bounded manually selected custody, not automatic checkpoint scheduling. Ordinary resume remains sl_execute; historical restore uses independent anchor with no live ledger. Scope is candidate until native qualification. C6.7 export/report custody remains open.

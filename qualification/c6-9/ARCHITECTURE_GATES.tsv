@@ -1,0 +1,89 @@
+gate	requirement	disposition	C6_evidence	final_gate
+PK01	Valid package metadata	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+PK02	Controlled namespace	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+PK03	Source traceability	SCOPED_EVIDENCE_ONLY	C6.1;C6.8	C7_RECONCILIATION_REQUIRED
+PK04	Corrected effective parser	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+PK05	Installed resources	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+PK06	No historical nesting dependence	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+PK07	Clean install and load	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+PK08	Inherited workflow preservation	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+PK09	Regression and independent verification	SCOPED_EVIDENCE_ONLY	C6.4;C6.5;C6.8	C7_RECONCILIATION_REQUIRED
+PK10	Reproducible build and rollback	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+NG01	Account for all 32 inherited source files	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+NG02	Corrected parser equivalence	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+NG03	Other 30 sources preserved or explicit change ledger	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+NG04	All 14 aliases resolved	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+NG05	No uncontrolled global sourcing	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+NG06	No accidental historical loader order	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+NG07	Exports match registered interface	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+NG08	No unintended collision or unresolved required dependency	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+NG09	Study state isolation	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+NG10	Inherited scientific regression	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+IG01	All 16 historical loaders removed from installed runtime dependence	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+IG02	All 14 active alias dependencies correctly resolved	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+IG03	Deterministic source collation	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+IG04	Ordinary package installation and namespace loading	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+IG05	All four Unicode fingerprints preserved	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+IG06	Unicode 15.1.0 profile and lexical behavior preserved	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+IG07	Existing 52-signature catalog and identities preserved	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+IG08	Integrated software provenance explicitly discoverable	SCOPED_EVIDENCE_ONLY	C6.1;C6.7	C7_RECONCILIATION_REQUIRED
+IG09	Reporting independent of ambient SHA256SUMS	SCOPED_EVIDENCE_ONLY	C6.7	C7_RECONCILIATION_REQUIRED
+IG10	Scientific functionality independent of historical working directories	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+IG11	Missing and corrupted resource controls produce explicit dispositions	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+IG12	No network requirement and host RNG preserved during package loading	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+IG13	Independent scientific study states isolated	SCOPED_EVIDENCE_ONLY	C6.3;C6.5	C7_RECONCILIATION_REQUIRED
+IG14	Inherited execution and reporting regression	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+AG01	Explicit documented exports	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+AG02	Public wrappers preserve inherited scientific contracts	SCOPED_EVIDENCE_ONLY	C6.4;C6.5;C6.8	C7_RECONCILIATION_REQUIRED
+AG03	Native source and optional R declarations share scientific semantics	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+AG04	No silent resolution of unauthorized ambient variables	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+AG05	Validation distinct from execution	SCOPED_EVIDENCE_ONLY	C6.1;C6.2;C6.3	C7_RECONCILIATION_REQUIRED
+AG06	Scientific configuration distinct from physical execution	SCOPED_EVIDENCE_ONLY	C6.2;C6.3;C6.6	C7_RECONCILIATION_REQUIRED
+AG07	Result inspection preserves populations and provenance	SCOPED_EVIDENCE_ONLY	C6.4;C6.5;C6.7	C7_RECONCILIATION_REQUIRED
+AG08	Resume and extension retain distinct compatibility contracts	SCOPED_EVIDENCE_ONLY	C6.3;C6.6	C7_RECONCILIATION_REQUIRED
+AG09	Unsupported capabilities receive explicit dispositions	SCOPED_EVIDENCE_ONLY	C6.1;C6.2;C6.6	C7_RECONCILIATION_REQUIRED
+AG10	External methods subject to authorization and admission	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+AG11	Public developer and internal API boundaries documented	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+AG12	Applicable positive and negative API regression	SCOPED_EVIDENCE_ONLY	C6.1;C6.5;C6.7;C6.8	C7_RECONCILIATION_REQUIRED
+PG01	Scientific identities and revision relationships preserved	SCOPED_EVIDENCE_ONLY	C6.3;C6.6	C7_RECONCILIATION_REQUIRED
+PG02	Original source and specification identity retained	SCOPED_EVIDENCE_ONLY	C6.2;C6.7	C7_RECONCILIATION_REQUIRED
+PG03	Resolved IR and applicable validation evidence preserved	SCOPED_EVIDENCE_ONLY	C6.1;C6.2	C7_RECONCILIATION_REQUIRED
+PG04	Logical RNG allocations and replay evidence preserved	SCOPED_EVIDENCE_ONLY	C6.4;C6.5;C6.6	C7_RECONCILIATION_REQUIRED
+PG05	Scientific units distinguished from attempts	SCOPED_EVIDENCE_ONLY	C6.3;C6.4	C7_RECONCILIATION_REQUIRED
+PG06	Checkpoint and continuation semantics preserved	SCOPED_EVIDENCE_ONLY	C6.3;C6.6	C7_RECONCILIATION_REQUIRED
+PG07	Structured outcome dispositions retained	SCOPED_EVIDENCE_ONLY	C6.4;C6.5;C6.7	C7_RECONCILIATION_REQUIRED
+PG08	Admission evidence associated with applicable scientific uses	SCOPED_EVIDENCE_ONLY	C6.4;C6.5;C6.6	C7_RECONCILIATION_REQUIRED
+PG09	Evaluation populations and contribution identities retained	SCOPED_EVIDENCE_ONLY	C6.4;C6.5;C6.7	C7_RECONCILIATION_REQUIRED
+PG10	Applicable joint moments and uncertainty evidence preserved	SCOPED_EVIDENCE_ONLY	C6.4;C6.5;C6.7	C7_RECONCILIATION_REQUIRED
+PG11	Retention policies preserve required scientific evidence	SCOPED_EVIDENCE_ONLY	C6.6;C6.7	C7_RECONCILIATION_REQUIRED
+PG12	Reconstruction claims independently qualified within scope	SCOPED_EVIDENCE_ONLY	C6.4;C6.6;C6.7	C7_RECONCILIATION_REQUIRED
+PG13	Portable interchange preserves declared semantics	GENERAL_GAP_OPEN	none	C7_RECONCILIATION_REQUIRED
+PG14	Cross-revision reuse requires verified compatibility	SCOPED_EVIDENCE_ONLY	C6.6	C7_RECONCILIATION_REQUIRED
+PG15	Corruption duplication and conflict explicit	SCOPED_EVIDENCE_ONLY	C6.3;C6.6;C6.7	C7_RECONCILIATION_REQUIRED
+PG16	Applicable storage recovery and reproducibility tests	SCOPED_EVIDENCE_ONLY	C6.3;C6.6;C6.7	C7_RECONCILIATION_REQUIRED
+TG01	Explicit capability scopes	SCOPED_EVIDENCE_ONLY	C6.1;C6.8	C7_RECONCILIATION_REQUIRED
+TG02	Distinct mathematical numerical statistical and scientific correctness	SCOPED_EVIDENCE_ONLY	C6.1;C6.4;C6.5	C7_RECONCILIATION_REQUIRED
+TG03	Applicable independent references	SCOPED_EVIDENCE_ONLY	C6.4	C7_RECONCILIATION_REQUIRED
+TG04	Declared justified acceptance criteria	SCOPED_EVIDENCE_ONLY	C6.0;C6.4;C6.5	C7_RECONCILIATION_REQUIRED
+TG05	Boundary and adversarial controls	SCOPED_EVIDENCE_ONLY	C6.2;C6.3;C6.6;C6.7	C7_RECONCILIATION_REQUIRED
+TG06	Language tests trace to specification	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+TG07	Scientific identity and authorization mutations	SCOPED_EVIDENCE_ONLY	C6.1;C6.2;C6.3	C7_RECONCILIATION_REQUIRED
+TG08	Separate randomization sampling and replay qualification	SCOPED_EVIDENCE_ONLY	C6.4;C6.5;C6.6	C7_RECONCILIATION_REQUIRED
+TG09	Performance and uncertainty applicability independently assessed	SCOPED_EVIDENCE_ONLY	C6.4;C6.5;C6.7	C7_RECONCILIATION_REQUIRED
+TG10	Persistence and recovery preserve scientific identities	SCOPED_EVIDENCE_ONLY	C6.3;C6.6	C7_RECONCILIATION_REQUIRED
+TG11	Representative programs retain native semantics	SCOPED_EVIDENCE_ONLY	C6.2;C6.4;C6.5	C7_RECONCILIATION_REQUIRED
+TG12	Regression scope justified by impact	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+TG13	Evidence inheritance justified by compatibility	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+TG14	No unregistered selective stochastic reruns	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+TG15	Reproducible integrity-verifiable evidence	SCOPED_EVIDENCE_ONLY	C6.7;C6.8	C7_RECONCILIATION_REQUIRED
+TG16	All applicable mandatory release gates	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+MG01	Authoritative source and design inputs verified	SCOPED_EVIDENCE_ONLY	C6.0	C7_RECONCILIATION_REQUIRED
+MG02	Frozen source and historical evidence preserved	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+MG03	Every inherited source traceable	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+MG04	Integration changes classified and justified	SCOPED_EVIDENCE_ONLY	C6.0;C6.8	C7_RECONCILIATION_REQUIRED
+MG05	Effective inherited interpreter behavior preserved	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+MG06	Clean package build install and load	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+MG07	Applicable PK NG IG AG PG TG gates assessed	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+MG08	Evidence inheritance and regression impact documented	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED
+MG09	Reproducible archive and rollback established	PRIOR_DISPOSITION_RETAINED	none	C7_RECONCILIATION_REQUIRED
+MG10	Baseline limitations recorded before expansion	SCOPED_EVIDENCE_ONLY	C6.8	C7_RECONCILIATION_REQUIRED

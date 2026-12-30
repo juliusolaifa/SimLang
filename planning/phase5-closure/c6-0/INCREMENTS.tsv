@@ -1,0 +1,11 @@
+increment	scope	components	acceptance_focus
+C6.0	Inventory and migration plan	U01;U02	Record original IDs, 12 exports, source bindings and gaps; no code
+C6.1	Public validation, capability and diagnostic boundary	U01;C03;C04	Raw source identity; explicit capability and purpose; structured refusal; distinguish parsed/static/plan/evidence; no fallback; legacy exports unchanged
+C6.2	Native execute/report request binding	U01;U02;C03;R03	Common AST request checks, exact logical store/snapshot labels and ordered evaluation keys; reuse W3/W4 request checks; explicit trusted path mapping; reject unsupported options
+C6.3	Public fixed serial lifecycle — RP01	U01;R02;R03	Public-only source plan/start/selected run/restore/inspect; explicit metadata and retry, no silent full run; original 12000 prospective, actual reduced source; canonical runtime only
+C6.4	Public scientific report — RP01	U02;C04;L03	Native table(R,C₁,C₂,Δ,U); existing reduction only; independent SD/quantiles/paired MCSE; incomplete cohort withholding and nesting; original source unchanged
+C6.5	Extend common façade to qualified fixed and nested/adaptive profiles	U01;U02;R02;R03	W2/W3/W4 registered capability adapters; bounded selections, conditional precision, unavailable MCSE, unchanged RNG and scientific identities; no second engines
+C6.6	Public compatible extension and retained snapshots	U01;U02;R03;C04	Same-build source-pair anchored reuse; distinct resume/extend; W4 seal/restore; W5 original parallel request explicit refusal; no public untrusted import
+C6.7	Report completeness, inspection and export custody	U02;R03	Deterministic typed report cells, reasons, denominators, scope and provenance; independent anchor for bounded retained evidence; no projection as authority or general portability
+C6.8	Public documentation, executable examples and compatibility	U01;U02	Native language primary; documented exported signatures, executable public-only examples, unchanged legacy workflows, qualified capability register; synchronize living reference only with qualified operations; deployment separate
+C6.9	Integrated public interface qualification and freeze assessment	U01;U02;C01–C04;L03;R01–R03	2 primary IDs, 2 cross-stage rows, RP01 seven gates, applicable architecture; scoped matrix and explicit freeze; no automatic C7 or release PASS

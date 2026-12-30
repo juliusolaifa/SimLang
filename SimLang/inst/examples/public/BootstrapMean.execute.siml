@@ -1,0 +1,3 @@
+execute BootstrapMean {
+    store = "results/06-bootstrap"
+}

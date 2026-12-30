@@ -54,3 +54,286 @@ sl_6e_verify_export<-function(path,s,procedure,profile=sl_6e_profile()){
   sl_6e_need(identical(readRDS(file.path(path,'scientific.rds')),z)&&identical(readRDS(file.path(path,'ledger.trusted.rds')),s),'REPORT_INTEGRITY','changed trusted-local evidence')
   invisible(TRUE)
 }
+
+# C6.2 U02: common source-bound native request binder; no filesystem action,
+# dispatch, evaluation or scientific admission. Historical wrappers retain
+# their original schemas. Only explicit scoped summary kinds are accepted.
+sl_c6_request_local <- function(execute_source,report_source,source,profile,plan,store,snapshot_label,summary=NULL,allow_metric=FALSE){
+    need<-sl_w1b_need
+    need(is.raw(execute_source)&&is.raw(report_source)&&is.raw(source)&&
+        is.character(store)&&length(store)==1L&&!is.na(store)&&nzchar(store)&&
+        is.character(snapshot_label)&&length(snapshot_label)==1L&&!is.na(snapshot_label)&&nzchar(snapshot_label),
+        'W3_REPORT_SOURCE','raw requests and explicit logical labels required')
+    parse_one<-function(x,tag){
+        d<-sl_parse(x,profile,'module')$tree$declarations
+        need(length(d)==1L&&identical(d[[1L]]$tag,tag),'W3_REPORT_SOURCE','one scoped request declaration required');d[[1L]]
+    }
+    if(allow_metric){
+        ds<-sl_parse(source,profile,'module')$tree$declarations
+        tags<-vapply(ds,function(a)a$tag,character(1))
+        need(sum(tags=='study_declaration')==1L&&sum(tags=='metric_declaration')==1L&&length(tags)==2L,
+            'W3_REPORT_SOURCE','one study and its registered metric declaration required')
+        study<-ds[[which(tags=='study_declaration')]]
+    }else study<-parse_one(source,'study_declaration')
+    ex<-parse_one(execute_source,'execute_declaration');r<-parse_one(report_source,'report_declaration')
+    need(identical(ex$name,study$name)&&identical(r$name,study$name)&&
+        identical(plan$identity$source_sha256,digest::digest(source,algo='sha256',serialize=FALSE)),
+        'W3_REPORT_STUDY','aligned study and request required')
+    bind<-function(a,n,v){
+        x<-sl_b_ungroup(a$expression)
+        need(identical(a$tag,'binding')&&identical(a$name,n)&&is.null(a$type)&&
+            identical(x$tag,'string')&&identical(x$value,v),'W3_REPORT_BINDING','exact logical request label required')
+    }
+    need(is.null(summary)||identical(summary,'precision')||identical(summary,'failures'),'W3_REPORT_SCOPE','explicit report scope required')
+    need(length(ex$body)==1L&&length(r$body)==(if(!is.null(summary))4L else 3L),'W3_REPORT_SCOPE','literal store, snapshot, table and registered optional summary only')
+    bind(ex$body[[1L]],'store',store);bind(r$body[[1L]],'store',store);bind(r$body[[2L]],'snapshot',snapshot_label)
+    a<-r$body[[3L]];v<-sl_b_ungroup(a$expression)
+    need(identical(a$tag,'report_expression')&&sl_f_call(v,'table',length(plan$identity$evaluations)),
+        'W3_REPORT_TABLE','one source evaluation table required')
+    cols<-vapply(v$arguments,function(a){
+        b<-sl_b_ungroup(a$expression)
+        need(is.null(a$name)&&identical(b$tag,'name'),'W3_REPORT_COLUMN','plain evaluation identifier required')
+        b$name
+    },character(1),USE.NAMES=FALSE)
+    keys<-lapply(cols,function(n)sl_key('evaluation',sl_i3_path(plan$identity$namespace,study$name,n),plan$identity$revision))
+    need(identical(keys,plan$identity$evaluations),'W3_REPORT_COLUMNS','registered evaluations in source order required')
+    if(!is.null(summary)){
+        q<-r$body[[4L]];z<-sl_b_ungroup(q$expression)
+        need(identical(q$tag,'report_expression')&&sl_f_call(z,'summarize',1L),'W3_REPORT_SUMMARY','registered summary required')
+        arg<-z$arguments[[1L]];v0<-sl_b_ungroup(arg$expression)
+        need(is.null(arg$name)&&identical(v0$tag,'name')&&identical(v0$name,summary),
+            'W3_REPORT_SUMMARY','plain registered summary identifier required')
+    }
+    list(schema='SimLang-W3E4-report-request-v0.1',plan_id=plan$plan_id,execute_sha256=digest::digest(execute_source,algo='sha256',serialize=FALSE),
+        report_sha256=digest::digest(report_source,algo='sha256',serialize=FALSE),store=store,snapshot_label=snapshot_label,columns=cols,keys=keys,
+        path_resolution='explicit_trusted_path_not_source_evaluation')
+}
+
+# C6.4 U02: exact registered Normal report, not a new scientific reducer.
+# Preserve each complete result record (including absent values and MCSE
+# premises), the current source-bound snapshot and operational dispositions.
+sl_c6_normal_report_local <- function(ctx,s,p){
+    q<-ctx$plan;h<-q$identity;request<-ctx$binding$identity$request
+    snap<-sl_w1g4_snapshot_local(s,q,p,sl_w1f1_procedure())
+    need<-sl_w1b_need
+    need(identical(request$keys,h$evaluations)&&identical(names(snap$rows),h$scenario_order)&&
+        identical(snap$operational_tip,s$tip),'PUBLIC_REPORT_BINDING','exact source report and event prefix required')
+    rows<-lapply(seq_along(h$scenario_order),function(i){
+        sid<-h$scenario_order[[i]];b<-h$blocks[[sid]];ix<-seq.int(b$first_slot,b$last_slot)+1L
+        cells<-snap$rows[[sid]]
+        need(identical(names(cells),request$columns)&&
+            identical(unname(lapply(cells,function(v)v$contract$key)),request$keys),
+            'PUBLIC_REPORT_COLUMNS','exact ordered registered evaluation identities required')
+        co<-setNames(vapply(c('Pending','Running','Interrupted','Recorded'),
+            function(z)as.integer(sum(s$status[ix]==z)),integer(1)),c('Pending','Running','Interrupted','Recorded'))
+        sc<-p$static$semantic$scenarios[[i]]
+        need(identical(sc$id,sid),'PUBLIC_REPORT_SCENARIO','exact source scenario required')
+        list(scenario=sid,public_design=sc$design[unlist(p$static$semantic$structure$public,use.names=FALSE)],
+            declared=length(ix),recorded=co[['Recorded']],ledger_counts=co,attempts=sum(s$attempts[ix]),cells=cells)
+    })
+    op<-sl_c6_execution_view_local(s,ctx,'restore')
+    id<-list(schema='SimLang-C6-report-v0.1',binding_id=ctx$binding$binding_id,request=request,
+        snapshot_id=snap$snapshot_id,operational_tip=s$tip,sequence=s$sequence,
+        rows_sha256=sl_w1e4_hash(rows),snapshot_custody='unsealed_current_view_not_named_historical_restore')
+    list(schema=id$schema,report_id=sl_w1e4_hash(id),identity=id,status=snap$status,
+        declared=snap$declared,recorded=snap$recorded,attempts=snap$attempts,
+        operational_status=op$status,ledger_counts=op$counts,active=op$active,orphans=s$orphans,
+        columns=request$columns,rows=rows,snapshot=snap,
+        scope=snap$scope,evidence_assurance=snap$evidence_assurance,
+        ideal_law_exactness=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+# The report label is bound by the native source; C6.4 is a current view
+# only. It neither publishes a sealed snapshot nor restores a historical
+# one by name. No new event, sampling, task replay or implicit execution.
+sl_report <- function(source,execute_source,report_source,namespace,revision,capability,
+                      store,snapshot_label,path,metadata=NULL){
+    ctx<-sl_c6_execution_context_local(source,execute_source,report_source,namespace,revision,capability,
+        store,snapshot_label,metadata)
+    paths<-sl_c6_execution_paths_local(path)
+    sl_c6_execution_store_check_local(paths,ctx)
+    q<-ctx$plan;profile<-ctx$profile
+    # One source-validated prefix for both science and operational reporting.
+    if(ctx$route=='normal'){
+        s<-sl_w1g3_restore(paths$ledger,q,source,profile,namespace,revision,metadata)
+        p<-sl_w1d1_contracts(source,profile,namespace,revision,metadata)
+        return(sl_c6_normal_report_local(ctx,s,p))
+    }
+    if(ctx$route=='fixed_common'){
+        p<-sl_w2g2_context_local(q,source,profile,namespace,revision,metadata)
+        s<-sl_w2g3_scan_local(paths$ledger,q,p);snap<-sl_w2g4_snapshot_local(s,q,p)
+    }else if(ctx$route=='structured_fixed'){
+        p<-sl_w3e2_context_local(q,source,profile,namespace,revision)
+        s<-sl_w3e3_scan_local(paths$ledger,q,p);snap<-sl_w3e4_snapshot_local(s,q,p)
+    }else{
+        sl_w1b_need(ctx$route=='nested_adaptive','PUBLIC_REPORT_SCOPE','registered report adapter required')
+        p<-sl_w4d2_context_local(q,source,profile,namespace,revision)
+        s<-sl_w4d3_scan_local(paths$ledger,q,p);snap<-sl_w4d4_snapshot_local(s,q,p)
+    }
+    sl_c6_registered_report_local(ctx,s,snap)
+}
+
+# C6.5: project native result records without changing status, uncertainty,
+# population or denominator. A custom-metric MCSE record retains its native
+# mcse field (no fabricated denominator or universal admission flag).
+sl_c6_registered_cells_local <- function(r,cap,columns){
+    if(cap=='hypothesis')a<-r$point
+    else if(cap %in% c('prediction','composition'))a<-setNames(list(r$point),columns)
+    else if(cap=='custom_metric')a<-setNames(list(r$point,r$uncertainty),columns)
+    else if(cap=='terminal_refusal')a<-c(r$point$results,setNames(list(r$paired),tail(columns,1L)))
+    else if(cap %in% c('quadratic','support_recovery'))a<-setNames(list(r$performance),columns)
+    else a<-r$performance$results
+    sl_w1b_need(identical(names(a),columns)&&all(vapply(a,function(x)is.list(x)&&
+        is.character(x$status)&&length(x$status)==1L&&!is.na(x$status),logical(1))),
+        'PUBLIC_REPORT_COLUMNS','exact registered result inventory required')
+    a
+}
+sl_c6_registered_report_local <- function(ctx,s,snap){
+    q<-ctx$plan;h<-q$identity;request<-ctx$binding$identity$request;cap<-h$capability
+    need<-sl_w1b_need
+    adaptive<-identical(cap,'sequential_precision')
+    need(identical(request$keys,h$evaluations)&&identical(names(snap$rows),h$scenario_order)&&
+        identical(snap$identity$plan_id,q$plan_id)&&
+        identical(if(ctx$route=='nested_adaptive')snap$identity$ledger_tip else snap$operational_tip,s$tip),
+        'PUBLIC_REPORT_BINDING','exact registered snapshot and ledger prefix required')
+    rows<-lapply(seq_along(h$scenario_order),function(i){
+        sid<-h$scenario_order[[i]];b<-h$blocks[[i]];ix<-seq.int(b$first_slot,b$last_slot)+1L
+        r<-snap$rows[[sid]]
+        need(identical(r$scenario,sid),'PUBLIC_REPORT_SCENARIO','aligned scenario required')
+        cells<-sl_c6_registered_cells_local(r,cap,request$columns)
+        co<-setNames(vapply(c('Pending','Running','Interrupted','Recorded'),
+            function(z)as.integer(sum(s$status[ix]==z)),integer(1)),c('Pending','Running','Interrupted','Recorded'))
+        list(scenario=sid,declared=if(adaptive)NULL else length(ix),capacity=length(ix),recorded=co[['Recorded']],
+            ledger_counts=co,attempts=sum(s$attempts[ix]),cells=cells,
+            progress=if(ctx$route=='nested_adaptive')r$progress else NULL)
+    })
+    summary<-NULL
+    if(identical(request$summary,'precision'))summary<-sl_w4d4_table_local(snap,request)$precision_summary
+    if(identical(request$summary,'failures'))summary<-lapply(snap$rows,function(r)
+        list(scenario=r$scenario,counts=r$point$counts,availability_classification_complete=r$point$availability_classification_complete,
+            paired_classification_complete=r$paired$classification_complete))
+    op<-sl_c6_execution_view_local(s,ctx,'restore')
+    id<-list(schema='SimLang-C6-report-v0.1',binding_id=ctx$binding$binding_id,request=request,
+        snapshot_id=snap$snapshot_id,operational_tip=s$tip,sequence=s$sequence,
+        rows_sha256=sl_w1e4_hash(rows),summary_sha256=sl_w1e4_hash(summary),
+        snapshot_custody='unsealed_current_view_not_named_historical_restore')
+    list(schema=id$schema,report_id=sl_w1e4_hash(id),identity=id,status=snap$status,
+        declared=if(adaptive)NULL else h$declared_units,prospective_capacity=h$declared_units,
+        recorded=snap$recorded,attempts=snap$attempts,operational_status=op$status,ledger_counts=op$counts,
+        active=op$active,orphans=s$orphans,columns=request$columns,rows=rows,summary=summary,snapshot=snap,
+        scope=snap$scope,evidence_assurance='structural_restore_not_independent_scientific_replay',
+        ideal_law_exactness=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+
+# C6.7: locally reconstruct the same native report, never accept a caller
+# supplied report or an exported projection as scientific evidence.
+sl_c6_report_custody_local <- function(source,execute_source,report_source,namespace,revision,capability,
+                                       store,snapshot_label,path,metadata,seal_store,snapshot_anchor){
+    need<-sl_w1b_need
+    historical<-!is.null(seal_store)||!is.null(snapshot_anchor)
+    need(if(historical)is.null(path)&&!is.null(seal_store)&&!is.null(snapshot_anchor)&&is.null(metadata)
+         else !is.null(path),'PUBLIC_REPORT_CUSTODY','choose live source-bound store or independently anchored W4 snapshot')
+    if(!historical)return(sl_report(source,execute_source,report_source,namespace,revision,capability,
+        store,snapshot_label,path,metadata))
+    x<-sl_snapshot(source,execute_source,report_source,namespace,revision,capability,store,snapshot_label,
+        seal_store,'restore',anchor=snapshot_anchor)
+    ctx<-sl_c6_execution_context_local(source,execute_source,report_source,namespace,revision,capability,
+        store,snapshot_label,NULL)
+    q<-ctx$plan;p<-x$contracts
+    s<-sl_c5_seal_event_restore_local(x$files,sl_w4d3_header(q),q,sl_w4d3_validator(p),
+        sl_w4d3_apply_local,function(h)sl_w4d3_base_local(h,q))
+    r<-sl_c6_registered_report_local(ctx,s,x$snapshot)
+    r$identity$snapshot_custody<-'independently_anchored_historical_W4'
+    r$identity$snapshot_anchor<-snapshot_anchor
+    r$report_id<-sl_w1e4_hash(r$identity)
+    r
+}
+
+# Inspection is a lossless typed view. A missing field is a zero-length
+# named-list selection, whereas a present NULL remains a named NULL.
+# No conversion of missing, withheld, interval or MCSE values to zero.
+sl_c6_report_inspection_local <- function(r){
+    need<-sl_w1b_need
+    rows<-lapply(r$rows,function(row){
+        need(identical(names(row$cells),r$columns),'PUBLIC_REPORT_COLUMNS','exact ordered report cells required')
+        cells<-lapply(row$cells,function(cell){
+            need(is.list(cell)&&!is.null(names(cell))&&!anyDuplicated(names(cell))&&
+                is.character(cell[['status']])&&length(cell[['status']])==1L&&!is.na(cell[['status']]),
+                'PUBLIC_REPORT_CELL','typed native report cell required')
+            select<-function(n)cell[intersect(n,names(cell))]
+            list(status=cell[['status']],fields=names(cell),values=select(c('value','mcse','point','lower','upper')),
+                denominator=select('denominator'),reason=select('reason'),
+                population=select(c('population','contract','conditioning_premise')),
+                uncertainty=select(c('uncertainty','uncertainty_scope','uncertainty_admitted','applicability','numerical','joint')),
+                record=cell)
+        })
+        out<-row;out$cells<-cells;out
+    })
+    list(schema='SimLang-C6-report-inspection-v0.1',report_id=r$report_id,identity=r$identity,
+        status=r$status,operational_status=r$operational_status,columns=r$columns,
+        accounting=r[intersect(c('declared','prospective_capacity','recorded','attempts','ledger_counts','active','orphans'),names(r))],
+        rows=rows,summary=r[intersect('summary',names(r))],scope=r$scope,
+        evidence_assurance=r$evidence_assurance,ideal_law_exactness=FALSE,
+        scientific_admission=FALSE,dispatch_authorized=FALSE)
+}
+sl_inspect_report <- function(source,execute_source,report_source,namespace,revision,capability,
+                              store,snapshot_label,path=NULL,metadata=NULL,seal_store=NULL,snapshot_anchor=NULL){
+    r<-sl_c6_report_custody_local(source,execute_source,report_source,namespace,revision,capability,
+        store,snapshot_label,path,metadata,seal_store,snapshot_anchor)
+    sl_c6_report_inspection_local(r)
+}
+# A same-build local export contains the exact report, source and provenance.
+# It does not contain an authoritative replacement ledger. Verification
+# reconstructs the expected bytes from independent custody and never
+# deserializes export bytes, even when a caller supplies a matching digest.
+sl_export_report <- function(source,execute_source,report_source,namespace,revision,capability,
+                             store,snapshot_label,export_path,action,path=NULL,metadata=NULL,
+                             seal_store=NULL,snapshot_anchor=NULL,anchor=NULL){
+    need<-sl_w1b_need
+    need(is.character(action)&&length(action)==1L&&!is.na(action)&&action %in% c('publish','verify'),
+        'PUBLIC_EXPORT_ACTION','explicit publish or verify required')
+    need(is.character(export_path)&&length(export_path)==1L&&!is.na(export_path)&&nzchar(export_path)&&
+        dir.exists(dirname(export_path)),'PUBLIC_EXPORT_PATH','explicit trusted local export file required')
+    need(if(action=='publish')is.null(anchor)&&!file.exists(export_path) else is.list(anchor),
+        'PUBLIC_EXPORT_CUSTODY','new file for publish or independently retained anchor for verify')
+    if(!is.null(path)||!is.null(seal_store)){
+        parent<-normalizePath(dirname(export_path),mustWork=TRUE)
+        custody<-normalizePath(if(is.null(path))seal_store else path,mustWork=TRUE)
+        need(!identical(parent,custody)&&!startsWith(parent,paste0(custody,.Platform$file.sep)),
+            'PUBLIC_EXPORT_PATH','export must be separate from evidence custody directory')
+    }
+    if(action=='verify'){
+        sl_5a_fields(anchor,c('sha256','report_id','snapshot_id'))
+        need(all(vapply(anchor,sl_w1g3_digest_ok,logical(1))),'PUBLIC_EXPORT_ANCHOR','exact independent producer anchor required')
+    }
+    r<-sl_c6_report_custody_local(source,execute_source,report_source,namespace,revision,capability,
+        store,snapshot_label,path,metadata,seal_store,snapshot_anchor)
+    z<-list(schema='SimLang-C6-report-export-v0.1',source=source,execute_source=execute_source,
+        report_source=report_source,metadata=metadata,
+        software_manifest=sl_c5_seal_bytes_local(sl_installed_manifest(),1024^2),
+        environment=list(R=R.version.string,platform=R.version$platform,arch=R.version$arch,
+            digest=as.character(utils::packageVersion('digest'))),
+        report=r,inspection=sl_c6_report_inspection_local(r),
+        custody='same_build_projection_requires_independent_source_and_evidence',
+        scientific_admission=FALSE,dispatch_authorized=FALSE)
+    # Serialization v2 avoids ALTREP-specific representation. This is a
+    # local R artifact, not a portable wire format or signature.
+    bytes<-serialize(z,NULL,version=2)
+    need(length(bytes)>0L&&length(bytes)<=64*1024^2,'PUBLIC_EXPORT_SIZE','bounded report artifact required')
+    sha<-function(b)digest::digest(b,algo='sha256',serialize=FALSE)
+    expected<-list(sha256=sha(bytes),report_id=r$report_id,snapshot_id=r$identity$snapshot_id)
+    if(action=='publish'){
+        tmp<-tempfile('.simlang-report-',tmpdir=dirname(export_path))
+        on.exit(unlink(tmp),add=TRUE)
+        writeBin(bytes,tmp)
+        need(identical(sl_c5_seal_bytes_local(tmp),bytes),'PUBLIC_EXPORT_ROUNDTRIP','exact export readback required')
+        need(!file.exists(export_path)&&isTRUE(file.rename(tmp,export_path)),
+            'PUBLIC_EXPORT_PUBLISH','new export publication failed')
+        return(expected)
+    }
+    b<-sl_c5_seal_bytes_local(export_path)
+    need(identical(sha(b),anchor$sha256),'PUBLIC_EXPORT_DIGEST','export bytes differ from producer anchor')
+    need(identical(anchor$report_id,expected$report_id)&&identical(anchor$snapshot_id,expected$snapshot_id),
+        'PUBLIC_EXPORT_IDENTITY','export does not describe reconstructed evidence prefix')
+    need(identical(b,bytes)&&identical(anchor,expected),'PUBLIC_EXPORT_CONTENT','export differs from independently reconstructed projection')
+    list(verified=TRUE,anchor=expected,scope=z$custody,scientific_admission=FALSE,dispatch_authorized=FALSE)
+}

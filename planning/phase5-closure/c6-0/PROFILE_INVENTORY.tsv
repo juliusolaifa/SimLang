@@ -1,0 +1,7 @@
+historical_origin	capability	runtime_entries	report_entries	prior_evidence	gap
+I6D/E	legacy_normal_mean	sl_6d_start;sl_6d_run;sl_6d_restore	sl_6e_report;sl_6e_export;sl_6e_verify_export	Existing 9 public legacy functions	Character input; fixed small roster, not RP01
+W1	normal_estimation	sl_w1g1_plan;sl_w1g3_start;sl_w1g3_run;sl_w1g3_restore;sl_w1g3_recover	sl_w1g4_snapshot	RP01 12 actual reduced units/30 evaluations W1H; C5 plan/custody regression	Explicit source-bound nominal confidence metadata required; native execute/report parse only
+W2	hypothesis;prediction;composition;custom_metric;terminal_refusal	sl_w2g1_compile;sl_w2g3_start;sl_w2g3_run;sl_w2g3_restore	sl_w2g4_snapshot	W2H and C5.2/C5.4	Hypothesis metadata required; capability selectors not global dispatcher
+W3	quadratic;support_recovery;regression_comparison	sl_w3e1_compile;sl_w3e3_start;sl_w3e3_run;sl_w3e3_restore	sl_w3e4_snapshot;sl_w3e4_request;sl_w3e4_table	W3E4; C5 custody regressions	Scoped native report request; no general native execute dispatch
+W4	nested_bootstrap;sequential_precision	sl_w4d1_compile;sl_w4d3_start;sl_w4d3_run;sl_w4d3_restore;sl_c5_first_look_run	sl_w4d4_snapshot;sl_w4d4_table;sl_c5_w4_seal;sl_c5_w4_seal_restore	C5.3/C5.6/C5.9	Bounded first look only; conditional monitoring; seal W4 only
+W5	scientific_extension	sl_w5b2_plan;sl_w5d2_publish;sl_w5d2_resume;sl_c5_extension_evaluate	sl_c5_extension_evaluate_local	C5.5/C5.7/C5.8	Source-pair and same-build anchor; original parallel eight-worker request refused; no implicit serial downgrade

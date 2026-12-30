@@ -1,0 +1,5 @@
+report ComposedMean {
+    store = "results/11-composition"
+    snapshot = "snapshot-001"
+    table(R)
+}

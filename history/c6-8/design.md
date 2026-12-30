@@ -1,0 +1,3 @@
+# C6.8 — public documentation, executable examples and compatibility
+
+Parent caafe43ede8d6f126f8b3bf5cf3c711f9f049643 (C6.7 run 52742364883, 406 assertions). Preserve every R implementation file and all existing exports; add installed native examples with reduced roster and explicit serial request, public-only host runner, help/README corrections and legacy execution regression. Native scientific syntax is primary. No new mathematical library operation is introduced; the package guide is host documentation, not a replacement for the living Standard Library Reference. Reference synchronization of the consolidated candidate remains a separate qualified documentation task before deployment. No deployment or public release. C6.9 integrated assessment remains open.

@@ -1,0 +1,3 @@
+id	obligation	owner_stage	disposition	evidence	final_gate
+LC17	Staged scientific validation	C1	SCOPED_PUBLIC_PROPAGATION_ONLY	C6.1;C6.2;C6.8	C7_RECONCILIATION_REQUIRED
+LC116	Operational versus scientific failure	C1	SCOPED_PUBLIC_PROPAGATION_ONLY	C6.3;C6.5;C6.7	C7_RECONCILIATION_REQUIRED
