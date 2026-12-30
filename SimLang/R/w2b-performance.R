@@ -83,7 +83,8 @@ sl_w2b3_reduce_local <- function(evs,values,ports,B,recorded) {
                 j <- which(vapply(ports,function(x)identical(x,e$ports[[1L]]),logical(1)))
                 need(length(j)==1L,'TEST_REDUCTION_PORT','unique source decision port required')
                 v <- values[,j];available <- sum(!is.na(v))
-                if(available==B){value <- sum(v)/B;den <- B;status <- 'Available';reason <- NULL}
+                z<-sl_c4_inferential_binary(v,B,as.integer(recorded),'rejection_rate')
+                if(z$status=='Available'){value<-z$value;den<-z$denominator;status<-z$status;reason<-z$reason}
                 vectors[[n]] <- v
             } else {
                 need(identical(e$operation,'paired_difference')&&length(e$dependencies)==2L,

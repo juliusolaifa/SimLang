@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9133
+
+- C4.5 shared inferential eligibility and binary reduction; internal noncoverage and finite represented closed-interval length profiles, existing structured loss routes preserved. No new public syntax, calibration or general confidence-set operation. Native pending.
+
 # SimLang 0.0.0.9132
 
 - C4.4 internal fixed-reference scalar point-performance profiles for bias, RMSE, MSE, MAE, absolute bias and explicitly empirical estimator SD/variance (divisor R); no new native syntax, public operation, admission or MCSE. Native pending.

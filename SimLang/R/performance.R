@@ -293,3 +293,50 @@ sl_c4_point_functional <- function(estimates,truth,metric,B,recorded){
     }
     out$denominator<-B;out$value<-unname(v);out$status<-'Available';out$reason<-NULL;out
 }
+
+# C4.5: internal represented inferential and structured contribution profiles.
+# Truth comes from the source-bound caller, never the observed decision.
+# These routines do not create procedure roles, authorize operands or certify
+# coverage/calibration. No new source syntax or operation registration.
+sl_c4_hypothesis_eligibility <- function(population,truth){
+    sl_w1b_need(is.character(population)&&length(population)==1L&&!is.na(population)&&
+        population %in% c('eligible','null','alternative')&&is.logical(truth)&&length(truth)==1L,
+        'TEST_ELIGIBILITY','registered population and source Boolean truth required')
+    switch(population,eligible=TRUE,null=truth,alternative=!truth)
+}
+# Binary rate over the explicitly selected complete eligible population.
+# NA is absence of a membership or decision, not a zero.
+sl_c4_inferential_binary <- function(values,B,recorded,metric,truth=NA){
+    need<-sl_w1b_need
+    need(is.character(metric)&&length(metric)==1L&&!is.na(metric)&&
+        metric %in% c('coverage','noncoverage','rejection_rate','size','power'),
+        'INFERENTIAL_PROFILE','registered internal binary metric required')
+    need(is.integer(B)&&length(B)==1L&&!is.na(B)&&B>=0L&&is.integer(recorded)&&
+        length(recorded)==1L&&!is.na(recorded)&&recorded>=0L&&recorded<=B&&
+        (is.numeric(values)||is.logical(values))&&is.null(attributes(values))&&
+        length(values)==B&&!any(is.nan(values))&&all(is.na(values)|values %in% 0:1)&&
+        sum(!is.na(values))<=recorded,
+        'INFERENTIAL_CONTRIBUTIONS','aligned binary contributions or explicit absence required')
+    eligible<-sl_c4_hypothesis_eligibility(switch(metric,size='null',power='alternative','eligible'),truth)
+    out<-list(status='Withheld',denominator=NULL,value=NULL,reason='incomplete_admitted_operands')
+    if(is.na(eligible)){out$reason<-'unknown_eligibility';return(out)}
+    if(!eligible||B==0L){out$status<-'EmptyEligibleCohort';out$reason<-'no_eligible_units';return(out)}
+    if(!sl_c4_population_complete(B,recorded,sum(!is.na(values)),recorded==B))return(out)
+    # Retain sum/B convention of the registered rejection reducer.
+    # Complement indicators before aggregation, not a failure imputation.
+    v<-if(metric=='noncoverage')1-values else values
+    out$status<-'Available';out$denominator<-B;out$value<-sum(v)/B;out$reason<-NULL;out
+}
+# Length of a finite represented closed scalar interval. A reference is not
+# required for this operation; no coverage membership is manufactured.
+sl_c4_interval_length <- function(lower_bits,upper_bits){
+    a<-sl_c3_represented_scalar(lower_bits,'INTERVAL_LENGTH_BITS','finite canonical represented endpoint required')
+    b<-sl_c3_represented_scalar(upper_bits,'INTERVAL_LENGTH_BITS','finite canonical represented endpoint required')
+    sl_w1b_need(a<=b,'INTERVAL_LENGTH_ORDER','ordered closed interval required')
+    d<-b-a
+    if(!is.finite(d))return(list(status='NumericalUnavailable',value=NULL,reason='unrepresentable_interval_length'))
+    list(status='Available',value=if(d==0)0.0 else d,reason=NULL)
+}
+sl_c4_interval_length_reduce <- function(lengths,B,recorded){
+    sl_fixed_nonnegative_mean_local(lengths,B,recorded,'mean_interval_length','INTERVAL_LENGTH_REDUCTION')
+}

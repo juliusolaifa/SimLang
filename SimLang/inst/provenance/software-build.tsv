@@ -1,7 +1,7 @@
 field	value
 package	SimLang
-version	0.0.0.9132
-profile	C4.4 internal scalar point-performance candidate
+version	0.0.0.9133
+profile	C4.5 inferential and structured performance candidate
 backend	R reference
 qualification	Native pending
 parent_freeze_sha256	72520332fa91d35c39e855471f1625e3f74954e1a1812616d80f61a7752f6b62
@@ -145,3 +145,4 @@ parent_c4_0_git_commit	cf1b15683a7eab155018820bc3072474e6507e92
 parent_c4_1_git_commit	16883b482111a7c411f44e6550e593069afe257e
 parent_c4_2_git_commit	5a27446f51c35b98d7616c5820666a8b6e73e544
 parent_c4_3_git_commit	02a57bf145574b58cace3cd84b633f1873493a42
+parent_c4_4_git_commit	21e3ab6ee6cf468a10d05a2ab10ac4b3ca44512f

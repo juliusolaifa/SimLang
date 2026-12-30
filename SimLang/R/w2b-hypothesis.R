@@ -71,7 +71,7 @@ sl_w2b1_contracts <- function(source,profile,namespace,revision,metadata) {
         evs <- list()
         for(n in unlist(p$evaluation_order,use.names=FALSE)) {
             e <- s$evaluations[[n]]
-            eligible <- switch(e$population,null=truth,alternative=!truth,eligible=TRUE)
+            eligible <- sl_c4_hypothesis_eligibility(e$population,truth)
             ports <- list(); roles <- list()
             if(identical(e$operation,'paired_difference')) {
                 ds <- lapply(unlist(e$dependencies,use.names=FALSE),function(k)evs[[k]])
