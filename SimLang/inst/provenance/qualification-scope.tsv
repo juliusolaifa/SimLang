@@ -163,4 +163,5 @@ C5.0	Inventory only; 13 requirements, 35 related RP gates, 25 cross-stage rows; 
 C5.1	Linux scoped native PASS; 1504 focused; W1G1 104; W2G1 453; W3E1 571; W4D1 408; run 52667048322; no execution authorization
 C5.2	Linux scoped native PASS; 137 focused; W2D2 172; W2D3 159; W2G2 252; run 52668905273; general multi-method graph and cross-unit reuse open
 C5.3	Linux scoped native PASS; 1124 focused; W4B2 2501; W4D2 84; W5B2 71; W2E3 105; W3B3 137; run 52669867001; general coupling open
-C5.4	Common trusted local compact-event custody and serial lifecycle; I5E publication sharing; concurrency and durability open; native pending
+C5.4	Linux scoped native PASS; 36 focused; W1G3 59; W2G3 202; W3E3 117; W4C3 893; W4D3A 75; run 52670828581; concurrency and durability open
+C5.5	Explicit every-100 recorded origin prefix checkpoint and anchored exact-boundary continuation; general policies and durability open; native pending

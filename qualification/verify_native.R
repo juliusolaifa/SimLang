@@ -1,106 +1,79 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C5.4 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C5.5 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
 err<-function(x)inherits(tryCatch(force(x),error=function(e)e),"error")
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
 before<-seed();kind<-RNGkind()
 old<-new.env(parent=ns)
-for(p in c("serial.R","orchestration.R","w1g-ledger.R","w2g-ledger.R","w3e-ledger.R","w4d-ledger.R")){
- h<-readLines(file.path(root,"c5-4-reference","SHA256SUMS"))
- check(paste(digest::digest(file=file.path(root,"c5-4-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
- sys.source(file.path(root,"c5-4-reference",p),old)
+for(p in c("serial.R","w5d-checkpoint.R")){
+ h<-readLines(file.path(root,"c5-5-reference","SHA256SUMS"))
+ check(paste(digest::digest(file=file.path(root,"c5-5-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% h)
+ sys.source(file.path(root,"c5-5-reference",p),old)
 }
-# Synthetic event-state contract, not scientific evidence. Compare
-# predecessor transitions and exact stored bytes with unchanged schemas.
-plan<-list(plan_id=paste(rep("a",64L),collapse=""),identity=list(declared_units=3L))
-header<-fn("sl_w1g3_header")(plan);base<-fn("sl_c5_event_base");append0<-fn("sl_c5_event_append_local")
-validate<-function(x,plan,slot)fn("sl_w1b_need")(identical(x,list(slot=slot,value=as.double(slot+1L))),"FIXTURE","exact fixture required")
-execute<-function(slot)list(slot=slot,value=as.double(slot+1L))
-scan<-function(path)fn("sl_c5_event_scan_local")(path,plan,header,validate)
-run<-fn("sl_c5_event_run_local")
-dirs<-replicate(2L,tempfile("c5-4-"))
-s<-fn("sl_c5_event_start_local")(dirs[1],header);dir.create(dirs[2]);old$sl_w1g3_publish(file.path(dirs[2],"header.rds"),header)
-check(identical(s,old$sl_w1g3_base(header))&&identical(s,scan(dirs[1])))
-oldrun<-function(s,slots,retry)old$sl_fixed_ledger_run_local(dirs[2],plan,s,slots,retry,validate,execute)
-a<-run(dirs[1],plan,s,c(2L,0L),FALSE,validate,execute);b<-oldrun(s,c(2L,0L),FALSE)
-check(identical(a,b)&&identical(a,scan(dirs[1])))
-check(identical(a$status,c("Recorded","Pending","Recorded")))
-a<-append0(dirs[1],plan,a,"begin",1L,1L,list(retry=FALSE),validate)
-b<-old$sl_w1g3_append_local(dirs[2],plan,b,"begin",1L,1L,list(retry=FALSE),validate)
-check(identical(a,b)&&identical(a,scan(dirs[1])))
-a<-append0(dirs[1],plan,a,"interrupt",1L,1L,list(reason="fixture"),validate)
-b<-old$sl_w1g3_append_local(dirs[2],plan,b,"interrupt",1L,1L,list(reason="fixture"),validate)
-check(identical(a,b))
-check(err(run(dirs[1],plan,a,1L,FALSE,validate,execute)))
-a<-run(dirs[1],plan,a,1L,TRUE,validate,execute);b<-oldrun(b,1L,TRUE)
-check(identical(a,b)&&identical(a,scan(dirs[1]))&&sum(a$attempts)==4L)
-for(f in list.files(dirs[1]))check(identical(readBin(file.path(dirs[1],f),"raw",n=1024^2),readBin(file.path(dirs[2],f),"raw",n=1024^2)))
-check(err(run(dirs[1],plan,a,1L,TRUE,validate,execute)))
-# No silent replacement, validation failures interrupt and stop batch.
-path<-tempfile("c5-4-fail-");z<-fn("sl_c5_event_start_local")(path,header)
-calls<-integer()
-z<-run(path,plan,z,0:2,FALSE,validate,function(slot){calls<<-c(calls,slot);if(slot==1L)list(bad=TRUE)else execute(slot)})
-check(identical(calls,0:1)&&identical(z$status,c("Recorded","Interrupted","Pending")))
-check(z$sequence==4L&&is.null(z$active)&&identical(z,scan(path)))
-check(identical(readRDS(file.path(path,"e-000004.rds"))$record$detail$reason,"executor_error:FIXTURE"))
-z<-run(path,plan,z,1L,TRUE,validate,execute)
-check(z$status[2L]=="Recorded"&&z$attempts[2L]==2L)
-# Readback mismatch cannot publish a new record; existing path immutable.
-f<-file.path(path,"fixture.rds")
-publish<-fn("sl_c5_publish_new_local");need<-fn("sl_w1b_need")
-check(err(publish(f,list(a=1L),".fixture-",function(p)list(a=2L),need,"EXISTS","INTEGRITY","PUBLISH"))&&!file.exists(f))
-check(!any(startsWith(list.files(path,all.files=TRUE),".fixture-")))
-publish(f,list(a=1L),".fixture-",readRDS,need,"EXISTS","INTEGRITY","PUBLISH")
-check(err(publish(f,list(a=2L),".fixture-",readRDS,need,"EXISTS","INTEGRITY","PUBLISH"))&&identical(readRDS(f),list(a=1L)))
-unlink(c(dirs,path),recursive=TRUE)
-# Actual I5E full-replay snapshot and duplicate/conflict policy remain
-# separate from the compact-event structural restore model.
 profile<-fn("sl_installed_profile")()
-source<-paste(c(
-"study ScalarMean {",
-"    aims { \"Estimate a normal mean.\" }",
-"    design {",
-"        n : ℕ₊ = 3",
-"        μ : ℝ = [0, 1]",
-"        σ : ℝ₊ = 2",
-"        public(n)",
-"    }",
-"    generate {",
-"        X ~ Normal(μ, σ²) : n",
-"        observe(X)",
-"    }",
-"    targets { center : ℝ = μ }",
-"    method Mean {",
-"        m = mean(X)",
-"        output μ̂ : Estimate(center) = m",
-"    }",
-"    evaluate {",
-"        B = bias(Mean.μ̂)",
-"        R = rmse(Mean.μ̂)",
-"    }",
-"    replication {",
-"        seed = 2026",
-"        replicates = 1",
-"    }",
-"}"),collapse="\n")
-Encoding(source)<-"UTF-8"
-
-
-
-proc<-"fixed_iid_normal_mean_delta_v1"
-s<-fn("sl_6d_start")(source,"c5custody","r1",proc,2L,profile)
-s<-fn("sl_6d_run")(s,profile=profile)
-f<-tempfile("c5-i5e-");g<-tempfile("c5-i5e-old-")
-fn("sl_5e_save")(s,f,profile);old$sl_5e_save(s,g,profile)
-check(identical(fn("sl_5e_restore")(f,profile),s)&&identical(readBin(f,"raw",n=64*1024^2),readBin(g,"raw",n=64*1024^2)))
-sel<-s$units[[1L]]$selector;r<-s$units[[1L]]$accepted
-a<-fn("sl_5e_begin")(s,sel,TRUE,profile)
-b<-fn("sl_5e_submit")(a,a$active,r,profile)
-check(tail(b$attempts,1L)[[1L]]$status=="Duplicate"&&identical(b$units[[1L]]$accepted,r))
-check(identical(fn("sl_5e_project")(b,profile),fn("sl_5e_project")(s,profile)))
-unlink(c(f,g))
-for(f in c("w1g3-verify_native.R","w4d3a-verify_native.R"))
- check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,f)),shQuote(root),shQuote(lib))),0L))
+src<-lapply(c("ExtensionBase","ExtensionNext"),function(n)sl_read(file.path(root,"wave5",paste0(n,".study.siml"))))
+ctx<-fn("sl_w5d2_context")(src[[1L]],src[[2L]],profile,"wave5","r1","r2")
+check(ctx$plan$identity$origin_units==4000L&&ctx$plan$identity$destination_units==9000L)
+plan<-fn("sl_w5d3_plan_local")(ctx);validator<-fn("sl_w5d3_validator_local")(ctx)
+path<-tempfile("c5-5-origin-");copy<-tempfile("c5-5-resume-");out<-tempfile("c5-5-state-")
+s<-fn("sl_w5d3_start_local")(path,ctx)
+run<-function(s,slots,retry=FALSE,anchor=NULL)fn("sl_w5d3_run_local")(path,ctx,src[[1L]],src[[2L]],profile,s,slots,retry,anchor)
+scan<-function()fn("sl_w5d3_scan_local")(path,ctx)
+check(identical(s,scan()))
+check(err(run(s,1L))&&s$sequence==0L)
+for(a in c(0L,24L,48L,72L,96L)){
+ slots<-seq.int(a,min(98L,a+23L));z<-run(s,slots);s<-z$state
+ check(is.null(z$checkpoint)&&sum(s$status=="Recorded")==tail(slots,1L)+1L&&is.null(s$active))
+ cat("C5.5 actual origin prefix:",sum(s$status=="Recorded"),"of",plan$identity$declared_units,"\n");flush.console()
+}
+check(sum(s$status=="Recorded")==99L&&!file.exists(file.path(path,"checkpoint-000100.rds")))
+check(err(run(s,99:100)))
+# One simulated interruption at the durable begin boundary. No scientific
+# invocation on the interrupted attempt; retained records unchanged.
+app<-fn("sl_c5_event_append_local")
+s<-app(file.path(path,"events"),plan,s,"begin",99L,1L,list(retry=FALSE),validator)
+check(identical(s,scan())&&identical(s$active,list(slot=99L,attempt=1L)))
+s<-app(file.path(path,"events"),plan,s,"interrupt",99L,1L,list(reason="qualification_fixture"),validator)
+check(err(run(s,99L))&&s$status[100L]=="Interrupted")
+z<-run(s,99L,TRUE);s<-z$state;anchor<-z$checkpoint
+check(identical(anchor$recorded,100L)&&s$sequence==202L&&s$attempts[100L]==2L)
+check(sum(s$status=="Recorded")==100L&&is.null(s$active))
+f<-file.path(path,"checkpoint-000100.rds")
+check(file.exists(f)&&identical(anchor$sha256,digest::digest(file=f,algo="sha256",serialize=FALSE)))
+check(identical(s,fn("sl_w5d3_restore_local")(path,ctx,anchor)))
+q<-readRDS(f);check(q$recorded==100L&&q$sequence==202L&&identical(q$tip,s$tip)&&length(q$evidence_sha256)==100L)
+counts<-vapply(s$terminal[1:100],function(x)x$production_counts[["origin_data"]],integer(1))
+methods<-vapply(s$terminal[1:100],function(x)x$production_counts[["origin_methods"]],integer(1))
+check(sum(counts)==100L&&sum(methods)==100L)
+check(err(run(s,100L))&&err(fn("sl_c5_checkpoint_seal_local")(path,s)))
+bad<-anchor;bad$sha256<-paste(rep("0",64),collapse="")
+check(err(fn("sl_w5d3_restore_local")(path,ctx,bad)))
+# Copy the exact 100-unit prefix for a separate-process restart, not a
+# second 100-unit campaign. Compare both independently executed suffixes.
+dir.create(copy);check(all(file.copy(list.files(path,full.names=TRUE),copy,recursive=TRUE)))
+status<-system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,"c5-5-resume-child.R")),shQuote(root),shQuote(lib),shQuote(copy),anchor$sha256,shQuote(out)))
+check(identical(status,0L)&&file.exists(out))
+resumed<-readRDS(out);direct<-run(s,100L,FALSE,anchor)$state
+check(identical(direct,resumed)&&identical(s$terminal[1:100],direct$terminal[1:100]))
+check(sum(direct$status=="Recorded")==101L&&direct$sequence==204L)
+check(identical(direct,scan()))
+for(i in 203:204){
+ nm<-fn("sl_c5_event_name_local")(s$header,as.integer(i))
+ check(identical(readBin(file.path(path,"events",nm),"raw",n=1024^2),readBin(file.path(copy,"events",nm),"raw",n=1024^2)))
+}
+# Exact-boundary restore refuses trailing or deleted events, not silent
+# reconstitution. Existing per-event scan remains available internally.
+check(err(fn("sl_w5d3_restore_local")(path,ctx,anchor)))
+for(i in 203:204)unlink(file.path(copy,"events",fn("sl_c5_event_name_local")(s$header,as.integer(i))))
+check(identical(s,fn("sl_w5d3_restore_local")(copy,ctx,anchor)))
+unlink(file.path(copy,"events",fn("sl_c5_event_name_local")(s$header,202L)))
+check(err(fn("sl_w5d3_restore_local")(copy,ctx,anchor)))
+# Compare one real retained record with independently recomputed parent.
+p0<-old$sl_w5d2_record_local(ctx,src[[1L]],src[[2L]],profile,0L)
+check(identical(unserialize(old$sl_w5d2_bytes_local(p0)),s$terminal[[1L]]))
 check(identical(before,seed())&&identical(kind,RNGkind()))
-cat(sprintf("C5.4 SCOPED NATIVE SERIAL EVENT CUSTODY PASS; %d focused assertions; exact parent state/event bytes, explicit validation interruption, no-overwrite publication, actual I5E full replay and duplicate policy, W1G3/W4D3A with W3E3/W2G3/W4C3 regressions; no concurrency or crash durability\n",k))
+cat("C5.5 ACTUAL CHECKPOINT: original 4000-unit roster, 100 data and 100 method records, 101st independently continued in both paths, one interrupted begin, 202 prefix events, retained receipts unchanged\n");flush.console()
+unlink(c(path,copy,out),recursive=TRUE)
+check(identical(system2(file.path(R.home("bin"),"Rscript"),c("--vanilla",shQuote(file.path(root,"w5d2-verify_native.R")),shQuote(root),shQuote(lib))),0L))
+cat(sprintf("C5.5 SCOPED NATIVE PERIODIC CHECKPOINT PASS; %d focused assertions; actual every-100 boundary, separate-process exact-prefix continuation and independent suffix parity, anchored refusal and W5D2 regression; no full campaign or general checkpoint durability\n",k))

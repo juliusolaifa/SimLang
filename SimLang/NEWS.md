@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9145
+
+- C5.5 explicit every-100 distinct-recorded-unit anchored event-prefix checkpoint for the ordered W5 origin path; existing W5D2 record validation shared, existing source roster and scientific executor retained. Native pending.
+
 # SimLang 0.0.0.9144
 
 - C5.4 canonical R03 trusted-local event custody and no-overwrite publication, shared R02 compact-event loop across W1–W4, I5E retains full replay and distinct conflict model. W1 validator failure now records explicit interruption rather than leaving open attempt. Native pending.

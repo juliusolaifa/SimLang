@@ -270,3 +270,49 @@ sl_c5_event_start_local <- function(path,header,initial=sl_c5_event_base){
     sl_w1g3_publish(file.path(path,'header.rds'),header)
     initial(header)
 }
+
+# C5.5 R03: explicit every-100 distinct recorded-unit checkpoint policy.
+# The checkpoint anchors a complete event prefix; the ledger files retain
+# the actual scientific evidence. No fast snapshot restore or tail repair.
+# Scope: canonical ordered fixed cohort, no adaptive or arbitrary ordering.
+sl_c5_checkpoint_count_local <- function(s){
+    need<-sl_w1b_need
+    n<-as.integer(sum(s$status=='Recorded'))
+    need(length(s$status)==s$header$declared_units&&
+        identical(which(s$status=='Recorded'),seq_len(n)),
+        'CHECKPOINT_PREFIX','exact ordered recorded prefix required')
+    n
+}
+sl_c5_checkpoint_record_local <- function(s){
+    n<-sl_c5_checkpoint_count_local(s)
+    sl_w1b_need(n>0L&&n%%100L==0L&&is.null(s$active),'CHECKPOINT_BOUNDARY','inactive every-100 recorded-unit boundary required')
+    list(schema='SimLang-C5-periodic-prefix-v0.1',policy='every_100_recorded_units_r1',
+        plan_id=s$header$plan_id,header_sha256=sl_w1e4_hash(s$header),recorded=n,
+        sequence=s$sequence,tip=s$tip,
+        evidence_sha256=vapply(s$terminal[seq_len(n)],function(x)digest::digest(serialize(x,NULL,version=2),algo='sha256',serialize=FALSE),character(1),USE.NAMES=FALSE),
+        scope='trusted_local_anchored_event_prefix_not_scientific_replay',dispatch_authorized=FALSE)
+}
+sl_c5_checkpoint_path_local <- function(path,n){
+    n<-sl_5a_int(n,100L,1000000L)
+    sl_w1b_need(n%%100L==0L,'CHECKPOINT_BOUNDARY','registered checkpoint count required')
+    file.path(path,sprintf('checkpoint-%06d.rds',n))
+}
+sl_c5_checkpoint_seal_local <- function(path,s){
+    q<-sl_c5_checkpoint_record_local(s);f<-sl_c5_checkpoint_path_local(path,q$recorded)
+    sl_c5_publish_new_local(f,q,'.simlang-periodic-',sl_w1g3_read,sl_w1b_need,
+        'CHECKPOINT_EXISTS','CHECKPOINT_INTEGRITY','CHECKPOINT_PUBLISH')
+    list(recorded=q$recorded,sha256=digest::digest(file=f,algo='sha256',serialize=FALSE))
+}
+sl_c5_checkpoint_verify_local <- function(path,s,anchor){
+    q<-sl_c5_checkpoint_record_local(s)
+    sl_5a_fields(anchor,c('recorded','sha256'))
+    sl_w1b_need(identical(anchor$recorded,q$recorded)&&sl_w1g3_digest_ok(anchor$sha256),
+        'CHECKPOINT_ANCHOR','independently retained exact boundary anchor required')
+    f<-sl_c5_checkpoint_path_local(path,q$recorded);n<-file.info(f)$size
+    sl_w1b_need(length(n)==1L&&!is.na(n)&&n>0&&n<=1024^2&&!dir.exists(f),'CHECKPOINT_FILE','bounded trusted local checkpoint required')
+    bytes<-readBin(f,'raw',n=as.integer(n)+1L)
+    sl_w1b_need(length(bytes)==n&&identical(digest::digest(bytes,algo='sha256',serialize=FALSE),anchor$sha256),
+        'CHECKPOINT_DIGEST','checkpoint bytes differ from retained anchor')
+    sl_w1b_need(identical(readRDS(f),q),'CHECKPOINT_PREFIX','event prefix differs from anchored checkpoint')
+    invisible(TRUE)
+}
