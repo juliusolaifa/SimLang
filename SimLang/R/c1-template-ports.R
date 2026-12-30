@@ -46,16 +46,33 @@ sl_c14c_targets <- function(q,root,structured=FALSE) {
     sl_reg_check(reg)
     list(registry=reg,targets=targets)
 }
-sl_c14c_method <- function(inv,inputs,reg,instances=NULL) {
+sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE) {
     need<-sl_c12a_need
     d<-sl_reg_get(reg,inv$definition,"method")$payload
     formal_targets<-Filter(function(b)b$formal$tag=="target_slot",inv$bindings)
     targets<-list();env<-list();locals<-list();ports<-list();refs<-list()
+    denv<-list()
+    if(isTRUE(structured)){
+        need(!is.null(instances),'TEMPLATE_TARGET_PROFILE','resolved structured target instances required')
+        for(n in names(inputs)){
+            b<-inputs[[n]]
+            if(sl_c12b_scalar(b$expected))
+                denv[[n]]<-sl_b_dim_binding(b$expected$domain,
+                    if(b$status=='satisfied')b$actual$value else NULL,TRUE)
+        }
+    }
     for(n in names(formal_targets)){
         b<-formal_targets[[n]];tk<-b$actual$key
-        t<-sl_b_type(b$formal$type)
+        t<-sl_b_type(b$formal$type,denv)
         p<-sl_d_target_get(reg,tk)
-        need(sl_d_numeric_scalar(t)&&sl_b_type_same(t,p$carrier)$status=="satisfied",
+        if(isTRUE(structured)&&identical(p$carrier$kind,'array')){
+            i<-instances[[sl_key_token(tk)]]
+            need(!is.null(i),'TEMPLATE_TARGET_CARRIER','exact resolved target instance required')
+            z<-sl_d_target_array_type(p$carrier,p$context_schema,sl_d_context_values(i))
+            need(identical(t$kind,'array')&&sl_b_type_same(t,z)$status=='satisfied',
+                'TEMPLATE_TARGET_CARRIER','formal structured carrier differs from resolved target')
+            t<-sl_d_fixed_array_type(sl_c_type(t$domain,lapply(t$dimensions,function(d)sl_c_dim(d$value))))
+        }else need(sl_d_numeric_scalar(t)&&sl_b_type_same(t,p$carrier)$status=="satisfied",
             "TEMPLATE_TARGET_CARRIER","formal target carrier differs from actual target")
         targets[[n]]<-list(key=tk,carrier=t,identity=if(is.null(instances))NULL else instances[[sl_key_token(tk)]])
     }
@@ -77,7 +94,9 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL) {
         if(x$tag %in% c("input_slot","target_slot"))next
         need(x$tag %in% c("binding","output"),"TEMPLATE_BODY_PROFILE","unsupported method body declaration")
         z<-inspect(x$expression);t<-z$contract$type
-        need(sl_c12b_scalar(t),"TEMPLATE_BODY_PROFILE","scalar local or estimate expression required")
+        array_output<-isTRUE(structured)&&x$tag=='output'&&identical(t$kind,'array')&&
+            sl_c_numeric(t)&&all(vapply(t$dimensions,function(d)d$status=='satisfied',logical(1)))
+        need(sl_c12b_scalar(t)||array_output,"TEMPLATE_BODY_PROFILE","scalar local or resolved structured estimate expression required")
         if(x$tag=="binding"){
             ann<-sl_c12b_annotation(x,t)
             add(x$name,ann$type,"local")
@@ -89,12 +108,19 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL) {
                 "TEMPLATE_PORT_PROFILE","Estimate(formal_target) only in this increment")
             b<-sl_b_ungroup(a$arguments[[1L]]$expression)
             need(b$tag=="name"&&b$name %in% names(targets),"TEMPLATE_PORT_TARGET","bound formal target required")
-            need(sl_d_numeric_scalar(t),"TEMPLATE_PORT_CARRIER","numeric estimate expression required")
             need(!x$name %in% names(ports),"TEMPLATE_PORT_NAME","duplicate output port")
             tg<-targets[[b$name]]
+            p<-sl_d_target_get(reg,tg$key)
+            if(array_output){
+                need(identical(tg$carrier$kind,'array'),'TEMPLATE_PORT_CARRIER','array output requires structured target')
+                t<-sl_d_fixed_array_type(sl_c_type(t$domain,lapply(t$dimensions,function(d)sl_c_dim(d$value))))
+                need(identical(sl_d_array_shape(t),sl_d_array_shape(tg$carrier)),
+                    'TEMPLATE_PORT_CARRIER','structured estimate shape differs from target')
+            }else need(sl_d_numeric_scalar(t)&&!identical(tg$carrier$kind,'array'),
+                "TEMPLATE_PORT_CARRIER","numeric scalar estimate expression required for scalar target")
             port<-sl_d_port(reg,inv$owner,x$name)
             role<-if(is.null(tg$identity))NULL else sl_d_role(reg,"Estimate",tg$identity,t,
-                list(port=port,scale="original",coordinates="scalar"))
+                list(port=port,scale=p$scale,coordinates=p$coordinates))
             ports[[x$name]]<-list(port=port,target=tg$key,expression=z,syntax=x,role=role,
                 status="conditional_port_candidate",value=NULL,admitted=FALSE)
         }
@@ -225,4 +251,51 @@ sl_c7_structured_targets_check_local <- function(candidate,source,profile,namesp
     sl_c12a_need(identical(candidate,sl_c7_structured_targets_local(source,profile,namespace,revision,study,max_rows,cell_budget)),
         'TEMPLATE_REPLAY','exact source-bound structured target reconstruction required')
     invisible(TRUE)
+}
+
+# E3C: reuse the C1.4C method checker on resolved structured target
+# instances. No observed data or output is evaluated here. An empty
+# scenario roster cannot establish this resolved interface profile.
+sl_c7_structured_methods_local <- function(source,profile,namespace,revision,study,max_rows=256L,cell_budget=4096L){
+    need<-sl_c12a_need
+    z<-sl_c7_structured_targets_local(source,profile,namespace,revision,study,max_rows,cell_budget)
+    q<-z$inputs;sk<-q$structural$study;reg<-z$registry
+    need(length(z$scenarios)>0L,'STRUCTURED_METHOD_PROFILE','nonempty resolved scenario roster required')
+    root<-Filter(function(r)identical(r$study,sk),q$structural$declaration$roots)[[1L]]
+    mi<-Filter(function(v)v$kind=='method',q$structural$invocations)
+    need(length(mi)>0L&&length(mi)==length(root$B$M),'STRUCTURED_METHOD_PROFILE','selected reusable methods required')
+    out<-lapply(names(z$scenarios),function(sid){
+        row<-q$design$assignments[[sid]]
+        instances<-lapply(z$target_contracts,function(a)
+            sl_d_instance(reg,a$key,row[names(a$contract$context_schema)],sl_d_scope(sk,sid)))
+        m<-lapply(mi,function(v)sl_c14c_method(v,q$scenarios[[sid]]$method_inputs[[sl_key_token(v$owner)]],
+            reg,instances,structured=TRUE))
+        names(m)<-vapply(mi,function(v)sl_key_token(v$owner),character(1))
+        list(instances=instances,methods=m)
+    })
+    names(out)<-names(z$scenarios)
+    need(any(vapply(out,function(s)any(vapply(s$methods,function(m)any(vapply(m$ports,function(p)
+        !is.null(p$role)&&identical(p$role$carrier$kind,'array'),logical(1))),logical(1))),logical(1))),
+        'STRUCTURED_METHOD_PROFILE','at least one resolved structured estimate port required')
+    list(schema='SimLang-C7-structured-method-candidate-v0.1',targets=z,scenarios=out,
+        scientific_ir=FALSE,scientific_admission=FALSE,authorization_granted=FALSE,runnable=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_structured_source_error_local <- function(source,profile,namespace,revision,study,scenario,method,output,estimate,
+        max_rows=256L,cell_budget=4096L){
+    need<-sl_c12a_need
+    z<-sl_c7_structured_methods_local(source,profile,namespace,revision,study,max_rows,cell_budget)
+    sl_i3_id(scenario);sl_i3_id(output);k<-sl_key_token(method)
+    need(scenario %in% names(z$scenarios)&&k %in% names(z$scenarios[[scenario]]$methods),
+        'STRUCTURED_METHOD_PORT','exact scenario and method invocation required')
+    m<-z$scenarios[[scenario]]$methods[[k]]
+    need(identical(sl_key_check(m$owner),sl_key_check(method))&&output %in% names(m$ports),
+        'STRUCTURED_METHOD_PORT','exact source output port required')
+    a<-m$ports[[output]]$role
+    need(!is.null(a)&&identical(a$carrier$kind,'array'),'STRUCTURED_METHOD_PORT','structured estimate output required')
+    b<-z$targets$scenarios[[scenario]][[sl_key_token(a$identity$key)]]
+    need(!is.null(b),'STRUCTURED_METHOD_PORT','exact source target candidate required')
+    rel<-sl_d_relation(z$targets$registry,'error',a,b$truth,b$reference)
+    ans<-sl_c7_structured_error_preview_local(z$targets$registry,rel,estimate,b$represented$value,profile)
+    list(source_sha256=z$targets$source_sha256,scenario=scenario,method=sl_key_check(method),output=output,
+        preview=ans,scope='supplied_estimate_source_target_conditional_preview',scientific_admission=FALSE,dispatch_authorized=FALSE)
 }

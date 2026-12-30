@@ -182,11 +182,21 @@ sl_d_relation <- function(r,op,a,b,reference=NULL) {
   expected<-switch(op,error='Estimate',support_loss='Estimate',covers='ConfidenceSet',se_association='Estimate',sl_d_fail('SCIENTIFIC_OPERATION','unsupported relation'))
   if(a$role!=expected||b$role!=(if(op=='se_association')'StandardError'else'Truth'))sl_d_fail('ROLE_OPERANDS','incompatible role operands')
   if(op=='support_loss'&&!(sl_d_index_set(a$carrier)&&identical(a$carrier,b$carrier)))sl_d_fail('ROLE_CARRIER','aligned index-set operands required')
-  if(op=='error'&&(!sl_d_numeric_scalar(a$carrier)||!sl_d_numeric_scalar(b$carrier)))sl_d_fail('ROLE_CARRIER','scalar error requires numeric scalar operands')
+  array_error<-op=='error'&&identical(a$carrier$kind,'array')&&identical(b$carrier$kind,'array')
+  if(array_error){
+    if(!identical(sl_d_array_shape(a$carrier),sl_d_array_shape(b$carrier)))
+      sl_d_fail('ROLE_CARRIER','aligned exact array shapes required')
+  }else if(op=='error'&&(!sl_d_numeric_scalar(a$carrier)||!sl_d_numeric_scalar(b$carrier)))
+    sl_d_fail('ROLE_CARRIER','matching numeric scalar or vector/matrix operands required')
   if(op=='se_association'&&!identical(a$qualifiers$port,b$qualifiers$estimator))sl_d_fail('ESTIMATOR_ALIGNMENT','standard error belongs to another estimator')
   if(op!='se_association'&&(is.null(reference)||!identical(reference$identity,b$identity)))sl_d_fail('REFERENCE_ALIGNMENT','explicit aligned reference required')
   if(op!='se_association'&&(!identical(reference$schema,'SimLang-I3D-reference-v0.1')||!identical(reference$form,'Exact')||!identical(reference$admission,'unverified')))sl_d_fail('REFERENCE_FORM','exact-reference candidate required; bounded and statistical evaluation deferred')
-  sl_i3_canonical(list(operation=op,result_role=switch(op,error='Error',support_loss='SupportLoss',covers='CoverageIndicator',se_association='Association'),identity=a$identity,operands=list(a,b),reference=reference,obligations=if(op=='se_association')list('realized_port_validity')else list('reference_admission','realized_port_validity'),status='scientific_relation_candidate',runnable=FALSE))
+  out<-list(operation=op,result_role=switch(op,error='Error',support_loss='SupportLoss',covers='CoverageIndicator',se_association='Association'),identity=a$identity,operands=list(a,b),reference=reference,obligations=if(op=='se_association')list('realized_port_validity')else list('reference_admission','realized_port_validity'),status='scientific_relation_candidate',runnable=FALSE)
+  if(array_error){
+    sl_c3_reference_check(r,reference,b$identity)
+    out$result_carrier<-sl_c_type('Real',lapply(sl_d_array_shape(a$carrier),sl_c_dim))
+  }
+  sl_i3_canonical(out)
 }
 
 # Restricted p-value-to-decision association. No p-value calibration or decision
@@ -290,4 +300,38 @@ sl_c7_structured_role_value_local <- function(reg,role,value){
   list(role=role,value=value,membership=membership,
        status=switch(membership$status,satisfied='RepresentedCandidate',violated='InvalidRepresentation',unresolved='UnresolvedRepresentation'),
        scientific_admission=FALSE,reference_admission=FALSE,dispatch_authorized=FALSE)
+}
+
+# E3C: conditional componentwise structured error. Reuse the common
+# scientific relation and I4C array subtraction; require exact conversion
+# and exact element witnesses before claiming a result. Supplied operands
+# are not admitted estimates/references; no automatic scalar loss.
+sl_c7_structured_error_preview_local <- function(reg,relation,estimate,truth,profile){
+  need<-sl_c12a_need
+  need(is.list(relation)&&identical(relation$operation,'error')&&length(relation$operands)==2L,
+      'STRUCTURED_RELATION','explicit structured error relation required')
+  a<-relation$operands[[1L]];b<-relation$operands[[2L]]
+  need(identical(relation,sl_d_relation(reg,'error',a,b,relation$reference))&&
+      !is.null(relation$result_carrier),'STRUCTURED_RELATION','canonical structured error relation required')
+  x<-sl_c7_structured_role_value_local(reg,a,estimate)
+  y<-sl_c7_structured_role_value_local(reg,b,truth)
+  out<-function(status,calculation=NULL)list(relation=relation,estimate=x,truth=y,status=status,
+      calculation=calculation,scientific_admission=FALSE,reference_admission=FALSE,
+      aggregation_authorized=FALSE,dispatch_authorized=FALSE)
+  if(any(c(x$status,y$status)=='InvalidRepresentation'))return(out('InvalidRepresentation'))
+  if(any(c(x$status,y$status)!='RepresentedCandidate'))return(out('UnresolvedRepresentation'))
+  t<-relation$result_carrier
+  shape<-unlist(sl_d_array_shape(t),use.names=FALSE)
+  # Explicit scientific operation authorizes this internal carrier view
+  # only after both role memberships have been checked; no role erasure.
+  store<-list(A=sl_c4_realize(t,lapply(estimate$items,function(z)z$literal),'literal','estimate_operand',shape),
+      B=sl_c4_realize(t,lapply(truth$items,function(z)z$literal),'literal','truth_operand',shape))
+  exact<-function(z)identical(z$status,'Available')&&
+      all(vapply(z$payload$items,function(i)identical(i$relation,'exact'),logical(1)))
+  if(!all(vapply(store,exact,logical(1))))return(out('UnresolvedExactArithmetic'))
+  env<-list(A=sl_c4_binding(t,TRUE),B=sl_c4_binding(t,TRUE))
+  q<-sl_c4_evaluate('A - B',profile,env,store,'structured_error')
+  if(!identical(q$status,'Available')||
+      !all(vapply(q$element_exactness,isTRUE,logical(1))))return(out('UnresolvedExactArithmetic',q))
+  out('ConditionalExactError',q)
 }

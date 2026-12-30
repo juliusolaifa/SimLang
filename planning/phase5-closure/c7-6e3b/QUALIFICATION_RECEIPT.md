@@ -1,0 +1,2 @@
+# E3B scoped native PASS
+Version .9175 commit 785a5d5466261f8d2bb555bbd92ae7fe89e2368f, run 52791204784 attempt 1; actual logs inspected 168 hashes/129 R files. E3B 102 assertions job 163404618311 artifact 18258510232 SHA256 d956e88a4c83a5a78148a6dcb0be2b3a5b65d06dd8af77ee536bf65118d7af02; E3A 111 assertions job 163404618755 artifact 18255759996 SHA256 9b9b411af866b037c5cfcae179823f640e55b13778854e4772e5d2f51ef1330c. 213 assertions. Immutable source-bound dependent target and exact represented constructors; no general reference admission. No independent artifact replay.
