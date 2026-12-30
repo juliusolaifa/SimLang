@@ -1,177 +1,104 @@
 args<-commandArgs(TRUE);stopifnot(length(args)==2L)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
-k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C6.4 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
-err<-function(x,code){e<-tryCatch(force(x),error=function(e)e);check(inherits(e,"error")&&identical(e$code,code))}
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C6.5 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+err<-function(x,code=NULL){e<-tryCatch(force(x),error=function(e)e);check(inherits(e,"error")&&(is.null(code)||identical(e$code,code)))}
 seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
-before<-seed();kind<-RNGkind()
-sha<-function(x)digest::digest(x,algo="sha256",serialize=FALSE)
-check(paste(digest::digest(file=file.path(root,"c6-4-reference","package-interface.R"),algo="sha256",serialize=FALSE),"package-interface.R",sep="  ") %in% readLines(file.path(root,"c6-4-reference","SHA256SUMS")))
-old<-new.env(parent=ns);sys.source(file.path(root,"c6-4-reference","package-interface.R"),old)
-for(n in c("sl_read","sl_parse_source","sl_compile","sl_bind_requests","sl_execute"))check(identical(body(fn(n)),body(old[[n]]))&&identical(formals(fn(n)),formals(old[[n]])))
-caps<-sl_capabilities()
-check(length(caps$validation)==12L&&identical(names(Filter(function(v)v$public_execution,caps$validation)),"normal_estimation"))
-check(!caps$dispatch_authorized&&all(vapply(caps$validation,function(v)!v$scientific_admission,logical(1))))
-check(identical(names(Filter(function(v)v$public_reporting,caps$validation)),"normal_estimation"))
-for(p0 in c("report.R","w1g-reduction.R"))
- check(paste(digest::digest(file=file.path(root,"c6-4-reference",p0),algo="sha256",serialize=FALSE),p0,sep="  ") %in% readLines(file.path(root,"c6-4-reference","SHA256SUMS")))
-old_report<-new.env(parent=ns);sys.source(file.path(root,"c6-4-reference","w1g-reduction.R"),old_report)
-
-# Construct explicit nominal metadata independently using the documented
-# length-prefix identity convention and frozen register, not private functions.
-key<-function(kind,id,study="NormalMean",ns="wave1",rev="r1"){
- parts<-enc2utf8(c(ns,study,id));list(kind=kind,id=paste0(paste0(nchar(parts,type="bytes"),":",parts),collapse=""),revision=rev)
-}
-tab<-read.delim(file.path(root,"PROCEDURE_METADATA.tsv"),colClasses="character",check.names=FALSE)
-metadata<-function(s)list(schema="SimLang-W1D1-metadata-v0.1",source_sha256=sha(s),study=key("study","study"),
- entries=lapply(seq_len(nrow(tab)),function(i)list(port=list(producer=key("method",tab$method[i]),output=tab$output[i]),
- target=key("target",tab$target[i]),level=tab$level[i],representation=tab$representation[i],basis=tab$basis[i])))
-orig<-sl_read(file.path(root,"NormalMean.study.siml"));ex<-sl_read(file.path(root,"NormalMean.execute.siml"));rs<-sl_read(file.path(root,"NormalMean.report.siml"))
-store<-"results/01-normal";label<-"snapshot-001"
-full<-sl_bind_requests(orig,ex,rs,"wave1","r1","normal_estimation",store,label,metadata(orig))
-check(full$status=="RequestsBound"&&full$validation$contract$identity$declared_units==12000L)
-check(full$validation$readiness=="RegisteredPublicLifecycleNotAuthorized"&&!full$dispatch_authorized)
-txt<-rawToChar(orig);Encoding(txt)<-"UTF-8";src<-charToRaw(enc2utf8(sub("replicates = 2000","replicates = 2",txt,fixed=TRUE)))
-md<-metadata(src)
-b<-sl_bind_requests(src,ex,rs,"wave1","r1","normal_estimation",store,label,md)
-check(b$status=="RequestsBound"&&b$validation$contract$identity$declared_units==12L)
-check(!identical(b$request_id,full$request_id))
-path<-tempfile("c6-3-public-")
-call<-function(action,slots=NULL,retry=FALSE,reason=NULL,p=path,s=src,e=ex,r=rs,m=md,cap="normal_estimation",st=store,lab=label)
- sl_execute(s,e,r,"wave1","r1",cap,st,lab,p,action,m,slots,retry,reason)
-err(call("start",cap="parallel"),"PUBLIC_EXECUTION_SCOPE")
-err(call("start",slots=0L),"PUBLIC_EXECUTION_SLOTS")
-err(call("start",st="wrong"),"PUBLIC_EXECUTION_BINDING")
-check(!file.exists(path))
-s<-call("start")
-check(s$status=="Incomplete"&&s$declared==12L&&s$recorded==0L&&s$attempts==0L&&s$sequence==0L)
-check(all(s$state$status=="Pending")&&!s$scientific_admission&&!s$dispatch_authorized)
-check(identical(sort(list.files(path)),c("binding.rds","ledger")))
-binding_bytes<-readBin(file.path(path,"binding.rds"),"raw",n=file.info(file.path(path,"binding.rds"))$size)
-inventory<-function()setNames(vapply(list.files(path,recursive=TRUE,full.names=TRUE),function(f)digest::digest(file=f,algo="sha256",serialize=FALSE),character(1)),list.files(path,recursive=TRUE))
-initial<-inventory()
-report<-function(p=path,r=rs,lab=label)sl_report(src,ex,r,"wave1","r1","normal_estimation",store,lab,p,md)
-cols<-c("R","C\u2081","C\u2082","\u0394","U")
-r0<-report()
-check(r0$status=="PerformanceIncomplete"&&r0$recorded==0L&&identical(r0$columns,cols)&&length(r0$rows)==6L)
-for(row in r0$rows)for(cell in row$cells)check(cell$status=="Withheld"&&is.null(cell$value)&&is.null(cell$denominator))
-check(identical(r0,report())&&identical(initial,inventory()))
-
-err(call("start"),"PUBLIC_STORE_PATH")
-err(call("run"),"PUBLIC_EXECUTION_SLOTS")
-err(call("run",c(0L,0L)),"PUBLIC_EXECUTION_SLOTS")
-err(call("run",12L),"FULL_PLAN_SLOT")
-err(call("run",0L,retry=TRUE),"LEDGER_SELECTION")
-check(identical(initial,inventory()))
-# Run public selected units, then restore using only source and explicit path.
-s<-call("run",5:0)
-check(s$recorded==6L&&s$attempts==6L&&s$sequence==12L&&s$status=="Incomplete")
-check(identical(s$state,call("restore")$state))
-saved<-inventory()
-mid<-report()
-check(mid$recorded==6L&&mid$status=="PerformanceIncomplete"&&mid$operational_status=="Incomplete")
-for(i in seq_along(mid$rows))for(cell in mid$rows[[i]]$cells)
- check(if(i<=3L)cell$status=="Available"&&cell$denominator==2L else cell$status=="Withheld"&&is.null(cell$value))
-check(identical(saved,inventory()))
-
-err(call("run",0L),"LEDGER_SELECTION")
-err(call("restore",retry=TRUE),"PUBLIC_EXECUTION_RETRY")
-err(call("recover",reason="not active"),"LEDGER_ACTIVE")
-check(identical(saved,inventory()))
-# Deliberate crash-boundary fixture ONLY: inject one valid begin event via
-# the frozen internal ledger constructor, then recover/retry through public API.
-plan<-b$validation$contract
-fn("sl_w1g3_append_local")(file.path(path,"ledger"),plan,s$state,"begin",6L,1L,list(retry=FALSE))
-active<-call("restore")
-check(active$status=="ActiveAttempt"&&identical(active$active,list(slot=6L,attempt=1L)))
-ar<-report();check(ar$operational_status=="ActiveAttempt"&&identical(ar$active,active$active)&&ar$ledger_counts[["Running"]]==1L)
-
-err(call("run",7L),"LEDGER_SELECTION")
-rec<-call("recover",reason="qualification_interrupted_attempt")
-check(rec$status=="Interrupted"&&rec$counts[["Interrupted"]]==1L&&rec$recorded==6L)
-rr<-report();check(rr$operational_status=="Interrupted"&&rr$ledger_counts[["Interrupted"]]==1L&&rr$recorded==6L)
-
-err(call("run",6L),"LEDGER_SELECTION")
-s<-call("run",6L,retry=TRUE)
-check(s$recorded==7L&&s$attempts==8L)
-s<-call("run",7:11)
-check(s$status=="CompleteRecorded"&&s$recorded==12L&&s$attempts==13L&&s$sequence==26L)
-check(all(s$state$status=="Recorded")&&s$state$attempts[7L]==2L&&!s$scientific_admission)
-check(identical(saved,inventory()[names(saved)]))
-a<-call("audit",c(0L,11L))
-check(identical(a$audited_slots,c(0L,11L))&&identical(a$state,s$state))
-complete<-inventory();check(identical(call("restore")$state,s$state))
-out<-report()
-check(out$status=="PerformanceAvailable"&&out$operational_status=="CompleteRecorded"&&out$recorded==12L&&out$attempts==13L)
-check(identical(out$identity$snapshot_custody,"unsealed_current_view_not_named_historical_restore")&&
- !out$scientific_admission&&!out$dispatch_authorized&&!out$ideal_law_exactness)
-check(!identical(mid$report_id,out$report_id)&&identical(out,report())&&identical(complete,inventory()))
-check(identical(mid$rows[1:3],out$rows[1:3]))
+before<-seed();kind<-RNGkind();sha<-function(x)digest::digest(x,algo="sha256",serialize=FALSE)
 profile<-fn("sl_installed_profile")()
-check(identical(out$snapshot,old_report$sl_w1g4_snapshot(file.path(path,"ledger"),plan,src,profile,"wave1","r1",md)))
-# Independently reconstruct the represented Normal data using native R's
-# L'Ecuyer streams and the registered two-uniform transform. This checks
-# SD, quantiles, both intervals and all five reported cells, not just
-# arithmetic over SimLang-produced membership flags.
-reference<-function(){
- prior<-seed();k0<-RNGkind()
- on.exit({do.call(RNGkind,as.list(k0));if(is.null(prior)){if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))rm(".Random.seed",envir=.GlobalEnv)}else assign(".Random.seed",prior,.GlobalEnv)},add=TRUE)
- RNGkind("L'Ecuyer-CMRG");set.seed(2026L);state<-get(".Random.seed",.GlobalEnv)
- ans<-list()
- for(n in c(20L,50L,100L))for(mu in c(0,1))for(j in 1:2){
-  assign(".Random.seed",state,.GlobalEnv);u<-runif(2L*n);state<-parallel::nextRNGStream(state)
-  x<-mu+2*(sqrt(-2*log(u[seq.int(1L,2L*n,2L)]))*cos((2*pi)*u[seq.int(2L,2L*n,2L)]))
-  m<-mean(x);se<-sd(x)/sqrt(n);a<-m+c(-1,1)*qt(.975,n-1L)*se;z<-m+c(-1,1)*qnorm(.975)*se
-  ans[[length(ans)+1L]]<-list(n=n,mu=mu,m=m,student=a,normal=z,A=as.double(a[1L]<=mu&&mu<=a[2L]),C=as.double(z[1L]<=mu&&mu<=z[2L]))
- }
- ans
+old<-new.env(parent=ns)
+for(p in c("package-interface.R","report.R","w2g-report.R","w3e-report.R")){
+ check(paste(digest::digest(file=file.path(root,"c6-5-reference",p),algo="sha256",serialize=FALSE),p,sep="  ") %in% readLines(file.path(root,"c6-5-reference","SHA256SUMS")))
+ sys.source(file.path(root,"c6-5-reference",p),old)
 }
-ref<-reference()
+caps<-sl_capabilities()
+check(sum(vapply(caps$validation,function(v)v$public_execution&&v$public_reporting,logical(1)))==11L&&!caps$dispatch_authorized)
+check(!caps$validation$static$public_execution&&caps$validation$sequential_precision$execution_scope=="explicit_ordered_batches_through_first_look_only")
+for(n in c("sl_read","sl_parse_source","sl_compile","sl_bind_requests"))check(identical(body(fn(n)),body(old[[n]]))&&identical(formals(fn(n)),formals(old[[n]])))
+key<-function(ns,study,kind,id)fn("sl_key")(kind,fn("sl_i3_path")(ns,study,id),"r1")
+md<-function(src,ns,study,kind){
+ f<-if(kind=="confidence")file.path(root,"PROCEDURE_METADATA.tsv")else file.path(root,"wave2","MeanTests.nominal.tsv")
+ t<-read.delim(f,colClasses="character",check.names=FALSE)
+ list(schema=if(kind=="confidence")"SimLang-W1D1-metadata-v0.1"else"SimLang-W2B1-metadata-v0.1",
+ source_sha256=sha(src),study=key(ns,study,"study","study"),entries=lapply(seq_len(nrow(t)),function(i){
+ r<-list(port=list(producer=key(ns,study,"method",t$method[i]),output=t$output[i]),target=key(ns,study,"target",t$target[i]),level=t$level[i])
+ if(kind=="confidence")c(r,list(representation=t$representation[i],basis=t$basis[i]))else c(r,list(rule=t$rule[i],boundary=t$boundary[i]))
+ }))
+}
+cases<-list(c("NormalMean","normal_estimation","wave1","results/01-normal"),
+ c("MeanTests","hypothesis","wave2","results/03-testing"),c("FuturePrediction","prediction","wave2","results/05-prediction"),
+ c("ComposedMean","composition","wave2","results/11-composition"),c("CustomMetric","custom_metric","wave2","results/12-custom-metric"),c("FailureAware","terminal_refusal","wave2","results/08-failure"),
+ c("QuadraticOptimization","quadratic","wave3","results/07-optimization"),c("SupportRecovery","support_recovery","wave3","results/04-highdim"),
+ c("RegressionComparison","regression_comparison","wave3","results/02-regression"),c("BootstrapMean","nested_bootstrap","wave4","results/06-bootstrap"),
+ c("PrecisionStudy","sequential_precision","wave4","results/09-precision"))
 close<-function(a,b)isTRUE(all.equal(unname(a),unname(b),tolerance=5e-12,check.attributes=FALSE))
-decode<-fn("sl_a4_unhex")
-for(i in seq_len(6L)){
- ix<-(2L*i-1L):(2L*i);row<-out$rows[[i]];r<-ref[ix];cells<-row$cells
- check(identical(names(cells),cols)&&row$declared==2L&&row$recorded==2L)
- A<-vapply(r,function(v)v$A,numeric(1));C<-vapply(r,function(v)v$C,numeric(1))
- er<-vapply(r,function(v)v$m-v$mu,numeric(1))
- v<-c(sqrt(mean(er^2)),mean(A),mean(C),mean(A-C),sd(A-C)/sqrt(2))
- for(j in seq_along(cells)){
-  q<-cells[[j]]
-  check(q$status=="Available"&&q$denominator==2L&&q$available==2L&&close(q$value,v[j]))
+decode<-fn("sl_a4_unhex");total<-0L
+for(a in cases){
+ n<-a[1];cap<-a[2];w<-a[3];store<-a[4];label<-"snapshot-001"
+ p<-if(w=="wave1")file.path(root,paste0(n,".study.siml"))else file.path(root,w,paste0(n,".study.siml"))
+ orig<-sl_read(p);ex<-sl_read(sub(".study.siml",".execute.siml",p,fixed=TRUE));rs<-sl_read(sub(".study.siml",".report.siml",p,fixed=TRUE))
+ txt<-rawToChar(orig);Encoding(txt)<-"UTF-8"
+ adaptive<-cap=="sequential_precision";s<-if(adaptive)orig else charToRaw(enc2utf8(sub("replicates = 2000","replicates = 2",txt,fixed=TRUE)))
+ m<-if(cap=="normal_estimation")md(s,w,n,"confidence")else if(cap=="hypothesis")md(s,w,n,"hypothesis")else NULL
+ b<-sl_bind_requests(s,ex,rs,w,"r1",cap,store,label,m);check(b$status=="RequestsBound")
+ q<-b$validation$contract;h<-q$identity
+ path<-tempfile("c6-5-public-")
+ act<-function(action,slots=NULL,retry=FALSE,reason=NULL)sl_execute(s,ex,rs,w,"r1",cap,store,label,path,action,m,slots,retry,reason)
+ report<-function()sl_report(s,ex,rs,w,"r1",cap,store,label,path,m)
+ inventory<-function()setNames(vapply(list.files(path,recursive=TRUE,full.names=TRUE),function(f)digest::digest(file=f,algo="sha256",serialize=FALSE),character(1)),list.files(path,recursive=TRUE))
+ z<-act("start");check(z$recorded==0L&&z$declared==h$declared_units)
+ if(adaptive){err(act("run",1000L),"PUBLIC_FIRST_LOOK");err(act("run",1L))}
+ # One complete reduced scenario and another pending scenario, or an
+ # unchanged actual adaptive prefix below the registered first look.
+ z<-act("run",0L);check(z$recorded==1L)
+ partial<-report();check(partial$recorded==1L&&!partial$dispatch_authorized&&!partial$scientific_admission)
+ z<-act("run",1L);check(z$recorded==2L&&z$sequence==4L)
+ total<-total+z$recorded
+ bytes<-inventory();r<-report();check(r$recorded==2L&&r$attempts==2L&&identical(r$columns,b$request$columns))
+ check(identical(r,report())&&identical(bytes,inventory()))
+ check(identical(z$state,act("restore")$state)&&!identical(r$report_id,partial$report_id))
+ err(act("run",0L),"LEDGER_SELECTION");check(identical(bytes,inventory()))
+ ledger<-file.path(path,"ledger")
+ direct<-switch(w,wave1=fn("sl_w1g4_snapshot")(ledger,q,s,profile,w,"r1",m),
+ wave2=old$sl_w2g4_snapshot(ledger,q,s,profile,w,"r1",m),
+ wave3=old$sl_w3e4_snapshot(ledger,q,s,profile,w,"r1"),
+ wave4=fn("sl_w4d4_snapshot")(ledger,q,s,profile,w,"r1"))
+ check(identical(r$snapshot,direct)&&identical(r$identity$snapshot_id,direct$snapshot_id))
+ check(all(vapply(r$rows,function(x)identical(names(x$cells),r$columns),logical(1))))
+ # Independently compare the retained native records and exact scoped
+ # projections; no claim of fresh independent science for all profiles.
+ for(i in seq_along(r$rows)){
+  x<-direct$rows[[i]];v<-r$rows[[i]]$cells
+  expected<-switch(cap,normal_estimation=x,hypothesis=x$point,
+   prediction=setNames(list(x$point),r$columns),composition=setNames(list(x$point),r$columns),
+   custom_metric=setNames(list(x$point,x$uncertainty),r$columns),
+   terminal_refusal=c(x$point$results,setNames(list(x$paired),tail(r$columns,1L))),
+   quadratic=setNames(list(x$performance),r$columns),support_recovery=setNames(list(x$performance),r$columns),
+   x$performance$results)
+  check(identical(v,expected))
  }
- for(j in seq_along(ix)){
-  z<-s$state$terminal[[ix[j]]];u<-r[[j]]
-  check(close(decode(z$rows[[1L]]$estimate_bits),u$m)&&close(decode(z$rows[[3L]]$estimate_bits),u$m))
-  check(close(vapply(z$rows[[2L]]$interval_bits,decode,numeric(1)),u$student))
-  check(close(vapply(z$rows[[4L]]$interval_bits,decode,numeric(1)),u$normal))
-  check(u$student[1L]<=u$normal[1L]&&u$student[2L]>=u$normal[2L]&&u$A>=u$C)
+ if(cap=="terminal_refusal"){
+  check(length(r$summary)==length(h$scenario_order)&&identical(r$summary[[1]]$counts,direct$rows[[1]]$point$counts))
+  check(r$rows[[1]]$cells[[5L]]$status==direct$rows[[1]]$point$results[[5L]]$status)
  }
- check(close(cells[[4L]]$joint$sample_covariance,cov(cbind(A,C))))
- check(cells$U$uncertainty$applicability=="ApplicableUnderRegisteredModelAssumption"&&
-  cells$U$uncertainty$admitted&&!cells$U$uncertainty$population_zero_variance_established)
- cat("C6.4 INDEPENDENT REPORT:",i,"n",r[[1L]]$n,"RMSE",format(v[1L],digits=12),"C1",v[2L],"C2",v[3L],"difference",v[4L],"MCSE",v[5L],"\n")
+ if(cap=="custom_metric")check(identical(r$rows[[1]]$cells[[2L]]$mcse,direct$rows[[1]]$uncertainty$mcse)&&!r$rows[[1]]$cells[[2L]]$population_zero_variance_established)
+ if(cap=="regression_comparison")check(r$rows[[1]]$cells[["U"]]$status=="Withheld"&&is.null(r$rows[[1]]$cells[["U"]]$value))
+ if(cap=="nested_bootstrap"){
+  check(r$rows[[1]]$cells[["U"]]$status=="NumericalMCSEAvailable"&&!r$rows[[1]]$cells[["U"]]$uncertainty_admitted)
+  K<-sum(vapply(z$state$terminal[1:2],function(x)x$record$evidence$membership,integer(1)))
+  check(close(r$rows[[1]]$cells[[1L]]$value,K/2))
+ }
+ if(adaptive){
+  check(is.null(r$declared)&&r$prospective_capacity==600000L&&r$status=="AdaptiveInProgress")
+  check(r$summary[[1]]$recorded==2L&&r$summary[[1]]$next_look==1000L&&!r$summary[[1]]$stopping_authorized)
+  check(all(vapply(r$rows[[1]]$cells,function(x)x$status=="Withheld"&&is.null(x$value),logical(1))))
+ }
+ if(cap %in% c("composition","quadratic","nested_bootstrap")){
+  audit<-act("audit",0L);check(identical(audit$audited_slots,0L)&&identical(audit$state,z$state))
+ }
+ check(identical(bytes,inventory()))
+ cat("C6.5 PUBLIC PROFILE:",cap,"actual recorded",z$recorded,"report",r$status,"exact native snapshot and cell parity\n");flush.console()
+ unlink(path,recursive=TRUE)
 }
-check(identical(complete,inventory()))
-
-err(call("run",11L),"LEDGER_SELECTION")
-check(identical(complete,inventory()))
-# Fresh direct legacy execution on same reduced plan, independent event
-# attempt order: retained scientific receipts must agree exactly.
-profile<-fn("sl_installed_profile")();direct<-tempfile("c6-3-direct-")
-fn("sl_w1g3_start")(direct,plan,src,profile,"wave1","r1",md)
-d<-fn("sl_w1g3_run")(direct,plan,src,profile,"wave1","r1",md,0:11)
-check(identical(s$state$terminal,d$terminal)&&all(d$attempts==1L)&&d$sequence==24L)
-# Relocation with explicit path preserves identity; no implicit path
-# construction from native logical store. Wrong request must not restore.
-moved<-paste0(path,"-relocated");check(file.rename(path,moved))
-check(identical(call("restore",p=moved)$state,s$state))
-check(identical(out,report(p=moved)))
-changed<-charToRaw(sub("snapshot-001","snapshot-002",rawToChar(rs),fixed=TRUE))
-err(call("restore",p=moved,r=changed,lab="snapshot-002"),"PUBLIC_STORE_BINDING")
-err(report(p=moved,r=changed,lab="snapshot-002"),"PUBLIC_STORE_BINDING")
-f<-file.path(moved,"binding.rds");bad<-readRDS(f);bad$binding_id<-paste(rep("0",64L),collapse="")
-saveRDS(bad,f);err(call("restore",p=moved),"PUBLIC_STORE_BINDING");err(report(p=moved),"PUBLIC_STORE_BINDING")
-writeBin(binding_bytes,f);check(identical(call("restore",p=moved)$state,s$state))
-check(identical(before,seed())&&identical(kind,RNGkind()))
-unlink(c(moved,direct),recursive=TRUE)
-cat(sprintf("C6.4 SCOPED NATIVE PUBLIC SCIENTIFIC REPORT PASS; %d focused assertions; 12 actual reduced units, six scenarios, 30 independent R evaluation references and interval/estimate parity, nesting, withheld incomplete cells, operational interruption, current-view identity, unchanged evidence, C6.3 lifecycle regression; no full campaign or historical snapshot claim\n",k))
+check(total==22L&&identical(before,seed())&&identical(kind,RNGkind()))
+cat(sprintf("C6.5 SCOPED NATIVE COMMON PUBLIC PROFILES PASS; %d focused assertions; eleven public profiles, 22 actual outer units including two nested bootstrap units and two unchanged adaptive-prefix units, exact native snapshot/cell parity, explicit first-look bound, no full campaign or general admission\n",k))

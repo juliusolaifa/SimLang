@@ -39,7 +39,11 @@ sl_w3e4_scenario_local <- function(plan,p,i,rr){
 }
 sl_w3e4_snapshot <- function(path,plan,source,profile,namespace,revision){
     p<-sl_w3e2_context_local(plan,source,profile,namespace,revision)
-    s<-sl_w3e3_scan_local(path,plan,p);h<-plan$identity;B<-h$replication$replicates
+    s<-sl_w3e3_scan_local(path,plan,p);sl_w3e4_snapshot_local(s,plan,p)
+}
+# C6.5 same original reduction over the one locally reconstructed prefix.
+sl_w3e4_snapshot_local <- function(s,plan,p){
+    h<-plan$identity;B<-h$replication$replicates
     rows<-inventory<-list()
     for(i in seq_along(h$scenario_order)){
         sid<-h$scenario_order[[i]];b<-h$blocks[[i]];ix<-seq.int(b$first_slot,b$last_slot)+1L

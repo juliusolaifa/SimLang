@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9155
+
+- C6.5 common public serial lifecycle and current report for eleven registered prospective capabilities; explicit first-look bound for sequential precision, original typed results and uncertainty restrictions retained. Native pending.
+
 # SimLang 0.0.0.9154
 
 - C6.4 public native fixed Normal scientific report over the existing complete-cohort reducer. Exact requested columns, typed cells, populations, paired MCSE premises and operational evidence. Unsealed current view only; no implicit science. Native pending.

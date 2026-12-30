@@ -104,7 +104,11 @@ sl_w2g4_scenario_local <- function(plan,p,i,rr){
 }
 sl_w2g4_snapshot <- function(path,plan,source,profile,namespace,revision,metadata=NULL){
     p<-sl_w2g2_context_local(plan,source,profile,namespace,revision,metadata)
-    s<-sl_w2g3_scan_local(path,plan,p);h<-plan$identity;B<-h$replication$replicates
+    s<-sl_w2g3_scan_local(path,plan,p);sl_w2g4_snapshot_local(s,plan,p)
+}
+# C6.5 same original reduction over the one locally reconstructed prefix.
+sl_w2g4_snapshot_local <- function(s,plan,p){
+    h<-plan$identity;B<-h$replication$replicates
     rows<-inventory<-list()
     for(i in seq_along(h$scenario_order)){
         sid<-h$scenario_order[[i]];b<-h$blocks[[i]]

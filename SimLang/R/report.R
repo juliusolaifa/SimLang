@@ -151,7 +151,75 @@ sl_report <- function(source,execute_source,report_source,namespace,revision,cap
         store,snapshot_label,metadata)
     paths<-sl_c6_execution_paths_local(path)
     sl_c6_execution_store_check_local(paths,ctx)
-    s<-sl_w1g3_restore(paths$ledger,ctx$plan,source,ctx$profile,namespace,revision,metadata)
-    p<-sl_w1d1_contracts(source,ctx$profile,namespace,revision,metadata)
-    sl_c6_normal_report_local(ctx,s,p)
+    q<-ctx$plan;profile<-ctx$profile
+    # One source-validated prefix for both science and operational reporting.
+    if(ctx$route=='normal'){
+        s<-sl_w1g3_restore(paths$ledger,q,source,profile,namespace,revision,metadata)
+        p<-sl_w1d1_contracts(source,profile,namespace,revision,metadata)
+        return(sl_c6_normal_report_local(ctx,s,p))
+    }
+    if(ctx$route=='fixed_common'){
+        p<-sl_w2g2_context_local(q,source,profile,namespace,revision,metadata)
+        s<-sl_w2g3_scan_local(paths$ledger,q,p);snap<-sl_w2g4_snapshot_local(s,q,p)
+    }else if(ctx$route=='structured_fixed'){
+        p<-sl_w3e2_context_local(q,source,profile,namespace,revision)
+        s<-sl_w3e3_scan_local(paths$ledger,q,p);snap<-sl_w3e4_snapshot_local(s,q,p)
+    }else{
+        sl_w1b_need(ctx$route=='nested_adaptive','PUBLIC_REPORT_SCOPE','registered report adapter required')
+        p<-sl_w4d2_context_local(q,source,profile,namespace,revision)
+        s<-sl_w4d3_scan_local(paths$ledger,q,p);snap<-sl_w4d4_snapshot_local(s,q,p)
+    }
+    sl_c6_registered_report_local(ctx,s,snap)
+}
+
+# C6.5: project native result records without changing status, uncertainty,
+# population or denominator. A custom-metric MCSE record retains its native
+# mcse field (no fabricated denominator or universal admission flag).
+sl_c6_registered_cells_local <- function(r,cap,columns){
+    if(cap=='hypothesis')a<-r$point
+    else if(cap %in% c('prediction','composition'))a<-setNames(list(r$point),columns)
+    else if(cap=='custom_metric')a<-setNames(list(r$point,r$uncertainty),columns)
+    else if(cap=='terminal_refusal')a<-c(r$point$results,setNames(list(r$paired),tail(columns,1L)))
+    else if(cap %in% c('quadratic','support_recovery'))a<-setNames(list(r$performance),columns)
+    else a<-r$performance$results
+    sl_w1b_need(identical(names(a),columns)&&all(vapply(a,function(x)is.list(x)&&
+        is.character(x$status)&&length(x$status)==1L&&!is.na(x$status),logical(1))),
+        'PUBLIC_REPORT_COLUMNS','exact registered result inventory required')
+    a
+}
+sl_c6_registered_report_local <- function(ctx,s,snap){
+    q<-ctx$plan;h<-q$identity;request<-ctx$binding$identity$request;cap<-h$capability
+    need<-sl_w1b_need
+    adaptive<-identical(cap,'sequential_precision')
+    need(identical(request$keys,h$evaluations)&&identical(names(snap$rows),h$scenario_order)&&
+        identical(snap$identity$plan_id,q$plan_id)&&
+        identical(if(ctx$route=='nested_adaptive')snap$identity$ledger_tip else snap$operational_tip,s$tip),
+        'PUBLIC_REPORT_BINDING','exact registered snapshot and ledger prefix required')
+    rows<-lapply(seq_along(h$scenario_order),function(i){
+        sid<-h$scenario_order[[i]];b<-h$blocks[[i]];ix<-seq.int(b$first_slot,b$last_slot)+1L
+        r<-snap$rows[[sid]]
+        need(identical(r$scenario,sid),'PUBLIC_REPORT_SCENARIO','aligned scenario required')
+        cells<-sl_c6_registered_cells_local(r,cap,request$columns)
+        co<-setNames(vapply(c('Pending','Running','Interrupted','Recorded'),
+            function(z)as.integer(sum(s$status[ix]==z)),integer(1)),c('Pending','Running','Interrupted','Recorded'))
+        list(scenario=sid,declared=if(adaptive)NULL else length(ix),capacity=length(ix),recorded=co[['Recorded']],
+            ledger_counts=co,attempts=sum(s$attempts[ix]),cells=cells,
+            progress=if(ctx$route=='nested_adaptive')r$progress else NULL)
+    })
+    summary<-NULL
+    if(identical(request$summary,'precision'))summary<-sl_w4d4_table_local(snap,request)$precision_summary
+    if(identical(request$summary,'failures'))summary<-lapply(snap$rows,function(r)
+        list(scenario=r$scenario,counts=r$point$counts,availability_classification_complete=r$point$availability_classification_complete,
+            paired_classification_complete=r$paired$classification_complete))
+    op<-sl_c6_execution_view_local(s,ctx,'restore')
+    id<-list(schema='SimLang-C6-report-v0.1',binding_id=ctx$binding$binding_id,request=request,
+        snapshot_id=snap$snapshot_id,operational_tip=s$tip,sequence=s$sequence,
+        rows_sha256=sl_w1e4_hash(rows),summary_sha256=sl_w1e4_hash(summary),
+        snapshot_custody='unsealed_current_view_not_named_historical_restore')
+    list(schema=id$schema,report_id=sl_w1e4_hash(id),identity=id,status=snap$status,
+        declared=if(adaptive)NULL else h$declared_units,prospective_capacity=h$declared_units,
+        recorded=snap$recorded,attempts=snap$attempts,operational_status=op$status,ledger_counts=op$counts,
+        active=op$active,orphans=s$orphans,columns=request$columns,rows=rows,summary=summary,snapshot=snap,
+        scope=snap$scope,evidence_assurance='structural_restore_not_independent_scientific_replay',
+        ideal_law_exactness=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
 }
