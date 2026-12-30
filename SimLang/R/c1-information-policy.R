@@ -142,11 +142,15 @@ sl_c7_oracle_policy_local <- function(source,profile,namespace,revision,study,gr
     for(g in grants){
         need(is.list(g)&&identical(names(g),c('method','input','source','reason')),
             'ORACLE_CONTRACT','exact method key, input name, source node and scientific reason required')
+        # Registry and policy/graph maps may differ in field order.
+        # Validate the complete key and normalize with the original registry
+        # constructor before comparison and retention. No partial match.
+        g$method<-sl_key_check(g$method)
         k<-sl_key_token(g$method);sl_i3_id(g$input);sl_i3_id(g$source);sl_i3_id(g$reason)
-        need(k %in% names(p$consumers)&&identical(p$consumers[[k]]$key,g$method)&&
+        need(k %in% names(p$consumers)&&identical(sl_key_check(p$consumers[[k]]$key),g$method)&&
             identical(p$consumers[[k]]$role,'method'),
             'ORACLE_CONSUMER','exact registered method invocation required')
-        hits<-Filter(function(z)identical(z$owner,g$method),ports$inventory)
+        hits<-Filter(function(z)identical(sl_key_check(z$owner),g$method),ports$inventory)
         need(length(hits)==1L,'ORACLE_CONSUMER','one selected method invocation required')
         m<-hits[[1L]];input<-m$inputs[[g$input]]
         need(!is.null(input)&&identical(input$actual$source$form,'context')&&
@@ -176,7 +180,7 @@ sl_c7_oracle_policy_local <- function(source,profile,namespace,revision,study,gr
     allowed<-allowed[sort(names(allowed),method='radix')]
     for(a in allowed){
         k<-sl_key_token(a$consumer)
-        m<-Filter(function(z)identical(z$owner,a$consumer),ports$inventory)[[1L]]
+        m<-Filter(function(z)identical(sl_key_check(z$owner),sl_key_check(a$consumer)),ports$inventory)[[1L]]
         for(n in names(m$inputs)){
             key<-node_id(a$consumer,'input',n)
             if(a$source %in% base$information_origins[[key]])
@@ -189,7 +193,7 @@ sl_c7_oracle_policy_local <- function(source,profile,namespace,revision,study,gr
     for(n in names(access)){
         v<-graph$nodes[[n]]
         if(is.null(v$consumer)||is.null(access[[n]]$information))next
-        if(!any(vapply(allowed,function(a)identical(a$consumer,v$consumer),logical(1))))next
+        if(!any(vapply(allowed,function(a)identical(sl_key_check(a$consumer),sl_key_check(v$consumer)),logical(1))))next
         z<-sl_d_access(p,v$consumer,access[[n]]$information)
         access[[n]]<-list(status=z$status,information=access[[n]]$information,access=z,realized_value=NULL)
     }

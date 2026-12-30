@@ -1,0 +1,95 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==2L)
+root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
+fn<-function(n)get(n,asNamespace("SimLang"));profile<-fn("sl_installed_profile")()
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C7.6E2A assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+err<-function(x,code=NULL){e<-tryCatch(force(x),error=function(e)e);check(inherits(e,"error")&&(is.null(code)||identical(e$code,code)))}
+seed<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
+before<-seed();kind<-RNGkind()
+raw<-function(s)charToRaw(enc2utf8(s))
+txt<-rawToChar(sl_read(file.path(root,"wave2","CustomMetric.study.siml")));Encoding(txt)<-"UTF-8"
+method0<-paste(c("    method Mean {","        output μ̂ : Estimate(center) = mean(X)","    }"),collapse="\n")
+method1<-"    method Mean = MeanTemplate(n=context.n,X=observed.X,T=targets.center,k=context.μ)"
+check(grepl(method0,txt,fixed=TRUE))
+src<-paste(sub(method0,method1,txt,fixed=TRUE),
+ "method MeanTemplate {\n input n : ℕ₊\n input X : ℝ(n)\n input k : ℝ\n target T : ℝ\n a = mean(X)\n output μ̂ : Estimate(T) = a+k\n}",sep="\n")
+src<-sub("public(n)","public(n,μ)",src,fixed=TRUE)
+src<-sub("    evaluate {","    method Constant = ConstTemplate(k=1,T=targets.center)\n    evaluate {",src,fixed=TRUE)
+src<-paste(src,"method ConstTemplate {\n input k : ℝ\n target T : ℝ\n output est : Estimate(T) = k\n}",sep="\n")
+ordinary<-function(s=src,rev="r1")fn("sl_c15b_resolve")(raw(s),profile,"e2a",rev,"CustomMetric")
+key<-fn("sl_key");path<-fn("sl_i3_path");token<-fn("sl_key_token")
+scope<-path("e2a","study","CustomMetric")
+child<-function(kind,n,rev="r1")key(kind,path(scope,kind,n),rev)
+id<-function(k,...)path(token(k),...)
+dk<-child("design","component");gk<-child("generator","component");mk<-child("method","Mean");ck<-child("method","Constant")
+tk<-child("target",path("name","center"));ek<-child("evaluation",path("name","R"))
+N<-id(dk,"factor","n");M<-id(dk,"factor","μ");S<-id(dk,"factor","σ")
+X<-id(gk,"local","X");O<-id(gk,"observed","X");T<-id(tk,"target")
+K<-id(mk,"input","k");IX<-id(mk,"input","X");P<-id(mk,"port","μ̂")
+grant<-list(method=mk,input="k",source=M,reason="oracle_comparison_truth_input")
+g<-list(grant)
+resolve<-function(grants=g,s=src,rev="r1")fn("sl_c7_oracle_policy_local")(raw(s),profile,"e2a",rev,"CustomMetric",grants)
+q<-ordinary();p<-q$policy
+check(q$status=="blocked_information_access"&&q$access[[K]]$status=="denied"&&q$access[[P]]$status=="denied")
+z<-resolve();check(z$status=="conditional_oracle_interface_authorized"&&length(z$denied)==0L)
+check(identical(z$ordinary,q)&&identical(z$ordinary$dependency$analysis,q$dependency$analysis))
+check(identical(z$ordinary$observation_boundaries,q$observation_boundaries))
+check(z$access[[K]]$status=="authorized"&&z$access[[K]]$access$oracle&&is.null(z$access[[K]]$realized_value))
+check(z$access[[P]]$status=="authorized"&&z$access[[P]]$access$oracle)
+check(identical(z$access[[IX]],q$access[[IX]])&&!z$access[[IX]]$access$oracle)
+check(length(z$policy$grants)==length(p$grants)+1L)
+toks<-q$source_nodes
+acc<-function(pol,consumer,n)fn("sl_d_access")(pol,consumer,fn("sl_d_information")(pol,toks[[n]]))
+for(n in c(M,S,X,T))check(acc(p,mk,n)$status=="denied")
+check(acc(z$policy,mk,M)$status=="authorized"&&acc(z$policy,mk,M)$oracle)
+for(n in c(S,X,T))check(acc(z$policy,mk,n)$status=="denied")
+for(n in c(N,O))check(acc(z$policy,mk,n)$status=="authorized"&&!acc(z$policy,mk,n)$oracle)
+for(n in c(N,M,S,X,O,T))check(acc(z$policy,ck,n)$status=="denied")
+check(identical(acc(z$policy,ek,T),acc(p,ek,T)))
+mixed<-fn("sl_d_derive")(z$policy,lapply(toks[c(M,S)],function(t)fn("sl_d_information")(z$policy,t)))
+check(fn("sl_d_access")(z$policy,mk,mixed)$status=="denied")
+check(length(z$identity$regimes)==1L&&!z$identity$regimes[[1L]]$ordinary_method_equivalent)
+check(!z$authorization_granted&&!z$scientific_admission&&!z$external_adapter_sandbox&&!z$runnable&&!z$dispatch_authorized)
+check(isTRUE(fn("sl_c7_oracle_policy_check_local")(z,raw(src),profile,"e2a","r1","CustomMetric",g)))
+bad<-grant;bad$source<-S;err(resolve(list(bad)),"ORACLE_SOURCE")
+bad<-grant;bad$source<-T;err(resolve(list(bad)),"ORACLE_SOURCE")
+bad<-grant;bad$method<-ck;err(resolve(list(bad)),"ORACLE_INPUT")
+bad<-grant;bad$method<-ek;err(resolve(list(bad)),"ORACLE_CONSUMER")
+bad<-grant;bad$input<-"X";err(resolve(list(bad)),"ORACLE_INPUT")
+bad<-grant;bad$input<-"n";bad$source<-N;err(resolve(list(bad)),"ORACLE_SOURCE")
+err(resolve(list()),"ORACLE_CONTRACT")
+err(resolve(list(grant,grant)),"ORACLE_DUPLICATE")
+err(resolve(rev="r2"),"ORACLE_CONSUMER")
+# Public-requested derived inputs must not gain implicit release.
+derived<-sub("[20, 50, 100]","μ+20",src,fixed=TRUE)
+err(resolve(s=derived),"ORACLE_SCOPE")
+# Same source on two direct method actuals: enumerate both or refuse.
+double<-sub("k=context.μ)","k=context.μ,h=context.μ)",src,fixed=TRUE)
+double<-sub("input k : ℝ\n target T : ℝ\n a =","input k : ℝ\n input h : ℝ\n target T : ℝ\n a =",double,fixed=TRUE)
+double<-sub("= a+k","= a+k+h",double,fixed=TRUE)
+err(resolve(s=double),"ORACLE_SCOPE")
+g2<-grant;g2$input<-"h"
+zz<-resolve(list(grant,g2),double)
+check(zz$status=="conditional_oracle_interface_authorized"&&length(zz$identity$grants)==2L)
+check(identical(zz,resolve(list(g2,grant),double)))
+bad<-g2;bad$reason<-"different";err(resolve(list(grant,bad),double),"ORACLE_CONTRACT")
+bad<-z;bad$policy$grants<-list()
+err(fn("sl_c7_oracle_policy_check_local")(bad,raw(src),profile,"e2a","r1","CustomMetric",g),"INFORMATION_REPLAY")
+bad<-grant;bad$reason<-"different_scientific_objective";check(resolve(list(bad))$capability_id!=z$capability_id)
+# R1: field order is not scientific identity; all fields remain exact.
+# Exercise all six orderings of the complete independently constructed key.
+perms<-list(c(1L,2L,3L),c(1L,3L,2L),c(2L,1L,3L),c(2L,3L,1L),c(3L,1L,2L),c(3L,2L,1L))
+for(ix in perms){
+    gg<-grant;gg$method<-mk[ix]
+    check(identical(z,resolve(list(gg))))
+    check(isTRUE(fn("sl_c7_oracle_policy_check_local")(z,raw(src),profile,"e2a","r1","CustomMetric",list(gg))))
+}
+gg<-grant;gg$method<-rev(mk)
+err(resolve(list(grant,gg)),"ORACLE_DUPLICATE")
+gg<-grant;gg$method$id<-path(scope,"method","Absent")
+err(resolve(list(gg)),"ORACLE_CONSUMER")
+gg<-grant;gg$method$revision<-"r2"
+err(resolve(list(gg)),"ORACLE_CONSUMER")
+gg<-grant;gg$method$extra<-"not_part_of_key"
+err(resolve(list(gg)),"SCHEMA")
+check(identical(before,seed())&&identical(kind,RNGkind()))
+cat(sprintf("C7.6E2A-R1 SCOPED NATIVE EXPLICIT ORACLE PASS; %d focused assertions; positive exact method-input oracle capability, ordinary/private and cross-consumer denials, distinct scientific regime, replay; no scientific execution or general authorization\n",k))
