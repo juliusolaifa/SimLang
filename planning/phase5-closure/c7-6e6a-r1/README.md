@@ -1,0 +1,2 @@
+# E6A-R1 targeted namespace fixture correction
+User approved. Package .9185 unchanged. Resolve internal sl_parse via existing fn namespace helper, add two parser setup assertions and retain all original scientific/negative assertions. Reexecute full E6A qualification, inherit 78 E5D regression assertions from identical package. Preserve failure evidence; do not advance E6B before actual native PASS.
