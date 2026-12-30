@@ -142,3 +142,4 @@ Collate:
     'c1-ir-boundary.R'
     'c1-elaboration.R'
     'm1-normalization.R'
+    'm1-plan.R'

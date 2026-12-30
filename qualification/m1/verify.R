@@ -44,3 +44,49 @@ refuse(sl_m1_compile(mutate(source,"uncertainty = none","uncertainty = delta"),n
 check(identical(seed_before, if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL))
 check(identical(rng_before,RNGkind()))
 cat("M1A PASS: checked adopted bytes, common static IR replay, typed producer and SE association, explicit uncertainty, legacy refusal and negative witnesses.\n")
+if (stage=="A") quit(save="no")
+context <- fn("sl_m1_context_local")(source,namespace,revision,study,ir)
+plan <- context$plan
+check(identical(plan$identity$declared_units,8L))
+check(identical(length(plan$identity$allocation$records),8L))
+check(!plan$dispatch_authorized && !plan$registered_state_realized)
+check(all(vapply(plan$identity$allocation$records,function(a)a$request$address$role=="data",logical(1))))
+near <- function(a,b) check(length(a)==length(b) && all(abs(a-b)<=5e-12*pmax(1,abs(b))))
+reference_uniforms <- function(seed,slot,n) {
+    oldkind <- RNGkind()
+    oldseed <- if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
+    on.exit({
+        do.call(RNGkind,as.list(oldkind))
+        if(is.null(oldseed))rm(".Random.seed",envir=.GlobalEnv)else assign(".Random.seed",oldseed,.GlobalEnv)
+    })
+    RNGkind("L'Ecuyer-CMRG")
+    set.seed(seed)
+    state <- get(".Random.seed", .GlobalEnv)
+    for(i in seq_len(slot)) state <- parallel::nextRNGStream(state)
+    assign(".Random.seed",state,.GlobalEnv)
+    runif(2L*n)
+}
+check_observation <- function(a,slot,n) {
+    check(identical(a$identity$slot,slot))
+    check(identical(a$sample$primitive_steps,2L*n))
+    check(identical(a$sample$start$record$slot, slot))
+    u <- reference_uniforms(2026L,slot,n)
+    check(identical(a$sample$numerators,round(u*4294967088)))
+    x <- vapply(a$sample$payload$items,function(i) fn("sl_a4_unhex")(i$bits),numeric(1))
+    odd <- seq.int(1L,2L*n,by=2L)
+    near(x,2*sqrt(-2*log(u[odd]))*cos(2*pi*u[odd+1L]))
+    x
+}
+if (stage=="B") {
+    for (slot in c(0L,4L)) {
+        a <- fn("sl_m1_observe_local")(context,slot)
+        check_observation(a,slot,if(slot==0L)4L else 8L)
+        check(fn("sl_m1_observation_check_local")(context,slot,a,replay=TRUE))
+        refuse(fn("sl_m1_observation_check_local")(context,slot+1L,a),"M1_OBSERVATION_CUSTODY")
+    }
+    refuse(sl_m1_plan(source,namespace,"r2",study,ir),"IR_REPLAY")
+    check(identical(seed_before, if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL))
+    check(identical(rng_before,RNGkind()))
+    cat("M1B PASS: eight exact planned reservations, two independent Normal/CMRG probes, selected replay and custody refusal.\n")
+    quit(save="no")
+}
