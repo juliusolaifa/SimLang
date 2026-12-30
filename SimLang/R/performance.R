@@ -375,3 +375,42 @@ sl_c4_metric_square <- function(estimate_bits,truth_bits){
     if(!is.finite(e)||!is.finite(z)||(z==0&&e!=0))return(list(status='ContributionUnavailable',error_bits=NULL,squared_error_bits=NULL))
     list(status='RegisteredAdmitted',error_bits=sl_a4_hex(if(e==0)0.0 else e),squared_error_bits=sl_a4_hex(if(z==0)0.0 else z))
 }
+
+# C5.8 L03: source-bound complete destination cohort projection. Only
+# receives locally admitted rows from C04, never caller-supplied operands.
+sl_c5_extension_evaluate_local <- function(ctx,a){
+    need<-sl_w1b_need;h<-ctx$plan$identity;B<-h$destination_replicates
+    need(identical(a$plan_id,ctx$plan$plan_id)&&identical(a$schema,'SimLang-C5-extension-admission-v0.1'),
+        'EXT_EVALUATION_CONTEXT','aligned locally admitted destination evidence required')
+    p<-ctx$destination
+    rows<-lapply(seq_along(p$rows),function(i){
+        sc<-p$rows[[i]];rr<-Filter(function(r)identical(r$unit$scenario,sc$scenario),a$rows)
+        ids<-vapply(rr,function(r)r$unit$replicate,integer(1),USE.NAMES=FALSE)
+        need(!anyDuplicated(ids)&&all(ids>=1L&ids<=B),'EXT_EVALUATION_ROSTER','distinct registered destination units required')
+        res<-lapply(sc$evaluations,function(e){
+            need(e$operation %in% c('rmse','coverage')&&identical(e$cohort$scenario,sc$scenario)&&
+                identical(e$cohort$declared,B)&&length(e$ports)==1L&&length(e$roles)==1L,
+                'EXT_EVALUATION_CONTRACT','registered destination marginal contract required')
+            values<-lapply(rr,function(r){
+                if(!length(r$ports))return(NULL)
+                found<-Filter(function(q)identical(q$port,e$ports[[1L]]),unlist(r$ports,recursive=FALSE,use.names=FALSE))
+                need(length(found)==1L&&identical(found[[1L]]$role,e$roles[[1L]])&&identical(found[[1L]]$unit,r$unit),
+                    'EXT_EVALUATION_PORT','unique aligned destination evaluation port required')
+                if(found[[1L]]$status=='ScopedRepresentedAdmitted')found[[1L]]$value else NULL
+            })
+            n<-sum(!vapply(values,is.null,logical(1)))
+            complete<-sl_c4_population_complete(B,length(rr),n,identical(sort(ids),seq_len(B)))
+            z<-if(complete){
+                v<-vapply(values,as.double,numeric(1))
+                if(e$operation=='rmse')sl_6b_reduce(v,list(metric='rmse',contribution='squared_error',transform='sqrt'))
+                else sl_c4_scalar_functional(v,'binary_mean')
+            }else list(status='Withheld',value=NULL,reason=if(length(rr)!=B)'incomplete_declared_roster'else'incomplete_admitted_operands')
+            list(contract=e,declared=B,recorded=as.integer(length(rr)),available=as.integer(n),
+                denominator=if(complete)B else NULL,status=z$status,value=z$value,reason=z$reason,
+                uncertainty_authorized=FALSE)
+        });names(res)<-names(sc$evaluations);res
+    });names(rows)<-names(p$rows)
+    list(schema='SimLang-C5-extension-evaluation-v0.1',plan_id=a$plan_id,execution_id=a$execution_id,
+        results=rows,scope='complete_destination_cohort_represented_plugin_only',
+        ideal_law_exactness=FALSE,uncertainty_authorized=FALSE,dispatch_authorized=FALSE)
+}

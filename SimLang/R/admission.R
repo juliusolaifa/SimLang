@@ -115,3 +115,116 @@ sl_c3_admission_disposition <- function(profile,status,supported,reference_exact
   sl_w1b_need(!is.null(z),'ADMISSION_DISPOSITION','unknown disposition for scoped use')
   z
 }
+
+# Common exact source-reference reconstruction for the registered scalar
+# estimate/closed interval profile. Caller supplies locally resolved p/ix.
+sl_c5_source_reference_local <- function(p,ix){
+    need<-sl_w1b_need;r<-p$static$ir$rho
+    sc <- p$static$semantic$scenarios[[ix]]
+    identity <- p$static$scenarios[[ix]]$target
+    tc <- sl_d_instance_check(r,identity)
+    factor <- names(tc$context_schema)
+    need(length(factor)==1L,'FIXTURE_REFERENCE','single source factor required')
+    v <- sc$design[[factor]]
+    need(identical(identity$context[[factor]],sl_i3_canonical(list(kind='decimal',exact=v$exact))),'FIXTURE_REFERENCE','target context mismatch')
+    truth <- sl_d_role(r,'Truth',identity,tc$carrier)
+    ref <- sl_d_reference(r,identity,'Exact','source_factor','source_design')
+    z <- sl_c3_reference_literal(tc$carrier,v$literal,'source_factor')
+    o <- z$outcome; exact <- z$exact
+    reference <- list(role=truth,descriptor=ref,source_factor=factor,exact_decimal=v$exact,status=if(exact)'FixtureExactReference'else'ReferenceUnavailable',outcome=o)
+    reference
+}
+
+# C5.8 C04: local extension output evidence checks. Called only on fresh
+# W5D1 execution or an origin cache restored with independent producer
+# anchor inside the same call. Not an external receipt admission API.
+sl_c5_extension_admit_local <- function(ctx,z,restored=FALSE){
+    need<-sl_w1b_need;h<-ctx$plan$identity;p<-ctx$destination
+    need(identical(z$identity$plan_id,ctx$plan$plan_id)&&
+        identical(z$execution_id,sl_w5d1_hash(z$identity))&&
+        identical(z$identity$origin_sha256,sl_w5d1_hash(z$origin))&&
+        identical(z$identity$destination_sha256,sl_w5d1_hash(z$destination))&&
+        identical(names(z$destination),as.character(z$identity$destination_slots))&&
+        identical(z$identity$counts,sl_c5_extension_counts_local(z$origin,z$destination,restored)),
+        'EXT_ADMISSION_CUSTODY','exact locally produced execution inventory required')
+    reg<-p$procedures$static$ir$rho
+    refs<-lapply(seq_along(p$rows),function(i)sl_c5_source_reference_local(p$procedures,i))
+    names(refs)<-names(p$rows)
+    rows<-lapply(seq_along(z$destination),function(i){
+        a<-z$destination[[i]];slot<-z$identity$destination_slots[[i]]
+        B<-h$destination_replicates;sid<-names(h$rows)[[slot%/%B+1L]];j<-as.integer(slot%%B+1L)
+        t<-sl_w5b2_task_local(ctx$plan,sid,j);u<-list(study=p$identity$study,scenario=sid,replicate=j)
+        need(identical(a$task,t)&&identical(a$unit,u),'EXT_ADMISSION_UNIT','exact destination unit and task required')
+        inherited<-identical(t$identity$allocation_status,'OriginAllocationCandidate')
+        rec<-t$identity$allocation_record;cached<-if(inherited)z$origin[[as.character(rec$slot)]]else NULL
+        r<-list(slot=slot,unit=u,task_id=t$task_id,data_status=a$data_status,reference=refs[[sid]],ports=list())
+        if(is.null(a$observation)){
+            need(inherited&&is.null(cached)&&identical(a$status,'Blocked')&&identical(a$data_status,'OriginNotRetained'),
+                'EXT_ADMISSION_OBSERVATION','missing origin evidence must block')
+            return(r)
+        }
+        obs<-a$observation
+        need(identical(obs$identity$record,rec)&&identical(obs$identity$config,h$config)&&
+            identical(obs$identity$data_signature_sha256,p$rows[[sid]]$data_sha256)&&
+            identical(obs$sample$cursor$record,rec)&&identical(obs$sample$cursor$used,rec$request$budget)&&
+            identical(obs$identity$status,obs$sample$status)&&
+            if(inherited)!is.null(cached)&&identical(obs,cached$observation)&&identical(a$data_status,'ReusedOrigin')
+            else identical(obs$identity$unit,u)&&identical(obs$identity$owner_contract,p$contract_id)&&identical(a$data_status,'NewObservation'),
+            'EXT_ADMISSION_OBSERVATION','aligned available source-owned observation required')
+        if(obs$identity$status!='Available'){
+            need(identical(a$status,'ObservationUnavailable')&&length(a$methods)==0L,'EXT_ADMISSION_OBSERVATION','unavailable observation blocks methods')
+            return(r)
+        }
+        dm<-p$rows[[sid]]$methods
+        need(identical(names(a$methods),names(dm)),'EXT_ADMISSION_METHOD','complete destination method inventory required')
+        r$ports<-setNames(lapply(names(dm),function(m){
+            b<-a$methods[[m]];spec<-dm[[m]]
+            need(identical(b$roles,spec$roles)&&identical(names(b$projection),names(spec$roles)),
+                'EXT_ADMISSION_ROLE','destination roles and ports required')
+            if(identical(b$status,'ReusedMethod')){
+                need(inherited&&!is.null(cached)&&is.null(b$local_candidate),'EXT_ADMISSION_REUSE','locally retained compatible origin required')
+                om<-ctx$origin$rows[[obs$identity$unit$scenario]]$methods
+                ix<-sl_c5_method_signature_match(om,spec)
+                need(length(ix)==1L&&identical(b$origin_method,names(om)[[ix]])&&
+                    identical(b$projection,cached$projections[[b$origin_method]])&&
+                    identical(b$origin_candidate_sha256,if(restored)sl_w5d1_hash(cached$candidate)else sl_w1e4_hash(cached$candidate)),
+                    'EXT_ADMISSION_REUSE','exact compatible origin projection and custody required')
+                expected<-sl_w5c2_projection_local(ctx$origin,obs$identity$unit$scenario,b$origin_method,cached$candidate)
+                need(identical(b$projection,expected),'EXT_ADMISSION_REUSE','retained producer projection mismatch')
+            }else{
+                need(identical(b$status,'NewMethod')&&!is.null(b$local_candidate)&&is.null(b$origin_method)&&
+                    is.null(b$origin_candidate_sha256),'EXT_ADMISSION_METHOD','fresh destination method required')
+                v<-list(unit=u,methods=setNames(list(b$local_candidate),m))
+                need(identical(b$projection,sl_w5c2_projection_local(p,sid,m,v)),
+                    'EXT_ADMISSION_METHOD','fresh destination projection mismatch')
+            }
+            setNames(lapply(names(spec$roles),function(n){
+                role<-spec$roles[[n]];q<-b$projection[[n]];ref<-r$reference
+                sl_d_role_check(reg,role)
+                need(identical(role$identity,ref$role$identity)&&identical(q$role,role$role),
+                    'EXT_ADMISSION_TARGET','exact destination target and role required')
+                relation<-sl_d_relation(reg,if(role$role=='Estimate')'error'else'covers',role,ref$role,ref$descriptor)
+                out<-list(unit=u,port=role$qualifiers$port,role=role,relation=relation,
+                    source=b$status,status='Withheld',value=NULL,reason=q$status)
+                if(q$status!='Available')return(out)
+                if(ref$status!='FixtureExactReference'){out$reason<-'ReferenceUnavailable';return(out)}
+                truth<-ref$outcome$payload$items[[1L]]$bits
+                if(role$role=='Estimate'){
+                    x<-sl_c3_represented_scalar(q$value$bits,'EXT_ADMISSION_BITS','finite represented estimate required')
+                    v<-x-sl_c3_represented_scalar(truth,'EXT_ADMISSION_BITS','exact represented reference required')
+                    if(!is.finite(v)){out$reason<-'NumericalUnavailable';return(out)}
+                }else{
+                    need(identical(role$role,'ConfidenceSet')&&identical(role$qualifiers$representation,'closed_interval'),
+                        'EXT_ADMISSION_ROLE','registered closed interval required')
+                    v<-sl_w1d3_membership(q$value$lower_bits,q$value$upper_bits,truth)
+                }
+                out$status<-'ScopedRepresentedAdmitted';out$value<-v;out['reason']<-list(NULL);out
+            }),names(spec$roles))
+        }),names(dm))
+        r
+    });names(rows)<-names(z$destination)
+    list(schema='SimLang-C5-extension-admission-v0.1',plan_id=ctx$plan$plan_id,
+        execution_id=z$execution_id,rows=rows,custody=if(restored)'trusted_local_independent_anchor'else'fresh_local_execution',
+        scope='registered_represented_destination_ports_only',ideal_law_exactness=FALSE,
+        general_scientific_admission=FALSE,dispatch_authorized=FALSE)
+}

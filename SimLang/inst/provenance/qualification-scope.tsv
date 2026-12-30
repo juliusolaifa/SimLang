@@ -166,4 +166,5 @@ C5.3	Linux scoped native PASS; 1124 focused; W4B2 2501; W4D2 84; W5B2 71; W2E3 1
 C5.4	Linux scoped native PASS; 36 focused; W1G3 59; W2G3 202; W3E3 117; W4C3 893; W4D3A 75; run 52670828581; concurrency and durability open
 C5.5	Linux scoped native PASS; 35 focused; W5D2 25; run 52673478577; actual 100-unit checkpoint and separate-process 101st parity; general policies and durability open
 C5.6	Linux scoped native PASS; 4038 focused; run 52697633128 artifact 18218178602; N1000 K949 ticks9069:9737 width668 AwaitingLook next2000; 1001 attempts 2002 events; conditional only
-C5.7	Canonical append-only allocation and prospective/actual extension accounting; native pending; general compatibility, scientific admission and full campaign open
+C5.7	Linux scoped native PASS; 826 focused; W5B1 74; W5B2 71; W5D1 57; W5D2 25; run 52713133737; general compatibility open
+C5.8	Bounded local represented destination admission and complete-cohort RMSE/coverage; general scientific admission, external evidence and transport open; native pending

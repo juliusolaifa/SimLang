@@ -102,3 +102,21 @@ sl_w5d1_core_local <- function(ctx,old_source,new_source,profile,origin_slots,de
     list(identity=id,execution_id=sl_w5d1_hash(id),origin=old,destination=dest,
         scientific_admission=FALSE,aggregation_authorized=FALSE,persistence_qualified=FALSE,dispatch_authorized=FALSE)
 }
+
+# Trusted lexical boundary: no imported execution object or admission
+# flags. Source reconstruction and optional anchored restore happen here.
+sl_c5_extension_evaluate <- function(old_source,new_source,profile,namespace,old_revision,new_revision,
+                                     origin_slots,destination_slots,checkpoint=NULL,expected_sha256=NULL){
+    ctx<-sl_w5d2_context(old_source,new_source,profile,namespace,old_revision,new_revision)
+    persistent<-!is.null(checkpoint)
+    sl_w1b_need(persistent==!is.null(expected_sha256)&&(!persistent||identical(origin_slots,integer())),
+        'EXT_ADMISSION_CUSTODY','explicit fresh execution or anchored origin restore required')
+    cache<-if(persistent)sl_w5d2_restore_local(checkpoint,expected_sha256,ctx)else NULL
+    z<-sl_w5d1_core_local(ctx,old_source,new_source,profile,
+        if(persistent)cache$header$slots else origin_slots,destination_slots,
+        restored=if(persistent)cache$origin else NULL)
+    a<-sl_c5_extension_admit_local(ctx,z,persistent)
+    list(execution=z,admission=a,evaluation=sl_c5_extension_evaluate_local(ctx,a),
+        checkpoint_sha256=expected_sha256,scope='bounded_registered_local_extension_evaluation',
+        general_scientific_admission=FALSE,dispatch_authorized=FALSE)
+}

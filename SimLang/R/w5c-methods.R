@@ -63,7 +63,7 @@ sl_w5c2_link_local <- function(ctx,old_source,new_source,profile,scenario,replic
     dest<-p$rows[[scenario]]$methods[[method]]
     need(!is.null(dest),'EXT_METHOD_NAME','destination method required')
     candidates<-ctx$origin$rows[[u$scenario]]$methods
-    ix<-which(vapply(candidates,function(x)identical(x$signature,dest$signature),logical(1)))
+    ix<-sl_c5_method_signature_match(candidates,dest)
     need(length(ix)==1L,'EXT_METHOD_SIGNATURE','unique exact compatible origin procedure required')
     old_method<-names(candidates)[[ix]]
     expected<-sl_w5c2_origin_local(ctx,old_source,profile,slot,old_method)

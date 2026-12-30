@@ -16,18 +16,9 @@ sl_w1d3_admit_validated <- function(candidate,p,scenario) {
     r <- p$static$ir$rho
     ix <- which(vapply(p$scenarios,function(s)identical(s$id,scenario),logical(1)))
     need(length(ix)==1L,'FIXTURE_SCENARIO','unique scenario required')
-    sc <- p$static$semantic$scenarios[[ix]]
-    identity <- p$static$scenarios[[ix]]$target
-    tc <- sl_d_instance_check(r,identity)
-    factor <- names(tc$context_schema)
-    need(length(factor)==1L,'FIXTURE_REFERENCE','single source factor required')
-    v <- sc$design[[factor]]
-    need(identical(identity$context[[factor]],sl_i3_canonical(list(kind='decimal',exact=v$exact))),'FIXTURE_REFERENCE','target context mismatch')
-    truth <- sl_d_role(r,'Truth',identity,tc$carrier)
-    ref <- sl_d_reference(r,identity,'Exact','source_factor','source_design')
-    z <- sl_c3_reference_literal(tc$carrier,v$literal,'source_factor')
-    o <- z$outcome; exact <- z$exact
-    reference <- list(role=truth,descriptor=ref,source_factor=factor,exact_decimal=v$exact,status=if(exact)'FixtureExactReference'else'ReferenceUnavailable',outcome=o)
+    reference <- sl_c5_source_reference_local(p,ix)
+    truth <- reference$role; ref <- reference$descriptor; identity <- truth$identity
+    exact <- identical(reference$status,'FixtureExactReference'); o <- reference$outcome
     rows <- list()
     for(m in names(candidate$methods)) {
         rows[[m]] <- list()

@@ -1,3 +1,7 @@
+# SimLang 0.0.0.9148
+
+- C5.8 bounded local destination represented-port admission and complete-cohort RMSE/coverage evaluation, with distinct fresh and independently anchored origin custody. Common exact source reference and restricted method signature checks. Native pending.
+
 # SimLang 0.0.0.9147
 
 - C5.7 common R01 append-only lineage slots, C03 restricted method signature matching and R02 prospective versus actual extension work accounting. Existing source and receipt identities retained. Native pending.
