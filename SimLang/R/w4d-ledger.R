@@ -138,8 +138,19 @@ sl_c5_first_look_run <- function(path,plan,source,profile,namespace,revision,sce
         identical(m$next_look,1000L)&&m$recorded<through&&
         identical(s$status[h$blocks[[i]]$first_slot+m$recorded+1L],'Pending'),
         'PREC_FIRST_LOOK','pending ordered first-look suffix required; resolve interruptions explicitly')
-    start<-h$blocks[[i]]$first_slot
-    # No new selection at or after the look, even if precision not met.
+    sl_w4d3_run_to_local(path,plan,p,profile,s,i,through)
+}
+
+# Common local bounded driver: callers have reconstructed exact source
+# and ledger, checked the requested bound against the current next look,
+# and refused active or interrupted attempts. No implicit retry.
+sl_w4d3_run_to_local <- function(path,plan,p,profile,s,i,through){
+    start<-plan$identity$blocks[[i]]$first_slot
+    m<-s$monitors[[i]]
+    sl_w1b_need(is.null(s$active)&&identical(m$status,'AwaitingLook')&&
+        m$recorded<through&&through<=m$next_look&&
+        identical(s$status[start+m$recorded+1L],'Pending'),
+        'W4_LEDGER_PREFIX','pending ordered suffix through at most the next look required')
     while(s$monitors[[i]]$recorded<through&&s$monitors[[i]]$status=='AwaitingLook'){
         n<-s$monitors[[i]]$recorded
         slots<-as.integer(start+seq.int(n,min(through-1L,n+23L)))
@@ -148,3 +159,20 @@ sl_c5_first_look_run <- function(path,plan,source,profile,namespace,revision,sce
     }
     s
 }
+
+# C7.6D: exactly one explicitly selected original monitoring look.
+# No automatic subsequent look, adaptive campaign or altered schedule.
+sl_w4d3_next_look_run <- function(path,plan,source,profile,namespace,revision,slot){
+    need<-sl_w1b_need
+    p<-sl_w4d2_context_local(plan,source,profile,namespace,revision);h<-plan$identity
+    need(identical(h$capability,'sequential_precision')&&
+        identical(h$replication$minimum,1000L)&&identical(h$replication$maximum,100000L)&&
+        identical(h$replication$monitor_every,1000L),
+        'PREC_NEXT_LOOK','exact registered adaptive profile required')
+    loc<-sl_w4d3_location_local(plan,slot)
+    s<-sl_w4d3_scan_local(path,plan,p);m<-s$monitors[[loc$index]]
+    need(identical(m$status,'AwaitingLook')&&identical(m$next_look,loc$replicate),
+        'PREC_NEXT_LOOK','selected slot must be the current exact next monitoring endpoint')
+    sl_w4d3_run_to_local(path,plan,p,profile,s,loc$index,loc$replicate)
+}
+

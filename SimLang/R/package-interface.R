@@ -58,7 +58,7 @@ sl_c6_validation_registry <- function(){
     setNames(lapply(seq_along(caps),function(i)list(capability=caps[[i]],route=family[[i]],
         nominal_metadata=metadata[[i]],validation_scope=if(i==1L)'static_contract_only'else'prospective_plan_only',
         internal_evidence=evidence[[i]],public_execution=i!=1L,public_reporting=i!=1L,
-        execution_scope=if(i==1L)'none'else if(caps[[i]]=='sequential_precision')'explicit_ordered_batches_through_first_look_only'else if(caps[[i]]=='retained_origin')'ordered_periodic_full_result_retention'else'bounded_explicit_serial_batches',
+        execution_scope=if(i==1L)'none'else if(caps[[i]]=='sequential_precision')'explicit_ordered_batches_or_one_registered_next_look'else if(caps[[i]]=='retained_origin')'ordered_periodic_full_result_retention'else'bounded_explicit_serial_batches',
         scientific_admission=FALSE)),caps)
 }
 # Public capability inventory; no claim of complete Book II conformance.
@@ -281,12 +281,14 @@ sl_execute <- function(source,execute_source,report_source,namespace,revision,ca
                        store,snapshot_label,path,action,metadata=NULL,slots=NULL,retry=FALSE,reason=NULL,checkpoint_anchor=NULL){
     need<-sl_w1b_need
     need(is.character(action)&&length(action)==1L&&!is.na(action)&&
-        action %in% c('start','run','restore','recover','audit'),
+        action %in% c('start','run','run_look','restore','recover','audit'),
         'PUBLIC_EXECUTION_ACTION','explicit registered lifecycle action required')
     need(is.logical(retry)&&length(retry)==1L&&!is.na(retry)&&is.null(attributes(retry)),
         'PUBLIC_EXECUTION_RETRY','explicit Boolean retry required')
-    if(action %in% c('run','audit'))sl_c5_roster_batch(slots,'PUBLIC_EXECUTION_SLOTS','one to 24 distinct integer slots required')
-    else need(is.null(slots),'PUBLIC_EXECUTION_SLOTS','slots only for run or audit')
+    if(action %in% c('run','audit','run_look'))sl_c5_roster_batch(slots,'PUBLIC_EXECUTION_SLOTS','one to 24 distinct integer slots required')
+    else need(is.null(slots),'PUBLIC_EXECUTION_SLOTS','slots only for run, run_look or audit')
+    if(action=='run_look')need(identical(capability,'sequential_precision')&&length(slots)==1L,
+        'PUBLIC_NEXT_LOOK','one exact next-look endpoint slot for sequential precision only')
     need(action=='run'||!retry,'PUBLIC_EXECUTION_RETRY','retry only for run')
     if(action=='recover')sl_i3_id(reason)else need(is.null(reason),'PUBLIC_EXECUTION_REASON','reason only for explicit recovery')
     if(identical(capability,'retained_origin')){
@@ -303,11 +305,8 @@ sl_execute <- function(source,execute_source,report_source,namespace,revision,ca
         store,snapshot_label,metadata)
     q<-ctx$plan;paths<-sl_c6_execution_paths_local(path)
     invoke<-sl_c6_runtime_local(ctx,paths,source,namespace,revision,metadata)
-    if(action=='run'&&identical(capability,'sequential_precision')){
-        loc<-sl_c5_roster_location(q,slots)
-        need(all(loc$replication<=q$identity$replication$minimum),'PUBLIC_FIRST_LOOK',
-            'public sequential execution restricted to the registered first look')
-    }
+    # The W4 ledger guard, not a public first-look ceiling, owns the
+    # original ordered per-scenario schedule and terminal disposition.
     if(action=='start'){
         need(dir.exists(dirname(path))&&!file.exists(path)&&isTRUE(dir.create(path)),
             'PUBLIC_STORE_PATH','new trusted host directory required')
@@ -319,6 +318,7 @@ sl_execute <- function(source,execute_source,report_source,namespace,revision,ca
         # Explicitly retain existing event records and refuse implicit replay.
         s<-switch(action,
             run=invoke('run',list(slots=slots,retry=retry)),
+            run_look=sl_w4d3_next_look_run(paths$ledger,q,source,ctx$profile,namespace,revision,slots[[1L]]),
             restore=invoke('restore'),
             recover=invoke('recover',list(reason=reason)),
             audit={
