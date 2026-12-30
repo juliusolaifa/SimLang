@@ -82,18 +82,27 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
         refs[[length(refs)+1L]]<<-sl_e_binding(list(n),sl_i3_path(sl_key_token(inv$owner),origin,n))
     }
     for(n in names(inputs))add(n,inputs[[n]]$expected,"input")
-    inspect<-function(a){
+    inspect<-function(a,catalog=sl_c_catalog()){
         need(!sl_c14a_has_target(a),"TEMPLATE_TARGET_VALUE","target identity is not a numerical operand")
-        rr<-sl_e_refs(a,refs)
+        rr<-sl_e_refs(a,refs,catalog=catalog)
         need(!length(rr$issues),"TEMPLATE_BODY_REFERENCE","unbound or unsupported method value reference")
-        st<-sl_c_infer(a,env)
+        st<-sl_c_infer(a,env,catalog=catalog)
         for(o in st$obligations)need(o$status!="violated"||length(o$guards)>0L,"TEMPLATE_BODY_DOMAIN",o$code)
         list(contract=st,references=rr)
     }
     for(x in d$body){
         if(x$tag %in% c("input_slot","target_slot"))next
         need(x$tag %in% c("binding","output"),"TEMPLATE_BODY_PROFILE","unsupported method body declaration")
-        z<-inspect(x$expression);t<-z$contract$type
+        # The confidence profile adds only its explicitly supported interval
+        # constructor from the common exact registry. Use the SAME catalog
+        # for dependency extraction and type inference; no implicit expansion
+        # of the estimator-only or scalar local-expression profile.
+        catalog<-sl_c_catalog()
+        if(!is.null(confidence)&&x$tag=='output'&&sl_f_call(sl_b_ungroup(x$type),'ConfidenceSet',1L)){
+            sig<-sl_c2_stat_signature('interval')
+            catalog[[sl_i3_path(sig$form,sig$id)]]<-sig
+        }
+        z<-inspect(x$expression,catalog);t<-z$contract$type
         array_output<-isTRUE(structured)&&x$tag=='output'&&identical(t$kind,'array')&&
             sl_c_numeric(t)&&all(vapply(t$dimensions,function(d)d$status=='satisfied',logical(1)))
         interval_output<-!is.null(confidence)&&x$tag=='output'&&identical(t,sl_d_set_type(sl_c_type('Real')))
