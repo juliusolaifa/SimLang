@@ -570,3 +570,47 @@ sl_c7_se_source_check_local <- function(candidate,source,profile,namespace,revis
     sl_c12a_need(identical(candidate,z),'SE_SOURCE_REPLAY','exact source, invocation, unit and operands required')
     z
 }
+
+# E7A: replay-bound per-use evidence disposition, initially for the
+# existing source-replayed interval fixture. A numerical diagnostic is
+# not a scientific method failure. No caller supplied failure assertion,
+# denominator, penalty, eligibility override or admission flag.
+sl_c7_failure_fixture_local <- function(source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,use='covers',max_rows=256L){
+    need<-sl_c12a_need
+    need(is.character(use)&&length(use)==1L&&!is.na(use)&&use %in% c('covers','representation','failure_evidence'),
+        'FAILURE_USE','explicit supported scientific use required')
+    # Reconstruct the actual output and reference on every call; failure
+    # evidence does not require truth, and cannot be substituted for coverage.
+    route<-if(use=='covers')'covers'else'representation'
+    r<-sl_c7_interval_fixture_local(source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,route,max_rows)
+    p<-r$receipt
+    status<-p$status
+    need(status %in% c('Available','Unavailable','Blocked','Diagnostic'),
+        'FAILURE_STATUS','known replayed numerical disposition required')
+    reason<-switch(status,Available=NULL,Unavailable=p$result$outcome$reasons,
+        Diagnostic=if(is.null(p$result$outcome))p$result else p$result$outcome,
+        Blocked=p$blocked_by)
+    # No source-defined terminal scientific failure predicate is present
+    # in this profile. Withhold failure classification even for diagnostics.
+    # Independent status evidence can be admitted as a fixture observation
+    # without asserting an operational failure event or a scientific loss.
+    disposition<-if(use=='failure_evidence')'FixtureDispositionRecorded'else r$status
+    list(schema='SimLang-C7-failure-fixture-v0.1',contract_id=r$contract_id,
+        procedure_id=r$procedure_id,source_sha256=r$source_sha256,unit=r$unit,port=r$port,use=use,
+        applicability=list(unit='DeclaredFixtureUnit',procedure='Unresolved',scientific_failure='Unresolved'),
+        numerical_status=status,numerical_evidence=reason,receipt=r,
+        status=disposition,failure_event=NULL,failure_classification='WithheldNoTerminalFailureContract',
+        membership=if(use=='covers')r$membership else NULL,
+        denominator=NULL,penalty=NULL,scope='source_replayed_fixture_disposition_only',
+        disposition_evidence_recorded=TRUE,scientific_failure_admitted=FALSE,
+        registered_stochastic_admission=FALSE,aggregation_authorized=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_failure_fixture_check_local <- function(candidate,source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,use='covers',max_rows=256L){
+    z<-sl_c7_failure_fixture_local(source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,use,max_rows)
+    sl_c12a_need(identical(candidate,z),'FAILURE_REPLAY','exact source, port, unit, use and disposition required')
+    z
+}
