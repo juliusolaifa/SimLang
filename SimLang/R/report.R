@@ -58,7 +58,7 @@ sl_6e_verify_export<-function(path,s,procedure,profile=sl_6e_profile()){
 # C6.2 U02: common source-bound native request binder; no filesystem action,
 # dispatch, evaluation or scientific admission. Historical wrappers retain
 # their original schemas. Only explicit scoped summary kinds are accepted.
-sl_c6_request_local <- function(execute_source,report_source,source,profile,plan,store,snapshot_label,summary=NULL,allow_metric=FALSE){
+sl_c6_request_local <- function(execute_source,report_source,source,profile,plan,store,snapshot_label,summary=NULL,allow_metric=FALSE,periodic_origin=FALSE){
     need<-sl_w1b_need
     need(is.raw(execute_source)&&is.raw(report_source)&&is.raw(source)&&
         is.character(store)&&length(store)==1L&&!is.na(store)&&nzchar(store)&&
@@ -85,7 +85,16 @@ sl_c6_request_local <- function(execute_source,report_source,source,profile,plan
             identical(x$tag,'string')&&identical(x$value,v),'W3_REPORT_BINDING','exact logical request label required')
     }
     need(is.null(summary)||identical(summary,'precision')||identical(summary,'failures'),'W3_REPORT_SCOPE','explicit report scope required')
-    need(length(ex$body)==1L&&length(r$body)==(if(!is.null(summary))4L else 3L),'W3_REPORT_SCOPE','literal store, snapshot, table and registered optional summary only')
+    need(is.logical(periodic_origin)&&length(periodic_origin)==1L&&!is.na(periodic_origin),
+        'W3_REPORT_SCOPE','explicit request policy scope required')
+    need(length(ex$body)==(if(periodic_origin)3L else 1L)&&length(r$body)==(if(!is.null(summary))4L else 3L),
+        'W3_REPORT_SCOPE','registered execute fields and report table required')
+    policy<-NULL
+    if(periodic_origin){
+        need(is.null(summary)&&!allow_metric&&identical(plan$identity$replication$policy,'fixed'),
+            'PUBLIC_ORIGIN_POLICY','fixed registered origin scope required')
+        policy<-sl_c7_periodic_policy_local(ex$body[2:3])
+    }
     bind(ex$body[[1L]],'store',store);bind(r$body[[1L]],'store',store);bind(r$body[[2L]],'snapshot',snapshot_label)
     a<-r$body[[3L]];v<-sl_b_ungroup(a$expression)
     need(identical(a$tag,'report_expression')&&sl_f_call(v,'table',length(plan$identity$evaluations)),
@@ -104,9 +113,50 @@ sl_c6_request_local <- function(execute_source,report_source,source,profile,plan
         need(is.null(arg$name)&&identical(v0$tag,'name')&&identical(v0$name,summary),
             'W3_REPORT_SUMMARY','plain registered summary identifier required')
     }
-    list(schema='SimLang-W3E4-report-request-v0.1',plan_id=plan$plan_id,execute_sha256=digest::digest(execute_source,algo='sha256',serialize=FALSE),
+    out<-list(schema='SimLang-W3E4-report-request-v0.1',plan_id=plan$plan_id,execute_sha256=digest::digest(execute_source,algo='sha256',serialize=FALSE),
         report_sha256=digest::digest(report_source,algo='sha256',serialize=FALSE),store=store,snapshot_label=snapshot_label,columns=cols,keys=keys,
         path_resolution='explicit_trusted_path_not_source_evaluation')
+    if(periodic_origin)out$periodic_policy<-policy
+    out
+}
+
+# C7.6C1: exact native binding to the EXISTING every-100 policy. This
+# is validation only; no publication, execution, retention or reuse here.
+sl_c7_periodic_policy_local <- function(fields){
+    need<-sl_w1b_need
+    need(length(fields)==2L&&identical(vapply(fields,function(x)x$name,character(1)),c('checkpoint','retain'))&&
+        all(vapply(fields,function(x)identical(x$tag,'binding')&&is.null(x$type),logical(1))),
+        'PUBLIC_ORIGIN_POLICY','exact checkpoint and retain bindings required')
+    c0<-sl_b_ungroup(fields[[1L]]$expression);r<-sl_b_ungroup(fields[[2L]]$expression)
+    need(identical(c0$tag,'call')&&identical(c0$callee$tag,'name')&&identical(c0$callee$name,'every')&&
+        length(c0$arguments)==2L&&is.null(c0$arguments[[1L]]$name)&&identical(c0$arguments[[2L]]$name,'unit'),
+        'PUBLIC_ORIGIN_POLICY','literal every(count, unit=replicates) required')
+    n<-sl_f_integer(sl_f_literal(c0$arguments[[1L]]$expression))
+    u<-sl_b_ungroup(c0$arguments[[2L]]$expression)
+    need(identical(n,100L)&&identical(u$tag,'name')&&identical(u$name,'replicates')&&
+        identical(r$tag,'name')&&identical(r$name,'replicate_results'),
+        'PUBLIC_ORIGIN_POLICY','only registered every-100 and replicate-results retention supported')
+    list(checkpoint='every_100_recorded_units_r1',every=100L,unit='replicates',
+        retain='replicate_results',backend='serial',scope='prospective_policy_binding_only')
+}
+# Reconstruct from the base source alone. No destination revision is
+# invented. The prospective plan is not permission to execute, nor a
+# W5 source-pair receipt. A later lifecycle increment must bind actual
+# retained evidence and its verified compatibility to the origin identity.
+sl_c7_origin_request_local <- function(source,execute_source,report_source,profile,namespace,revision,store,snapshot_label){
+    need<-sl_w1b_need
+    p<-sl_w5b1_contracts(source,profile,namespace,revision)
+    need(length(p$specs)==1L&&identical(p$specs[[1L]]$critical_family,'Student')&&
+        all(vapply(p$rows,function(x)identical(vapply(x$evaluations,function(e)e$operation,character(1),USE.NAMES=FALSE),c('rmse','coverage')),logical(1))),
+        'PUBLIC_ORIGIN_SCOPE','registered single Student origin with RMSE and coverage required')
+    plan<-sl_w1g1_plan(source,profile,namespace,revision,p$metadata)
+    request<-sl_c6_request_local(execute_source,report_source,source,profile,plan,store,snapshot_label,periodic_origin=TRUE)
+    id<-list(schema='SimLang-C7-origin-request-v0.1',origin_contract=p$contract_id,plan_id=plan$plan_id,
+        source_sha256=p$identity$source_sha256,software_manifest_sha256=p$identity$software_manifest_sha256,
+        namespace=namespace,revision=revision,request=request)
+    list(identity=id,binding_id=sl_w1e4_hash(id),plan=plan,contract=p,
+        status='ProspectiveOriginPolicyBound',filesystem_action=FALSE,
+        scientific_admission=FALSE,dispatch_authorized=FALSE)
 }
 
 # C6.4 U02: exact registered Normal report, not a new scientific reducer.

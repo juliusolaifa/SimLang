@@ -1,0 +1,2 @@
+# C7.6B scoped analytical null reference PASS
+Exact commit ec9c72a8c7b01ba781ee3ef8691957308e50635b; version 0.0.0.9159. Run 52760273077 attempt 1 job 163298965207. Actual log: 275 focused assertions, 24 ideal-law numerical tail references, maximum absolute discrepancy 2.0816681711721685e-15. Artifact 18244639419 SHA256 cdb6276cff66b8c4a063725ca8f2e75fbb727b7974e8f8477bd0f0366cf1275d. RP03 G7 analytical reference satisfied in registered scope, not empirical calibration/general admission. No package source changes.
