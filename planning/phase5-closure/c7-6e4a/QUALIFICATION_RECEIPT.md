@@ -1,0 +1,2 @@
+# E4A scoped native PASS
+Version .9177 commit 7e8bf5b98afc85128bf3752aac5301de0ca70128; run 52794470208 attempt 1 job 163415910245. Actual logs inspected: 168 source hashes/129 R files; 82 focused assertions; independent CMRG and conditional sample references, exact represented parents, withheld approximate law, allocation and replay. Artifact 18257948520 SHA256 bcc4b1f895d29a84a1df3a76d09efaec6997b874542c4f330b68c25fde8e50d6. No independent artifact replay or general scientific admission.

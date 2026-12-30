@@ -1,0 +1,61 @@
+args<-commandArgs(TRUE);stopifnot(length(args)==2L)
+root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
+fn<-function(n)get(n,asNamespace("SimLang"));profile<-fn("sl_installed_profile")()
+k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C7.6E4B assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
+err<-function(x,code=NULL){e<-tryCatch(force(x),error=function(e)e);check(inherits(e,"error")&&(is.null(code)||identical(e$code,code)))}
+seedstate<-function()if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv)else NULL
+before<-seedstate();kind<-RNGkind()
+raw<-function(s)charToRaw(enc2utf8(s));make<-function(lines)paste(c("generate G {",lines,"}"),collapse="\n")
+src<-make(c("A ~ Bernoulli(0.5) : 3","b = A[1] + 2","B | A ~ Normal(b,1) : 4","C ~ PointMass(7) : 0","D ~ PointMass(9) : 1","E ~ PointMass(9)","Y = B","observe(Y,C,D,E)"))
+plan<-function(s=src,i=1L,rev="r1")fn("sl_c7_batch_generator_plan_local")(raw(s),profile,"e4b",rev,"G","fixture",i,2026L)
+reg0<-fn("sl_5a_start")(fn("sl_5a_config")("e4b",2026L,40L))
+register<-function(reg,t)fn("sl_c7_scalar_generator_register_local")(reg,t,profile)
+execute<-function(reg,t)fn("sl_c7_scalar_generator_execute_local")(reg,t,profile)
+replay<-function(reg,r)fn("sl_c7_scalar_generator_replay_local")(reg,r,profile)
+tasks<-lapply(1:4,function(i)plan(i=i));reg<-Reduce(register,tasks,init=reg0)
+check(length(reg$records)==20L)
+check(identical(reg,register(reg,tasks[[1L]])))
+receipts<-lapply(tasks,function(t)execute(reg,t))
+check(identical(before,seedstate())&&identical(kind,RNGkind()))
+reference<-(function(){
+ oldkind<-RNGkind();oldseed<-seedstate()
+ on.exit({do.call(RNGkind,as.list(oldkind));if(is.null(oldseed)){if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))rm(".Random.seed",envir=.GlobalEnv)}else assign(".Random.seed",oldseed,.GlobalEnv)})
+ RNGkind("L'Ecuyer-CMRG");set.seed(2026L);s<-get(".Random.seed",.GlobalEnv)
+ out<-vector("list",20L)
+ for(j in seq_along(out)){assign(".Random.seed",s,.GlobalEnv);out[[j]]<-runif(8L);s<-parallel::nextRNGStream(s)}
+ out
+})()
+v<-function(r)fn("sl_c4_values")(r$outcome)
+for(i in 1:4){
+ t<-tasks[[i]];r<-receipts[[i]]
+ check(identical(unname(unlist(t$counts)),c(3L,4L,0L,1L,1L)))
+ check(identical(unname(vapply(t$requests,function(q)q$budget,integer(1))),c(3L,8L,1L,1L,1L)))
+ check(identical(t$generator$draws$B$parents,"A"))
+ check(r$status=="ConditionalGeneratorPreview"&&identical(names(r$observed),c("Y","C","D","E")))
+ check(!r$scientific_admission&&!r$authorization_granted&&!r$dispatch_authorized)
+ j<-5L*(i-1L);aa<-as.numeric(reference[[j+1L]][1:3]<0.5);u<-reference[[j+2L]]
+ bb<-aa[1L]+2+sqrt(-2*log(u[c(1,3,5,7)]))*cos(2*pi*u[c(2,4,6,8)])
+ check(identical(v(r$records$A$result),aa)&&max(abs(v(r$observed$Y)-bb))<1e-14)
+ check(identical(v(r$records$b$result),aa[1L]+2))
+ check(identical(v(r$observed$C),numeric())&&identical(v(r$observed$D),9)&&identical(v(r$observed$E),9))
+ check(identical(r$observed$Y$outcome$payload$shape,list(4L)))
+ check(identical(r$observed$C$outcome$payload$shape,list(0L))&&identical(r$observed$D$outcome$payload$shape,list(1L)))
+ check(r$observed$E$outcome$type$kind=="scalar"&&is.null(r$observed$E$outcome$payload$shape))
+ check(identical(unname(vapply(r$records[names(t$requests)],function(a)a$sample$primitive_steps,integer(1))),c(3L,8L,0L,0L,0L)))
+ check(identical(r$records$A$result$element_exactness,rep(list(TRUE),3L))&&identical(r$observed$Y$element_exactness,rep(list(FALSE),4L)))
+ check(identical(r$observed$C$element_exactness,list())&&identical(r$observed$D$element_exactness,list(TRUE)))
+ check(identical(r,replay(reg,r)))
+}
+check(identical(receipts,rev(lapply(rev(tasks),function(t)execute(reg,t)))))
+bad<-tasks[[1L]];bad$counts$B<-3L;err(execute(reg,bad),"STOCHASTIC_TASK")
+bad<-receipts[[1L]];bad$observed$A<-bad$records$A$result;err(replay(reg,bad),"STOCHASTIC_REPLAY")
+bad<-receipts[[1L]];bad$records$B$sample$payload$shape<-list(3L);err(replay(reg,bad),"STOCHASTIC_REPLAY")
+err(plan(make(c("A ~ Bernoulli(0.5)","B | A ~ Normal(0,1) : A","observe(B)"))),"STOCHASTIC_PROFILE")
+err(plan(make(c("A ~ Normal(0,1) : 4096","B ~ Normal(0,1) : 2","observe(A,B)"))),"STOCHASTIC_COUNT")
+# Withhold a nonexact conditional law without leaking earlier draws.
+t<-plan(make(c("A ~ Normal(0,1) : 2","B | A ~ Normal(A[1],1) : 3","C ~ Normal(0,1) : 2","observe(A,B,C)")),rev="r2")
+r<-execute(register(reg0,t),t)
+check(r$status=="Withheld"&&r$records$A$status=="Available"&&r$records$B$status=="Unavailable"&&r$records$C$status=="Blocked"&&length(r$observed)==0L)
+check(is.null(r$records$B$sample)&&is.null(r$records$C$sample))
+check(identical(before,seedstate())&&identical(kind,RNGkind()))
+cat(sprintf("C7.6E4B SCOPED NATIVE MULTIPLE GENERATED OBSERVATIONS PASS; %d focused assertions; fixed batch extents, independent conditional samples, zero/one/scalar separation, named projections and replay; general admission not established\n",k))

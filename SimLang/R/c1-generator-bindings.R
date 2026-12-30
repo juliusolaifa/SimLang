@@ -119,7 +119,8 @@ sl_c12c_check <- function(candidate,source,profile,namespace,revision,name,kind=
 # realized law, random state or parent values. The I5A allocation binds
 # the declaration BEFORE realization, while each I5C receipt binds its
 # exact realized law. Existing sampler and deterministic evaluator reused.
-sl_c7_scalar_generator_plan_local <- function(source,profile,namespace,revision,name,scenario,replicate,seed){
+sl_c7_scalar_generator_plan_local <- function(source,profile,namespace,revision,name,scenario,replicate,seed,batch=FALSE){
+    sl_c12a_need(is.logical(batch)&&length(batch)==1L&&!is.na(batch),'STOCHASTIC_PROFILE','explicit batch profile required')
     need<-sl_c12a_need
     q<-sl_c12c_resolve(source,profile,namespace,revision,name)
     need(!length(q$inputs)&&length(q$draws)>=2L&&length(q$entries)<=32L,
@@ -129,29 +130,49 @@ sl_c7_scalar_generator_plan_local <- function(source,profile,namespace,revision,
     scenario<-sl_5a_id(scenario)
     sh<-digest::digest(source,algo='sha256',serialize=FALSE)
     software<-digest::digest(file=sl_installed_manifest(),algo='sha256',serialize=FALSE)
-    requests<-list()
+    requests<-list();counts<-list();total<-0
     for(n in names(q$entries)){
         e<-q$entries[[n]]
-        need(sl_c12b_scalar(e$type),'STOCHASTIC_PROFILE','scalar draws and deterministic scalar aliases only')
+        is_array<-identical(e$type$kind,'array')
+        need(sl_c12b_scalar(e$type)||(batch&&is_array&&length(e$type$dimensions)==1L&&
+            identical(e$type$dimensions[[1L]]$status,'satisfied')),
+            'STOCHASTIC_PROFILE','scalar or resolved one-dimensional generator binding required')
         if(e$form!='draw')next
         d<-q$draws[[n]]
         law<-d$law$contract$type$law
-        need(is.null(d$count)&&law %in% c('Normal','Bernoulli','PointMass'),
-            'STOCHASTIC_PROFILE','registered scalar law with no batch extent required')
+        need((is.null(d$count)||batch)&&law %in% c('Normal','Bernoulli','PointMass'),
+            'STOCHASTIC_PROFILE','registered scalar law with supported extent required')
+        count<-1L
+        if(!is.null(d$count)){
+            need(identical(d$dimension$status,'satisfied')&&!length(d$dimension$dependencies),
+                'STOCHASTIC_COUNT','fixed exact source extent required in batch profile')
+            count<-sl_5a_int(d$dimension$value,0L,4096L)
+        }
+        counts[[n]]<-count;total<-total+count
+        need(total<=4096,'STOCHASTIC_COUNT','combined draw extent exceeds profile')
         sampler<-sl_c2_scalar_sampler(law)
         budget<-switch(law,Normal=2L,Bernoulli=1L,PointMass=1L)
-        a<-sl_5a_address(namespace,scenario,replicate,'data',sl_i3_path('C7E4A',name,revision,n))
-        contract<-sl_i3_path('C7E4A-declared-draw-r1',sh,software,sl_key_token(q$owner),d$id,
+        if(batch)budget<-as.integer(max(1,budget*count))
+        label<-if(batch)'C7E4B'else'C7E4A'
+        a<-sl_5a_address(namespace,scenario,replicate,'data',sl_i3_path(label,name,revision,n))
+        contract<-sl_i3_path(paste0(label,'-declared-draw-r1'),sh,software,sl_key_token(q$owner),d$id,
             sampler$algorithm,sl_w1e4_hash(d))
         requests[[n]]<-sl_5a_request(a,contract,budget)
     }
-    list(schema='SimLang-C7-scalar-generator-task-v0.1',source=source,namespace=namespace,revision=revision,
+    out<-list(schema='SimLang-C7-scalar-generator-task-v0.1',source=source,namespace=namespace,revision=revision,
         name=name,scenario=scenario,replicate=replicate,seed=seed,source_sha256=sh,software_sha256=software,
         generator=q,requests=requests,scientific_admission=FALSE,dispatch_authorized=FALSE)
+    if(batch){
+        out$schema<-'SimLang-C7-batch-generator-task-v0.1'
+        out$batch_profile<-TRUE;out$counts<-counts
+    }
+    out
 }
+sl_c7_batch_generator_plan_local <- function(source,profile,namespace,revision,name,scenario,replicate,seed)
+    sl_c7_scalar_generator_plan_local(source,profile,namespace,revision,name,scenario,replicate,seed,batch=TRUE)
 sl_c7_scalar_generator_check_local <- function(task,profile){
     sl_c12a_need(identical(task,sl_c7_scalar_generator_plan_local(task$source,profile,task$namespace,task$revision,
-        task$name,task$scenario,task$replicate,task$seed)),'STOCHASTIC_TASK','exact source-bound task reconstruction required')
+        task$name,task$scenario,task$replicate,task$seed,batch=isTRUE(task$batch_profile))),'STOCHASTIC_TASK','exact source-bound task reconstruction required')
     invisible(TRUE)
 }
 sl_c7_scalar_generator_register_local <- function(reg,task,profile){
@@ -165,18 +186,22 @@ sl_c7_scalar_generator_register_local <- function(reg,task,profile){
 # approximation remains unbounded, never a newly declared native input.
 sl_c7_scalar_draw_record_local <- function(sample,t,name){
     need<-sl_c12a_need
-    need(identical(sample$count,1L)&&identical(sample$type$domain,t$domain),
-        'STOCHASTIC_TYPE','scalar sample and declared carrier must agree')
+    array<-identical(t$kind,'array')
+    count<-if(array)sl_c4_shape(t)[[1L]]else 1L
+    need(identical(sample$count,count)&&identical(sample$type$domain,t$domain),
+        'STOCHASTIC_TYPE','sample and declared carrier/extent must agree')
     prov<-sl_a4_provenance(paste0('generator:',name),'stochastic_generator')
     prov$backend<-sl_5c_backend
     if(sample$status!='Available')return(sl_e4_record(sl_a4_unavailable(t,sample$code,prov,'sample unavailable')))
-    need(identical(sample$payload$shape,list(1L))&&length(sample$payload$items)==1L,
-        'STOCHASTIC_TYPE','single represented scalar required')
-    item<-sample$payload$items[[1L]]
+    need(identical(sample$payload$shape,list(count))&&length(sample$payload$items)==count&&
+        identical(sample$payload$order,'row-major'),'STOCHASTIC_TYPE','exact ordered sample extent required')
+    items<-lapply(sample$payload$items,function(item){
+        if(item$kind=='binary64')list(kind='binary64',bits=item$bits,source=NULL,relation='stochastic_represented')else item
+    })
     exact<-sample$evidence %in% c('exact_represented_grid_decision','deterministic_represented_point_mass')
-    if(item$kind=='binary64')item<-list(kind='binary64',bits=item$bits,source=NULL,relation='stochastic_represented')
-    o<-sl_a4_available(t,list(kind='scalar',items=list(item)),prov)
-    sl_e4_record(o,exact=exact,proof='replayed_scalar_generator_sample',backend='R-C7-generator-r1')
+    payload<-if(array)list(kind='array',shape=list(count),order='row-major',items=items)else list(kind='scalar',items=items)
+    o<-sl_a4_available(t,payload,prov)
+    sl_e4_record(o,exact=rep(exact,count),proof=if(array)'replayed_batch_generator_sample'else'replayed_scalar_generator_sample',backend='R-C7-generator-r1')
 }
 sl_c7_scalar_generator_execute_local <- function(reg,task,profile){
     need<-sl_c12a_need
@@ -211,10 +236,11 @@ sl_c7_scalar_generator_execute_local <- function(reg,task,profile){
             plan<-sl_5c_plan_result_local(NULL,text,law)
             q<-task$requests[[n]]
             cursor<-sl_5b_open(reg,q$address,q$contract)
-            k<-as.integer(plan$steps_per_sample)
+            count<-if(isTRUE(task$batch_profile))task$counts[[n]]else 1L
+            k<-as.integer(count*plan$steps_per_sample)
             need(k<=q$budget,'STOCHASTIC_BUDGET','realized law exceeds reserved primitive-step bound')
             batch<-sl_5b_draw(reg,cursor,k)
-            sample<-sl_5c_sample_local(cursor,plan,1L,k,batch)
+            sample<-sl_5c_sample_local(cursor,plan,count,k,batch)
             r<-sl_c7_scalar_draw_record_local(sample,e$type,n)
             records[[n]]<-list(status=r$status,parents=e$parents,allocation=q,realized_law_contract=plan$contract,
                 law=law,sample=sample,result=r)
@@ -224,7 +250,7 @@ sl_c7_scalar_generator_execute_local <- function(reg,task,profile){
         env[[n]]<-sl_c_binding(e$type,authorized=TRUE);store[[n]]<-r
     }
     observed<-if(halt)list()else store[names(task$generator$observed)]
-    list(schema='SimLang-C7-scalar-generator-receipt-v0.1',task=task,records=records,observed=observed,
+    list(schema=if(isTRUE(task$batch_profile))'SimLang-C7-batch-generator-receipt-v0.1'else'SimLang-C7-scalar-generator-receipt-v0.1',task=task,records=records,observed=observed,
         status=if(halt)'Withheld'else'ConditionalGeneratorPreview',scientific_admission=FALSE,
         authorization_granted=FALSE,dispatch_authorized=FALSE)
 }
