@@ -614,3 +614,72 @@ sl_c7_failure_fixture_check_local <- function(candidate,source,profile,namespace
     sl_c12a_need(identical(candidate,z),'FAILURE_REPLAY','exact source, port, unit, use and disposition required')
     z
 }
+
+# E7B: bounded-reference coverage inference on represented endpoints.
+# The enclosure is a caller-supplied premise, not verified truth custody.
+# No unverified reference may enter the existing exact-reference admission.
+sl_c7_bounded_membership_local <- function(lower_bits,upper_bits,reference_lower_bits,reference_upper_bits){
+    decode<-function(h)sl_c3_represented_scalar(h,'REFERENCE_BITS','finite canonical binary64 endpoint required')
+    a<-decode(lower_bits);b<-decode(upper_bits)
+    l<-decode(reference_lower_bits);u<-decode(reference_upper_bits)
+    sl_c12a_need(a<=b&&l<=u,'REFERENCE_ORDER','ordered closed intervals required')
+    if(a<=l&&u<=b)return(list(lower=1L,upper=1L,disposition='CertainCoveredConditional'))
+    if(u<a||b<l)return(list(lower=0L,upper=0L,disposition='CertainNotCoveredConditional'))
+    list(lower=0L,upper=1L,disposition='IndeterminateConditional')
+}
+sl_c7_uncertain_reference_local <- function(source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,reference,enclosure=NULL,use='covers',max_rows=256L){
+    need<-sl_c12a_need
+    need(identical(use,'covers'),'REFERENCE_USE','initial bounded closed-interval coverage use required')
+    q<-sl_c7_estimator_contracts_local(source,profile,namespace,revision,study,metadata,
+        max_rows=max_rows,confidence_metadata=confidence_metadata)
+    mk<-sl_key_token(method);scenario<-sl_i3_id(scenario);output<-sl_i3_id(output)
+    need(scenario %in% names(q$scenarios)&&mk %in% names(q$scenarios[[scenario]]),
+        'REFERENCE_SELECTOR','exact scenario and invocation required')
+    m<-q$scenarios[[scenario]][[mk]]
+    need(output %in% names(m$outputs),'REFERENCE_SELECTOR','exact output required')
+    role<-m$outputs[[output]]$role;reg<-q$registry
+    sl_d_role_check(reg,role)
+    need(identical(role$role,'ConfidenceSet')&&identical(role$qualifiers$representation,'closed_interval'),
+        'REFERENCE_USE','closed interval role required')
+    ref<-sl_c3_reference_check(reg,reference,role$identity)
+    need(ref$form %in% c('Bounded','Approximate','Estimated','Unknown'),
+        'REFERENCE_FORM','uncertain reference form required; exact source route is separate')
+    if(ref$form=='Bounded'){
+        sl_i3_fields(enclosure,c('evidence_id','lower_bits','upper_bits'))
+        need(identical(enclosure$evidence_id,ref$evidence_id),'REFERENCE_EVIDENCE','exact enclosure evidence identity required')
+        lo<-sl_c3_represented_scalar(enclosure$lower_bits,'REFERENCE_BITS','finite lower endpoint required')
+        hi<-sl_c3_represented_scalar(enclosure$upper_bits,'REFERENCE_BITS','finite upper endpoint required')
+        need(lo<=hi,'REFERENCE_ORDER','ordered reference enclosure required')
+        # This profile is restricted to the existing scalar Real target.
+        need(identical(sl_d_instance_check(reg,role$identity)$carrier,sl_c_type('Real')),
+            'REFERENCE_CARRIER','scalar Real target required')
+    }else need(is.null(enclosure),'REFERENCE_EVIDENCE','no bounded enclosure substitution for other forms')
+    r<-sl_c7_interval_fixture_local(source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,'representation',max_rows)
+    need(identical(r$receipt$role,role)&&identical(r$procedure_id,m$procedure_id),
+        'REFERENCE_ALIGNMENT','exact source output and target required')
+    bounds<-NULL;status<-'ReferenceUnavailable'
+    if(ref$form=='Bounded'){
+        status<-'OperandUnavailable'
+        if(r$receipt$status=='Available'){
+            bounds<-sl_c7_bounded_membership_local(r$representation$lower_bits,r$representation$upper_bits,
+                enclosure$lower_bits,enclosure$upper_bits)
+            status<-bounds$disposition
+        }
+    }
+    list(schema='SimLang-C7-uncertain-reference-fixture-v0.1',contract_id=r$contract_id,
+        procedure_id=r$procedure_id,unit=r$unit,port=r$port,source_sha256=r$source_sha256,
+        use=use,reference=ref,enclosure=enclosure,receipt=r,conditional_membership_bounds=bounds,
+        status=status,reference_custody='caller_supplied_unverified_premise',
+        scope='conditional_on_enclosure_and_represented_interval_only',
+        reference_admitted=FALSE,scientific_admission=FALSE,membership=NULL,
+        calibration_established=FALSE,aggregation_authorized=FALSE,dispatch_authorized=FALSE)
+}
+sl_c7_uncertain_reference_check_local <- function(candidate,source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,reference,enclosure=NULL,use='covers',max_rows=256L){
+    z<-sl_c7_uncertain_reference_local(source,profile,namespace,revision,study,metadata,confidence_metadata,
+        scenario,replicate,method,output,observations,reference,enclosure,use,max_rows)
+    sl_c12a_need(identical(candidate,z),'REFERENCE_REPLAY','exact source, unit, use and reference premise replay required')
+    z
+}
