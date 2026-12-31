@@ -1,4 +1,4 @@
-name: SimLang A2-R1 custody completion
+name: SimLang A2-R1 retained custody verification
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   actions: read
 
 jobs:
-  custody:
+  retained-custody:
     if: github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -38,7 +38,19 @@ jobs:
       - name: Verify candidate tree and retrieve retained Linux inputs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash qualification/a2-r1-completion/prepare.sh
+        run: |
+          set -euo pipefail
+          bash qualification/a2-r1-completion/prepare.sh
+          gh run download 52977682254 --repo "$GITHUB_REPOSITORY" \
+            --name simlang-a2-r1-custody-cd45d7925ffe0fe9a3bda430fdcb9e459efd7170-1-custody \
+            --dir "$RUNNER_TEMP/recorded-custody"
+          (
+            cd "$RUNNER_TEMP/recorded-custody"
+            printf '%s  %s\n' b4696f650cd555b70cb39eaaabb720a85756565ca2ea883cfac89083284e95c7 SHA256SUMS | sha256sum -c -
+            sha256sum -c SHA256SUMS
+          )
+          cp -R "$RUNNER_TEMP/recorded-custody/a2r1-evidence/custody-ledger" "$RUNNER_TEMP/a2r1-custody/recorded-ledger"
+          cp "$RUNNER_TEMP/recorded-custody/a2r1-evidence/attempt-meters.tsv" "$RUNNER_TEMP/a2r1-custody/recorded-attempt-meters.tsv"
 
       - name: Set up Ubuntu R 4.5.2
         uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
@@ -55,12 +67,12 @@ jobs:
           mkdir "$RUNNER_TEMP/custody-library"
           R CMD INSTALL --library="$RUNNER_TEMP/custody-library" "$RUNNER_TEMP/SimLang_0.0.0.9208.tar.gz" 2>&1 | tee "$evidence/install.log"
 
-      - name: Reconcile custody and execute the eight-unit deterministic fixture
+      - name: Verify sealed custody and diagnose retained unavailable outputs without dispatch
         run: |
           set -euo pipefail
           evidence="$RUNNER_TEMP/a2r1-custody"
           candidate="$GITHUB_WORKSPACE/candidate"
-          script="$GITHUB_WORKSPACE/qualification/a2-r1-completion/verify.R"
+          script="$GITHUB_WORKSPACE/qualification/a2-r1-completion/verify-retained.R"
           cd "$evidence"
           /usr/bin/time -v -o linux-time.txt Rscript --vanilla "$script" "$candidate" "$RUNNER_TEMP/custody-library" 2>&1 | tee native.log
 
@@ -76,7 +88,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: simlang-a2-r1-custody-${{ github.sha }}-${{ github.run_attempt }}-custody
+          name: simlang-a2-r1-custody-${{ github.sha }}-${{ github.run_attempt }}-retained-custody
           path: ${{ runner.temp }}/a2r1-custody/
           if-no-files-found: error
           retention-days: 14
