@@ -239,9 +239,10 @@ run<-function(){
     bad<-good;bad[["identity"]][["software_manifest_sha256"]]<-strrep("0",64L)
     refuse(g,restore_modified("wrong-build",bad),"RC4_EXTENSION_BUILD","wrong build inside composed seal")
     file<-file.path(out,"stage-3-live.rds")
+    exported<-readRDS(file)[["report"]]
     refuse(g,public(3,sl_export_report,export_path=file,action="verify",path=ledger[[2L]],
         seal_store=seals[[3L]],snapshot_anchor=at[[3L]],extension=TRUE,
-        anchor=list(sha256=sha(file),snapshot_id=at[[3L]][["snapshot_id"]],report_id=strrep("0",64L))),
+        anchor=list(sha256=sha(file),report_id=exported[["report_id"]],snapshot_id=at[[3L]][["snapshot_id"]])),
         "RC4_EXTENSION_LIVE","live append path differs from seal")
     need(g,all(vapply(ledger,function(p)identical(list.files(p),"header.rds"),logical(1))),"zero actual attempts")
     eq(g,counter$blocked,0L,"no science boundary invoked")
