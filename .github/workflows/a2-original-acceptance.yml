@@ -1,0 +1,101 @@
+name: A2 original bounded acceptance pilot
+
+on:
+  push:
+    branches: [acceptance/a2-original-pilot-linux]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: simlang-a2-original-single-pilot
+  cancel-in-progress: false
+
+jobs:
+  a2-original:
+    if: github.event.created && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact candidate and unchanged original A2 source
+        run: |
+          set -euo pipefail
+          pilot="$RUNNER_TEMP/a2-original"
+          mkdir -p "$pilot/evidence"
+          printf 'A2_PILOT=%s\n' "$pilot" >> "$GITHUB_ENV"
+          test "$(git rev-parse HEAD^)" = 5ad6a7cf57c3bd8e997fea4b0fa7f002158d6e4e
+          test "$(git rev-parse HEAD:SimLang)" = af355aecc41317aa14bd32805f9edb8d9ba8e716
+          git diff --exit-code HEAD^ HEAD -- AGENTS.md SimLang qualification/a2-r1 qualification/a2-r2
+          python3 tools/run_qualification.py --verify-only
+          git rev-parse HEAD HEAD^ HEAD:SimLang | tee "$pilot/evidence/git-identities.txt"
+          echo '23804451a8667649fb10ccece501db1eac8ab760803b692342d430bfa7f928ca  qualification/a2-r1/A2_MultivariateEstimatorComparison.siml' | sha256sum -c -
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Install the previously checked Linux tarball and verify retained inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$A2_PILOT/library"
+          gh run download 52982023144 --repo "$GITHUB_REPOSITORY" \
+            --name simlang-a2-r2-5ad6a7cf57c3bd8e997fea4b0fa7f002158d6e4e-1-a2r1-static-recovery \
+            --dir "$A2_PILOT/qualified"
+          checked=$(dirname "$(find "$A2_PILOT/qualified" -name final-tarball.sha256)")
+          grep -Fx 'commit=5ad6a7cf57c3bd8e997fea4b0fa7f002158d6e4e' "$checked/source-identity.txt"
+          grep -Fx 'manifest_sha256=fb895da30bfdf01fab3e0f09899f744aafa7952439d8ca4432be04f19ef24894' "$checked/source-identity.txt"
+          grep -Fx 'Status: OK' "$checked/SimLang.Rcheck/00check.log"
+          cp "$checked/source-identity.txt" "$A2_PILOT/evidence/qualified-source-identity.txt"
+          cp "$checked/SimLang.Rcheck/00check.log" "$A2_PILOT/evidence/qualified-package-check.log"
+          while read -r digest name; do
+            if [[ $name == *.tar.gz ]]; then
+              cp "$checked/$name" "$A2_PILOT/evidence/"
+            else
+              cp "$checked/a2r1-evidence/$name" "$A2_PILOT/evidence/"
+            fi
+          done < qualification/a2-pilot/QUALIFIED.sha256
+          (cd "$A2_PILOT/evidence" && sha256sum -c "$GITHUB_WORKSPACE/qualification/a2-pilot/QUALIFIED.sha256") | tee "$A2_PILOT/evidence/qualified-input-verification.log"
+          Rscript --vanilla tools/install_qualification_dependencies.R 2>&1 | tee "$A2_PILOT/evidence/dependencies.log"
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$A2_PILOT/evidence/"
+          R CMD INSTALL --library="$A2_PILOT/library" "$A2_PILOT/evidence/SimLang_0.0.0.9209.tar.gz" 2>&1 | tee "$A2_PILOT/evidence/install.log"
+      - name: Verify retained scientific identities before dispatch
+        run: bash qualification/a2-pilot/run-phase.sh preflight
+      - name: Archive zero-dispatch preflight
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: a2-original-preflight-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a2-original/evidence
+      - name: Execute slots 0 through 15 and retain two valid checkpoints
+        id: first
+        run: bash qualification/a2-pilot/run-phase.sh first
+      - name: Archive midpoint or interrupted prefix
+        if: always() && steps.first.outcome != 'skipped'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: a2-original-midpoint-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a2-original/evidence
+      - name: Execute slots 16 through 31 and verify final custody
+        run: bash qualification/a2-pilot/run-phase.sh last
+      - name: Verify retained science with base R
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v -o "$A2_PILOT/evidence/reference-time.txt" \
+            Rscript --vanilla qualification/a2-pilot/VERIFY.R "$A2_PILOT/evidence" \
+            2>&1 | tee "$A2_PILOT/evidence/independent.log"
+      - name: Archive final or interrupted evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: a2-original-final-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a2-original/evidence
