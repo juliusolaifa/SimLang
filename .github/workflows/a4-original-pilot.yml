@@ -1,0 +1,104 @@
+name: SimLang original A4 staged stochastic acceptance
+on:
+  push:
+    branches: [acceptance/a4-original-pilot]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+
+jobs:
+  original-a4:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Authenticate the frozen study, exact Linux package and prospective plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-original"
+          evidence="$base/evidence"
+          mkdir -p "$evidence" "$base/reporting" "$base/prospective" "$base/library"
+          production=3286deb5398f7337b9509e4f22b888dc603c591e
+          tree=075a1739760080c6275a39ca2a08d05075d23935
+          test "$(git rev-parse HEAD:SimLang)" = "$tree"
+          git merge-base --is-ancestor "$production" HEAD
+          git diff --exit-code "$production" HEAD -- SimLang qualification/a4
+          git diff --name-status "$production" HEAD | tee "$evidence/source-impact.tsv"
+          printf 'production_commit=%s\npackage_tree=%s\nharness_commit=%s\nworkflow_run=%s\nworkflow_attempt=%s\n' \
+            "$production" "$tree" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" | tee "$evidence/source-identity.txt"
+          python3 tools/run_qualification.py --verify-only | tee "$evidence/source-verification.log"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18357810249/zip" > "$base/reporting.zip"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18355313523/zip" > "$base/prospective.zip"
+          (
+            cd "$base"
+            printf '%s  %s\n' \
+              d688a93a9a5bb6b24e2a017cbaf82828f92c21779e2ad2eea93672defe3f2a58 reporting.zip \
+              3c3f63a2603b435b72d573591fc55195350ef88c0a0683581888270a47f51cdb prospective.zip | sha256sum -c
+          ) | tee "$evidence/retained-artifact-verification.log"
+          unzip -q "$base/reporting.zip" -d "$base/reporting"
+          unzip -q "$base/prospective.zip" -d "$base/prospective"
+          grep -Fx "production_commit=$production" "$base/reporting/source-identity.txt"
+          grep -Fx "package_tree=$tree" "$base/reporting/source-identity.txt"
+          grep -F 'A4-R1 REPORTING QUALIFICATION PASS. 2663 assertions.' "$base/reporting/reporting.log"
+          grep -Fx 'Status: OK' "$base/reporting/SimLang.Rcheck/00check.log"
+          grep -F 'A4-R1 RECOVERY PREDISPATCH PASS.' "$base/prospective/integrated.log"
+          cp "$base/prospective/A4-prospective-plan.rds" "$evidence/retained-prospective-plan.rds"
+          cp "$base/reporting/"{SimLang_0.0.0.9212.tar.gz,final-tarball.sha256} "$evidence/"
+          cp "$base/reporting/SimLang.Rcheck/00check.log" "$evidence/inherited-exact-package-check.log"
+          cp "$base/reporting/RETAINED_PUBLIC_CUSTODY_REFUSALS.tsv" "$evidence/"
+          Rscript --vanilla tools/install_qualification_dependencies.R 2>&1 | tee "$evidence/dependency-install.log"
+          python3 - "$base/reporting/simlang-dependencies.tsv" "$RUNNER_TEMP/simlang-dependencies.tsv" <<'PY'
+          import csv, sys
+          def pins(path):
+              with open(path, newline='') as handle:
+                  return {r['package']: (r['version'],r['source_sha256']) for r in csv.DictReader(handle, delimiter='\t')}
+          assert pins(sys.argv[1]) == pins(sys.argv[2])
+          print("Version and source hash of each dependency match the checked reporting artifact.")
+          PY
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$evidence/"
+          (
+            cd "$evidence"
+            sha256sum -c final-tarball.sha256
+          ) | tee "$evidence/package-verification.log"
+          R CMD INSTALL --library="$base/library" "$evidence/SimLang_0.0.0.9212.tar.gz" 2>&1 | tee "$evidence/install.log"
+      - name: Run staged original scientific plan once
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-original"
+          /usr/bin/time -v -o "$base/evidence/process-resources.txt" Rscript --vanilla \
+            qualification/a4-pilot/pilot.R "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" 2>&1 \
+            | tee "$base/evidence/native-linux.log"
+          grep -F 'A4 POPULATED EXPORT GATE PASS.' "$base/evidence/native-linux.log"
+          grep -F 'A4 ORIGINAL ACCEPTANCE PASS.' "$base/evidence/native-linux.log"
+      - name: Inventory all retained evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/a4-original/evidence"
+          find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 -r sha256sum > MANIFEST.sha256
+      - name: Retain exact logs, checkpoint and report evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-a4-r1-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a4-original/evidence/
+          if-no-files-found: error
+          retention-days: 14
