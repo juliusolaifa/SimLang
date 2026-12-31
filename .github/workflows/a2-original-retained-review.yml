@@ -1,0 +1,66 @@
+name: A2 original retained evidence review
+
+on:
+  push:
+    branches: [acceptance/a2-original-retained-review]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  retained-a2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Verify the exact completed native artifact before read-only review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          original=e58223e0dce364e6d079b0913e292f753a4e0420
+          dir="$RUNNER_TEMP/a2-retained"
+          mkdir -p "$dir/results"
+          test "$(git rev-parse HEAD^)" = "$original"
+          test "$(git rev-parse HEAD:SimLang)" = af355aecc41317aa14bd32805f9edb8d9ba8e716
+          git diff --exit-code HEAD^ HEAD -- SimLang qualification/a2-r1 qualification/a2-r2 qualification/a2-pilot/PILOT.R
+          gh run view 52985989162 --repo "$GITHUB_REPOSITORY" --json headSha,status,conclusion,jobs > "$dir/results/original-run.json"
+          jq -e --arg sha "$original" '
+            .headSha == $sha and .status == "completed" and
+            ([.jobs[].steps[] | select(.name | test("^Execute slots")) | .conclusion] == ["success","success"])
+            ' "$dir/results/original-run.json"
+          gh run download 52985989162 --repo "$GITHUB_REPOSITORY" \
+            --name "a2-original-final-$original-1" --dir "$dir/native"
+          grep -Fx 'A2 DISPATCH PHASE PASS first' "$dir/native/native-first.log"
+          grep -Fx 'A2 DISPATCH PHASE PASS last' "$dir/native/native-last.log"
+          (cd "$dir/native" && sha256sum -c "$GITHUB_WORKSPACE/qualification/a2-pilot/QUALIFIED.sha256")
+          (cd "$dir/native" && sha256sum ledger/*.rds final-report.rds public-report-export.rds checkpoint-*/*.rds) \
+            > "$dir/results/native-evidence.sha256"
+          printf 'A2_RETAINED=%s\n' "$dir" >> "$GITHUB_ENV"
+      - name: Verify retained science and report independently using base R
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v -o "$A2_RETAINED/results/reference-time.txt" \
+            Rscript --vanilla qualification/a2-pilot/VERIFY.R "$A2_RETAINED/native" \
+            2>&1 | tee "$A2_RETAINED/results/independent.log"
+          cp "$A2_RETAINED"/native/verified-*.tsv "$A2_RETAINED"/native/empirical-population-comparison.tsv \
+            "$A2_RETAINED/results/"
+          printf 'scientific_attempts=0\nscientific_replays=0\n' > "$A2_RETAINED/results/read-only-accounting.txt"
+      - name: Archive the independent review evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: a2-original-retained-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a2-retained/results

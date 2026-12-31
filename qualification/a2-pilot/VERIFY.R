@@ -114,7 +114,12 @@ verify_covariance <- function(law,p,rho){
     }
     list(factor=independent,sigma=sigma,descriptor=d)
 }
-same_key <- function(a,b) identical(a[c("id","kind","revision")],b[c("id","kind","revision")])
+same_key <- function(a,b) {
+    fields <- c("id","kind","revision")
+    check(is.list(a)&&is.list(b)&&length(a)==3L&&length(b)==3L&&
+        setequal(names(a),fields)&&setequal(names(b),fields))
+    identical(a[fields],b[fields])
+}
 unfactored <- function(x) {
     check(identical(x$representation,"factored_binary64_delta_covariance"))
     outer(x$scale,x$scale)*x$normalized
@@ -306,7 +311,7 @@ for (sid in h$scenario_order){
             V <- cov(contribution)/4*scale[[kind]]^2
             near(U$value,sqrt(diag(V)))
             near(unfactored(U$numerical$covariance),V)
-            check(identical(names(U$value),cname)&&identical(U$operand,measured$evaluation)&&
+            check(identical(names(U$value),cname)&&same_key(U$operand,measured$evaluation)&&
                 !U$ideal_law_exactness&&!U$population_zero_variance_established)
             assumption <- U$procedure$assumptions
             check(identical(assumption$basis_sha256,witness$basis_sha256)&&
@@ -343,7 +348,7 @@ for (sid in h$scenario_order){
         u <- row$cells[[paste0(pair,"MCSE")]]
         status(a,"Available")
         status(u,"ModelBasedMCSEAvailable")
-        check(identical(u$operand,a$evaluation)&&identical(names(a$value),axes)&&identical(names(u$value),axes)&&
+        check(same_key(u$operand,a$evaluation)&&identical(names(a$value),axes)&&identical(names(u$value),axes)&&
             length(u$procedure$assumptions)==2L&&!u$population_zero_variance_established)
         near(a$value,colMeans(x))
         V <- cov(x)/4
