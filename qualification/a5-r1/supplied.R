@@ -143,12 +143,16 @@ run<-function(){
             output<-get_internal("sl_m1_realize_method_local")(ctx,task,k,NULL,obs[["sha256"]],
                 rounded=TRUE,session=session)
             ports<-output[["outputs"]]
+            save_evidence(list(source=ctx[["plan"]][["plan_id"]],task=task[["unit"]],
+                observation=obs[["sha256"]],shared=lapply(shared,function(r)r[["sha256"]]),outputs=ports),
+                sprintf("supplied-slot-%02d-%s-raw.rds",i,name))
             admit<-function(ports,scope=session)
                 get_internal("sl_m1_admit_method_local")(ctx,task,k,ports,obs[["sha256"]],
                     TRUE,session=scope)
             disposition<-admit(ports)
             output[["admission"]]<-disposition
             methods[[token]]<-output
+            save_evidence(output,sprintf("supplied-slot-%02d-%s-admission.rds",i,name))
             point<-ports[["point"]][["record"]][["result"]]
             actual<-disposition[["point"]]
             if(is.na(expected[[name]])){
@@ -189,7 +193,9 @@ run<-function(){
     verify(custody_controls&&work[["shared"]]==8L&&work[["methods"]]==24L)
     write_tsv(do.call(rbind,method_rows),"supplied-methods.tsv")
     save_evidence(retained_inputs,"supplied-input-identities.rds")
+    save_evidence(state,"supplied-in-memory-state.rds")
     report<-get_internal("sl_m1_report_local")(life,state)
+    save_evidence(report,"supplied-native-report.rds")
     for(row in report[["rows"]]){
         sid<-row[["scenario"]]
         selected<-Filter(function(x)identical(x[["scenario"]],sid),retained_inputs)
@@ -236,7 +242,6 @@ run<-function(){
         }
     }
     names_unique(report)
-    save_evidence(report,"supplied-native-report.rds")
     verify(work[["blocked"]]==0L)
     writeLines("A5-R1 SUPPLIED AND PROSPECTIVE PASS",file.path(evidence,"SUPPLIED_PASS"))
     cat("A5-R1 SUPPLIED AND PROSPECTIVE PASS.",checks,"assertions.\n")

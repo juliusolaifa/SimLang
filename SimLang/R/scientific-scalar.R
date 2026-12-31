@@ -23,7 +23,15 @@ sl_sr_admit_domain_local <- function(ctx,task,method,outputs,admitted,session) {
         guard<-sl_c2_primitive_guard("call","log",as.list(x),exact)
         if(is.null(guard)||!guard$diagnostic)next
 
-        text<-sl_5d_text(ctx$text,expression)
+        declaration<-sl_m1_method_source_local(ctx,method,method$owner)
+        source_port<-Filter(function(stmt)identical(stmt$tag,"output")&&identical(stmt$name,n),
+            declaration$body)
+        sl_w1b_need(length(source_port)==1L&&identical(
+            sl_i3_canonical(sl_ast_payload(source_port[[1L]]$expression)),
+            sl_i3_canonical(sl_ast_payload(expression))),
+            "SCIENTIFIC_FAILURE_CUSTODY","source occurrence must match the normalized registered port")
+        source_expression<-source_port[[1L]]$expression
+        text<-sl_5d_text(ctx$text,source_expression)
         ast<-sl_parse(charToRaw(enc2utf8(text)),ctx$profile,"expression")$tree
         node<-sl_sr_unary_local(ast,"exp")
         if(is.null(node))node<-sl_b_ungroup(ast)
@@ -37,7 +45,8 @@ sl_sr_admit_domain_local <- function(ctx,task,method,outputs,admitted,session) {
             identical(proof[[1L]]$details$code,guard$code),
             "SCIENTIFIC_FAILURE_CUSTODY","reached registered log guard must match the exact authorized operand")
         evidence<-list(rule="required_log_nonpositive_r1",invocation=method$owner,port=r$port,
-            definition=r$definition,expression_sha256=sl_w1e4_hash(expression),plan_id=task$plan_id,
+            definition=r$definition,expression_sha256=sl_w1e4_hash(expression),
+            source_span=source_expression$span,plan_id=task$plan_id,
             unit=task$unit,observation_sha256=r$observation_sha256,operand_sha256=sl_w1e4_hash(operand),
             shared_links_sha256=sl_w1e4_hash(session$links),output_sha256=output$sha256,guard=proof[[1L]])
         admitted[[n]]$status<-"TerminalScientificFailure"

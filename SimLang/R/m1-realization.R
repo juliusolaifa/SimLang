@@ -24,19 +24,25 @@ sl_m1_numeric_bits_local <- function(result, code) {
     sl_c3_represented_scalar(x$payload$items[[1L]]$bits,code,"finite represented scalar required")
 }
 
+sl_m1_method_source_local <- function(context,method,key) {
+    ir <- context$verified$ir
+    registered <- sl_reg_get(ir$rho,key,"method")$payload
+    def <- sl_reg_get(ir$rho,method$definition,"method")$payload
+    declarations <- Filter(function(y)y$tag=="method_declaration" &&
+        identical(sl_key("method",sl_i3_path(ir$rho$lineage,"module",y$name),key$revision),method$definition),
+        context$ast)
+    sl_w1b_need(length(declarations)==1L &&
+        identical(sl_i3_canonical(sl_ast_payload(declarations[[1L]]$body)),def$body) &&
+        identical(sl_i3_canonical(method$procedure),registered$procedure),
+        "M1_METHOD_CUSTODY","exact normalized definition and invocation required")
+    declarations[[1L]]
+}
+
 sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rounded,session=NULL,shared=list(),retained_fits=NULL) {
     ir <- context$verified$ir
     token <- sl_key_token(key)
     m <- context$verified$scenarios[[task$unit$scenario]]$methods[[token]]
-    registered <- sl_reg_get(ir$rho,key,"method")$payload
-    def <- sl_reg_get(ir$rho,m$definition,"method")$payload
-    declarations <- Filter(function(y)y$tag=="method_declaration" &&
-        identical(sl_key("method",sl_i3_path(ir$rho$lineage,"module",y$name),key$revision),m$definition),
-        context$ast)
-    sl_w1b_need(length(declarations)==1L &&
-        identical(sl_i3_canonical(sl_ast_payload(declarations[[1L]]$body)),def$body) &&
-        identical(sl_i3_canonical(m$procedure),registered$procedure),
-        "M1_METHOD_CUSTODY","exact normalized definition and invocation required")
+    declaration <- sl_m1_method_source_local(context,m,key)
     if(isTRUE(context$rc1)&&!isTRUE(context$rc2))session<-sl_rc1_session_local(context,task,key,m,x,observation_sha256,shared)
     if(is.null(session)){
         # The verified plan restricts the inputs to the public extent and the
@@ -65,7 +71,7 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
         state <- session$state
     }
     outputs <- list();adapter_fits<-list()
-    for(stmt in declarations[[1L]]$body) {
+    for(stmt in declaration$body) {
         if(!stmt$tag %in% c("binding","output"))next
         n <- stmt$name
         sl_m1_access_local(context,key,if(stmt$tag=="binding")"local"else"port",n)
