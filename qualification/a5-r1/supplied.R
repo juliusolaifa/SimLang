@@ -1,0 +1,239 @@
+source(file.path(commandArgs(TRUE)[[1L]],"qualification/a5-r1/support.R"))
+run<-function(){
+    on.exit(account("supplied"))
+    guard(c("sl_execute","sl_rc2_unit_local","sl_rc2_generator_local","sl_rc2_sample_local",
+        "sl_5b_draw","sl_5b_draw_local","sl_5b_step","sl_rc2_transform_local",
+        "sl_rc2_fit_from_state_local","sl_regression_fit_local","sl_regression_host_local"))
+    verify(as.character(packageVersion("SimLang"))=="0.0.0.9213")
+    verify(sha(file.path(root,"qualification/a5/A5_ConditionalFailureAware.siml"))==
+        "e9e36d50a8d69fbd459ec99483907cf3af586f4edb2b69653751f0d44dbf03a3")
+    original<-make_lifecycle(a5,"a5-conditional-failure-aware")
+    h<-original[["context"]][["plan"]][["identity"]]
+    verify(identical(h[["replication"]][["seed"]],20260505L))
+    verify(length(h[["scenario_order"]])==8L&&h[["declared_units"]]==32L&&
+        h[["declared_streams"]]==64L&&length(h[["evaluations"]])==29L)
+    verify(identical(unlist(h[["resources"]][["declared_work"]],use.names=FALSE),
+        c(272,272,304,96,32,0)))
+    verify(identical(original[["context"]][["plan"]][["dispatch_authorized"]],FALSE))
+    prospective<-sl_bind_requests(a5,NULL,NULL,"a5-conditional-failure-aware","r1",
+        "common_probability","results/a5-conditional-failure-aware","a5-conditional-failure-aware",
+        resources=a5_limits,evaluation_profile=profile)
+    assert_true_or_explain(prospective,"RequestsBound")
+    verify(identical(prospective[["validation"]][["contract"]],original[["context"]][["plan"]])&&
+        identical(prospective[["dispatch_authorized"]],FALSE))
+    save_evidence(prospective,"original-prospective.rds")
+    frozen_old<-readRDS(file.path(prior,"supplied-diagnostic-plan.rds"))[["plan"]][["identity"]]
+    verify(identical(frozen_old[["scenario_order"]],h[["scenario_order"]]))
+    for(sid in h[["scenario_order"]]){
+        a<-h[["blocks"]][[sid]]
+        old<-frozen_old[["blocks"]][[sid]]
+        fields<-c("scenario","replications","first_slot","last_slot","premises")
+        verify(identical(a[fields],old[fields]))
+        for(k in names(a[["streams"]])){
+            cols<-c("component","visibility","count","law","type","primitive_bound")
+            verify(identical(a[["streams"]][[k]][cols],old[["streams"]][[k]][cols]))
+            aa<-a[["streams"]][[k]][["request_template"]][["address"]]
+            bb<-old[["streams"]][[k]][["request_template"]][["address"]]
+            fields<-c("scenario","replicate","role","path")
+            component<-function(plan)get_internal("sl_i3_path")(
+                get_internal("sl_key_token")(plan[["generator"]]),"local",k)
+            verify(identical(aa[fields],bb[fields])&&identical(aa[["namespace"]],h[["namespace"]])&&
+                identical(bb[["namespace"]],frozen_old[["namespace"]])&&
+                identical(aa[["component"]],component(h))&&identical(bb[["component"]],component(frozen_old)))
+        }
+    }
+    numbers<-function(r)unname(vapply(unlist(r),get_internal("sl_a4_unhex"),numeric(1)))
+    refs<-do.call(rbind,lapply(h[["scenario_order"]],function(sid){
+        b<-h[["blocks"]][[sid]][["premises"]]
+        q<-get_internal("sl_c4_values")(b[["beta"]][["outcome"]])+
+            get_internal("sl_c4_values")(b[["tau"]][["outcome"]])^2/2
+        cert<-h[["references"]][[sid]][[1L]]
+        r<-cert[["record"]]
+        enclosure<-numbers(r[["enclosure_bits"]])
+        verify(identical(r[["form"]],"Bounded")&&r[["target"]][["scope"]][["scenario"]]==sid&&
+            identical(cert[["sha256"]],hash(r))&&enclosure[[1L]]<=exp(q)&&exp(q)<=enclosure[[2L]])
+        data.frame(scenario=sid,q=q,lo=r[["enclosure_bits"]][[1L]],hi=r[["enclosure_bits"]][[2L]],
+            point=r[["representative_bits"]],reference=cert[["sha256"]])
+    }))
+    write_tsv(refs,"reference-enclosures.tsv")
+
+    bounds<-get_internal("sl_sr_exp_bounds_local")
+    verify(bounds(-2)[[1L]]<=exp(-2)&&bounds(-2)[[2L]]>=exp(-2))
+    refuse(bounds(-2.01),"REFERENCE_NUMERICAL_SCOPE")
+    refuse(bounds(0.001),"REFERENCE_NUMERICAL_SCOPE")
+    simple<-sl_read(file.path(root,"qualification/a5-r1/DeterministicCustody.siml"))
+    for(expr in c("0.5","exp(0)")){
+        exact<-text_bytes(sub("exp(-0.5)",expr,rawToChar(simple),fixed=TRUE))
+        v<-make_lifecycle(exact,"a5-r1-exact-control")
+        for(r in v[["context"]][["plan"]][["identity"]][["references"]]){
+            record<-r[[1L]][["record"]]
+            verify(identical(record[["form"]],"Exact"))
+            approx(numbers(record[["representative_bits"]]),if(expr=="0.5")0.5 else 1,0)
+        }
+    }
+    for(expr in c("exp(log(0.8))","exp(-3)")){
+        x<-text_bytes(sub("exp(-0.5)",expr,rawToChar(simple),fixed=TRUE))
+        refuse(make_lifecycle(x,"a5-r1-reference-refusal"),"REFERENCE_NUMERICAL_SCOPE")
+    }
+    for(address in c("observed.B","context.beta","context.tau")){
+        bad<-text_bytes(sub("m = Common.average",paste0("m = ",address),rawToChar(a5),fixed=TRUE))
+        refused<-sl_validate(bad,"a5-r1-info-control","r1","common_probability",
+            resources=a5_limits,evaluation_profile=profile)
+        verify(!identical(refused[["status"]],"ProspectivePlanValidated")&&
+            !isTRUE(refused[["dispatch_authorized"]]))
+    }
+    direct_guard<-function(x,exact,expr="exp(log(m))"){
+        t<-get_internal("sl_c_type")("Real")
+        item<-get_internal("sl_a4_realize")(t,list(x),"native","supplied-guard")
+        val<-get_internal("sl_e4_record")(item,exact=exact)
+        get_internal("sl_e4_core")(expr,numerical_profile,list(m=get_internal("sl_c_binding")(t,authorized=TRUE)),
+            list(m=val),"supplied-guard",rc2=TRUE,domain_trace=TRUE)
+    }
+    proved<-function(r)Filter(function(t)identical(t[["event"]],"proved_domain_failure"),r[["trace"]])
+    verify(length(proved(direct_guard(-1,TRUE)))==1L)
+    verify(length(proved(direct_guard(0,FALSE)))==0L&&direct_guard(0,FALSE)[["status"]]=="Unavailable")
+    verify(length(proved(direct_guard(0,TRUE,"1/m")))==0L)
+
+    retained<-readRDS(file.path(prior,"supplied-production-path-probes.rds"))
+    verify(length(retained)==8L)
+    life<-make_lifecycle(a5,"a5-r1-retained-operands")
+    ctx<-life[["context"]]
+    h<-ctx[["plan"]][["identity"]]
+    state<-get_internal("sl_c5_event_base")(life[["header"]])
+    method_rows<-list()
+    retained_inputs<-list()
+    custody_controls<-FALSE
+    for(case in retained){
+        i<-case[["task"]][["slot"]]
+        task<-get_internal("sl_rc2_task_local")(ctx[["plan"]],i)
+        unit<-task[["unit"]]
+        prior_unit<-case[["task"]][["unit"]]
+        sid<-unit[["scenario"]]
+        prior_obs<-case[["observed"]]
+        verify(identical(unit[c("scenario","replicate")],prior_unit[c("scenario","replicate")])&&
+            identical(prior_obs[["sha256"]],hash(prior_obs[["record"]])))
+        y<-prior_obs[["record"]][["observed"]][["Y"]]
+        values<-case[["delivery"]][["Y"]][["value"]]
+        verify(identical(value(y),values)&&all(values==trunc(values)&values>=0)&&
+            length(values)==h[["blocks"]][[sid]][["streams"]][["Y"]][["count"]])
+        work[["supplied"]]<-work[["supplied"]]+1L
+        record<-list(unit=unit,plan_id=task[["plan_id"]],producer=h[["generator"]],
+            observed=list(Y=y),status="Available")
+        obs<-list(record=record,sha256=hash(record))
+        work[["shared"]]<-work[["shared"]]+1L
+        shared<-get_internal("sl_rc1_shared_realize_local")(ctx,task,NULL,obs[["sha256"]],observation=obs)
+        expected<-c(Mean=mean(values),Shrink=0.8*mean(values),
+            LogExp=if(mean(values)>0)exp(log(mean(values)))else NA_real_)
+        retain_row<-list(slot=i,scenario=sid,prior=prior_obs[["sha256"]],rebound=obs[["sha256"]],
+            counts=values,expected=expected)
+        group<-ctx[["verified"]][["scenarios"]][[sid]]
+        methods<-list()
+        for(k in h[["methods"]]){
+            token<-get_internal("sl_key_token")(k)
+            name<-names(expected)[length(methods)+1L]
+            m<-group[["methods"]][[token]]
+            session<-get_internal("sl_rc2_method_session_local")(ctx,task,k,m,obs,shared)
+            approx(value(session[["state"]][["store"]][["m"]]),mean(values))
+            work[["methods"]]<-work[["methods"]]+1L
+            output<-get_internal("sl_m1_realize_method_local")(ctx,task,k,NULL,obs[["sha256"]],
+                rounded=TRUE,session=session)
+            ports<-output[["outputs"]]
+            admit<-function(ports,scope=session)
+                get_internal("sl_m1_admit_method_local")(ctx,task,k,ports,obs[["sha256"]],
+                    TRUE,session=scope)
+            disposition<-admit(ports)
+            output[["admission"]]<-disposition
+            methods[[token]]<-output
+            point<-ports[["point"]][["record"]][["result"]]
+            actual<-disposition[["point"]]
+            if(is.na(expected[[name]])){
+                verify(identical(actual[["status"]],"TerminalScientificFailure")&&
+                    identical(point[["status"]],"Diagnostic")&&is.null(point[["outcome"]][["payload"]]))
+                proof<-actual[["terminal_evidence"]]
+                verify(identical(proof[["sha256"]],hash(proof[["record"]]))&&
+                    identical(proof[["record"]][["unit"]],unit)&&
+                    identical(proof[["record"]][["observation_sha256"]],obs[["sha256"]]))
+                if(!custody_controls){
+                    forged<-ports
+                    trace<-forged[["point"]][["record"]][["result"]][["trace"]]
+                    index<-which(vapply(trace,function(x)identical(x[["event"]],"proved_domain_failure"),logical(1)))
+                    forged[["point"]][["record"]][["result"]][["trace"]][[index]][["details"]][["bits"]]<-
+                        get_internal("sl_a4_hex")(-1)
+                    forged[["point"]][["sha256"]]<-hash(forged[["point"]][["record"]])
+                    refuse(admit(forged),"SCIENTIFIC_FAILURE_CUSTODY")
+                    other<-ports
+                    other[["point"]][["record"]][["observation_sha256"]]<-prior_obs[["sha256"]]
+                    other[["point"]][["sha256"]]<-hash(other[["point"]][["record"]])
+                    refuse(admit(other),"M1_PORT_CUSTODY")
+                    custody_controls<-TRUE
+                }
+            }else{
+                verify(identical(actual[["status"]],"Admitted"))
+                approx(value(point),expected[[name]])
+            }
+            method_rows[[length(method_rows)+1L]]<-data.frame(slot=i,scenario=sid,method=name,
+                mean=mean(values),status=actual[["status"]],receipt=ports[["point"]][["sha256"]])
+        }
+        retained_inputs[[length(retained_inputs)+1L]]<-retain_row
+        scientific<-list(unit=unit,plan_id=task[["plan_id"]],observation=obs,methods=methods,
+            shared=shared,status="Recorded")
+        state[["status"]][[i+1L]]<-"Recorded"
+        state[["attempts"]][[i+1L]]<-1L
+        state[["terminal"]][[i+1L]]<-list(record=scientific,sha256=hash(scientific))
+    }
+    verify(custody_controls&&work[["shared"]]==8L&&work[["methods"]]==24L)
+    write_tsv(do.call(rbind,method_rows),"supplied-methods.tsv")
+    save_evidence(retained_inputs,"supplied-input-identities.rds")
+    report<-get_internal("sl_m1_report_local")(life,state)
+    for(row in report[["rows"]]){
+        sid<-row[["scenario"]]
+        selected<-Filter(function(x)identical(x[["scenario"]],sid),retained_inputs)
+        if(!length(selected))next
+        b<-refs[refs[["scenario"]]==sid,]
+        truth<-exp(b[["q"]])
+        x<-do.call(rbind,lapply(selected,function(a)a[["expected"]]))
+        chosen<-!is.na(x[,"LogExp"])
+        cell<-row[["cells"]]
+        for(prefix in c("Mean","Shrink","LogExpSuccess")){
+            estimates<-if(prefix=="LogExpSuccess")x[chosen,"LogExp"]else x[,prefix]
+            error<-estimates-truth
+            bias<-mean(error)
+            mse<-mean(error^2)
+            rms<-sqrt(mse)
+            se<-c(Bias=sd(error),MSE=sd(error^2),RMSE=sd(error^2)/(2*rms))/sqrt(length(error))
+            for(metric in c("Bias","MSE","RMSE")){
+                key<-paste0(prefix,metric)
+                point<-cell[[key]]
+                mk<-cell[[paste0(key,"MCSE")]]
+                calculated<-c(Bias=bias,MSE=mse,RMSE=rms)[[metric]]
+                verify(identical(point[["status"]],"Available")&&point[["denominator"]]==length(error))
+                approx(point[["value"]],calculated)
+                bounds<-point[["reference_enclosure"]]
+                verify(bounds[[1L]]<=calculated&&calculated<=bounds[[2L]])
+                verify(identical(mk[["status"]],"ModelBasedMCSEAvailable")&&
+                    mk[["denominator"]]==length(error)&&!mk[["population_zero_variance_established"]],key)
+                approx(mk[["value"]],se[[metric]])
+                if(metric!="Bias")verify(mk[["reference_sensitivity"]][[1L]]<=se[[metric]]+2e-13&&
+                    se[[metric]]<=mk[["reference_sensitivity"]][[2L]]+2e-13)
+            }
+        }
+        rate<-cell[["LogExpFailure"]]
+        approx(rate[["value"]],1/4,0)
+        verify(rate[["denominator"]]==4L&&rate[["cohort"]][["scientific_failure"]]==1L)
+        approx(cell[["LogExpFailureMCSE"]][["value"]],1/4,0)
+        verify(all(vapply(cell[c("LogExpBias","LogExpMSE","LogExpRMSE")],
+            function(c)identical(c[["reason"]],"partial_estimator_unconditional"),logical(1))))
+        for(key in c("TotalBiasContrast","PositiveBiasContrast")){
+            d<-if(key=="TotalBiasContrast")x[,"Mean"]-x[,"Shrink"]else x[chosen,"LogExp"]-x[chosen,"Mean"]
+            verify(cell[[key]][["denominator"]]==length(d))
+            approx(cell[[key]][["value"]],mean(d))
+            approx(cell[[paste0(key,"MCSE")]][["value"]],sd(d)/sqrt(length(d)))
+        }
+    }
+    names_unique(report)
+    save_evidence(report,"supplied-native-report.rds")
+    verify(work[["blocked"]]==0L)
+    writeLines("A5-R1 SUPPLIED AND PROSPECTIVE PASS",file.path(evidence,"SUPPLIED_PASS"))
+    cat("A5-R1 SUPPLIED AND PROSPECTIVE PASS.",checks,"assertions.\n")
+}
+run()

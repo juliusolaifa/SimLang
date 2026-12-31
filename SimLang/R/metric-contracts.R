@@ -20,10 +20,14 @@ sl_metric_rmse_template <- function(mt,need) {
 
 # Scoped Chapter 11 bindings. Dependent evaluations refer only to preceding
 # verified evaluation contracts and do not create a new reference request.
-sl_rc3_request_local <- function(reg,aliases,scope,mod,inventory,targets,requests,key,call) {
+sl_rc3_request_local <- function(reg,aliases,scope,mod,inventory,targets,requests,key,call,evaluation_profile=NULL) {
     need <- sl_c12a_need
     name <- call$callee$name
     args <- call$arguments
+    if(!is.null(evaluation_profile)){
+        request<-sl_sr_request_local(reg,aliases,scope,mod,inventory,targets,requests,key,call)
+        if(!is.null(request))return(request)
+    }
     if(name %in% c("mcse","paired_difference")){
         arity <- if(name=="mcse")1L else 2L
         need(sl_f_call(call,name,arity),"RC3_EVALUATION_ARGUMENT","preceding named evaluations required")

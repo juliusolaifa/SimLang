@@ -1,0 +1,79 @@
+source(file.path(commandArgs(TRUE)[[1L]],"qualification/a5-r1/support.R"))
+run<-function(){
+    on.exit(account("historical"))
+    guard(c("sl_5b_step","sl_5e_run","sl_rc2_unit_local","sl_rc2_generator_local",
+        "sl_rc2_fit_from_state_local","sl_regression_fit_local","sl_regression_host_local"))
+    scripts<-list(
+        "c3-6-verify_native.R"=c(1:7,9:36),
+        "c4-3-verify_native.R"=NULL,
+        "c4-7-verify_native.R"=1:54,
+        "c4-8-verify_native.R"=1:70,
+        "c4-9-verify_native.R"=NULL,
+        "c7-6e7b-uncertain-reference.R"=NULL,
+        "c7-6e7c-source-enclosure.R"=NULL,
+        "c7-6e7d-registered-failure.R"=1:15)
+    suites<-list()
+    for(name in names(scripts)){
+        lines<-readLines(file.path(root,"qualification",name),warn=FALSE)
+        i<-scripts[[name]]
+        if(!is.null(i))lines<-lines[i]
+        e<-new.env()
+        e$commandArgs<-function(...)c(file.path(root,"qualification"),args[[3L]])
+        eval(parse(text=lines),e)
+        suites[[name]]<-data.frame(suite=name,assertions=e$k,scope=if(is.null(i))"full non-dispatch"else
+            paste(i,collapse=","))
+        cat("A5-R1 affected slice PASS",name,e$k,"assertions.\n")
+    }
+    write_tsv(do.call(rbind,suites),"historical-assertion-counts.tsv")
+    select<-get_internal("sl_c4_population_summary")
+    verify(select(c(FALSE,FALSE))$status=="EmptyPopulation")
+    verify(select(c(FALSE,NA))$status=="UnknownMembership")
+    verify(identical(get_internal("sl_c4_population_intersection")(c(FALSE,TRUE,NA),
+        c(NA,TRUE,FALSE)),c(FALSE,TRUE,FALSE)))
+    point<-get_internal("sl_sr_point_local")
+    ref<-list(form="Exact",point=1)
+    verify(point(c(2,NA_real_),c(TRUE,FALSE),ref,"bias")[["value"]]==1)
+    verify(point(c(2,NA_real_),c(TRUE,NA),ref,"bias")[["status"]]=="Withheld")
+    verify(point(c(2,NA_real_),c(FALSE,FALSE),ref,"bias")[["status"]]=="UndefinedEmptyCohort")
+    verify(point(c(2,NA_real_),c(TRUE,TRUE),ref,"mse")[["status"]]=="Withheld")
+    verify(point(c(2,NA_real_),c(TRUE,FALSE),NULL,"mse")[["status"]]=="Withheld")
+    u<-get_internal("sl_sr_mcse_local")
+    source<-readRDS(file.path(evidence,"original-prospective.rds"))
+    key<-source[["request"]][["keys"]][[1L]]
+    ratio<-list(operation="bias",selected=c(TRUE,TRUE,FALSE,TRUE),reference=list(form="Exact",point=0),
+        report=list(evaluation=key,status="Available"),conditional=TRUE,values=c(1,2,NA,3),
+        models=list(list(verified_test_premise=TRUE)),units=letters[1:4])
+    # Deterministic kernel test of the authenticated caller's ratio contract.
+    from_native<-u(ratio)
+    approx(from_native[["value"]],1/sqrt(3))
+    approx(from_native[["ratio_covariance_factor"]],9/8)
+    verify(from_native[["outer_denominator"]]==4L&&from_native[["denominator"]]==3L)
+    none<-ratio
+    none[["models"]]<-list(NULL)
+    verify(u(none)[["reason"]]=="registered_hierarchical_model_unestablished")
+    one<-ratio
+    one[["selected"]]<-c(TRUE,FALSE,FALSE,FALSE)
+    verify(u(one)[["reason"]]=="insufficient_independent_replications")
+    zero<-ratio
+    zero[["values"]]<-c(1,1,NA,1)
+    z<-u(zero)
+    verify(z[["observed_zero_variation"]]&&!z[["population_zero_variance_established"]])
+    guard_rate<-get_internal("sl_fixed_terminal_failure_local")
+    verify(guard_rate(4L,0L,1L,1L)[["status"]]=="Withheld")
+    verify(guard_rate(4L,0L,0L,1L)[["value"]]==0.25)
+    valid<-get_internal("sl_regression_validity_local")
+    adapters<-get_internal("sl_regression_registry_local")()
+    family<-Filter(function(x)identical(x[["family"]],"poisson")&&identical(x[["formula"]],"y ~ x"),adapters)
+    verify(length(family)==1L)
+    design<-c(0,0,1,1)
+    verify(valid(family[[1L]],design,c(1,1,1,1))[["status"]]=="Available")
+    verify(valid(family[[1L]],design,c(1,1,0,0))[["reason"]]=="poisson_finite_mle_nonexistent")
+    inspect<-get_internal("sl_c6_report_inspection_local")
+    r<-list(columns="statistic",rows=list(list(cells=list(statistic=list(status="Withheld",values=1)))))
+    verify(length(inspect(r)[["rows"]][[1L]][["cells"]][["statistic"]][["values"]])==0L)
+    r[["rows"]][[1L]][["cells"]][["statistic"]]<-list(status="Available",value=1,value=2)
+    refuse(inspect(r),"PUBLIC_REPORT_CELL")
+    verify(work[["blocked"]]==0L)
+    cat("A5-R1 supplied non-dispatch regressions PASS.",checks,"assertions beyond historical slices.\n")
+}
+run()

@@ -663,3 +663,9 @@
 S0F-C candidate: package boundary, explicit imports/exports, installed resource and report manifest discovery. No new scientific capabilities. Native qualification pending.
 
 S0F-F final candidate: approved MIT metadata and Unicode notices, refreshed provenance. All interpreter code unchanged; final native check pending.
+
+## SimLang 0.0.0.9213
+
+- Adds the opt-in common-probability certified scalar evaluation profile for
+  bounded exponential references, proof-bound ordinary-method failures and
+  explicit successful-cohort performance and uncertainty.

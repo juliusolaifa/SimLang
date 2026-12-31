@@ -41,7 +41,7 @@ sl_rc3_affine_expression_local <- function(x,bindings,mean_basis) {
     if(!is.null(slope)&&!is.null(offset))list(basis=basis,slope=slope,offset=offset)
 }
 
-sl_rc3_affine_model_local <- function(ctx,sid,port) {
+sl_rc3_affine_model_local <- function(ctx,sid,port,conditional_count=FALSE) {
     h<-ctx$plan$identity
     if(!isTRUE(ctx$rc2)||is.null(h$resources)||!identical(h$replication$policy,"fixed")||
         !identical(h$replication$scope,"per_scenario"))return(NULL)
@@ -50,6 +50,8 @@ sl_rc3_affine_model_local <- function(ctx,sid,port) {
     m<-s$methods[[sl_key_token(port$producer)]]
     p<-m$ports[[port$output]]
     if(!identical(p$role$role,"Estimate")||!identical(p$role$qualifiers$port,port))return(NULL)
+    if(conditional_count&&(!is.null(p$projection)||!is.null(m$inference)||
+        any(vapply(m$locals,function(l)!is.null(l$adapter),logical(1)))))return(NULL)
     if(identical(p$projection$kind,"coefficients"))
         return(sl_regression_mcse_model_local(ctx,sid,port,m,p))
     if(identical(p$role$carrier$kind,"array"))return(sl_rc3_vector_model_local(ctx,sid,port,m,p))
@@ -60,6 +62,7 @@ sl_rc3_affine_model_local <- function(ctx,sid,port) {
     }
     basis_for<-function(a){
         if(!identical(a$form,"observed")||!identical(a$owner,h$generator))return(NULL)
+        if(conditional_count)return(sl_sr_count_basis_local(ctx,sid,a))
         stream<-b$streams[[a$name]]
         draw<-sl_reg_get(ctx$verified$ir$rho,h$generator,"generator")$payload$draws[[a$name]]
         rule<-ctx$entries[[a$name]]$rule
@@ -113,8 +116,21 @@ sl_rc3_affine_model_local <- function(ctx,sid,port) {
     mean_input<-function(n)basis_for(m$inputs[[n]]$actual$source)
     for(n in names(m$locals))bindings[n]<-list(sl_rc3_affine_expression_local(
         m$locals[[n]]$syntax$expression,bindings,mean_input))
-    proof<-sl_rc3_affine_expression_local(p$syntax$expression,bindings,mean_input)
+    expression<-p$syntax$expression
+    partial<-FALSE
+    if(conditional_count){
+        formal<-sl_sr_log_formal_local(expression,exp_required=TRUE)
+        if(!is.null(formal)){
+            # The identity is used only on the declared positive domain
+            # to prove population moments. The evaluator still runs exp(log(x)).
+            proof<-bindings[[formal]]
+            if(is.null(proof)||!identical(proof$slope,c(1,1))||
+                !identical(proof$offset,c(0,1)))return(NULL)
+            partial<-TRUE
+        }else proof<-sl_rc3_affine_expression_local(expression,bindings,mean_input)
+    }else proof<-sl_rc3_affine_expression_local(expression,bindings,mean_input)
     if(is.null(proof$basis))return(NULL)
+    if(conditional_count)proof$partial<-partial
     proof$port<-port
     proof$target<-p$role$identity
     proof

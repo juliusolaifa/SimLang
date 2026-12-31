@@ -1,10 +1,10 @@
 # I3/I5/I6: a verified common IR feeds the existing allocation and event engine.
-sl_rc2_static_local <- function(source,profile,namespace,revision,study=NULL,max_rows=256L) {
+sl_rc2_static_local <- function(source,profile,namespace,revision,study=NULL,max_rows=256L,evaluation_profile=NULL) {
     ds<-sl_parse(source,profile,"module")$tree$declarations
     studies<-Filter(function(d)d$tag=="study_declaration"&&(is.null(study)||d$name==study),ds)
     sl_w1b_need(length(studies)==1L,"RC2_STUDY","one selected native study required")
     candidate<-sl_c16a_elaborate(source,profile,namespace,revision,studies[[1L]]$name,
-        max_rows=max_rows,m1=TRUE,m2=TRUE,rc1=TRUE,rc2=TRUE)
+        max_rows=max_rows,m1=TRUE,m2=TRUE,rc1=TRUE,rc2=TRUE,evaluation_profile=evaluation_profile)
     sl_w1b_need(all(vapply(candidate$access,function(a)
         a$status%in%c("authorized","no_external_information","pending_scientific_port_admission"),logical(1))),
         "RC2_INFORMATION","authorized ordinary graph required")
@@ -13,11 +13,12 @@ sl_rc2_static_local <- function(source,profile,namespace,revision,study=NULL,max
     candidate
 }
 
-sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resources=NULL) {
+sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resources=NULL,evaluation_profile=NULL) {
+    evaluation_profile<-sl_sr_profile_local(evaluation_profile,"common_probability")
     resources<-sl_rc2_resources_local(resources)
     profile<-sl_installed_profile()
     verified<-sl_rc2_static_local(source,profile,namespace,revision,study,
-        if(is.null(resources))256L else as.integer(resources$max_scenarios))
+        if(is.null(resources))256L else as.integer(resources$max_scenarios),evaluation_profile)
     ir<-verified$ir
     g<-ir$B$G[[1L]]
     generator<-sl_reg_get(ir$rho,g,"generator")$payload
@@ -120,8 +121,9 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resourc
                 identical(streams[[a$name]]$visibility,"observed")&&
                 identical(sl_c4_shape(streams[[a$name]]$type),sl_c4_shape(a$type)),
                 "RC2_OBSERVATION_SHAPE","exact released observation shape required for auxiliary computation")
-        for(e in scenario$evaluations)if(!is.null(e$truth))
-            sl_rc1_reference_outcome_local(verified,profile,e$truth$identity)
+        if(is.null(evaluation_profile))
+            for(e in scenario$evaluations)if(!is.null(e$truth))
+                sl_rc1_reference_outcome_local(verified,profile,e$truth$identity)
         block<-list(scenario=sid,replications=replication$replicates,
             first_slot=as.integer((i-1L)*replication$replicates),last_slot=as.integer(i*replication$replicates-1L),
             streams=streams,premises=genotype)
@@ -168,6 +170,10 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resourc
         h$trusted_adapters<-c(h$trusted_adapters,sl_regression_registry_local(TRUE))
     if(composed)h$shared_contract<-"ordinary_verified_observation_producers_v1"
     if(!is.null(resources))h$resources<-inventory
+    if(!is.null(evaluation_profile)){
+        h$evaluation_profile<-evaluation_profile
+        h$references<-sl_sr_references_local(verified,profile,source_hash,evaluation_profile)
+    }
     plan<-sl_c5_roster_plan_local(list(schema=h$schema,identity=h,plan_id=sl_w1e4_hash(h),
         registered_state_realized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE),
         exact_capacity=!reserved)
@@ -333,7 +339,8 @@ sl_rc2_unit_local <- function(context,slot) {
         m<-context$verified$scenarios[[task$unit$scenario]]$methods[[sl_key_token(k)]]
         session<-sl_rc2_method_session_local(context,task,k,m,obs,shared)
         r<-sl_m1_realize_method_local(context,task,k,NULL,obs$sha256,rounded=TRUE,session=session)
-        r$admission<-sl_m1_admit_method_local(context,task,k,r$outputs,obs$sha256,rounded=TRUE,fits=r$adapter_fits)
+        r$admission<-sl_m1_admit_method_local(context,task,k,r$outputs,obs$sha256,
+            rounded=TRUE,fits=r$adapter_fits,session=session)
         r
     }),vapply(keys,sl_key_token,character(1)))
     record<-list(schema="SimLang-RC2-unit-v1",plan_id=task$plan_id,slot=slot,unit=task$unit,
@@ -430,17 +437,20 @@ sl_rc2_receipt_check_local <- function(context,slot,receipt) {
             need(identical(m$outputs,recreated$outputs),"INFERENCE_OUTPUT_CUSTODY",
                 "deterministic projections must replay from retained fits without refitting")
         }
+        session<-if(is.null(context$plan$identity$evaluation_profile))NULL else
+            sl_rc2_method_session_local(context,task,k,expected_method,obs,r$shared)
         need(identical(m$invocation,k)&&identical(m$definition,expected_method$definition)&&
             identical(m$unit,task$unit)&&identical(m$observation_sha256,obs$sha256)&&
-            identical(m$admission,sl_m1_admit_method_local(context,task,k,m$outputs,obs$sha256,TRUE,m$adapter_fits)),
+            identical(m$admission,sl_m1_admit_method_local(context,task,k,m$outputs,obs$sha256,TRUE,m$adapter_fits,session)),
             "RC2_METHOD_CUSTODY","exact effective observations and admitted output ports required")
     }
     invisible(TRUE)
 }
 
-sl_rc2_lifecycle_local <- function(source,namespace,revision,study=NULL,store=NULL,snapshot_label=NULL,resources=NULL) {
-    ctx<-sl_rc2_graph_plan_local(source,namespace,revision,study,resources)
+sl_rc2_lifecycle_local <- function(source,namespace,revision,study=NULL,store=NULL,snapshot_label=NULL,resources=NULL,evaluation_profile=NULL) {
+    ctx<-sl_rc2_graph_plan_local(source,namespace,revision,study,resources,evaluation_profile)
     request<-sl_m1_requests_local(ctx,ctx$study)
+    if(!is.null(evaluation_profile))request$evaluation_profile<-evaluation_profile
     if(!is.null(store)||!is.null(snapshot_label))
         sl_w1b_need(identical(store,request$store)&&identical(snapshot_label,request$snapshot),
             "RC2_REQUEST_CUSTODY","exact declared store and snapshot required")

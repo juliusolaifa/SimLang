@@ -1,6 +1,6 @@
 # C1.4D: bind registered staged metric contracts to common target/port
 # candidates. No numerical truth, population reduction or MCSE realization.
-sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE,rc1=FALSE,rc2=FALSE) {
+sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE,rc1=FALSE,rc2=FALSE,evaluation_profile=NULL) {
     need<-sl_c12a_need
     q<-sl_c14c_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1,m2=m2,rc1=rc1,rc2=rc2)
     reg<-q$registry;st<-q$inputs$structural
@@ -25,7 +25,7 @@ sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256
             identical(sl_b_ungroup(a$arguments[[2L]]$expression)$name,"none")
         if(rc2&&!legacy_bias){
             requests[[sl_key_token(k)]]<-sl_rc3_request_local(reg,aliases,scope,mod,q$inventory,
-                q$target_contracts,requests,k,a)
+                q$target_contracts,requests,k,a,evaluation_profile)
             next
         }
         if(rc1){
@@ -110,8 +110,10 @@ sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256
                     "RC3_METRIC_RESOURCE","MSE matrix exceeds the existing 4096-cell array profile")
             truth<-sl_d_role(reg,"Truth",id,carrier)
             # Exact is a requested reference form, not admitted evidence.
-            ref<-sl_d_reference(reg,id,"Exact","source_target_request","source_target_contract")
-            relation<-sl_d_relation(reg,if(m1&&r$template$operation=="coverage")"covers"else"error",p,truth,ref)
+            bounded<-identical(r$reference_contract,"certified_scalar")
+            ref<-sl_d_reference(reg,id,if(bounded)"Bounded"else"Exact","source_target_request","source_target_contract")
+            rule<-if(bounded)"error_with_reference"else if(m1&&r$template$operation=="coverage")"covers"else"error"
+            relation<-sl_d_relation(reg,rule,p,truth,ref)
             out[[sl_key_token(r$key)]]<-list(contract=r,estimate=p,truth=truth,reference=ref,
                 relation=relation,reference_admitted=FALSE,aggregation_authorized=FALSE,
                 value=NULL,status="ContractCandidate")

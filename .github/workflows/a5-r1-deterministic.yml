@@ -1,0 +1,97 @@
+name: SimLang A5-R1 deterministic scientific qualification
+on:
+  push:
+    branches: [acceptance/a5-r1-deterministic-linux]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+
+jobs:
+  a5-r1:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 42
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Verify candidate source and inherited diagnostic custody
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a5-r1"
+          evidence="$base/evidence"
+          mkdir -p "$base/prior" "$base/library" "$evidence"
+          git merge-base --is-ancestor a71e87b55dfd7c26ebe68aaaa93a111c8073f4c7 HEAD
+          test "$(git rev-parse 3286deb5398f7337b9509e4f22b888dc603c591e:SimLang)" = 075a1739760080c6275a39ca2a08d05075d23935
+          git diff --exit-code a71e87b55dfd7c26ebe68aaaa93a111c8073f4c7 HEAD -- qualification/a5
+          git diff --name-status 3286deb5398f7337b9509e4f22b888dc603c591e HEAD -- SimLang > "$evidence/production-source-impact.tsv"
+          printf 'commit=%s\npackage_tree=%s\nsource_manifest=%s\n' "$GITHUB_SHA" "$(git rev-parse HEAD:SimLang)" "$(cat SimLang/inst/provenance/manifest.sha256)" | tee "$evidence/source-identity.txt"
+          python3 tools/run_qualification.py --verify-only | tee "$evidence/source-verification.log"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18361576295/zip" > "$base/prior.zip"
+          printf '39c00c4a6ef4a26cfec91219a0854c8c74c2a2356ca84ff6cac2b4562f6ab567  %s\n' "$base/prior.zip" | sha256sum -c | tee "$evidence/inherited-a5.log"
+          unzip -q "$base/prior.zip" -d "$base/prior"
+          (cd "$base/prior"; sha256sum -c MANIFEST.sha256) | tee -a "$evidence/inherited-a5.log"
+          grep -F '455 assertions' "$base/prior/native-linux.log" | tee -a "$evidence/inherited-a5.log"
+          printf 'eda6e7c4bc8281bf38bc634028e4368869752cbc764066cac340d8fa357584d7  %s\n' "$base/prior/supplied-production-path-probes.rds" | sha256sum -c | tee -a "$evidence/inherited-a5.log"
+          Rscript --vanilla tools/install_qualification_dependencies.R 2>&1 | tee "$evidence/dependencies.log"
+          diff -u <(cut -f1-4 "$RUNNER_TEMP/simlang-dependencies.tsv") <(cut -f1-4 "$base/prior/simlang-dependencies.tsv")
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$evidence/"
+          (
+            cd "$base"
+            R CMD build --no-build-vignettes "$GITHUB_WORKSPACE/SimLang"
+            cp SimLang_0.0.0.9213.tar.gz "$evidence/"
+            sha256sum SimLang_0.0.0.9213.tar.gz | tee "$evidence/package.sha256"
+            R CMD INSTALL --library="$base/library" SimLang_0.0.0.9213.tar.gz
+          ) 2>&1 | tee "$evidence/build-install-linux.log"
+      - name: Qualify supplied operands and the original prospective plan
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a5-r1"
+          /usr/bin/time -v -o "$base/evidence/supplied-process-resources.txt" Rscript --vanilla             qualification/a5-r1/supplied.R "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" "$base/prior" 2>&1             | tee "$base/evidence/supplied-linux.log"
+          python3 qualification/a5-r1/check-reference.py "$base/evidence/reference-enclosures.tsv" | tee "$base/evidence/independent-reference-linux.log"
+          test -s "$base/evidence/SUPPLIED_PASS"
+      - name: Run scoped non-dispatch regressions and exact package check
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a5-r1"
+          Rscript --vanilla qualification/a5-r1/historical.R "$GITHUB_WORKSPACE" "$base/evidence"             "$base/library" "$base/prior" 2>&1 | tee "$base/evidence/historical-linux.log"
+          cd "$base"
+          R CMD check --no-manual SimLang_0.0.0.9213.tar.gz 2>&1 | tee "$base/evidence/r-cmd-check-linux.log"
+          grep -Fx 'Status: OK' "$base/evidence/r-cmd-check-linux.log"
+      - name: Reconcile and execute two deterministic custody units
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a5-r1"
+          /usr/bin/time -v -o "$base/evidence/custody-process-resources.txt" Rscript --vanilla             qualification/a5-r1/custody.R "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" "$base/prior" 2>&1             | tee "$base/evidence/custody-linux.log"
+          test -s "$base/evidence/CUSTODY_PASS"
+      - name: Record candidate and retain completed or failed evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/a5-r1/evidence"
+          mkdir -p "$evidence"
+          git diff --exit-code -- SimLang qualification/a5
+          cd "$evidence"
+          find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 -r sha256sum > MANIFEST.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: simlang-a5-r1-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a5-r1/evidence/
+          if-no-files-found: error
+          retention-days: 30

@@ -1,9 +1,9 @@
 # C1.5B: scoped declared-interface authorization using I3D. The I3E
 # computational graph is not itself an access policy. Direct observed draws
 # introduce an explicitly declared observation source, not raw parameter access.
-sl_c15b_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE,rc1=FALSE,rc2=FALSE) {
+sl_c15b_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE,rc1=FALSE,rc2=FALSE,evaluation_profile=NULL) {
     need<-sl_c12a_need
-    q<-sl_c15a_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1,m2=m2,rc1=rc1,rc2=rc2)
+    q<-sl_c15a_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1,m2=m2,rc1=rc1,rc2=rc2,evaluation_profile=evaluation_profile)
     m<-q$elaboration;p<-m$ports;u<-p$inputs;d<-u$design;g<-u$generator_contract
     st<-u$structural;sk<-st$study;reg<-p$registry
     root<-Filter(function(r)identical(r$study,sk),st$declaration$roots)[[1L]]

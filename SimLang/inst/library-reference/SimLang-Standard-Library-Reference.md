@@ -260,3 +260,42 @@ A confidence interval uses ordered endpoints, the registered critical quantile a
 A Poisson likelihood ratio uses `likelihood_ratio_statistic(full, restricted)` on authenticated full and intercept-only log-link fits of the exact same balanced observed case. Its one-degree-of-freedom asymptotic upper tail can be expressed using `2 * cdf(Normal(0, 1), -sqrt(lr))`. Unsupported nesting, nonexistence of a finite fit and unresolved likelihood ordering keep explicit outcomes. A scenario guard with a `not_applicable()` branch selects the registered restricted fit without calling it outside its active family.
 
 Inferential report requests operate on the complete registered applicable cohort. A size or power request requires independently established hypothesis classification. Inference failure rates use their own outcome contract. The applicable MCSE uses sample variance divided by the replication count. Paired contrasts preserve aligned contributions and covariance. A zero observed variance does not establish zero population uncertainty.
+
+### Certified scalar evaluation and explicit successful cohorts
+
+With the common-probability `certified_scalar_r1` evaluation profile, the same
+author-defined method ports can feed `bias`, `mse` and `rmse` over the complete
+eligible cohort or the explicitly successful cohort. An estimate with a proved,
+registered mathematical domain failure has a resolved failure indicator and
+no estimator value. Pending, unavailable or unresolved scientific operands
+withhold the affected complete-cohort reduction.
+
+```simlang
+evaluate {
+    OrdinaryBias = bias(Ordinary.point)
+    RestrictedBias = bias(Restricted.point)
+    RestrictedSuccessBias = bias(Restricted.point, cohort = successful)
+    RestrictedFailure = failure_rate(Restricted.point)
+    JointSuccessContrast = paired_difference(RestrictedBias, OrdinaryBias, cohort = successful)
+    JointSuccessMCSE = mcse(JointSuccessContrast)
+}
+```
+
+The paired form uses compatible base eligible evaluations. It recomputes the
+contrast over their joint success event on the same identified units. A
+missing reference does not change which methods succeeded. The report gives
+the realized number of successes as the divisor and withholds an empty
+selected cohort. The two-argument paired form continues to use the usual
+eligible cohort. Book II's jointly available contract retains its separate
+semantics.
+
+Under this profile, a source-bound scalar exponential with an exact argument
+in [-2, 0] can have a certified numerical enclosure. The reported representative
+point remains a binary64 approximation when the reference is Bounded. The
+interval for a numerical reference effect and the plug-in MCSE describe
+different quantities. MCSE for successful cohorts is available only under a
+verified fixed independent outer model, compatible references, sufficient
+moments, positive conditioning probability and transform regularity. A
+successful count of one cannot supply the selected sample variance. The
+qualified hierarchical-count witness uses the original independent outer
+replication and conditional observation graph.

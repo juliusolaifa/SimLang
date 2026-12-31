@@ -1,8 +1,8 @@
 # C1.6A: one source-bound common elaboration entry, scoped normalized
 # scientific candidate. Book II root I=(v,s,rho,B). No new executor.
-sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=256L,m1=FALSE,m2=FALSE,rc1=FALSE,rc2=FALSE) {
+sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=256L,m1=FALSE,m2=FALSE,rc1=FALSE,rc2=FALSE,evaluation_profile=NULL) {
     need<-sl_c12a_need
-    q<-sl_c15c_resolve(source,profile,namespace,revision,study,max_rows,m1=m1,m2=m2,rc1=rc1,rc2=rc2)
+    q<-sl_c15c_resolve(source,profile,namespace,revision,study,max_rows,m1=m1,m2=m2,rc1=rc1,rc2=rc2,evaluation_profile=evaluation_profile)
     info<-q$information;m<-info$dependency$elaboration;p<-m$ports;u<-p$inputs
     st<-u$structural;sk<-st$study
     root<-Filter(function(r)identical(r$study,sk),st$declaration$roots)[[1L]]

@@ -194,19 +194,19 @@ sl_d_reference <- function(r,identity,form,evidence_id,provenance,attributes=lis
 }
 sl_d_relation <- function(r,op,a,b,reference=NULL) {
   sl_d_role_check(r,a);sl_d_role_check(r,b);if(!identical(a$identity,b$identity))sl_d_fail('TARGET_ALIGNMENT','scientific identities differ')
-  expected<-switch(op,error='Estimate',support_loss='Estimate',covers='ConfidenceSet',se_association='Estimate',sl_d_fail('SCIENTIFIC_OPERATION','unsupported relation'))
+  expected<-switch(op,error='Estimate',error_with_reference='Estimate',support_loss='Estimate',covers='ConfidenceSet',se_association='Estimate',sl_d_fail('SCIENTIFIC_OPERATION','unsupported relation'))
   if(a$role!=expected||b$role!=(if(op=='se_association')'StandardError'else'Truth'))sl_d_fail('ROLE_OPERANDS','incompatible role operands')
   if(op=='support_loss'&&!(sl_d_index_set(a$carrier)&&identical(a$carrier,b$carrier)))sl_d_fail('ROLE_CARRIER','aligned index-set operands required')
   array_error<-op=='error'&&identical(a$carrier$kind,'array')&&identical(b$carrier$kind,'array')
   if(array_error){
     if(!identical(sl_d_array_shape(a$carrier),sl_d_array_shape(b$carrier)))
       sl_d_fail('ROLE_CARRIER','aligned exact array shapes required')
-  }else if(op=='error'&&(!sl_d_numeric_scalar(a$carrier)||!sl_d_numeric_scalar(b$carrier)))
+  }else if(op %in% c('error','error_with_reference')&&(!sl_d_numeric_scalar(a$carrier)||!sl_d_numeric_scalar(b$carrier)))
     sl_d_fail('ROLE_CARRIER','matching numeric scalar or vector/matrix operands required')
   if(op=='se_association'&&!identical(a$qualifiers$port,b$qualifiers$estimator))sl_d_fail('ESTIMATOR_ALIGNMENT','standard error belongs to another estimator')
   if(op!='se_association'&&(is.null(reference)||!identical(reference$identity,b$identity)))sl_d_fail('REFERENCE_ALIGNMENT','explicit aligned reference required')
-  if(op!='se_association'&&(!identical(reference$schema,'SimLang-I3D-reference-v0.1')||!identical(reference$form,'Exact')||!identical(reference$admission,'unverified')))sl_d_fail('REFERENCE_FORM','exact-reference candidate required; bounded and statistical evaluation deferred')
-  out<-list(operation=op,result_role=switch(op,error='Error',support_loss='SupportLoss',covers='CoverageIndicator',se_association='Association'),identity=a$identity,operands=list(a,b),reference=reference,obligations=if(op=='se_association')list('realized_port_validity')else list('reference_admission','realized_port_validity'),status='scientific_relation_candidate',runnable=FALSE)
+  if(op!='se_association'&&(!identical(reference$schema,'SimLang-I3D-reference-v0.1')||!identical(reference$form,if(op=='error_with_reference')'Bounded'else'Exact')||!identical(reference$admission,'unverified')))sl_d_fail('REFERENCE_FORM','exact-reference candidate required; bounded and statistical evaluation deferred')
+  out<-list(operation=op,result_role=switch(op,error='Error',error_with_reference='Error',support_loss='SupportLoss',covers='CoverageIndicator',se_association='Association'),identity=a$identity,operands=list(a,b),reference=reference,obligations=if(op=='se_association')list('realized_port_validity')else list('reference_admission','realized_port_validity'),status='scientific_relation_candidate',runnable=FALSE)
   if(array_error){
     sl_c3_reference_check(r,reference,b$identity)
     out$result_carrier<-sl_c_type('Real',lapply(sl_d_array_shape(a$carrier),sl_c_dim))

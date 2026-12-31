@@ -6,9 +6,10 @@
 \usage{
 sl_capabilities()
 sl_validate(source, namespace, revision, capability,
-    metadata = NULL, study = NULL, resources = NULL)
+    metadata = NULL, study = NULL, resources = NULL, evaluation_profile = NULL)
 }
 \arguments{
+\item{evaluation_profile}{Optional \code{"certified_scalar_r1"} for common probability. Select the same profile for planning, binding, execution and report custody. NULL keeps the default exact-reference contracts.}
 \item{resources}{Optional exact named common-probability operational limits. Use the same contract to validate, dispatch, inspect and restore. NULL selects the historical bounded route.}
 \item{source}{Raw native source bytes, ordinarily returned by \code{sl_read}.}
 \item{namespace,revision}{Explicit scientific identity strings.}

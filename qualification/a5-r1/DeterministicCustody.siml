@@ -1,0 +1,68 @@
+method SuppliedMean {
+    input m : ℝ
+    target theta : ℝ
+    output point : Estimate(theta) = m
+}
+
+method SuppliedShrink {
+    input m : ℝ
+    target theta : ℝ
+    output point : Estimate(theta) = 0.8 * m
+}
+
+method RequiredLogExp {
+    input m : ℝ
+    target theta : ℝ
+    output point : Estimate(theta) = exp(log(m))
+}
+
+study DeterministicScalarCustody {
+    aims {
+        "Qualify bounded scalar references and authenticated terminal dispositions."
+    }
+    design {
+        n : ℕ₊ = [5]
+        z : ℝ = [0, 1]
+        public(n)
+    }
+    generate {
+        B ~ PointMass(z)
+        Y | B ~ PointMass(B) : n
+        observe(Y)
+    }
+    targets {
+        theta : ℝ = exp(-0.5)
+    }
+    operation Common {
+        output average : ℝ = mean(Y)
+    }
+    method Mean = SuppliedMean(m = Common.average, theta = targets.theta)
+    method Shrink = SuppliedShrink(m = Common.average, theta = targets.theta)
+    method LogExp = RequiredLogExp(m = Common.average, theta = targets.theta)
+    evaluate {
+        MeanBias = bias(Mean.point)
+        MeanMSE = mse(Mean.point)
+        MeanRMSE = rmse(Mean.point)
+        ShrinkBias = bias(Shrink.point)
+        LogExpFailure = failure_rate(LogExp.point)
+        LogExpSuccessBias = bias(LogExp.point, cohort = successful)
+        LogExpBias = bias(LogExp.point)
+        PositiveBiasContrast = paired_difference(LogExpBias, MeanBias, cohort = successful)
+        MeanBiasMCSE = mcse(MeanBias)
+        LogExpFailureMCSE = mcse(LogExpFailure)
+    }
+    replication {
+        seed = 20260505
+        replicates = 1
+    }
+}
+execute DeterministicScalarCustody {
+    backend = serial
+    store = "results/certified-scalar-deterministic"
+}
+report DeterministicScalarCustody {
+    store = "results/certified-scalar-deterministic"
+    snapshot = "certified-scalar-deterministic"
+    table(MeanBias, MeanMSE, MeanRMSE, ShrinkBias, LogExpFailure, LogExpSuccessBias,
+        LogExpBias, PositiveBiasContrast, MeanBiasMCSE, LogExpFailureMCSE)
+}

@@ -178,11 +178,25 @@ sl_m1_report_local <- function(lifecycle,s) {
             ctx$report_models<-setNames(lapply(ports,function(p)sl_rc3_affine_model_local(ctx,b$scenario,p)),
                 vapply(ports,sl_rc3_port_token_local,character(1)))
         }
+        if(!is.null(h$evaluation_profile)){
+            ports<-unlist(lapply(ctx$verified$scenarios[[b$scenario]]$methods,function(m)
+                lapply(m$ports,function(p)p$role$qualifiers$port)),recursive=FALSE,use.names=FALSE)
+            ctx$report_conditional_models<-setNames(lapply(ports,function(p)
+                sl_rc3_affine_model_local(ctx,b$scenario,p,conditional_count=TRUE)),
+                vapply(ports,sl_rc3_port_token_local,character(1)))
+        }
         cells <- list()
+        scoped<-list()
         for(k in request$keys){
             reg<-ctx$verified$ir$rho
             e<-sl_reg_get(reg,k,"evaluation")$payload
             token<-sl_key_token(k)
+            if(!is.null(e$reference_contract)||isTRUE(e$scientific_scalar)){
+                result<-sl_sr_cell_local(ctx,s,b$scenario,indices,e,scoped)
+                scoped[[token]]<-result
+                cells[token]<-list(result$report)
+                next
+            }
             if(isTRUE(ctx$rc2)&&e$form=="inferential_metric"){
                 cells[token]<-list(sl_inf_metric_local(ctx,s,b$scenario,indices,e))
                 next

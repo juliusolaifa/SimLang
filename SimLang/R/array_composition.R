@@ -1,5 +1,5 @@
 # I4E integration variant of frozen I4C evaluator. Original I4C file remains unchanged.
-sl_e4_array <- function(text,profile,env,store,id,ast,rc2=FALSE,dimensions=list()){
+sl_e4_array <- function(text,profile,env,store,id,ast,rc2=FALSE,dimensions=list(),domain_trace=FALSE){
   static<-NULL;trace<-list();wrap<-function(o,exact=FALSE)list(out=o,exact=exact)
   emit<-function(event,x,details=list())trace[[length(trace)+1L]]<<-list(event=event,span=x$span,details=details)
   absent<-function(t,code,msg)wrap(sl_c4_unavailable(t,id,code,msg))
@@ -80,6 +80,12 @@ sl_e4_array <- function(text,profile,env,store,id,ast,rc2=FALSE,dimensions=list(
       if(p$violation)sl_c4_fail('MATHEMATICAL_DOMAIN',paste('exact source violates',op))
       vs<-lapply(rs,function(r)sl_c4_items(r$out));es<-lapply(rs,function(r)r$exact);ds<-lapply(rs,function(r)sl_c4_shape(r$out$type))
       emit('invoke',x,list(key=p$key,backend='R-array-binary64-r1',operands=lapply(rs,function(r)r$out$provenance)))
+      if(domain_trace&&identical(op,"log")&&!length(d)){
+        guard<-sl_c2_primitive_guard(form,op,vs[[1L]],es[[1L]])
+        if(!is.null(guard)&&guard$diagnostic)
+          emit("proved_domain_failure",x,list(key=p$key,bits=sl_a4_hex(vs[[1L]][[1L]]),
+              source=rs[[1L]]$out$provenance,code=guard$code))
+      }
       make<-function(z){for(j in seq_along(z))if(!is.null(z[[j]]$code))return(absent(t,z[[j]]$code,paste('output element',j)));value(t,lapply(z,function(a)a$value),vapply(z,function(a)a$exact,logical(1)))}
       prim<-sl_c4_primitive
       dot<-function(a,b,ea,eb){z<-list(value=0,exact=TRUE);for(k in seq_along(a)){v<-prim('binary','*',list(a[[k]],b[[k]]),c(ea[k],eb[k]));if(!is.null(v$code))return(v);z<-prim('binary','+',list(z$value,v$value),c(z$exact,v$exact));if(!is.null(z$code))return(z)};z}

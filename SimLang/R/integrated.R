@@ -47,7 +47,7 @@ sl_e4_special <- function(x,t,rc2=FALSE){
   if(x$tag!='call')return(FALSE)
   (rc2&&sl_b_ungroup(x$callee)$name %in% c('sd','quantile'))||t$kind=='distribution'||identical(sl_b_ungroup(x$callee)$name,'indices')||any(vapply(x$arguments,function(a)identical(a$name,'over'),logical(1)))
 }
-sl_e4_core <- function(text,profile,env,store,id,ast=NULL,rc2=FALSE,dimensions=list(),covariance_source=NULL){
+sl_e4_core <- function(text,profile,env,store,id,ast=NULL,rc2=FALSE,dimensions=list(),covariance_source=NULL,domain_trace=FALSE){
   st<-NULL
   result<-sl_a4_guard(function(){
     sl_i3_text(text);sl_i3_id(id)
@@ -66,7 +66,7 @@ sl_e4_core <- function(text,profile,env,store,id,ast=NULL,rc2=FALSE,dimensions=l
       if(r$status!='Diagnostic')sl_e4_req(identical(r$outcome$type,t),'INTEGRATION_TYPE','statistical result differs from static type')
       return(sl_e4_record(r$outcome,st,if(r$status=='Available')list(r$exact_on_inputs)else list(),operands=r$operands,proof=r$proof,backend='R-statistical-composition-r1'))
     }
-    r<-sl_e4_array(text,profile,env,store,id,ast,rc2=rc2,dimensions=dimensions)
+    r<-sl_e4_array(text,profile,env,store,id,ast,rc2=rc2,dimensions=dimensions,domain_trace=domain_trace)
     if(r$status!='Diagnostic')sl_e4_req(identical(r$outcome$type,t),'INTEGRATION_TYPE','array result differs from static type')
     sl_e4_record(r$outcome,st,r$element_exactness,r$trace,backend='R-array-composition-r1')
   })

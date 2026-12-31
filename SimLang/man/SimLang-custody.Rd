@@ -15,9 +15,11 @@ sl_extend(old_source, new_source, execute_source, report_source,
     origin_resources = NULL, resources = NULL)
 sl_snapshot(source, execute_source, report_source, namespace,
     revision, capability, store, snapshot_label, seal_store,
-    action, path = NULL, anchor = NULL, slots = NULL, resources = NULL)
+    action, path = NULL, anchor = NULL, slots = NULL, resources = NULL,
+    evaluation_profile = NULL)
 }
 \arguments{
+\item{evaluation_profile}{Optional \code{"certified_scalar_r1"} for common probability. Select the same profile for planning, binding, execution and report custody. NULL keeps the default exact-reference contracts.}
 \item{resources}{Optional exact named common-probability operational limits. Use the same contract to validate, dispatch, inspect and restore. NULL selects the historical bounded route.}
 \item{origin_resources}{Original resource limits for the independently anchored common-probability origin.}
 \item{old_source,new_source,source,execute_source,report_source}{Raw native source bytes. The legacy extension requires a distinct source pair and an explicit serial destination request. Common probability requires embedded execute and report requests and NULL for their separate arguments.}
