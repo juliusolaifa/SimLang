@@ -16,6 +16,7 @@ for(field in c("max_fits","max_procedures")){
     refuse(f("sl_rc2_resource_inventory_local")(small,h$resources$roster,h$blocks,
         orig$context$verified$scenarios,h$methods),"RC2_RESOURCE_WORK")
 }
+witnesses <- setNames(vector("list",length(h$scenario_order)),h$scenario_order)
 roster <- do.call(rbind,lapply(h$scenario_order,function(sid){
     m <- orig$context$verified$scenarios[[sid]]$methods[[1L]]
     full <- h$blocks[[sid]]$streams$y$row_family=="Normal"
@@ -26,11 +27,22 @@ roster <- do.call(rbind,lapply(h$scenario_order,function(sid){
     check(sum(vapply(m$inference,function(z)isTRUE(z$active),logical(1)))==2L)
     check(identical(m$ports$wald_probability$role$identity,m$ports$wald_decision$role$identity))
     check(!identical(m$ports$wald_probability$role$qualifiers$test,m$ports$student_probability$role$qualifiers$test))
+    point <- m$ports$point
+    witness <- f("sl_regression_mcse_model_local")(orig$context,sid,point$port,m,point)
+    check(identical(is.null(witness),!full))
+    if(full)check(identical(witness$basis$kind,"independent_fixed_design_gaussian")&&
+        identical(witness$basis$scenario,sid)&&identical(witness$target,point$role$identity)&&
+        all(unlist(witness$basis$row_steps)==2L))
+    witnesses[sid] <<- list(witness)
     data.frame(scenario=sid,family=h$blocks[[sid]]$streams$y$row_family,replications=4L,
-        declared_ports=10L,active_ports=active,active_fits=length(fits),procedures=2L)
+        declared_ports=10L,active_ports=active,active_fits=length(fits),procedures=2L,
+        prospective_gaussian_model_basis=!is.null(witness))
 }))
 write_tsv(roster,"A4-prospective-roster.tsv")
+put(witnesses,"A4-prospective-model-bases.rds")
 put(p,"A4-prospective-plan.rds")
+write_tsv(data.frame(source_sha256=h$source_sha256,manifest_sha256=h$software_manifest_sha256,
+    plan_id=p$plan_id,allocation_sha256=hash(h$allocation)), "A4-prospective-identity.tsv")
 legacy_fit <- file.path(evidence,"Q3-supplied-results.rds")
 legacy_data <- file.path(evidence,"Q3-supplied-typed-operands.rds")
 check(sha(legacy_fit)=="4aa1be30c157647c8ff45e435a36ce4ef3f7db6338ffd71053c65795a63cdf2e")
@@ -177,6 +189,9 @@ check(f("sl_c4_inferential_binary")(c(1,NA_real_),2L,2L,"coverage")$status=="Wit
 check(f("sl_c4_inferential_binary")(c(1,0),2L,2L,"size",FALSE)$status=="EmptyEligibleCohort")
 near(f("sl_c4_inferential_binary")(c(1,0),2L,2L,"power",FALSE)$value,0.5,0)
 near(f("sl_c4_interval_length_reduce")(c(1,3),2L,2L)$value,2,0)
+
+source(file.path(dir,"supplied-inference-boundaries.R"))
+supplied_inference_boundaries(orig, lr, full, restrict, sample_x, sample_y)
 
 # Prospectively bind the actual custody source, without opening a ledger.
 fixed_life<-ctx(TRUE)

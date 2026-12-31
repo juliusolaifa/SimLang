@@ -8,6 +8,7 @@ h <- l$context$plan$identity
 check(h$declared_units==4L&&h$resources$declared_work$fits==6&&h$resources$declared_work$primitives==0)
 meter <- new.env(parent=emptyenv())
 meter$unit <- 0L
+meter$recorded <- 0L
 meter$boundary <- 0L
 meter$fits <- 0L
 meter$host_depth <- 0L
@@ -17,7 +18,7 @@ meter$draws <- 0L
 meter$rows <- 0L
 meter$active_slot <- NA_integer_
 meter$procedures <- 0L
-report_work <- function()write_tsv(data.frame(attempts=meter$unit,fit_boundaries=meter$boundary,
+report_work <- function()write_tsv(data.frame(attempts=meter$unit,recorded_units=meter$recorded,fit_boundaries=meter$boundary,
     native_fit_calls=meter$fits,numerical_optimizer_calls=meter$optimizers,optimizer_kernel_calls=meter$optimizer_kernels,independent_optimizer_calls=0L,
     draws=meter$draws,response_rows=meter$rows,primitive_transitions=0L,procedures=meter$procedures,
     replacement_datasets=0L,scientific_replays=0L),"INTEGRATED_ATTEMPTED_WORK.tsv")
@@ -67,6 +68,7 @@ verify_unit <- function(result) {
         near(represented_b,b)
         near(represented_se,se)
         z<-represented_b/represented_se
+        near(values(out$wald_probability$record$result$proof$statistic),z,1e-12)
         expected_wald<-2*pnorm(-abs(z))
         near(cell_value(out$wald_probability),expected_wald,1e-12)
         check(identical(out$wald_decision$record$result$outcome$payload$items[[1L]]$value,expected_wald<0.05))
@@ -75,6 +77,7 @@ verify_unit <- function(result) {
         near(bounds(out$wald_interval),represented_b+c(-1,1)*qnorm(.975)*represented_se,1e-12)
         if(a$model==1){
             expected<-2*pt(-abs(z),18)
+            near(values(out$student_probability$record$result$proof$statistic),z,1e-12)
             near(cell_value(out$student_probability),expected,1e-12)
             near(bounds(out$student_interval),represented_b+c(-1,1)*qt(.975,18)*represented_se,1e-12)
             check(identical(out$student_decision$record$result$outcome$payload$items[[1L]]$value,expected<.05))
@@ -83,6 +86,7 @@ verify_unit <- function(result) {
         }else{
             totals<-c(sum(a$y[a$x==-1]),sum(a$y[a$x==1]))
             lr<-2*sum(totals*log(2*totals/sum(totals)))
+            near(values(out$lr_probability$record$result$proof$statistic),lr,1e-10)
             near(cell_value(out$lr_probability),pchisq(lr,df=1,lower.tail=FALSE),1e-12)
             check(identical(out$lr_decision$record$result$outcome$payload$items[[1L]]$value,
                 pchisq(lr,1,lower.tail=FALSE)<.05))
@@ -107,7 +111,10 @@ run <- function(){
     suppressMessages(trace("sl_rc2_unit_local",where=ns,print=FALSE,tracer=quote({
         stopifnot(meter$unit<4L,slot==meter$unit)
         meter$unit<-meter$unit+1L;meter$active_slot<-slot
-    }),exit=quote(verify_unit(returnValue()))))
+    }),exit=quote({
+        value<-returnValue()
+        if(!is.null(value))verify_unit(value)
+    })))
     suppressMessages(trace("sl_rc2_sample_local",where=ns,print=FALSE,tracer=quote({
         stopifnot(meter$draws<4L,identical(D$type$law,"PointMass"),D$payload$rc2$steps==0)
         meter$draws<-meter$draws+1L;meter$rows<-meter$rows+20L
@@ -141,21 +148,17 @@ run <- function(){
     # scientific attempt or a new procedure evaluation.
     suppressMessages(trace("sl_rc2_receipt_check_local",where=ns,print=FALSE,
         tracer=quote({meter$replaying<-TRUE}),exit=quote({meter$replaying<-FALSE})))
-    state <- f("sl_c5_event_start_local")(file.path(evidence,"ledger"),l$header)
-    execute <- function(slot)withCallingHandlers(f("sl_rc2_unit_local")(l$context,slot),
-        error=function(e){
-            message("A4-R1 unexpected scientific error at slot ",slot,". ",conditionMessage(e))
-            put(list(slot=slot,condition=conditionMessage(e),code=e$code),"INTEGRATED_FAILURE.rds")
-        })
-    validate <- function(receipt,plan,slot)withCallingHandlers(l$validator(receipt,plan,slot),
-        error=function(e){
-            message("A4-R1 unexpected custody error at slot ",slot,". ",conditionMessage(e))
-            put(list(slot=slot,condition=conditionMessage(e),code=e$code),"INTEGRATED_FAILURE.rds")
-        })
-    batch <- function(path,state,slots)f("sl_c5_event_run_local")(path,l$context$plan,state,slots,FALSE,validate,execute)
+    suppressMessages(trace("sl_c5_executor_reason",where=ns,print=FALSE,tracer=quote({
+        message("A4-R1 unexpected error at slot ",meter$active_slot,". ",conditionMessage(q))
+        put(list(slot=meter$active_slot,condition=conditionMessage(q),code=q$code),"INTEGRATED_FAILURE.rds")
+    })))
+    lifecycle <- function(path,action,slots=NULL)f("sl_m1_execute_local")(
+        NULL,NULL,NULL,NULL,path,action,slots,FALSE,NULL,FALSE,lifecycle=l)
     ledger <- file.path(evidence,"ledger")
     continued <- file.path(evidence,"continued")
-    first <- batch(ledger,state,c(0L,1L))
+    lifecycle(ledger,"start")
+    first <- lifecycle(ledger,"run",c(0L,1L))
+    meter$recorded<-sum(first$status=="Recorded")
     check(first$sequence==4L&&sum(first$status=="Recorded")==2L)
     prefix <- file.path(evidence,"prefix")
     dir.create(prefix)
@@ -163,7 +166,8 @@ run <- function(){
     put(anchor,"prefix-anchor.rds")
     restore <- f("sl_rc4_snapshot_local")(l,prefix,"restore",NULL,anchor,NULL)
     check(identical(restore,f("sl_rc4_snapshot_local")(l,prefix,"continue",continued,anchor,NULL)))
-    last <- batch(continued,first,c(2L,3L))
+    last <- lifecycle(continued,"run",c(2L,3L))
+    meter$recorded<-sum(last$status=="Recorded")
     check(last$sequence==8L&&sum(last$status=="Recorded")==4L&&all(last$attempts==1L))
     stale<-last$terminal[[1L]]
     stale$record$plan_id<-paste0(stale$record$plan_id,"-stale")
@@ -184,6 +188,15 @@ run <- function(){
         check(!identical(cells$WaldRejectMCSE$status,"ModelBasedMCSEAvailable")&&is.null(cells$WaldRejectMCSE$value))
     }
     put(view,"final-report.rds")
+    display <- do.call(rbind,lapply(view$rows,function(row)do.call(rbind,
+        lapply(names(row$cells),function(n){
+            cell<-row$cells[[n]]
+            data.frame(scenario=row$scenario,metric=n,status=cell$status,
+                value=if(is.null(cell$value))NA_real_ else cell$value,
+                denominator=if(is.null(cell$denominator))NA_integer_ else cell$denominator,
+                reason=if(is.null(cell$reason))"" else cell$reason)
+        }))))
+    write_tsv(display,"INTEGRATED_REPORT.tsv")
     final <- file.path(evidence,"final-checkpoint")
     dir.create(final)
     anchor <- f("sl_rc4_snapshot_local")(l,final,"seal",continued,NULL,NULL)
