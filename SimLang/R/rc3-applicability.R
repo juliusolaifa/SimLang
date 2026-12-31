@@ -50,6 +50,8 @@ sl_rc3_affine_model_local <- function(ctx,sid,port) {
     m<-s$methods[[sl_key_token(port$producer)]]
     p<-m$ports[[port$output]]
     if(!identical(p$role$role,"Estimate")||!identical(p$role$qualifiers$port,port))return(NULL)
+    if(identical(p$projection$kind,"coefficients"))
+        return(sl_regression_mcse_model_local(ctx,sid,port,m,p))
     if(identical(p$role$carrier$kind,"array"))return(sl_rc3_vector_model_local(ctx,sid,port,m,p))
     if(!sl_d_numeric_scalar(p$role$carrier))return(NULL)
     access<-function(owner,kind,name){
@@ -337,8 +339,10 @@ sl_rc3_vector_witness_local <- function(ctx,sid,cell,metric,model) {
         identical(r$unit,ctx$report_roster[[i]])&&identical(r$unit$scenario,sid)&&
             identical(obs$unit,r$unit)&&identical(obs$producer,basis$producer)&&
             identical(obs$observed[[component]],sample$result)&&!is.null(sample$result)&&
-            identical(sample$law$outcome$type$law,"MVNormal")&&
-            identical(law$parameters,basis$parameters)&&identical(law$factor,basis$factor)&&
+            (if(identical(basis$kind,"independent_fixed_design_gaussian"))
+                 sl_regression_mcse_record_local(ctx,r,m,sample,model)
+             else identical(sample$law$outcome$type$law,"MVNormal")&&
+                 identical(law$parameters,basis$parameters)&&identical(law$factor,basis$factor))&&
             identical(sample$sample$count,basis$count)&&
             identical(sample$sample$start$record$request$contract,basis$sampler)&&
             identical(m$outputs[[model$port$output]]$sha256,cell$contributions[[i]]$output_sha256)&&

@@ -144,6 +144,30 @@ sl_rc3_scalar_preview_local <- function(d,cell,metric) {
     sl_c4_regular_delta(list(values),d$units,d$roster,key,key,d$recorded,"identity",premises)
 }
 
+# Use the registered roster, including slots without a usable method result.
+sl_rc3_failure_cell_local <- function(ctx,s,sid,indices,e) {
+    port <- ctx$verified$scenarios[[sid]]$methods[[sl_key_token(e$producer)]]$ports[[e$output]]$role
+    uses <- lapply(indices,function(i){
+        task <- sl_rc2_task_local(ctx$plan,as.integer(i-1L))
+        state <- s$status[[i]]
+        if(state!="Recorded")return(list(unit=task$unit,status="Pending",source_status=state))
+        receipt <- s$terminal[[i]]$record
+        a <- receipt$methods[[sl_key_token(e$producer)]]$admission[[e$output]]
+        if(is.null(a))return(list(unit=task$unit,status="Unresolved",source_status=receipt$status))
+        sl_w1b_need(identical(a$role,port)&&identical(a$unit,task$unit),
+            "FAILURE_RATE_CUSTODY","exact registered estimate disposition required")
+        list(unit=task$unit,status=if(a$status=="Admitted")"Successful"else
+            if(a$status=="TerminalScientificFailure")a$status else "Unresolved",
+            reason=a$reason,output_sha256=a$output_sha256)
+    })
+    counts <- table(factor(vapply(uses, `[[`, character(1), "status"),
+        levels=c("Pending","Unresolved","TerminalScientificFailure","Successful")))
+    result <- sl_fixed_terminal_failure_local(length(indices),as.integer(counts[[1L]]),
+        as.integer(counts[[2L]]),as.integer(counts[[3L]]))
+    c(list(evaluation=e$key,target=port$identity,port=port$qualifiers$port,population=e$population,
+        declared=length(indices),counts=counts,contributions=uses,uncertainty="NotRequested"),result)
+}
+
 sl_rc3_dependent_cell_local <- function(ctx,sid,indices,key,e,cells,requested) {
     reg <- ctx$verified$ir$rho
     get_cell <- function(k){

@@ -1,7 +1,7 @@
 Package: SimLang
 Type: Package
 Title: Scientific Simulation Language and Reference Interpreter
-Version: 0.0.0.9209
+Version: 0.0.0.9210
 Authors@R: person("Julius", "Olaifa", email = "julius.olaifa@okstate.edu", role = c("aut", "cre"))
 Description: Development reference interpreter for the native SimLang scientific
     simulation language. Implements a bounded scientific workflow and associated
@@ -163,4 +163,6 @@ Collate:
     'rc2-resource-contract.R'
     'rc2-runtime.R'
     'rc2-adapters.R'
+    'row-laws.R'
+    'regression-contract.R'
     'rc4-continuation.R'

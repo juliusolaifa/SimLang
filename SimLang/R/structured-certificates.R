@@ -184,6 +184,14 @@ sl_rc1_vector_value_dependencies_local <- function(x) {
     x<-sl_b_ungroup(x)
     if(x$tag=="number")return(list(value=character()))
     if(x$tag=="name")return(list(value=x$name))
+    if(sl_f_call(x,"vector",1L)){
+        a<-sl_b_ungroup(x$arguments[[1L]]$expression)
+        if(a$tag=="sequence"){
+            items<-lapply(a$items,sl_rc1_vector_value_dependencies_local)
+            if(!any(vapply(items,is.null,logical(1))))
+                return(list(value=unique(as.character(unlist(lapply(items,`[[`,"value"))))))
+        }
+    }
     if(sl_f_call(x,"zero",1L))return(list(value=character()))
     if(x$tag=="unary"&&x$operator%in%c("+","-"))
         return(sl_rc1_vector_value_dependencies_local(x$operand))

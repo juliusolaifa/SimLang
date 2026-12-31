@@ -117,6 +117,12 @@ sl_d_port <- function(r,producer,output) list(producer=sl_d_exact(r,producer,c('
 sl_d_qualifiers <- function(r,role,q,p) {
   common<-switch(role,Truth=character(),Estimate=c('port','scale','coordinates'),StandardError=c('port','estimator','scale','coordinates'),ConfidenceSet=c('port','procedure','level','representation','scale','coordinates'),CredibleSet=c('port','procedure','level','representation','scale','coordinates'),Posterior=c('port','procedure','conditioning','representation'),Prediction=c('port','horizon','scale','coordinates'),PredictionSet=c('port','procedure','level','representation','horizon','scale','coordinates'),PredictiveDistribution=c('port','procedure','conditioning','representation','horizon'),PValue=c('port','test','convention'),TestDecision=c('port','test','level','rule','boundary'))
   if(!length(common)){if(length(q))sl_d_fail('QUALIFIER','unexpected qualifiers');return(list())}
+  estimated<-q$estimated
+  if(!is.null(estimated)){
+    if(role!="StandardError"||(!identical(estimated,list("intercept"))&&
+        !identical(estimated,list("intercept","slope"))))sl_d_fail("SE_AXES","registered regression axes required")
+    q$estimated<-NULL
+  }
   sl_i3_fields(q,common)
   for(n in common) {
     if(n %in% c('port','estimator')) {x<-q[[n]];sl_i3_fields(x,c('producer','output'));q[[n]]<-sl_d_port(r,x$producer,x$output)}
@@ -128,6 +134,7 @@ sl_d_qualifiers <- function(r,role,q,p) {
   if(role %in% c('ConfidenceSet','CredibleSet','PredictionSet')&&!q$representation %in% c('finite_set','closed_interval'))sl_d_fail('SET_REPRESENTATION','unsupported set representation')
   if(role %in% c('Posterior','PredictiveDistribution')&&!identical(q$representation,'registered_law'))sl_d_fail('LAW_REPRESENTATION','explicit law representation required')
   if(role=='TestDecision'&&!q$boundary %in% c('reject_on_equality','retain_on_equality'))sl_d_fail('BOUNDARY','explicit tie convention required')
+  if(!is.null(estimated))q$estimated<-estimated
   sl_i3_canonical(q)
 }
 sl_d_set_type <- function(t) sl_i3_canonical(list(kind='set',carrier='set',domain='Set',element=sl_d_scalar_type(t)))
@@ -138,7 +145,11 @@ sl_d_role <- function(r,role,identity,carrier,qualifiers=list()) {
     if(!role %in% c('Estimate','Truth')||!identical(carrier,p$carrier))sl_d_fail('ROLE_CARRIER','matching index-set Estimate or Truth required')
   }
   else if(identical(p$carrier$kind,'array')){
-    if(role=='StandardError'&&!is.null(p$m2_axes)){
+    if(role=="StandardError"&&!is.null(q$estimated)){
+      if(!identical(sl_d_array_shape(p$carrier),list(2L))||
+         !identical(carrier,sl_d_fixed_array_type(sl_c_type("NonnegativeReal",list(sl_c_dim(length(q$estimated)))))))
+        sl_d_fail("SE_AXES","estimated coordinate carrier required")
+    }else if(role=='StandardError'&&!is.null(p$m2_axes)){
       if(!identical(carrier,sl_m2_se_type_local(p)))sl_d_fail('ROLE_CARRIER','exact declared coordinate SE carrier required')
     }else{
     if(!role %in% c('Estimate','Truth'))sl_d_fail('ROLE_CARRIER','unsupported structured scientific carrier')

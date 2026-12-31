@@ -93,6 +93,12 @@ sl_c14b_observed <- function(g,inputs,row,design,owner,inventory=FALSE) {
     out<-list()
     for(n in names(g$observed)){
         d<-g$draws[[n]]
+        fixed<-is.null(d)&&identical(g$entries[[n]]$form,"alias")&&
+            !length(g$entries[[n]]$parents)&&
+            sl_f_call(g$entries[[n]]$syntax$expression,"repeat_blocks",3L)&&
+            all(vapply(g$entries[[n]]$expression$references$references,function(r)
+                r$path[[1L]] %in% unlist(design$public_requested,use.names=FALSE),logical(1)))
+        if(fixed)d<-g$entries[[n]]
         need(!is.null(d),"TEMPLATE_OBSERVATION_PROFILE","direct observed draw required")
         t<-d$type
         if(!is.null(d$dimension)){
@@ -102,6 +108,7 @@ sl_c14b_observed <- function(g,inputs,row,design,owner,inventory=FALSE) {
             t<-sl_c_type(t$domain,c(list(dim),t$dimensions[-1L]))
             t<-sl_c_resolve_extents_local(t,denv)
         }
+        if(fixed||isTRUE(d$law$contract$type$law %in% c("PointMass",sl_row_law_names)))t<-sl_c_resolve_extents_local(t,denv)
         out[[n]]<-list(type=t,owner=owner,draw=d$id,status="conditional_unrealized_projection")
     }
     out

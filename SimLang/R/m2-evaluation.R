@@ -119,7 +119,14 @@ sl_m2_evaluation_cell_local <- function(context,s,sid,indices,key) {
     recorded <- as.integer(sum(s$status[indices]=="Recorded"))
     block <- sl_c4_contribution_block(values,units,expected_units,columns,columns,recorded)
     mean <- if(block$complete)setNames(vapply(values,base::mean,numeric(1)),columns)else NULL
-    available <- !is.null(mean)&&all(is.finite(mean))
+    method <- context$verified$scenarios[[sid]]$methods[[sl_key_token(evaluation$producer)]]
+    fit <- if(!is.null(method$ports[[evaluation$output]]$projection))
+        method$locals[[method$ports[[evaluation$output]]$projection$fit]]$adapter
+    streams <- context$plan$identity$blocks[[sid]]$streams
+    response <- if(isTRUE(fit$regression))streams[[method$inputs$y$actual$source$name]]
+    incomplete_population <- isTRUE(fit$regression)&&startsWith(fit$key,"poisson_")&&
+        (identical(response$row_family,"Poisson")||identical(response$law,"IndependentPoisson"))
+    available <- !incomplete_population&&!is.null(mean)&&all(is.finite(mean))
     cell <- list(evaluation=key,target=expected$truth$identity,port=expected$estimate$qualifiers$port,
         reference=reference,procedure=sl_reg_get(ir$rho,evaluation$producer,"method")$payload$procedure,
         population="complete_declared_eligible_scenario",coordinates=columns,
@@ -129,7 +136,7 @@ sl_m2_evaluation_cell_local <- function(context,s,sid,indices,key) {
         terminal_scientific_failure=sum(vapply(uses,function(u)identical(u$status,"TerminalScientificFailure"),logical(1))),
         evaluable=block$joint_available,denominator=if(available)declared else NULL,
         status=if(available)"Available"else"Withheld",
-        reason=if(available)NULL else if(block$complete)"NONFINITE_FIRST_MOMENT"else"incomplete_joint_cohort",
+        reason=if(available)NULL else if(incomplete_population)"unconditional_finite_estimator_not_defined"else if(block$complete)"NONFINITE_FIRST_MOMENT"else"incomplete_joint_cohort",
         value=if(available)mean else NULL,contributions=uses,
         scope="represented_procedure_not_ideal_calibration",uncertainty="NotRequested")
     if(metric %in% c("vector_bias","vector_mse","vector_rmse")){

@@ -47,8 +47,8 @@ sl_rc2_resource_inventory_local <- function(resources,roster,blocks,scenarios,me
         b<-blocks[[sid]]
         s<-scenarios[[sid]]
         total<-function(f)sum(vapply(b$streams,f,numeric(1)))
-        c(observations=total(function(x)x$count),
-            elements=total(function(x)prod(as.double(sl_c4_shape(x$type)))),
+        c(observations=total(function(x)if(is.null(x$response_rows))x$count else x$response_rows),
+            elements=total(function(x)prod(as.double(sl_c4_shape(x$type))))+sum(b$fixed_elements),
             primitives=total(function(x)x$primitive_bound),methods=length(methods),
             shared=sum(vapply(s$operations,function(x)length(x$ports),integer(1))),
             fits=sum(vapply(s$methods,function(m)sum(vapply(m$locals,

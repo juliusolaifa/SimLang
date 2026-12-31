@@ -80,7 +80,8 @@ sl_c12c_resolve <- function(source,profile,namespace,revision,name,kind="templat
             law<-inspect(x$law,"stochastic");lt<-law$contract$type
             vector_draw<-m2&&identical(lt$sample$kind,"array")&&
                 ((identical(lt$law,"MVNormal")&&(rc2||!is.null(x$count)))||
-                (rc2&&identical(lt$law,"PointMass")&&length(lt$sample$dimensions)==1L))
+                (rc2&&lt$law %in% c("PointMass",sl_row_law_names)&&length(lt$sample$dimensions)==1L))
+            if(length(lt$law)&&lt$law %in% sl_row_law_names)need(is.null(x$count),"ROW_COUNT","ordered product is one draw, not a repeat count",key)
             need(identical(lt$kind,"distribution")&&(sl_c12b_scalar(lt$sample)||vector_draw),"GENERATOR_PROFILE","registered scalar-carrier law descriptor required",key)
             count<-NULL;dim<-NULL;t<-lt$sample;parents<-law$parents
             if(!is.null(x$count)){

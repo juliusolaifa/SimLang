@@ -5,7 +5,7 @@ sl_rc1_registry_local <- function(rc2=FALSE) {
     backend <- sl_d4_catalog(catalog)
     realized <- sl_c4_catalog(catalog)
     sampler_profiles <- sl_c2_sampler_registry()
-    probability_profiles <- if(rc2)sl_rc2_sampler_profiles()else list()
+    probability_profiles <- if(rc2)sl_rc2_sampler_profiles(rows=TRUE)else list()
     rows <- lapply(names(catalog),function(k){
         spec <- catalog[[k]]
         implementation <- backend[[k]]$backend
@@ -22,8 +22,11 @@ sl_rc1_registry_local <- function(rc2=FALSE) {
         if(rc2){
             sampler<-probability_profiles[[spec$id]]
             if(!is.null(sampler)&&identical(sampler$key,key)){
-                row$registered_sampling$rc2_represented<-sampler
-                row$deterministic_law_operations<-sl_rc2_law_operations_local(spec$id)
+                if(spec$id %in% sl_row_law_names)row$registered_sampling$ordered_rows<-sampler
+                else{
+                    row$registered_sampling$rc2_represented<-sampler
+                    row$deterministic_law_operations<-sl_rc2_law_operations_local(spec$id)
+                }
             }
             row$common_probability_expression<-k %in% names(realized) ||
                 (spec$form=="call"&&spec$id %in% c("sd","quantile","indices",names(probability_profiles)))||

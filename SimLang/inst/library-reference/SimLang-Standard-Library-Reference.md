@@ -41,7 +41,7 @@ These deterministic calls are available in the `common_probability` expression p
 | `covariance(D)` | The ordinary real q by q covariance matrix of a qualified MVNormal descriptor, with the descriptor's PSD evidence. Singular and rank-zero covariances are included. |
 | `solve(A, b)` | The unique solution vector for a square real matrix and compatible numeric vector RHS. The numerical profile requires order 1–16, operand magnitudes at most 10¹², reciprocal one-norm condition at least 2⁻³⁰, and an accepted residual. |
 
-A source-side moment boundary, a discontinuous comparison, or a numerical failure can withhold a result. The result retains its represented-law and approximation evidence. Pure evaluation grants no target, port or uncertainty admission. The reduced-rank covariance factor continues to serve MVNormal internally. Native factor result shape and Gamma, IndependentPoisson, multivariate CDF and quantile, and general integration and optimization remain outside this profile.
+A source-side moment boundary, a discontinuous comparison, or a numerical failure can withhold a result. The result retains its represented-law and approximation evidence. Pure evaluation grants no target, port or uncertainty admission. The reduced-rank covariance factor continues to serve MVNormal internally. The native factor result shape, Gamma, product-law queries, multivariate CDF and quantile, and general integration and optimization remain outside this profile.
 
 The following native expressions are checked as written by the focused qualification. The two uses of `mean` retain separate operation identities.
 
@@ -180,3 +180,63 @@ the vector row mean is `(transpose(X) @ (1 + zero(n))) / n`. A single
 source-authored shared output can supply this vector to multiple compatible
 methods. Their declared input shape, producer identity and authorization
 are checked through the common execution path.
+
+### Ordered independent response rows
+
+The `common_probability` interface accepts a bounded, ordered product of
+scalar laws. Each component has its own verified parameter record and consumes
+its registered scalar sampler's primitive operands in row order. A single draw
+binds the vector and its observation receipt. A separate repeat count is
+outside this product profile.
+
+```simlang
+IndependentNormal(vector([0, 1, 2]), 1)
+IndependentPoisson(vector([0, 1, 2]))
+repeat_blocks(4, -1, 1)
+```
+
+`repeat_blocks(n, left, right)` requires an authorized positive even extent.
+It constructs an ordered real vector with the first value repeated for the
+first half and the second value for the second half. `IndependentRows(model,
+mean, variance)` specializes a draw from an exact public scenario selector.
+Code 1 uses independent Normal rows with the stated common positive variance.
+Code 2 uses independent Poisson rows with positive represented rates obtained
+by exponentiating the row predictors and requires the variance formal to be
+one. Each rate retains its approximation provenance. Product-law queries
+remain outside the native probability-analysis profile.
+
+### Trusted fixed-design regression
+
+In a reusable method with the authorized observed vectors `x` and `y`, use
+the exact registered formula, column order and public model configuration.
+
+```simlang
+fit = stats::regression(RFormula("y ~ x"), data = data(x, y), model = model)
+output point : Estimate(coefficients) = coefficients(fit)
+output se : StandardError(coefficients) = model_standard_errors(fit)
+```
+
+The registered intercept-only formula is `"y ~ 1"`. Both estimates have
+coordinates `(intercept, slope)`. The restricted slope is structurally fixed
+at exactly zero. Its associated SE port contains only the estimated intercept
+coordinate. Both ports bind the same effective fit receipt. Gaussian SEs use
+the working-model residual scale and Poisson SEs use fitted information.
+Withhold an unavailable SE independently of a valid point.
+
+The Poisson profiles establish mathematical rank and finite-estimator
+existence before fitting. The intercept-only model requires a positive total.
+For the full model, the response-weighted predictor mean must be interior to
+the range. In a two-level design this requires positive totals in both groups.
+A convergence flag supplies numerical evidence after that test. Numerical
+scope refusals and missing information remain distinct from mathematical
+nonexistence.
+
+`failure_rate(Method.point)` uses the full registered scenario cohort. It
+counts terminal scientific dispositions once and withholds when pending or
+unresolved cases prevent a complete denominator. Under the qualified
+Gaussian fixed-design model, compatible linear coefficient maps can support
+the existing scalar, joint and paired MCSE reducers when reference, cohort,
+moment and regularity checks pass. Poisson coefficient MCSE is withheld.
+Unconditional Poisson coefficient performance is withheld under a generating
+law with positive probability of nonexistence. Statistical SE and MCSE have
+separate scientific meanings and admission conditions.

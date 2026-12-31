@@ -220,11 +220,21 @@ sl_c_infer <- function(ast,env=list(),catalog=sl_c_catalog(),dimensions=list()) 
       }
       if(id=='MVNormal')eqdim(a[[1]]$type$dimensions[[1]],a[[2]]$type$dimensions[[1]],x,g)
       if(id=='Uniform'){u<-sl_c_rat(a[[1]]$value);v<-sl_c_rat(a[[2]]$value);issue('ORDERED_ENDPOINTS',if(is.null(u)||is.null(v))'unresolved'else if(u[1]*v[2]<v[1]*u[2])'satisfied'else'violated',x,g)}
-      sample<-switch(c$metadata$sample,mean_shape=sl_c_type('Real',t$dimensions),natural_vector=sl_c_type('Natural',t$dimensions),input_carrier=t,sl_c_type(c$metadata$sample))
+      sample<-switch(c$metadata$sample,row_shape=sl_c_type('Real',a[[2L]]$type$dimensions),mean_shape=sl_c_type('Real',t$dimensions),natural_vector=sl_c_type('Natural',t$dimensions),input_carrier=t,sl_c_type(c$metadata$sample))
       return(result(list(kind='distribution',carrier='descriptor',domain='Distribution',law=id,revision=c$revision,sample=sample,parameters=lapply(args,sl_ast_payload),support=c$metadata$support,dependence=c$metadata$dependence)))
     }
     if(rule=='unary_numeric'){numeric_req(z);if(id %in% c('sqrt','log')){d<-if(id=='sqrt')'NonnegativeReal'else'PositiveReal';if(t$kind=='scalar')need(z,d,x,g)else issue(paste0('ELEMENTWISE_',d),if(sl_c_implies(t$domain,d))'satisfied'else'unresolved',x,g)};return(result(sl_c_type(if(id=='exp')'PositiveReal'else if(id %in% c('sqrt','abs'))'NonnegativeReal'else'Real',t$dimensions)))}
     if(rule=='reduction'){if(t$kind=='sequence'){if(!sl_c_scalar_numeric(t$element))sl_c_fail('NUMERIC_TYPE','numeric sequence required');nn<-t$count}else{numeric_req(z);if(t$kind!='array')sl_c_fail('REDUCTION_TYPE','collection required');nn<-if(all(vapply(t$dimensions,function(d)d$status=='satisfied',logical(1))))prod(vapply(t$dimensions,function(d)d$value,integer(1)))else NULL};if(id=='mean')issue('NONEMPTY',if(is.null(nn))'unresolved'else if(nn==0)'violated'else'satisfied',x,g);return(result(sl_c_type('Real')))}
+    if(rule=='repeat_blocks'){
+      need(z,'PositiveInteger',x,g)
+      for(v in a[2:3])need(v,'Real',x,g)
+      extent<-args[[1L]]
+      deps<-sl_b_dim_names(extent)
+      d<-if(all(deps %in% names(dimensions)))sl_b_dimension(extent,dimensions,TRUE)else sl_c_dim(expression=sl_ast_payload(extent))
+      if(d$status=='satisfied'&&d$value%%2L!=0L)sl_c_fail('BLOCK_EXTENT','even block extent required')
+      if(d$status=='satisfied')d<-sl_c_dim(d$value)
+      return(result(sl_c_type('Real',list(d))))
+    }
     if(rule %in% c('zero','identity')){
       positive <- rule=='identity'
       s <- need(z,if(positive)'PositiveInteger'else'Natural',x,g)

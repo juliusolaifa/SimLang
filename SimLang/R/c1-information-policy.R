@@ -26,11 +26,16 @@ sl_c15b_resolve <- function(source,profile,namespace,revision,study,max_rows=256
     for(n in names(d$types))add_source(factorid(n),if(n %in% public)"public"else"generator_private",n %in% truth)
     for(n in names(g$draws))add_source(id(gk,"local",n),"generator_private")
     for(n in names(g$observed)){
-        need(n %in% names(g$draws),"INFORMATION_OBSERVE_PROFILE","direct observed draw required")
+        fixed<-!n %in% names(g$draws)
+        need(!fixed||identical(g$entries[[n]]$form,"alias")&&
+            sl_f_call(g$entries[[n]]$syntax$expression,"repeat_blocks",3L)&&
+            !length(g$entries[[n]]$parents)&&all(vapply(g$entries[[n]]$expression$references$references,
+                function(r)r$path[[1L]] %in% setdiff(public,truth),logical(1))),
+            "INFORMATION_OBSERVE_PROFILE","direct draw or verified fixed public projection required")
         k<-id(gk,"observed",n)
         add_source(k,"observed")
         boundaries[[k]]<-list(draw=id(gk,"local",n),basis="explicit_observe_directive",
-             scope="direct_draw_projection",raw_parameter_access=FALSE)
+             scope=if(fixed)"fixed_public_projection"else"direct_draw_projection",raw_parameter_access=FALSE)
     }
     for(t in p$target_contracts)add_source(id(t$key,"target"),"evaluation_only",TRUE)
     add_consumer(gk,"generator")

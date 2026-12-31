@@ -183,6 +183,10 @@ sl_m1_report_local <- function(lifecycle,s) {
             reg<-ctx$verified$ir$rho
             e<-sl_reg_get(reg,k,"evaluation")$payload
             token<-sl_key_token(k)
+            if(isTRUE(ctx$rc2)&&e$form=="failure_rate"){
+                cells[token]<-list(sl_rc3_failure_cell_local(ctx,s,b$scenario,indices,e))
+                next
+            }
             if(isTRUE(ctx$rc2)&&e$form!="metric"){
                 cell<-sl_rc3_dependent_cell_local(ctx,b$scenario,indices,k,e,cells,request$keys)
                 cells[token]<-list(cell)

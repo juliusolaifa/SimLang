@@ -1,12 +1,14 @@
 # The realization view refers to the existing mathematical law signatures.
-sl_rc2_sampler_profiles <- function() {
+sl_rc2_sampler_profiles <- function(rows=FALSE) {
     algorithms<-c(Normal="normal-box-muller-represented-v1",Bernoulli="bernoulli-represented-grid-v1",
         PointMass="scalar-point-mass-represented-v1",StudentT="student-inverse-cdf-v1",
         MVNormal="factor-mvnormal-box-muller-v1",Binomial="binomial-inverse-cdf-v1",
         Poisson="poisson-inverse-cdf-v1",Uniform="affine-uniform-v1",
         Exponential="exponential-log1p-inverse-v1")
-    bound<-c(2L,1L,0L,1L,8L,1L,1L,1L,1L)
-    catalog<-sl_c_catalog()
+    if(rows)algorithms<-c(algorithms,IndependentNormal="ordered-normal-rows-v1",
+        IndependentPoisson="ordered-poisson-rows-v1",IndependentRows="ordered-selected-rows-v1")
+    bound<-c(2L,1L,0L,1L,8L,1L,1L,1L,1L,2L,1L,2L)
+    catalog<-if(rows)sl_rc2_catalog_local()else sl_c_catalog()
     setNames(lapply(seq_along(algorithms),function(i){
         law<-names(algorithms)[[i]]
         sig<-sl_c_lookup(catalog,"call",law)
@@ -17,6 +19,7 @@ sl_rc2_sampler_profiles <- function() {
 }
 
 sl_rc2_parameter_evidence_local <- function(s,rs,covariance_source=NULL) {
+    if(s$id %in% sl_row_law_names)return(sl_row_parameter_local(s,rs))
     p<-lapply(rs,function(r)sl_c4_values(r$outcome))
     ev<-lapply(rs,function(r)list(operands=r$outcome$payload$items,exact=r$element_exactness,
         scope=if(sl_d4_exact(r))"exact_on_represented_inputs"else"approximate_no_general_error_bound"))
@@ -163,6 +166,7 @@ sl_rc2_law_query_local <- function(D,operation,x=NULL,guard=FALSE) {
 }
 
 sl_rc2_transform_local <- function(D,u,numerators=NULL) {
+    if(D$type$law %in% sl_row_law_names)return(sl_row_transform_local(D,u,numerators))
     d<-D$payload$rc2
     l<-D$type$law;p<-sl_rc2_law_values_local(d)
     sl_d4_req(is.double(u)&&length(u)==d$steps&&all(is.finite(u)&u>0&u<1),
@@ -198,6 +202,7 @@ sl_rc2_catalog_local <- function(){
 }
 
 sl_rc2_law_operations_local <- function(law) {
+    if(law %in% sl_row_law_names)return(list())
     if(law=="MVNormal")return(list(mean="vector",covariance="matrix",
         density="positive_definite_full_dimensional_reference_only"))
     if(!law%in%names(sl_rc2_sampler_profiles()))return(list())

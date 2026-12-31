@@ -1,12 +1,12 @@
 # I4D: no RNG, integration, arbitrary host callbacks, or scientific admission.
 sl_d4_req <- sl_a4_require
 sl_d4_fail <- sl_a4_fail
-sl_d4_laws <- c('Normal','StudentT','Bernoulli','Binomial','Poisson','Uniform','Gamma','Exponential','MVNormal','IndependentPoisson','PointMass')
+sl_d4_laws <- c('Normal','StudentT','Bernoulli','Binomial','Poisson','Uniform','Gamma','Exponential','MVNormal','IndependentNormal','IndependentRows','IndependentPoisson','PointMass')
 sl_d4_catalog <- function(c0=sl_c_catalog()){
   ans<-sl_c4_catalog(c0)
   for(f in c('call','binder')){
     ids<-if(f=='call')c(sl_d4_laws,'indices')else c('sum','expectation','probability')
-    for(op in ids){s<-sl_c_lookup(c0,f,op);k<-sl_i3_path(f,op);ans[[k]]<-sl_i3_canonical(list(key=sl_key('operation',k,s$revision),signature=s,backend='R-statistical-descriptor-r1'))}
+    for(op in ids[vapply(ids,function(id)sl_i3_path(f,id)%in%names(c0),logical(1))]){s<-sl_c_lookup(c0,f,op);k<-sl_i3_path(f,op);ans[[k]]<-sl_i3_canonical(list(key=sl_key('operation',k,s$revision),signature=s,backend='R-statistical-descriptor-r1'))}
   };ans
 }
 sl_d4_args <- function(x,s){p<-unlist(s$parameters,use.names=FALSE);a<-setNames(vector('list',length(p)),p);j<-1L
@@ -59,7 +59,7 @@ sl_c2_law_descriptor <- function(x,t,subeval,propagate,unavailable,mark,id,rc2=F
   fail<-sl_d4_fail
   scalar<-function(r)sl_c4_items(r$outcome)[[1L]]
     sl_d4_req(x$tag=='call'&&t$kind=='distribution'&&t$law %in% sl_d4_laws,'UNSUPPORTED_LAW','registered law call required')
-    s<-sl_c2_lookup('call',t$law,t$revision,'I3C');a<-sl_d4_args(x,s)
+    s<-sl_c2_lookup('call',t$law,t$revision,if(rc2)'common_probability'else'I3C');a<-sl_d4_args(x,s)
     # Evaluate arguments in source order, retaining exact signature associations.
     rs<-setNames(vector('list',length(a)),names(a));j<-1L
     for(arg in x$arguments){k<-arg$name;if(is.null(k)){k<-names(a)[j];j<-j+1L};rs[[k]]<-subeval(arg$expression)}

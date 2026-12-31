@@ -22,6 +22,7 @@ sl_e4_array <- function(text,profile,env,store,id,ast,rc2=FALSE,dimensions=list(
       else if(tag=='call'){
         form<-'call';op<-sl_b_ungroup(x$callee)$name
         sl_c4_req(!any(vapply(x$arguments,function(a)identical(a$name,'over'),logical(1))),'UNSUPPORTED_OPERATION','binder realization deferred')
+        if(op=='repeat_blocks')return(list(x=x,type=t,op=op,children=lapply(x$arguments,function(a)build(a$expression))))
         sl_c4_req(length(x$arguments)==1L,'UNSUPPORTED_OPERATION','initial unary call profile')
         a<-sl_b_ungroup(x$arguments[[1L]]$expression)
         if(op %in% c('vector','matrix')){
@@ -52,6 +53,14 @@ sl_e4_array <- function(text,profile,env,store,id,ast,rc2=FALSE,dimensions=list(
     }
     run<-function(p){
       t<-p$type;d<-sl_c4_shape(t);x<-p$x;tag<-x$tag;op<-p$op;form<-p$form
+      if(identical(op,'repeat_blocks')){
+        rs<-lapply(p$children,run);bad<-prop(t,rs)
+        if(!is.null(bad))return(bad)
+        n<-sl_c4_values(rs[[1L]]$out)
+        sl_c4_req(rs[[1L]]$exact&&length(n)==1L&&n==d&&n%%2==0,'BLOCK_EXTENT','resolved even extent required')
+        return(value(t,as.list(rep(unlist(lapply(rs[2:3],function(r)sl_c4_values(r$out))),each=n/2)),
+            rep(vapply(rs[2:3],function(r)all(r$exact),logical(1)),each=n/2)))
+      }
       if(isTRUE(p$special)){r<-sl_e4_core(text,profile,env,store,id,x,rc2=rc2,dimensions=dimensions);emit('statistical_subexpression',x,list(result=r));return(wrap(r$outcome,unlist(r$element_exactness,use.names=FALSE)))}
       if(tag %in% c('number','boolean')){emit('literal',x);o<-sl_a4_realize(t,list(x$value),'literal',id);return(wrap(o,o$status=='Available'&&o$payload$items[[1L]]$relation=='exact'))}
       if(tag=='name'){

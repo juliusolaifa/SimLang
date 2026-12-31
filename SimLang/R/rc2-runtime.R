@@ -45,7 +45,7 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resourc
     }else roster<-sl_rc2_resource_roster_local(resources,scenario_ids,replication,stream_count,composed)
     source_hash<-sl_m1_source_hash(source)
     software<-digest::digest(file=sl_installed_manifest(),algo="sha256",serialize=FALSE)
-    profiles<-sl_rc2_sampler_profiles()
+    profiles<-sl_rc2_sampler_profiles(rows=TRUE)
     blocks<-setNames(lapply(seq_along(scenario_ids),function(i){
         sid<-scenario_ids[[i]]
         scenario<-verified$scenarios[[sid]]
@@ -74,6 +74,17 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resourc
             outcome_type<-if(is.null(statement$count))t else
                 sl_c_type(t$domain,c(list(sl_c_dim(count)),t$dimensions))
             bound<-sampler$bound_per_sample
+            rows<-law %in% sl_row_law_names
+            if(rows){
+                need(!is.null(resources)&&count==1L,"ROW_RESOURCE","explicit resource contract and one ordered product required")
+                family<-switch(law,IndependentNormal="Normal",IndependentPoisson="Poisson",{
+                    selector<-sl_b_ungroup(statement$law$arguments[[1L]]$expression)
+                    need(identical(selector$tag,"name")&&selector$name %in% unlist(design$public_requested,use.names=FALSE),
+                        "ROW_FAMILY","exact public scenario selector required")
+                    sl_row_family(sl_c4_values(genotype[[selector$name]]$outcome))
+                })
+                bound<-sl_c4_shape(t)[[1L]]*if(family=="Normal")2L else 1L
+            }
             if(!is.null(resources)&&law=="MVNormal"&&all(vapply(t$dimensions,function(d)d$status=="satisfied",logical(1))))
                 bound<-min(bound,2L*sl_c4_shape(t)[[1L]])
             a<-sl_5a_address(namespace,sid,1L,"data",sl_i3_path(sl_key_token(g),"local",n))
@@ -83,6 +94,10 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resourc
             stream<-list(component=n,visibility=if(n%in%unlist(generator$observation_names,use.names=FALSE))"observed"else"private",
                 count=count,type=outcome_type,law=law,request_template=sl_5a_request(a,contract,
                     as.integer(max(1L,count*bound))))
+            if(rows){
+                stream$row_family<-family
+                stream$response_rows<-sl_c4_shape(t)[[1L]]
+            }
             if(!is.null(resources))stream$primitive_bound<-count*bound
             stream
         }
@@ -94,8 +109,8 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resourc
             need(identical(b$status,"satisfied")&&f$form%in%c("observed","context","literal","operation"),
                 "RC2_METHOD_INPUT","resolved ordinary method operands required")
             if(f$form=="observed")
-                need(!is.null(streams[[f$name]])&&identical(f$owner,g)&&
-                    identical(sl_c4_shape(streams[[f$name]]$type),sl_c4_shape(b$expected)),
+                need((!is.null(streams[[f$name]])||identical(entries[[f$name]]$form,"alias"))&&identical(f$owner,g)&&
+                    identical(sl_c4_shape(scenario$observed[[f$name]]$type),sl_c4_shape(b$expected)),
                     "RC2_OBSERVATION_SHAPE","exact observed draw producer and shape required")
         }
         for(op in scenario$operations)for(p in op$ports)for(a in p$inputs)
@@ -105,9 +120,13 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resourc
                 "RC2_OBSERVATION_SHAPE","exact released observation shape required for auxiliary computation")
         for(e in scenario$evaluations)if(!is.null(e$truth))
             sl_rc1_reference_outcome_local(verified,profile,e$truth$identity)
-        list(scenario=sid,replications=replication$replicates,
+        block<-list(scenario=sid,replications=replication$replicates,
             first_slot=as.integer((i-1L)*replication$replicates),last_slot=as.integer(i*replication$replicates-1L),
             streams=streams,premises=genotype)
+        fixed<-setdiff(names(scenario$observed),names(streams))
+        if(length(fixed))block$fixed_elements<-sum(vapply(fixed,
+            function(n)prod(sl_c4_shape(scenario$observed[[n]]$type)),numeric(1)))
+        block
     }),scenario_ids)
     units<-as.integer(length(scenario_ids)*replication$replicates)
     # A one-scenario composed plan reserves the existing four-unit limit.
@@ -140,6 +159,9 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resourc
         trusted_adapters=sl_rc2_adapter_registry_local(),
         information=list(policy=verified$policy,access=verified$access,
             observation_boundaries=verified$observation_boundaries))
+    if(any(vapply(verified$scenarios,function(s)any(vapply(s$methods,function(m)
+        any(vapply(m$locals,function(l)isTRUE(l$adapter$regression),logical(1))),logical(1))),logical(1))))
+        h$trusted_adapters<-c(h$trusted_adapters,sl_regression_registry_local())
     if(composed)h$shared_contract<-"ordinary_verified_observation_producers_v1"
     if(!is.null(resources))h$resources<-inventory
     plan<-sl_c5_roster_plan_local(list(schema=h$schema,identity=h,plan_id=sl_w1e4_hash(h),
@@ -188,6 +210,10 @@ sl_rc2_sample_local <- function(D,t,count,allocation,stream,id) {
             identical(d$profile$algorithm,sl_rc2_sampler_profiles()$MVNormal$algorithm),
             "RC2_SAMPLE_SHAPE","exact multivariate sampler width, rank, law and plan required")
     }
+    if(D$type$law %in% sl_row_law_names)
+        sl_w1b_need(count==1L&&identical(d$family,stream$row_family)&&
+            length(d$rows)==stream$response_rows&&identical(t,stream$type),
+            "ROW_SAMPLER_CUSTODY","exact planned row family and extent required")
     sl_w1b_need(d$steps*count<=stream$record$request$budget,
         "RC2_SAMPLE_BUDGET","realized sampler exceeds reserved primitive transitions")
     start<-sl_5b_open(allocation,stream$record$request$address,stream$record$request$contract)
@@ -198,7 +224,8 @@ sl_rc2_sample_local <- function(D,t,count,allocation,stream,id) {
     })
     bad<-which(!vapply(values,function(x)x$status=="Available",logical(1)))
     provenance<-sl_a4_provenance(id,"rc2_generated_representation")
-    exact<-D$type$law%in%c("Bernoulli","Binomial","Poisson") ||
+    exact<-D$type$law%in%c("Bernoulli","Binomial","Poisson","IndependentPoisson") ||
+        identical(d$family,"Poisson") ||
         (D$type$law=="PointMass"&&all(unlist(d$evidence$x$exact,use.names=FALSE)))
     o<-if(length(bad))sl_a4_unavailable(t,values[[bad[[1L]]]]$code,provenance,
         "represented transformation unavailable")else{
@@ -215,7 +242,7 @@ sl_rc2_sample_local <- function(D,t,count,allocation,stream,id) {
             law_sha256=sl_w1e4_hash(D),evidence="represented_law_fixed_grid"))
 }
 
-sl_rc2_generator_local <- function(context,task) {
+sl_rc2_generator_walk_local <- function(context,task,realize_draw) {
     for(n in names(task$premises))
         sl_m1_access_local(context,context$plan$identity$generator,"input",n)
     env<-lapply(task$premises,function(a)sl_c_binding(a$type,authorized=TRUE))
@@ -239,11 +266,18 @@ sl_rc2_generator_local <- function(context,task) {
             sample=NULL,result=NULL))
         s<-task$streams[[x$name]]
         sl_w1b_need(identical(law$outcome$type$law,s$law),"RC2_LAW_CUSTODY","exact declared law required")
-        r<-sl_rc2_sample_local(law$outcome,s$type,s$count,context$plan$identity$allocation,s,
-            paste0("generated:",x$name))
-        c(list(status=r$result$status,parents=e$parents,law=law),r)
+        r<-realize_draw(law,s,x$name)
+        if(!is.null(s$row_family)&&!is.null(r$sample))r$sample$row_steps<-law$outcome$payload$rc2$row_steps
+        c(list(status=if(is.null(r$result))"Withheld"else r$result$status,parents=e$parents,law=law),r)
     }
-    y<-sl_c7_generator_walk_local(context$generation$body,entries,evaluate,draw,env,store)
+    sl_c7_generator_walk_local(context$generation$body,entries,evaluate,draw,env,store)
+}
+
+sl_rc2_generator_local <- function(context,task) {
+    y<-sl_rc2_generator_walk_local(context,task,function(law,s,name)
+        sl_rc2_sample_local(law$outcome,s$type,s$count,context$plan$identity$allocation,s,
+            paste0("generated:",name)))
+    generator<-context$plan$identity$generator
     observed<-if(y$halt)list()else y$store[names(context$verified$scenarios[[task$unit$scenario]]$observed)]
     id<-list(unit=task$unit,plan_id=task$plan_id,producer=generator,records=y$records,
         observed=observed,status=if(y$halt)"Withheld"else"Available")
@@ -295,7 +329,7 @@ sl_rc2_unit_local <- function(context,slot) {
         m<-context$verified$scenarios[[task$unit$scenario]]$methods[[sl_key_token(k)]]
         session<-sl_rc2_method_session_local(context,task,k,m,obs,shared)
         r<-sl_m1_realize_method_local(context,task,k,NULL,obs$sha256,rounded=TRUE,session=session)
-        r$admission<-sl_m1_admit_method_local(context,task,k,r$outputs,obs$sha256,rounded=TRUE)
+        r$admission<-sl_m1_admit_method_local(context,task,k,r$outputs,obs$sha256,rounded=TRUE,fits=r$adapter_fits)
         r
     }),vapply(keys,sl_key_token,character(1)))
     record<-list(schema="SimLang-RC2-unit-v1",plan_id=task$plan_id,slot=slot,unit=task$unit,
@@ -324,6 +358,10 @@ sl_rc2_receipt_check_local <- function(context,slot,receipt) {
         if(is.null(sample))next
         s<-task$streams[[n]]
         d<-graph_record$law$outcome$payload$rc2
+        if(!is.null(s$row_family))need(identical(d$family,s$row_family)&&
+            identical(sample$row_steps,d$row_steps)&&length(d$row_steps)==s$response_rows&&
+            sum(unlist(d$row_steps))==d$steps,
+            "ROW_SAMPLER_CUSTODY","exact row-to-primitive assignments required")
         k<-as.integer(d$steps*s$count)
         allocation<-context$plan$identity$allocation
         need(identical(sample$start,sl_5b_at(allocation$config,s$record,0L))&&
@@ -366,10 +404,18 @@ sl_rc2_receipt_check_local <- function(context,slot,receipt) {
                 identical(f$record$observation_sha256,obs$sha256)&&
                 identical(f$record$entry_sha256,expected_fits[[n]]$adapter$entry_sha256),
                 "RC2_ADAPTER_CUSTODY","fit must belong to exact effective observed input and registration")
+            spec<-expected_fits[[n]]$adapter
+            if(isTRUE(spec$regression)){
+                session<-sl_rc2_method_session_local(context,task,k,expected_method,obs,r$shared)
+                entry<-context$plan$identity$trusted_adapters[[spec$key]]
+                operands<-sl_rc2_fit_operands_local(entry,session$state)
+                need(identical(f$record$operands_sha256,sl_w1e4_hash(operands)),
+                    "REGRESSION_OPERAND_CUSTODY","exact ordered observed operands required")
+            }
         }
         need(identical(m$invocation,k)&&identical(m$definition,expected_method$definition)&&
             identical(m$unit,task$unit)&&identical(m$observation_sha256,obs$sha256)&&
-            identical(m$admission,sl_m1_admit_method_local(context,task,k,m$outputs,obs$sha256,TRUE)),
+            identical(m$admission,sl_m1_admit_method_local(context,task,k,m$outputs,obs$sha256,TRUE,m$adapter_fits)),
             "RC2_METHOD_CUSTODY","exact effective observations and admitted output ports required")
     }
     invisible(TRUE)

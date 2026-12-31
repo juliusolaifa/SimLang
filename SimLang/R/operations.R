@@ -37,6 +37,11 @@ sl_c2_catalog <- function(profile="canonical") {
   law('Gamma',c('shape','rate'),c('PositiveReal','PositiveReal'),'PositiveReal',support='positive_real_line')
   law('Exponential','rate','PositiveReal','NonnegativeReal',support='nonnegative_real_line')
   law('MVNormal',c('mean','covariance'),c('RealVector','PSDMatrix'),'mean_shape',support='affine_covariance_support')
+  if(profile=='common_probability'){
+    law('IndependentNormal',c('mean','variance'),c('RealVector','PositiveReal'),'mean_shape','independent_nonidentical')
+    law('IndependentRows',c('model','mean','variance'),c('PositiveInteger','RealVector','PositiveReal'),'row_shape','independent_nonidentical')
+    add('repeat_blocks','call','repeat_blocks',list('n','left','right'))
+  }
   law('IndependentPoisson','rate','NonnegativeVector','natural_vector','independent_nonidentical',support='nonnegative_integer_vector')
   law('PointMass','x','AdmittedCarrier','input_carrier',support='singleton')
   for(op in c('sum','product','expectation','probability','integrate','argmin','argmax')) add(op,'binder','binder',list('body','over',if(op %in% c('expectation','probability'))'law' else 'domain'))

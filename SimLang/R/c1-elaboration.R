@@ -99,7 +99,8 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
     for(v in m$requests){
         k<-v$key
         edges<-if(v$form=="metric")list(sl_edge("template",v$template_key),
-            sl_edge("data",v$producer),sl_edge("data",v$target))else
+            sl_edge("data",v$producer),sl_edge("data",v$target))else if(v$form=="failure_rate")
+            list(sl_edge("data",v$producer),sl_edge("data",v$target))else
             lapply(if(v$form=="comparison")v$operands else list(v$operand),function(o)sl_edge("data",o))
         put(k,v,edges)
     }

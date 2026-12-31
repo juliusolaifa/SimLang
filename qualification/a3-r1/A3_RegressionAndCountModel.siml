@@ -1,0 +1,79 @@
+method FullRegression {
+    input n : ℕ₊
+    input model : ℕ₊
+    input x : ℝ(n)
+    input y : ℝ(n)
+    target coefficients : ℝ(2)
+    fit = stats::regression(RFormula("y ~ x"), data = data(x, y), model = model)
+    output point : Estimate(coefficients) = coefficients(fit)
+    output se : StandardError(coefficients) = model_standard_errors(fit)
+}
+
+method RestrictedRegression {
+    input n : ℕ₊
+    input model : ℕ₊
+    input x : ℝ(n)
+    input y : ℝ(n)
+    target coefficients : ℝ(2)
+    fit = stats::regression(RFormula("y ~ 1"), data = data(x, y), model = model)
+    output point : Estimate(coefficients) = coefficients(fit)
+    output se : StandardError(coefficients) = model_standard_errors(fit)
+}
+
+study A3RegressionAndCountModel {
+    aims {
+        "Compare full and intercept-only estimators of the same ordered intercept and slope target."
+        "Use the same observed covariates and response for both fits in each replication."
+    }
+    design {
+        n : ℕ₊ = [20, 40]
+        model : ℕ₊ = [1, 2]
+        beta0 : ℝ = 0.5
+        beta1 : ℝ = [0, 0.5]
+        public(n, model)
+    }
+    generate {
+        x = repeat_blocks(n, -1, 1)
+        eta = beta0 + beta1 * x
+        y ~ IndependentRows(model, eta, 1)
+        observe(x, y)
+    }
+    targets {
+        coefficients : ℝ(2) = vector([beta0, beta1])
+    }
+    method Full = FullRegression(n = context.n, model = context.model, x = observed.x, y = observed.y, coefficients = targets.coefficients)
+    method Restricted = RestrictedRegression(n = context.n, model = context.model, x = observed.x, y = observed.y, coefficients = targets.coefficients)
+    evaluate {
+        FullBias = bias(Full.point)
+        RestrictedBias = bias(Restricted.point)
+        FullMSE = mse(Full.point)
+        RestrictedMSE = mse(Restricted.point)
+        FullRMSE = rmse(Full.point)
+        RestrictedRMSE = rmse(Restricted.point)
+        BiasDifference = paired_difference(FullBias, RestrictedBias)
+        FullFailure = failure_rate(Full.point)
+        RestrictedFailure = failure_rate(Restricted.point)
+        FullBiasMCSE = mcse(FullBias)
+        RestrictedBiasMCSE = mcse(RestrictedBias)
+        FullMSEMCSE = mcse(FullMSE)
+        RestrictedMSEMCSE = mcse(RestrictedMSE)
+        FullRMSEMCSE = mcse(FullRMSE)
+        RestrictedRMSEMCSE = mcse(RestrictedRMSE)
+        BiasDifferenceMCSE = mcse(BiasDifference)
+    }
+    replication {
+        seed = 20260303
+        replicates = 4
+    }
+}
+execute A3RegressionAndCountModel {
+    backend = serial
+    store = "results/a3-regression-and-count"
+}
+report A3RegressionAndCountModel {
+    store = "results/a3-regression-and-count"
+    snapshot = "a3-regression-and-count"
+    table(FullBias, RestrictedBias, FullMSE, RestrictedMSE, FullRMSE, RestrictedRMSE,
+          BiasDifference, FullFailure, RestrictedFailure, FullBiasMCSE, RestrictedBiasMCSE,
+          FullMSEMCSE, RestrictedMSEMCSE, FullRMSEMCSE, RestrictedRMSEMCSE, BiasDifferenceMCSE)
+}

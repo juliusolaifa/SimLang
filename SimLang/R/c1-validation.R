@@ -99,6 +99,8 @@ sl_c15c_resolve <- function(source,profile,namespace,revision,study,max_rows=256
         if(r$form=="metric"){
             for(n in c("reference_admission","replication_contract","complete_eligible_cohort","qualified_reduction"))
                 put(id(r$key,n),r$key,list(check=n),"evidence","evaluation")
+        }else if(r$form=="failure_rate"){
+            for(n in r$conditions)put(id(r$key,n),r$key,list(check=n),"evidence","evaluation")
         }else for(n in unlist(r$conditions,use.names=FALSE))
             put(id(r$key,"uncertainty",n),r$key,list(check=n),"mathematical_assumption","evaluation")
     }

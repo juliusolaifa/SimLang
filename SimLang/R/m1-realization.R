@@ -77,7 +77,8 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
             next
         }
         result <- if(isTRUE(context$rc2)){
-            if(is.null(checked$coefficient))sl_e4_core(expr,context$profile,state$env,state$store,id,rc2=TRUE,dimensions=state$dimensions)
+            if(!is.null(checked$projection))sl_regression_projection_local(adapter_fits[[checked$projection$fit]],id,checked$projection)
+            else if(is.null(checked$coefficient))sl_e4_core(expr,context$profile,state$env,state$store,id,rc2=TRUE,dimensions=state$dimensions)
             else sl_rc2_coefficient_outcome_local(adapter_fits[[checked$coefficient]],id)
         }else sl_w1c4_core(base,state,expr,context$profile,id)
         if(stmt$tag=="binding"){
@@ -149,12 +150,14 @@ sl_m1_port_check_local <- function(context,task,key,name,receipt,observation_sha
     invisible(TRUE)
 }
 
-sl_m1_admit_method_local <- function(context,task,key,outputs,observation_sha256,rounded) {
+sl_m1_admit_method_local <- function(context,task,key,outputs,observation_sha256,rounded,fits=list()) {
     ir <- context$verified$ir
     m <- context$verified$scenarios[[task$unit$scenario]]$methods[[sl_key_token(key)]]
     sl_w1b_need(identical(names(outputs),names(m$ports)),
         "M1_METHOD_PORTS","exact method output inventory required")
     for(n in names(outputs))sl_m1_port_check_local(context,task,key,n,outputs[[n]],observation_sha256)
+    if(any(vapply(m$ports,function(p)!is.null(p$projection),logical(1))))
+        return(sl_regression_admit_local(ir$rho,m,outputs,fits))
     if(isTRUE(context$rc1))return(sl_rc1_admit_estimates_local(ir$rho,outputs))
     if(context$m2)return(sl_m2_admit_ports_local(ir$rho,m,outputs,rounded))
     rule <- m$procedure$witness

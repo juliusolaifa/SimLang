@@ -120,7 +120,8 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
         a<-sl_b_ungroup(x$expression)
         external<-rc2&&identical(a$tag,"call")&&identical(a$callee$tag,"qualified")
         if(external&&is.null(adapters))adapters<-sl_rc2_adapter_registry_local()
-        adapter<-if(external)sl_rc2_adapter_call_local(a,adapters)else NULL
+        adapter<-if(external&&identical(a$callee$namespace,"stats")&&identical(a$callee$name,"regression"))
+            sl_regression_bind_local(a,inputs)else if(external)sl_rc2_adapter_call_local(a,adapters)else NULL
         if(!is.null(adapter)){
             need(x$tag=="binding"&&is.null(x$type)&&!x$name%in%c(names(env),names(targets),names(fits)),
                 "RC2_ADAPTER_BINDING","immutable inferred trusted fit binding required")
@@ -139,9 +140,24 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
                 adapter=adapter,value=NULL)
             next
         }
-        coefficient<-if(rc2)sl_rc2_coefficient_local(x$expression,fits)else NULL
-        z<-if(is.null(coefficient))inspect(x$expression,catalog)else
-            sl_rc2_static_adapter_expression_local(x$expression,list(coefficient),refs)
+        projection<-NULL
+        if(rc2&&a$tag=="call"&&a$callee$name %in% c("coefficients","model_standard_errors")){
+            kind<-a$callee$name
+            b<-sl_b_ungroup(a$arguments[[1L]]$expression)
+            need(sl_f_call(a,kind,1L)&&is.null(a$arguments[[1L]]$name)&&
+                identical(b$tag,"name")&&isTRUE(fits[[b$name]]$regression)&&x$tag=="output",
+                "REGRESSION_PROJECTION","exact registered regression output binding required")
+            estimated<-fits[[b$name]]$estimated
+            type<-if(kind=="coefficients")sl_c_type("Real",list(sl_c_dim(2L)))else
+                sl_c_type("NonnegativeReal",list(sl_c_dim(length(estimated))))
+            projection<-list(fit=b$name,kind=kind,type=type,estimated=estimated)
+            z<-sl_rc2_static_adapter_expression_local(x$expression,list(b),refs,type)
+        }else{
+            coefficient<-if(rc2)sl_rc2_coefficient_local(x$expression,fits)else NULL
+            z<-if(is.null(coefficient))inspect(x$expression,catalog)else
+                sl_rc2_static_adapter_expression_local(x$expression,list(coefficient),refs)
+        }
+        coefficient<-if(is.null(projection))coefficient else NULL
         t<-z$contract$type
         array_output<-(structured||rc1)&&(x$tag=='output'||m2||rc1)&&identical(t$kind,'array')&&
             sl_c_numeric(t)&&all(vapply(t$dimensions,function(d)d$status=='satisfied',logical(1)))
@@ -157,7 +173,7 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
             if(!is.null(coefficient))locals[[x$name]]$coefficient<-coefficient$name
         }else{
             a<-sl_b_ungroup(x$type)
-            allowed<-if(rc1)'Estimate'else c('Estimate',if(!is.null(confidence))'ConfidenceSet',if(!isTRUE(structured)||m2)'StandardError')
+            allowed<-if(rc1)c("Estimate",if(identical(projection$kind,"model_standard_errors"))"StandardError")else c('Estimate',if(!is.null(confidence))'ConfidenceSet',if(!isTRUE(structured)||m2)'StandardError')
             need(a$tag=="call"&&a$callee$tag=="name"&&a$callee$name %in% allowed&&
                  length(a$arguments)==1L&&is.null(a$arguments[[1L]]$name),
                 "TEMPLATE_PORT_PROFILE","explicit supported scientific output role required")
@@ -180,6 +196,9 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
                     status='conditional_port_candidate',value=NULL,admitted=FALSE,confidence=nominal)
                 next
             }
+            if(!is.null(projection))need(identical(a$callee$name,
+                if(projection$kind=="coefficients")"Estimate"else"StandardError"),
+                "REGRESSION_PROJECTION","projection must match scientific output role")
             if(a$callee$name=='StandardError'){
                 # Initial source profile: exactly one Estimate for this formal
                 # target, declared before its SE. No guessed pairing by name.
@@ -197,7 +216,11 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
                 need(length(prior)==1L&&length(all_est)==1L,
                     'SE_DECLARATION','unique preceding estimate for same formal target required')
                 se_type<-sl_c_type('NonnegativeReal')
-                if(m2){
+                if(!is.null(projection)){
+                    need(identical(prior[[1L]]$projection$fit,projection$fit),
+                        "ESTIMATOR_ALIGNMENT","estimate and SE must share one fit")
+                    se_type<-t
+                }else if(m2){
                     se_type<-sl_m2_se_type_local(p)
                     need(array_output&&
                          identical(sl_d_array_shape(t),sl_d_array_shape(se_type)),
@@ -205,10 +228,12 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
                 }else need(sl_d_numeric_scalar(t)&&sl_c_implies(t$domain,'NonnegativeReal')&&
                     !identical(tg$carrier$kind,'array'),'SE_CARRIER','statically nonnegative scalar expression required')
                 port<-sl_d_port(reg,inv$owner,x$name);estimator<-prior[[1L]]$port
-                role<-if(is.null(tg$identity))NULL else sl_d_role(reg,'StandardError',tg$identity,
-                    se_type,list(port=port,estimator=estimator,scale=p$scale,coordinates=p$coordinates))
+                q<-list(port=port,estimator=estimator,scale=p$scale,coordinates=p$coordinates)
+                if(!is.null(projection))q$estimated<-projection$estimated
+                role<-if(is.null(tg$identity))NULL else sl_d_role(reg,'StandardError',tg$identity,se_type,q)
                 ports[[x$name]]<-list(port=port,target=tg$key,expression=z,syntax=x,role=role,
                     status='conditional_port_candidate',value=NULL,admitted=FALSE,standard_error=estimator)
+                if(!is.null(projection))ports[[x$name]]$projection<-projection
                 next
             }
             if(array_output){
@@ -225,6 +250,7 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
             ports[[x$name]]<-list(port=port,target=tg$key,expression=z,syntax=x,role=role,
                 status="conditional_port_candidate",value=NULL,admitted=FALSE)
             if(!is.null(coefficient))ports[[x$name]]$coefficient<-coefficient$name
+            if(!is.null(projection))ports[[x$name]]$projection<-projection
         }
     }
     list(owner=inv$owner,definition=inv$definition,inputs=inputs,targets=targets,locals=locals,ports=ports,
@@ -291,7 +317,8 @@ sl_c7_structured_target_contract_local <- function(x,types,rc1=FALSE){
     need<-sl_c12a_need
     t<-sl_b_type(x$type,inventory=TRUE)
     a<-sl_b_ungroup(x$expression)
-    if(rc1&&a$tag=='binary'&&length(t$dimensions)==1L)
+    vector_context <- sl_f_call(a,"vector",1L)&&length(sl_b_dim_names(a))>0L
+    if(rc1&&(a$tag=='binary'||vector_context)&&length(t$dimensions)==1L)
         return(sl_rc1_exact_vector_target_local(t,a,types))
     need(a$tag=='call'&&identical(a$callee$tag,'name')&&
         a$callee$name %in% c('zero','vector','matrix')&&length(a$arguments)==1L&&

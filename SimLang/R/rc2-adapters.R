@@ -94,12 +94,12 @@ sl_rc2_coefficient_local <- function(a,fits) {
     f
 }
 
-sl_rc2_static_adapter_expression_local <- function(a,types,refs) {
+sl_rc2_static_adapter_expression_local <- function(a,types,refs,type=sl_c_type("Real")) {
     rr<-lapply(types,function(b)sl_e_refs(b,refs))
     sl_c12a_need(!any(lengths(lapply(rr,`[[`,"issues"))>0L),"RC2_ADAPTER_ACCESS",
         "each registered operand must name a declared binding")
     list(contract=sl_i3_canonical(list(schema="SimLang-I3C-expression-v0.1",syntax=sl_ast_payload(a),
-        type=sl_c_type("Real"),operations=list(),capabilities=list("trusted_regression_adapter"),
+        type=type,operations=list(),capabilities=list("trusted_regression_adapter"),
         binders=list(),obligations=list(),runnable=FALSE,status="static_contract_candidate")),
         references=list(references=unlist(lapply(rr,`[[`,"references"),recursive=FALSE,use.names=FALSE),issues=list()))
 }
@@ -131,20 +131,36 @@ sl_rc2_adapter_access_local <- function(verified,key,name) {
     ac
 }
 
+sl_rc2_fit_operands_local <- function(entry,state) {
+    lapply(c("x","y"),function(n){
+        b<-state$env[[n]];r<-sl_e4_lookup(n,b$type,state$store)
+        if(r$status!="Available"||(n=="y"&&!is.null(entry$family)&&entry$family!="gaussian"&&!sl_d4_exact(r)))return(NULL)
+        sl_c4_values(r$outcome)
+    })
+}
+
 sl_rc2_fit_from_state_local <- function(context,task,key,name,spec,state,observation_sha256) {
     ac<-sl_rc2_adapter_access_local(context$verified,key,name)
     entry<-context$plan$identity$trusted_adapters[[spec$key]]
     sl_w1b_need(!is.null(entry)&&identical(sl_w1e4_hash(entry),spec$entry_sha256),
         "RC2_ADAPTER_REGISTRY","exact planned dependency fingerprint required")
-    operands<-lapply(c("x","y"),function(n){
-        b<-state$env[[n]];r<-sl_e4_lookup(n,b$type,state$store)
-        if(r$status!="Available"||(n=="y"&&!is.null(entry$family)&&!sl_d4_exact(r)))return(NULL)
-        sl_c4_values(r$outcome)
-    })
+    if(isTRUE(spec$regression)){
+        sl_m1_access_local(context,key,"input",spec$selector)
+        b<-state$env[[spec$selector]]
+        v<-sl_e4_lookup(spec$selector,b$type,state$store)
+        sl_w1b_need(sl_d4_exact(v)&&identical(sl_row_family(sl_c4_values(v$outcome)),
+            if(entry$family=="gaussian")"Normal"else"Poisson"),
+            "REGRESSION_FAMILY","exact authorized selected model configuration required")
+    }
+    operands<-sl_rc2_fit_operands_local(entry,state)
     fit<-if(any(vapply(operands,is.null,logical(1))))list(status="Unresolved",reason="observed_operand_unavailable")else
-        sl_w3d3_fit_local(entry,operands[[1L]],operands[[2L]])
+        if(identical(entry$revision,"regression-r2"))sl_regression_fit_local(entry,operands[[1L]],operands[[2L]])else
+            sl_w3d3_fit_local(entry,operands[[1L]],operands[[2L]])
+    if(isTRUE(spec$regression)&&!isTRUE(fit$regression))
+        fit<-c(fit,list(regression=TRUE,estimated=entry$estimated,host_attempted=FALSE))
     id<-list(plan_id=task$plan_id,unit=task$unit,observation_sha256=observation_sha256,
         invocation=key,name=name,entry_sha256=spec$entry_sha256,information=ac$information,fit=fit)
+    if(isTRUE(spec$regression))id$operands_sha256<-sl_w1e4_hash(operands)
     list(record=id,sha256=sl_w1e4_hash(id))
 }
 

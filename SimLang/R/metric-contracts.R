@@ -71,6 +71,18 @@ sl_rc3_request_local <- function(reg,aliases,scope,mod,inventory,targets,request
         need(!is.null(p)&&is.null(p$confidence)&&is.null(p$standard_error),"METRIC_PORT","estimate port required")
         list(key=k,output=a$name,target=p$target)
     }
+    if(name=="failure_rate"){
+        need(sl_f_call(call,name,1L)&&is.null(args[[1L]]$name),
+            "FAILURE_RATE_PORT","one explicit Estimate port required")
+        p <- field(sl_b_ungroup(args[[1L]]$expression))
+        need(identical(inventory[[sl_key_token(p$key)]]$ports[[p$output]]$projection$kind,"coefficients"),
+            "FAILURE_RATE_PORT","registered scientific failure dispositions required")
+        return(list(form="failure_rate",key=key,producer=p$key,output=p$output,target=p$target,
+            population="all_registered_outer_units_in_scenario",
+            denominator_policy="complete_declared_eligible_cohort",
+            conditions=list("registered_failure_disposition","complete_eligible_cohort"),
+            status="ContractCandidate",value=NULL))
+    }
     if(name %in% c("bias","mse","rmse","mae")){
         need(length(args) %in% 1:2&&is.null(args[[1L]]$name),"RC3_METRIC_ARGUMENTS",
             "one positional estimate port and optional uncertainty = none required")

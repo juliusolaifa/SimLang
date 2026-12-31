@@ -57,7 +57,7 @@ sl_c4_check <- function(o,t)sl_a4_guard(function(){
 sl_c4_catalog <- function(c0=sl_c_catalog()){
   ans<-sl_b4_catalog(c0)
   ids<-c('@','index','vector','matrix','zero','transpose','sum','product','mean','norm','trace','det','inverse')
-  if(sl_i3_path('call','identity')%in%names(c0))ids<-c(ids,'identity')
+  for(id in c('identity','repeat_blocks'))if(sl_i3_path('call',id)%in%names(c0))ids<-c(ids,id)
   for(id in ids){
     f<-if(id=='@')'binary'else if(id=='index')'postfix'else'call';s<-sl_c_lookup(c0,f,id);k<-sl_i3_path(f,id)
     ans[[k]]<-sl_i3_canonical(list(key=sl_key('operation',k,s$revision),signature=s,backend='R-array-binary64-r1'))
