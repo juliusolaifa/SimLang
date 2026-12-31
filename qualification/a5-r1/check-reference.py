@@ -2,6 +2,7 @@
 import csv
 from fractions import Fraction
 from pathlib import Path
+import struct
 import sys
 
 rows = list(csv.DictReader(Path(sys.argv[1]).open(), delimiter="\t"))
@@ -17,7 +18,7 @@ for row in rows:
         term *= r / k
         total += term
     tail = term * r / 37 / (1 - r / 38)
-    lo, hi, point = (Fraction.from_float(float.fromhex(row[n])) for n in ("lo", "hi", "point"))
+    lo, hi, point = (Fraction.from_float(struct.unpack(">d", bytes.fromhex(row[n]))[0]) for n in ("lo", "hi", "point"))
     assert 0 < lo <= 1 / (total + tail) <= 1 / total <= hi
     assert lo <= point <= hi
 print("Independent exact-rational exponential containment PASS: eight target identities, four arguments.")

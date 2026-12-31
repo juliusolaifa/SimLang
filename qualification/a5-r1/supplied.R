@@ -56,6 +56,11 @@ run<-function(){
             point=r[["representative_bits"]],reference=cert[["sha256"]])
     }))
     write_tsv(refs,"reference-enclosures.tsv")
+    audit<-system2("python3",shQuote(c(file.path(root,"qualification/a5-r1/check-reference.py"),
+        file.path(evidence,"reference-enclosures.tsv"))),stdout=TRUE,stderr=TRUE)
+    writeLines(audit,file.path(evidence,"independent-reference-linux.log"))
+    cat(paste(audit,collapse="\n"),"\n")
+    verify(is.null(attr(audit,"status")))
 
     bounds<-get_internal("sl_sr_exp_bounds_local")
     verify(bounds(-2)[[1L]]<=exp(-2)&&bounds(-2)[[2L]]>=exp(-2))

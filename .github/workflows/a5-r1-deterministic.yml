@@ -63,7 +63,6 @@ jobs:
           set -euo pipefail
           base="$RUNNER_TEMP/a5-r1"
           /usr/bin/time -v -o "$base/evidence/supplied-process-resources.txt" Rscript --vanilla             qualification/a5-r1/supplied.R "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" "$base/prior" 2>&1             | tee "$base/evidence/supplied-linux.log"
-          python3 qualification/a5-r1/check-reference.py "$base/evidence/reference-enclosures.tsv" | tee "$base/evidence/independent-reference-linux.log"
           test -s "$base/evidence/SUPPLIED_PASS"
       - name: Run scoped non-dispatch regressions and exact package check
         run: |
