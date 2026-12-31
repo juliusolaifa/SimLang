@@ -1,22 +1,22 @@
 # I4E integration variant of frozen I4D evaluator. Original I4D file remains unchanged.
-sl_e4_statistical <- function(text,profile,env,store,id,ast){
+sl_e4_statistical <- function(text,profile,env,store,id,ast,rc2=FALSE){
   static<-NULL;records<-list();proof<-NULL;exact<-FALSE
   fail<-function(code,msg)sl_d4_fail(code,msg)
   unavailable<-function(t,code,msg)sl_a4_unavailable(t,code,sl_a4_provenance(id,'statistical_operation'),msg)
   # Preserve the complete failed operand record, including reasons and origin.
   propagate<-function(t,r){if(r$status=='Diagnostic')return(r$outcome);o<-unavailable(t,'OPERAND_UNAVAILABLE','required operand unavailable');o$reasons<-r$outcome$reasons;sl_i3_canonical(o)}
-  subeval<-function(x,e=env,v=store){r<-sl_e4_core(text,profile,e,v,id,x);records[[length(records)+1L]]<<-r;r}
+  subeval<-function(x,e=env,v=store){r<-sl_e4_core(text,profile,e,v,id,x,rc2=rc2);records[[length(records)+1L]]<<-r;r}
   scalar<-function(r)sl_c4_items(r$outcome)[[1L]]
   prim<-function(op,a,b)sl_c4_primitive('binary',op,list(a$value,b$value),c(a$exact,b$exact))
   val<-function(t,z){if(!is.null(z$code))return(unavailable(t,z$code,'numerical binder operation'));exact<<-isTRUE(z$exact);o<-sl_a4_realize(t,list(z$value),'native',id);if(o$status=='Available')o$provenance$origin<-'statistical_operation';sl_i3_canonical(o)}
-  law<-function(x){x<-sl_b_ungroup(x);st<-sl_c_infer(x,env);t<-st$type
-    if(x$tag=='name'){r<-subeval(x);if(r$status!='Available')return(propagate(t,r));sl_d4_req(t$kind=='distribution'&&identical(r$outcome$payload$kind,'law_descriptor')&&sl_d4_exact(r),'UNRESOLVED_PARAMETER','law binding evidence required');proof<<-'replayed_law_descriptor';exact<<-TRUE;return(r$outcome)}
-    sl_c2_law_descriptor(x,t,subeval,propagate,unavailable,function(){proof<<-'exact_on_represented_inputs_parameter_checks';exact<<-TRUE},id)
+  law<-function(x){x<-sl_b_ungroup(x);st<-sl_c_infer(x,env,if(rc2)sl_rc2_catalog_local()else sl_c_catalog());t<-st$type
+    if(x$tag=='name'){r<-subeval(x);if(r$status!='Available')return(propagate(t,r));sl_d4_req(t$kind=='distribution'&&identical(r$outcome$payload$kind,'law_descriptor')&&(if(rc2)!is.null(r$outcome$payload$rc2)else sl_d4_exact(r)),'UNRESOLVED_PARAMETER','law binding evidence required');proof<<-'replayed_law_descriptor';exact<<-sl_d4_exact(r);return(r$outcome)}
+    sl_c2_law_descriptor(x,t,subeval,propagate,unavailable,function(e=TRUE){proof<<-if(e)'exact_on_represented_inputs_parameter_checks'else 'represented_approximate_parameter_checks';exact<<-e},id,rc2=rc2)
   }
   main<-function(){sl_i3_id(id);sl_i3_text(text);sl_b4_map(env);sl_b4_map(store)
     for(b in env){sl_i3_fields(b,c('type','value','authorized','capability'));sl_e4_type(b$type);sl_d4_req(is.null(b$value),'STATIC_VALUE','no caller supplied value premise');sl_c_binding(b$type,authorized=b$authorized,capability=b$capability)}
     sl_d4_req(all(names(store)%in%names(env)),'STORE','undeclared slot')
-    ast<-sl_b_ungroup(ast);static<<-sl_c_infer(ast,env);t<-static$type
+    ast<-sl_b_ungroup(ast);static<<-sl_c_infer(ast,env,if(rc2)sl_rc2_catalog_local()else sl_c_catalog());t<-static$type
     if(t$kind=='distribution')return(law(ast))
     iscall<-ast$tag=='call';op<-if(iscall)sl_b_ungroup(ast$callee)$name else ''
     binder<-iscall&&any(vapply(ast$arguments,function(a)identical(a$name,'over'),logical(1)))
@@ -25,22 +25,49 @@ sl_e4_statistical <- function(text,profile,env,store,id,ast){
       q<-indices(ast);if(!is.null(q$error))return(propagate(t,q$error));proof<<-'finite_index_sequence';exact<<-TRUE
       return(sl_a4_available(t,list(kind='index_sequence',values=q$values),sl_a4_provenance(id,'index_sequence')))
     }
+    if(rc2&&iscall&&op=='sd'){
+      a<-subeval(ast$arguments[[1L]]$expression)
+      if(a$status!='Available')return(propagate(t,a))
+      x<-sl_c4_values(a$outcome)
+      if(length(x)<2L)fail('MATHEMATICAL_DOMAIN','sample SD requires at least two values')
+      if(length(x)>4096L)return(unavailable(t,'REDUCTION_RESOURCE','sample extent exceeds RC2 profile'))
+      z<-sl_w1c_sd_kernel(x)
+      if(!is.null(z$code))return(unavailable(t,z$code,'sample SD unavailable'))
+      if(z$constant&&!sl_d4_exact(a))return(unavailable(t,'UNRESOLVED_ZERO_SD','rounded observations do not establish a constant sample'))
+      proof<<-'R-scaled-sample-sd-r1'
+      return(val(t,list(value=z$value,exact=z$constant&&sl_d4_exact(a))))
+    }
+    if(rc2&&iscall&&op=='quantile'){
+      a<-sl_d4_args(ast,sl_c2_stat_signature('quantile'))
+      D<-law(a$D);u<-subeval(a$p)
+      if(D$status!='Available')return(propagate(t,list(status=D$status,outcome=D)))
+      if(u$status!='Available')return(propagate(t,u))
+      x<-scalar(u)
+      if(!sl_d4_exact(u)&&x%in%c(0,1))return(unavailable(t,'PARAMETER_BOUNDARY_UNRESOLVED','rounded quantile endpoint'))
+      z<-sl_rc2_law_query_local(D,'quantile',x)
+      if(z$status=='Diagnostic')fail(z$code,'invalid quantile operands')
+      if(z$status!='Available')return(unavailable(t,z$code,'quantile outside represented scope'))
+      proof<<-z$algorithm
+      return(val(t,list(value=z$value,exact=FALSE)))
+    }
     if(!binder)fail('UNSUPPORTED_EXPRESSION','statistical dispatch requires a law, indices, or binder')
-    refusal<-sl_c2_binder_refusal(op,static)
+    refusal<-if(rc2&&op=='product'&&length(static$binders)==1L)NULL else sl_c2_binder_refusal(op,static)
     if(!is.null(refusal))return(unavailable(t,'UNSUPPORTED_BINDER',refusal))
     a<-sl_d4_args(ast,sl_c_lookup(sl_c_catalog(),'binder',op));n<-sl_b_ungroup(a$over)$name;bt<-static$binders[[1L]]$type
     # The binder's entire source is statically typed and authorized before any realization.
     ee<-env;ee[[n]]<-sl_c4_binding(bt,TRUE);vv<-store
     body<-function(x){vv[[n]]<-sl_e4_input(sl_a4_realize(bt,list(x),'native',id),bt);subeval(a$body,ee,vv)}
     total<-list(value=0,exact=TRUE)
-    if(op=='sum'){
+    if(op=='sum'||(rc2&&op=='product')){
       q<-indices(a$domain);if(!is.null(q$error))return(propagate(t,q$error))
-      fold<-sl_c2_binder_fold(q$values,body)
+      fold<-sl_c2_binder_fold(q$values,body,operation=op)
       if(!is.null(fold$operand))return(propagate(t,fold$operand))
       total<-fold$total
-      proof<<-'finite_sum_indices';return(val(t,total))
+      proof<<-if(op=='product')'finite_product_indices'else 'finite_sum_indices';return(val(t,total))
     }
-    l<-law(a$law);exact<<-FALSE;proof<<-NULL;if(l$status!='Available')return(propagate(t,list(status=l$status,outcome=l)))
+    l<-law(a$law);law_exact<-exact;exact<<-FALSE;proof<<-NULL
+    if(l$status!='Available')return(propagate(t,list(status=l$status,outcome=l)))
+    if(rc2&&!law_exact)return(unavailable(t,'UNRESOLVED_PARAMETER','this binder requires exact parameter evidence'))
     p<-l$payload$parameters;pv<-function(n)sl_c4_items(p[[n]])[[1L]];ln<-l$type$law
     if(ln %in% c('Bernoulli','PointMass')){
       if(ln=='PointMass'&&bt$kind!='scalar')return(unavailable(t,'UNSUPPORTED_BINDER','scalar point mass only'))

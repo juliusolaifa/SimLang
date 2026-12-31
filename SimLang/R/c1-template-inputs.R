@@ -101,7 +101,7 @@ sl_c14b_observed <- function(g,inputs,row,design,owner,inventory=FALSE) {
     }
     out
 }
-sl_c14b_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,m2=FALSE,rc1=FALSE) {
+sl_c14b_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,m2=FALSE,rc1=FALSE,rc2=FALSE) {
     need<-sl_c12a_need
     q<-sl_c14a_bind(source,profile,namespace,revision,study,rc1=rc1)
     design<-sl_c13f_resolve(source,profile,namespace,revision,study,"inline",max_rows)
@@ -111,10 +111,10 @@ sl_c14b_resolve <- function(source,profile,namespace,revision,study,max_rows=256
     mi<-Filter(function(v)v$kind=="method",q$invocations)
     need(length(gi)<=1L,"TEMPLATE_GENERATOR","one selected generator required")
     ginv<-if(length(gi))gi[[1L]]else NULL
-    if(is.null(ginv))g<-sl_c12c_resolve(source,profile,namespace,revision,study,"inline",m2=m2)
+    if(is.null(ginv))g<-sl_c12c_resolve(source,profile,namespace,revision,study,"inline",m2=m2,rc2=rc2)
     else {
         gd<-sl_reg_get(reg,ginv$definition,"generator")
-        g<-sl_c12c_resolve(source,profile,namespace,revision,gd$payload$name,"template")
+        g<-sl_c12c_resolve(source,profile,namespace,revision,gd$payload$name,"template",m2=rc2,rc2=rc2)
     }
     grow<-function(row,inventory=FALSE){
         # Source/type checks still run when the selected design is empty.

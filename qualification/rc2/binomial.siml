@@ -1,0 +1,40 @@
+method FitMethod {
+    input count : ℕ₊
+    input X : ℝ(count)
+    target center : ℝ
+    output point : Estimate(center) = mean(X)
+}
+
+study RC2Binomial {
+    aims {
+        "Check the registered estimator and its retained represented observations."
+    }
+    design {
+        n : ℕ₊ = 4
+        public(n)
+    }
+    generate {
+        X ~ Binomial(4, 0.5) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = 2
+    }
+    method Fit = FitMethod(count = context.n, X = observed.X, center = targets.center)
+    evaluate {
+        Bias = bias(Fit.point, uncertainty = none)
+    }
+    replication {
+        seed = 2049
+        replicates = 2
+    }
+}
+execute RC2Binomial {
+    backend = serial
+    store = "results/rc2-binomial"
+}
+report RC2Binomial {
+    store = "results/rc2-binomial"
+    snapshot = "rc2-binomial"
+    table(Bias)
+}

@@ -68,7 +68,8 @@ sl_m2_evaluation_cell_local <- function(context,s,sid,indices,key) {
         if(is.null(m)) return(list(unit=task$unit,status="GeneratorUnavailable",value=NULL))
         out <- m$outputs[[evaluation$output]]
         admission <- m$admission[[evaluation$output]]
-        sl_m1_port_check_local(context,task,evaluation$producer,evaluation$output,out,r$observation$receipt_sha256)
+        sl_m1_port_check_local(context,task,evaluation$producer,evaluation$output,out,
+            if(isTRUE(context$rc2))r$observation$sha256 else r$observation$receipt_sha256)
         sl_w1b_need(identical(admission$role,expected$estimate)&&identical(admission$unit,task$unit)&&
             identical(admission$output_sha256,out$sha256),
             "M2_EVALUATION_CUSTODY","exact effective estimate and admission required")

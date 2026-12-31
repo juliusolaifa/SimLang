@@ -1,0 +1,40 @@
+method FitMethod {
+    input count : ℕ₊
+    input X : ℝ(count)
+    target center : ℝ
+    output point : Estimate(center) = mean(X)
+}
+
+study RC2Pointmass {
+    aims {
+        "Check the registered estimator and its retained represented observations."
+    }
+    design {
+        n : ℕ₊ = 4
+        public(n)
+    }
+    generate {
+        X ~ PointMass(-2) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = -2
+    }
+    method Fit = FitMethod(count = context.n, X = observed.X, center = targets.center)
+    evaluate {
+        Bias = bias(Fit.point, uncertainty = none)
+    }
+    replication {
+        seed = 2049
+        replicates = 2
+    }
+}
+execute RC2Pointmass {
+    backend = serial
+    store = "results/rc2-pointmass"
+}
+report RC2Pointmass {
+    store = "results/rc2-pointmass"
+    snapshot = "rc2-pointmass"
+    table(Bias)
+}

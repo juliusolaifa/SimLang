@@ -130,7 +130,9 @@ sl_c_infer <- function(ast,env=list(),catalog=sl_c_catalog()) {
     }
     if(rule=='w1c_quantile') {
       if(!identical(t$kind,'distribution'))sl_c_fail('QUANTILE_LAW','distribution descriptor required')
-      if(!t$law %in% c('Normal','StudentT')||!identical(t$revision,'r1')||!identical(t$sample,sl_c_type('Real'))||!identical(t$support,'real_line'))sl_c_fail('QUANTILE_PROFILE','law outside initial scalar quantile profile')
+      rc2<-isTRUE(attr(catalog,'rc2'))
+      if(!rc2&&(!t$law %in% c('Normal','StudentT')||!identical(t$revision,'r1')||!identical(t$sample,sl_c_type('Real'))||!identical(t$support,'real_line')))sl_c_fail('QUANTILE_PROFILE','law outside initial scalar quantile profile')
+      if(rc2&&(!t$law %in% names(sl_rc2_sampler_profiles())||!sl_c_scalar_numeric(t$sample)))sl_c_fail('QUANTILE_PROFILE','registered ordered scalar law required')
       prob<-a[[2L]];numeric_req(prob,TRUE)
       need(prob,'Probability',x,g)
       # Endpoints belong to the mathematical extended-real quantile problem,

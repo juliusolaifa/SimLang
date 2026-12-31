@@ -1,5 +1,5 @@
 # I4E integration variant of frozen I4C evaluator. Original I4C file remains unchanged.
-sl_e4_array <- function(text,profile,env,store,id,ast){
+sl_e4_array <- function(text,profile,env,store,id,ast,rc2=FALSE){
   static<-NULL;trace<-list();wrap<-function(o,exact=FALSE)list(out=o,exact=exact)
   emit<-function(event,x,details=list())trace[[length(trace)+1L]]<<-list(event=event,span=x$span,details=details)
   absent<-function(t,code,msg)wrap(sl_c4_unavailable(t,id,code,msg))
@@ -7,13 +7,13 @@ sl_e4_array <- function(text,profile,env,store,id,ast){
     sl_i3_id(id);sl_i3_text(text);sl_b4_map(env);sl_b4_map(store)
     for(b in env){sl_i3_fields(b,c('type','value','authorized','capability'));sl_e4_type(b$type);sl_c4_req(is.null(b$value),'STATIC_VALUE','no caller supplied value premise');sl_c_binding(b$type,authorized=b$authorized,capability=b$capability)}
     sl_c4_req(all(names(store)%in%names(env)),'STORE','undeclared slot')
-    c0<-sl_c_catalog();cat0<-sl_c4_catalog(c0)
+    c0<-if(rc2)sl_rc2_catalog_local()else sl_c_catalog();cat0<-sl_c4_catalog(c0)
     static<<-sl_c_infer(ast,env,c0)
     # Compile every branch before evaluation. Sequences are only syntax for
     # constructors, not general runtime carriers. Unresolved dimensions refused.
     build<-function(x){
       x<-sl_b_ungroup(x);s<-sl_c_infer(x,env,c0);t<-s$type;sl_c4_type(t);tag<-x$tag;ch<-list();key<-NULL;selectors<-NULL;op<-NULL;form<-NULL
-      if(sl_e4_special(x,t))return(list(x=x,type=t,special=TRUE))
+      if(sl_e4_special(x,t,rc2))return(list(x=x,type=t,special=TRUE))
       if(tag %in% c('number','boolean','name')){}
       else if(tag=='unary'){form<-'unary';op<-x$operator;ch<-list(build(x$operand))}
       else if(tag=='binary'){form<-'binary';op<-x$operator;ch<-list(build(x$left),build(x$right))}
@@ -52,7 +52,7 @@ sl_e4_array <- function(text,profile,env,store,id,ast){
     }
     run<-function(p){
       t<-p$type;d<-sl_c4_shape(t);x<-p$x;tag<-x$tag;op<-p$op;form<-p$form
-      if(isTRUE(p$special)){r<-sl_e4_core(text,profile,env,store,id,x);emit('statistical_subexpression',x,list(result=r));return(wrap(r$outcome,unlist(r$element_exactness,use.names=FALSE)))}
+      if(isTRUE(p$special)){r<-sl_e4_core(text,profile,env,store,id,x,rc2=rc2);emit('statistical_subexpression',x,list(result=r));return(wrap(r$outcome,unlist(r$element_exactness,use.names=FALSE)))}
       if(tag %in% c('number','boolean')){emit('literal',x);o<-sl_a4_realize(t,list(x$value),'literal',id);return(wrap(o,o$status=='Available'&&o$payload$items[[1L]]$relation=='exact'))}
       if(tag=='name'){
         r<-sl_e4_lookup(x$name,t,store);emit('lookup',x,list(name=x$name,source=r$outcome$provenance,element_exactness=r$element_exactness));return(wrap(r$outcome,unlist(r$element_exactness,use.names=FALSE)))
@@ -91,7 +91,17 @@ sl_e4_array <- function(text,profile,env,store,id,ast){
       }
       if(form=='call'&&op %in% c('det','inverse')){
         a<-unlist(vs[[1L]],use.names=FALSE);dd<-ds[[1L]]
-        if(!all(es[[1L]])||!sl_c4_small_matrix(a,dd))return(absent(t,'UNRESOLVED_NONSINGULARITY','exact small-integer determinant profile required'))
+        if(!all(es[[1L]])||!sl_c4_small_matrix(a,dd)){
+          if(!rc2)return(absent(t,'UNRESOLVED_NONSINGULARITY','exact small-integer determinant profile required'))
+          q<-sl_rc2_linear_local(sl_c4_matrix(a,dd),op)
+          if(q$status=='Diagnostic')sl_c4_fail(q$code,'invalid linear algebra operands')
+          if(q$status!='Available')return(absent(t,q$code,'bounded numerical matrix realization unavailable'))
+          emit('bounded_matrix_realization',x,list(algorithm=q$algorithm,
+            rcond_bits=if(is.null(q$rcond))NULL else sl_a4_hex(q$rcond),
+            residual_bits=if(is.null(q$residual))NULL else sl_a4_hex(q$residual),
+            residual_limit_bits=if(is.null(q$residual_limit))NULL else sl_a4_hex(q$residual_limit)))
+          return(value(t,as.list(if(op=='inverse')as.double(t(q$value))else q$value),rep(FALSE,length(q$value))))
+        }
         m<-sl_c4_matrix(a,dd);den<-sl_b_det(m);if(op=='det')return(value(t,list(den),TRUE));sl_c4_req(den!=0,'MATHEMATICAL_DOMAIN','singular matrix')
         n<-dd[1L];co<-lapply(sl_c4_coords(dd),function(ij){i<-ij[1L];j<-ij[2L];v<-if(n==1L)1 else (-1)^(i+j)*sl_b_det(m[-j,-i,drop=FALSE]);prim('binary','/',list(v,den),c(TRUE,TRUE))});return(make(co))
       }

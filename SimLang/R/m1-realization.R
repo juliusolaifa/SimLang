@@ -37,7 +37,7 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
         identical(sl_i3_canonical(sl_ast_payload(declarations[[1L]]$body)),def$body) &&
         identical(sl_i3_canonical(m$procedure),registered$procedure),
         "M1_METHOD_CUSTODY","exact normalized definition and invocation required")
-    if(isTRUE(context$rc1))session<-sl_rc1_session_local(context,task,key,m,x,observation_sha256,shared)
+    if(isTRUE(context$rc1)&&!isTRUE(context$rc2))session<-sl_rc1_session_local(context,task,key,m,x,observation_sha256,shared)
     if(is.null(session)){
         # The verified plan restricts the inputs to the public extent and the
         # observed projection. There is no numeric target/reference input.
@@ -64,14 +64,22 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
         base <- session$base
         state <- session$state
     }
-    outputs <- list()
+    outputs <- list();adapter_fits<-list()
     for(stmt in declarations[[1L]]$body) {
         if(!stmt$tag %in% c("binding","output"))next
         n <- stmt$name
         sl_m1_access_local(context,key,if(stmt$tag=="binding")"local"else"port",n)
         expr <- sl_5d_text(context$text,stmt$expression)
         id <- paste0(stmt$tag,":",n)
-        result <- sl_w1c4_core(base,state,expr,context$profile,id)
+        checked<-if(stmt$tag=="binding")m$locals[[n]]else m$ports[[n]]
+        if(isTRUE(context$rc2)&&!is.null(checked$adapter)){
+            adapter_fits[[n]]<-sl_rc2_fit_from_state_local(context,task,key,n,checked$adapter,state,observation_sha256)
+            next
+        }
+        result <- if(isTRUE(context$rc2)){
+            if(is.null(checked$coefficient))sl_e4_core(expr,context$profile,state$env,state$store,id,rc2=TRUE)
+            else sl_rc2_coefficient_outcome_local(adapter_fits[[checked$coefficient]],id)
+        }else sl_w1c4_core(base,state,expr,context$profile,id)
         if(stmt$tag=="binding"){
             # The W1C evaluator treats submitted binary64 operands as exact
             # represented inputs. An all-equal rounded draw cannot certify
@@ -91,7 +99,7 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
             sl_d_role_check(ir$rho,role)
             if(identical(result$status,"Available")){
                 t <- result$outcome$type
-                compatible <- if(context$m2&&(!isTRUE(context$rc1)||role$carrier$kind=="array"))identical(t$kind,"array")&&sl_c_numeric(t)&&
+                compatible <- if((context$m2||isTRUE(context$rc2))&&(!isTRUE(context$rc1)||role$carrier$kind=="array"))identical(t$kind,"array")&&sl_c_numeric(t)&&
                     identical(sl_d_array_shape(t),sl_d_array_shape(role$carrier)) else identical(t,role$carrier)
                 sl_w1b_need(compatible,"M1_PORT_CARRIER","wrong realized carrier")
             }
@@ -105,6 +113,7 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
     answer <- list(executor="m1-common-w1c-r1",invocation=key,definition=m$definition,
         unit=task$unit,observation_sha256=observation_sha256,outputs=outputs)
     if(isTRUE(context$rc1))answer$shared_inputs<-session$links
+    if(isTRUE(context$rc2))answer$adapter_fits<-adapter_fits
     answer
 }
 
@@ -119,7 +128,7 @@ sl_m1_port_check_local <- function(context,task,key,name,receipt,observation_sha
         identical(row$plan_id,task$plan_id) && identical(row$status,row$result$status),
         "M1_PORT_CUSTODY","exact producer, procedure, observation and result version required")
     if(identical(row$status,"Available")){
-        if(context$m2&&(!isTRUE(context$rc1)||row$role$carrier$kind=="array")){
+        if((context$m2||isTRUE(context$rc2))&&(!isTRUE(context$rc1)||row$role$carrier$kind=="array")){
             sl_w1b_need(identical(row$result$outcome$type,m$ports[[name]]$expression$contract$type),
                 "M2_PORT_CARRIER","realized expression differs from the static carrier")
             sl_m2_structured_bits_local(row$result,sl_c4_shape(row$role$carrier))

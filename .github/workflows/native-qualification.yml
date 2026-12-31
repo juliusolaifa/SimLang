@@ -22,6 +22,7 @@ jobs:
       matrix:
         suite: >-
           ${{ fromJSON(
+          github.ref_name == 'feature/rc2-mathematical-probability-library' && '["rc2","rc1","m1-integration","m2-integration","finite-a","finite-b","c3-adapters","c7-integrated-generator","c7-composed-information","c7-structured-error","c7-se-integrated","c6-exports-non-rp09"]' ||
           github.ref_name == 'feature/rc1-common-scientific-interpreter' &&
           github.event_name == 'push' && github.event.before == '3b0f641825bf8537ae8905c3bb746e10c2df4473' &&
           '["rc1-package-check"]' ||
@@ -79,6 +80,8 @@ jobs:
             ${{ runner.temp }}/simlang-evidence/*/m1-*
             ${{ runner.temp }}/simlang-evidence/*/m2-evidence/**
             ${{ runner.temp }}/simlang-evidence/*/rc1-evidence/**
+            ${{ runner.temp }}/simlang-evidence/*/rc2-evidence/**
+            ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9203.tar.gz
             ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9202.tar.gz
             ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9201.tar.gz
             ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9200.tar.gz

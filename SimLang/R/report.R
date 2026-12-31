@@ -203,7 +203,7 @@ sl_report <- function(source,execute_source,report_source,namespace,revision,cap
                       store,snapshot_label,path,metadata=NULL,checkpoint_anchor=NULL){
     if(sl_rc1_public_route_local(capability)){
         l<-sl_rc1_public_lifecycle_local(source,execute_source,report_source,namespace,revision,
-            store,snapshot_label,metadata,checkpoint_anchor)
+            store,snapshot_label,metadata,checkpoint_anchor,capability=capability)
         return(sl_m1_report_entry_local(source,namespace,revision,NULL,path,l$context$m2,l=l))
     }
     if(identical(capability,'retained_origin')){

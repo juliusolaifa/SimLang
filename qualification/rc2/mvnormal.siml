@@ -1,0 +1,41 @@
+method FitMethod {
+    input count : ℕ₊
+    input X : ℝ(count, 2)
+    target center : ℝ
+    output point : Estimate(center) = mean(X[:, 1])
+}
+
+study RC2Mvnormal {
+    aims {
+        "Check the registered estimator and its retained represented observations."
+    }
+    design {
+        n : ℕ₊ = 4
+        rho : ℝ = [0.5, 1]
+        public(n)
+    }
+    generate {
+        X ~ MVNormal(vector([1, -1]), matrix([[1, rho], [rho, 1]])) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = 1
+    }
+    method Fit = FitMethod(count = context.n, X = observed.X, center = targets.center)
+    evaluate {
+        Bias = bias(Fit.point, uncertainty = none)
+    }
+    replication {
+        seed = 2049
+        replicates = 1
+    }
+}
+execute RC2Mvnormal {
+    backend = serial
+    store = "results/rc2-mvnormal"
+}
+report RC2Mvnormal {
+    store = "results/rc2-mvnormal"
+    snapshot = "rc2-mvnormal"
+    table(Bias)
+}

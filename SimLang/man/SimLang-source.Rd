@@ -15,7 +15,7 @@ sl_compile(source, namespace, revision, study = NULL, capability = NULL)
 \item{mode}{Module or expression parsing.}
 \item{max_depth}{Parser depth limit.}
 \item{namespace,revision}{Explicit scientific identity strings.}
-\item{capability}{Optional \code{"common_scientific"} for the bounded RC1 static scientific candidate.}
+\item{capability}{Optional \code{"common_scientific"} for the bounded RC1 static scientific candidate or \code{"common_probability"} for RC2 graphs.}
 \item{study}{Optional exact study name selecting the scoped C1 common static elaboration path. The default NULL preserves the inherited compiler; no automatic fallback.}
 }
 \value{Raw bytes, a parsed AST, or a restricted static scientific candidate, respectively.}

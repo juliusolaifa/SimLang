@@ -1,17 +1,17 @@
 # Computational plan projections retain authority in the verified common IR.
-sl_rc1_plan_contracts_local <- function(verified) {
-    operations <- sl_rc1_registry_local()
+sl_rc1_plan_contracts_local <- function(verified,rc2=FALSE) {
+    operations <- sl_rc1_registry_local(rc2)
     lapply(verified$scenarios,function(s){
         methods <- lapply(s$methods,function(m){
             expressions <- c(m$locals,m$ports)
             list(definition=m$definition,procedure=m$procedure,inputs=m$inputs,
                 targets=m$targets,ports=lapply(m$ports,function(p)p$role),
                 realizations=lapply(expressions,function(e)
-                    sl_rc1_expression_contract_local(e$expression$contract,operations)))
+                    sl_rc1_expression_contract_local(e$expression$contract,operations,rc2=rc2)))
         })
         shared <- lapply(s$operations,function(op)lapply(op$ports,function(p)
             list(port=p$port,type=p$type,inputs=p$inputs,
-                realizations=sl_rc1_expression_contract_local(p$contract,operations))))
+                realizations=sl_rc1_expression_contract_local(p$contract,operations,rc2=rc2))))
         targets <- lapply(s$instances,function(i){
             t <- sl_d_target_get(verified$ir$rho,i$key)
             realization <- if(is.null(t$rc1_expression)){
@@ -223,11 +223,12 @@ sl_rc1_shared_check_local <- function(context,task,shared,observation_sha256) {
 }
 
 sl_rc1_public_lifecycle_local <- function(source,execute_source,report_source,namespace,revision,
-    store,snapshot_label,metadata,checkpoint_anchor) {
+    store,snapshot_label,metadata,checkpoint_anchor,capability="common_scientific") {
     sl_w1b_need(is.raw(source)&&is.null(attributes(source))&&
         is.null(execute_source)&&is.null(report_source)&&is.null(metadata)&&is.null(checkpoint_anchor),
         "RC1_PUBLIC_REQUEST","embedded raw source requests and source-derived metadata required")
     sl_i3_id(store)
     sl_i3_id(snapshot_label)
-    sl_rc1_lifecycle_local(source,namespace,revision,store=store,snapshot_label=snapshot_label)
+    lifecycle<-if(identical(capability,"common_probability"))sl_rc2_lifecycle_local else sl_rc1_lifecycle_local
+    lifecycle(source,namespace,revision,store=store,snapshot_label=snapshot_label)
 }

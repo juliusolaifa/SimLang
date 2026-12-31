@@ -53,12 +53,13 @@ sl_c14c_targets <- function(q,root,structured=FALSE,m2=FALSE,rc1=FALSE) {
     sl_reg_check(reg)
     list(registry=reg,targets=targets)
 }
-sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confidence=NULL,m1=FALSE,m2=FALSE,rc1=FALSE) {
+sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confidence=NULL,m1=FALSE,m2=FALSE,rc1=FALSE,rc2=FALSE) {
     need<-sl_c12a_need
     d<-sl_reg_get(reg,inv$definition,"method")$payload
     formal_targets<-Filter(function(b)b$formal$tag=="target_slot",inv$bindings)
     targets<-list();env<-list();locals<-list();ports<-list();refs<-list()
-    denv<-list()
+    denv<-list();fits<-list()
+    adapters<-NULL
     if(isTRUE(structured)){
         need(!is.null(instances),'TEMPLATE_TARGET_PROFILE','resolved structured target instances required')
         for(n in names(inputs)){
@@ -94,7 +95,7 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
         rr<-sl_e_refs(a,refs,catalog=catalog)
         need(!length(rr$issues),"TEMPLATE_BODY_REFERENCE","unbound or unsupported method value reference")
         st<-sl_c_infer(a,env,catalog=catalog)
-        if(rc1)sl_rc1_expression_contract_local(st)
+        if(rc1)sl_rc1_expression_contract_local(st,rc2=rc2)
         for(o in st$obligations)need(o$status!="violated"||length(o$guards)>0L,"TEMPLATE_BODY_DOMAIN",o$code)
         list(contract=st,references=rr)
     }
@@ -105,12 +106,37 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
         # constructor from the common exact registry. Use the SAME catalog
         # for dependency extraction and type inference; no implicit expansion
         # of the estimator-only or scalar local-expression profile.
-        catalog<-if(m1)sl_w1c_catalog()else sl_c_catalog()
+        catalog<-if(rc2)sl_rc2_catalog_local()else if(m1)sl_w1c_catalog()else sl_c_catalog()
         if(!is.null(confidence)&&x$tag=='output'&&sl_f_call(sl_b_ungroup(x$type),'ConfidenceSet',1L)){
             sig<-sl_c2_stat_signature('interval')
             catalog[[sl_i3_path(sig$form,sig$id)]]<-sig
         }
-        z<-inspect(x$expression,catalog);t<-z$contract$type
+        a<-sl_b_ungroup(x$expression)
+        external<-rc2&&identical(a$tag,"call")&&identical(a$callee$tag,"qualified")
+        if(external&&is.null(adapters))adapters<-sl_rc2_adapter_registry_local()
+        adapter<-if(external)sl_rc2_adapter_call_local(a,adapters)else NULL
+        if(!is.null(adapter)){
+            need(x$tag=="binding"&&is.null(x$type)&&!x$name%in%c(names(env),names(targets),names(fits)),
+                "RC2_ADAPTER_BINDING","immutable inferred trusted fit binding required")
+            for(a in adapter$columns){
+                z<-env[[a$name]]$type
+                need(!is.null(z)&&z$kind=="array"&&length(z$dimensions)==1L&&sl_c_numeric(z),
+                    "RC2_ADAPTER_CARRIER","numeric vector input required")
+            }
+            fit_x<-env$x$type;fit_y<-env$y$type
+            if(!is.null(instances))need(identical(sl_c4_shape(fit_x),sl_c4_shape(fit_y)),
+                "RC2_ADAPTER_CARRIER","aligned numeric vector inputs required")
+            z<-sl_rc2_static_adapter_expression_local(x$expression,adapter$columns,refs)
+            refs[[length(refs)+1L]]<-sl_e_binding(list(x$name),sl_i3_path(sl_key_token(inv$owner),"local",x$name))
+            fits[[x$name]]<-adapter
+            locals[[x$name]]<-list(syntax=x,expression=z,annotation=list(type=sl_c_type("Real")),
+                adapter=adapter,value=NULL)
+            next
+        }
+        coefficient<-if(rc2)sl_rc2_coefficient_local(x$expression,fits)else NULL
+        z<-if(is.null(coefficient))inspect(x$expression,catalog)else
+            sl_rc2_static_adapter_expression_local(x$expression,list(coefficient),refs)
+        t<-z$contract$type
         array_output<-(structured||rc1)&&(x$tag=='output'||m2||rc1)&&identical(t$kind,'array')&&
             sl_c_numeric(t)&&all(vapply(t$dimensions,function(d)d$status=='satisfied',logical(1)))
         interval_output<-!is.null(confidence)&&x$tag=='output'&&identical(t,sl_d_set_type(sl_c_type('Real')))
@@ -119,8 +145,10 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
             ann<-sl_c12b_annotation(x,t)
             if(rc1)need(identical(t,ann$type),"RC1_LOCAL_CARRIER",
                 "explicit local annotation must agree with the inferred mathematical carrier")
+            need(!x$name%in%names(fits),"RC2_ADAPTER_BINDING","trusted fit binding cannot be shadowed")
             add(x$name,ann$type,"local")
             locals[[x$name]]<-list(syntax=x,expression=z,annotation=ann,value=NULL)
+            if(!is.null(coefficient))locals[[x$name]]$coefficient<-coefficient$name
         }else{
             a<-sl_b_ungroup(x$type)
             allowed<-if(rc1)'Estimate'else c('Estimate',if(!is.null(confidence))'ConfidenceSet',if(!isTRUE(structured)||m2)'StandardError')
@@ -190,13 +218,14 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
                 list(port=port,scale=p$scale,coordinates=p$coordinates))
             ports[[x$name]]<-list(port=port,target=tg$key,expression=z,syntax=x,role=role,
                 status="conditional_port_candidate",value=NULL,admitted=FALSE)
+            if(!is.null(coefficient))ports[[x$name]]$coefficient<-coefficient$name
         }
     }
     list(owner=inv$owner,definition=inv$definition,inputs=inputs,targets=targets,locals=locals,ports=ports,
         authorization_granted=FALSE,runnable=FALSE,sharing_authorized=FALSE)
 }
-sl_c14c_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE,rc1=FALSE) {
-    q<-sl_c14b_resolve(source,profile,namespace,revision,study,max_rows,m2=m2,rc1=rc1)
+sl_c14c_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE,rc1=FALSE,rc2=FALSE) {
+    q<-sl_c14b_resolve(source,profile,namespace,revision,study,max_rows,m2=m2,rc1=rc1,rc2=rc2)
     sk<-q$structural$study
     root<-Filter(function(r)identical(r$study,sk),q$structural$declaration$roots)[[1L]]
     tc<-sl_c14c_targets(q,root,structured=m2,m2=m2,rc1=rc1);reg<-tc$registry
@@ -218,7 +247,7 @@ sl_c14c_resolve <- function(source,profile,namespace,revision,study,max_rows=256
     }
     methods<-function(r,instances=NULL)lapply(mi,function(v) {
         key<-sl_key_token(v$owner)
-        result<-sl_c14c_method(v,r$method_inputs[[key]],reg,instances,structured=m2,confidence=confidence,m1=m1,m2=m2,rc1=rc1)
+        result<-sl_c14c_method(v,r$method_inputs[[key]],reg,instances,structured=m2,confidence=confidence,m1=m1,m2=m2,rc1=rc1,rc2=rc2)
         if(rc1)result$procedure<-sl_rc1_estimate_contract_local(source,v,result)
         else if(m1)result$procedure<-registration$procedures[[key]]
         result

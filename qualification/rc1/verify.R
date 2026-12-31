@@ -52,8 +52,8 @@ for(k in names(catalog)){
 reg <- function(form,n)registry[[fn("sl_i3_path")(form,n)]]
 check("Q1",reg("call","mean")$common_method_expression)
 check("Q1",isTRUE(reg("call","interval")$represented_preview)&&!reg("call","interval")$common_method_expression)
-check("Q1",length(reg("call","StudentT")$registered_sampling)==1L)
-check("Q1",length(reg("call","Normal")$registered_sampling)==2L)
+check("Q1",identical(reg("call","StudentT")$registered_sampling$student_t3,fn("sl_c2_sampler_profile")("student_t3")))
+check("Q1",all(c("scalar_normal","standard_normal") %in% names(reg("call","Normal")$registered_sampling)))
 for(law in c("Binomial","Poisson","Uniform","Gamma","Exponential","IndependentPoisson"))
     check("Q1",reg("call",law)$mathematically_recognized&&!length(reg("call",law)$registered_sampling))
 

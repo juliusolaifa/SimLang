@@ -31,8 +31,8 @@ sl_c2_binder_refusal <- function(op,static){
   if(length(static$binders)!=1L)return('nested binders outside profile')
   NULL
 }
-sl_c2_binder_fold <- function(xs,body,weights=NULL){
-  total<-list(value=0,exact=TRUE)
+sl_c2_binder_fold <- function(xs,body,weights=NULL,operation='sum'){
+  total<-list(value=if(operation=='product')1 else 0,exact=TRUE)
   prim<-function(op,a,b)sl_c4_primitive('binary',op,list(a$value,b$value),c(a$exact,b$exact))
   for(j in seq_along(xs)){
     if(!is.null(weights)){
@@ -48,14 +48,14 @@ sl_c2_binder_fold <- function(xs,body,weights=NULL){
       z<-prim('*',w,z)
       if(!is.null(z$code))return(list(total=z,early=TRUE))
     }
-    total<-prim('+',total,z)
+    total<-prim(if(operation=='product')'*'else'+',total,z)
     if(!is.null(total$code))break
   }
   list(total=total,early=FALSE)
 }
 # C2.4: shared descriptor realization; exact signature and source-order operands.
 # Internal callbacks preserve the distinct evaluator trace and failure records.
-sl_c2_law_descriptor <- function(x,t,subeval,propagate,unavailable,mark,id){
+sl_c2_law_descriptor <- function(x,t,subeval,propagate,unavailable,mark,id,rc2=FALSE){
   fail<-sl_d4_fail
   scalar<-function(r)sl_c4_items(r$outcome)[[1L]]
     sl_d4_req(x$tag=='call'&&t$kind=='distribution'&&t$law %in% sl_d4_laws,'UNSUPPORTED_LAW','registered law call required')
@@ -65,6 +65,15 @@ sl_c2_law_descriptor <- function(x,t,subeval,propagate,unavailable,mark,id){
     for(arg in x$arguments){k<-arg$name;if(is.null(k)){k<-names(a)[j];j<-j+1L};rs[[k]]<-subeval(arg$expression)}
     for(r in rs)if(r$status=='Diagnostic')return(r$outcome)
     for(r in rs)if(r$status!='Available')return(propagate(t,r))
+    if(rc2){
+      qualified<-sl_rc2_parameter_evidence_local(s,rs)
+      if(qualified$status=='Diagnostic')fail(qualified$code,'invalid qualified law parameter')
+      if(qualified$status!='Available')return(unavailable(t,qualified$code,'represented law outside qualified scope'))
+      mark(all(vapply(rs,sl_d4_exact,logical(1))))
+      return(sl_a4_available(t,list(kind='law_descriptor',key=sl_key('operation',sl_i3_path('call',t$law),s$revision),
+        signature=s,parameters=lapply(rs,function(r)r$outcome),support=t$support,sample=t$sample,
+        dependence=t$dependence,sampling_authorized=FALSE,rc2=qualified),sl_a4_provenance(id,'law_descriptor')))
+    }
     # Deliberately conservative: a rounded parameter may be mathematically valid,
     # but this initial realization requires exact-on-inputs evidence for all.
     if(!all(vapply(rs,sl_d4_exact,logical(1))))return(unavailable(t,'UNRESOLVED_PARAMETER','exact-on-inputs parameter evidence required'))

@@ -153,6 +153,7 @@ sl_m1_plan <- function(source, namespace, revision, study, candidate=NULL) {
 }
 
 sl_m1_task_local <- function(plan,slot) {
+    if(identical(plan$schema,"SimLang-RC2-plan-v1"))return(sl_rc2_task_local(plan,slot))
     h <- plan$identity
     loc <- sl_c5_roster_location(plan,slot)
     b <- h$blocks[[loc$scenario_index]]

@@ -1,9 +1,10 @@
 # Book II L1–L4: exact mathematical identities and scoped realization records.
-sl_rc1_registry_local <- function() {
+sl_rc1_registry_local <- function(rc2=FALSE) {
     catalog <- sl_c2_catalog()
     backend <- sl_d4_catalog(catalog)
     realized <- sl_c4_catalog(catalog)
     sampler_profiles <- sl_c2_sampler_registry()
+    probability_profiles <- if(rc2)sl_rc2_sampler_profiles()else list()
     rows <- lapply(names(catalog),function(k){
         spec <- catalog[[k]]
         implementation <- backend[[k]]$backend
@@ -11,21 +12,32 @@ sl_rc1_registry_local <- function() {
             implementation <- "R-W1C-composition-r1"
         key <- sl_key("operation",k,spec$revision)
         sampling <- Filter(function(x)identical(x$key,key),sampler_profiles)
-        list(key=key,signature=spec,
+        row<-list(key=key,signature=spec,
             mathematically_recognized=TRUE,numerical_realization=implementation,
             registered_sampling=sampling,common_method_expression=k %in% names(realized),
             represented_preview=identical(spec$id,"interval"),
             scientific_admission="requires_separate_typed_procedure_contract",
             dispatch_authorized=FALSE)
+        if(rc2){
+            sampler<-probability_profiles[[spec$id]]
+            if(!is.null(sampler)&&identical(sampler$key,key)){
+                row$registered_sampling$rc2_represented<-sampler
+                row$deterministic_law_operations<-sl_rc2_law_operations_local(spec$id)
+            }
+            row$common_probability_expression<-row$common_method_expression ||
+                (spec$form=="call"&&spec$id %in% c("sd","quantile","indices",names(probability_profiles)))||
+                (spec$form=="binder"&&spec$id %in% c("sum","product","expectation","probability"))
+        }
+        row
     })
     setNames(rows,names(catalog))
 }
 
-sl_rc1_expression_contract_local <- function(contract,registry=sl_rc1_registry_local()) {
+sl_rc1_expression_contract_local <- function(contract,registry=sl_rc1_registry_local(rc2),rc2=FALSE) {
     lapply(contract$operations,function(o){
         r <- registry[[sl_i3_path(o$form,o$id)]]
         sl_c12a_need(!is.null(r) && identical(r$key$revision,o$revision) &&
-            r$common_method_expression,"RC1_REALIZATION",
+            (if(rc2)r$common_probability_expression else r$common_method_expression),"RC1_REALIZATION",
             paste("operation has no compatible RC1 expression realization:",o$form,o$id,o$revision))
         r
     })

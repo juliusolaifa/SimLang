@@ -1,7 +1,7 @@
 # C1.2C: source-bound static generator bindings on the common declaration layer.
 # The direct stochastic-parent frontier is structural, not a realized law,
 # a randomization request, or an authorization grant.
-sl_c12c_resolve <- function(source,profile,namespace,revision,name,kind="template",m2=FALSE) {
+sl_c12c_resolve <- function(source,profile,namespace,revision,name,kind="template",m2=FALSE,rc2=FALSE) {
     q<-sl_c12a_collect(source,profile,namespace,revision)
     need<-sl_c12a_need
     name<-sl_i3_id(name)
@@ -46,9 +46,9 @@ sl_c12c_resolve <- function(source,profile,namespace,revision,name,kind="templat
     # Reuse reference extraction and typing independently. An unresolved
     # reference or unguarded proven domain violation cannot be hidden by aliasing.
     inspect<-function(a,mode="value"){
-        rr<-sl_e_refs(a,refs,mode=mode)
+        rr<-sl_e_refs(a,refs,mode=mode,catalog=if(rc2)sl_rc2_catalog_local()else sl_c_catalog())
         need(!length(rr$issues),"GENERATOR_REFERENCE","unresolved or unsupported generator reference",key)
-        st<-sl_c_infer(a,env)
+        st<-sl_c_infer(a,env,if(rc2)sl_rc2_catalog_local()else sl_c_catalog())
         for(o in st$obligations)need(o$status!="violated"||length(o$guards)>0L,"LOCAL_DOMAIN",o$code,key)
         names_read<-vapply(rr$references,function(r)r$path[[1L]],character(1))
         list(contract=st,references=rr,parents=sorted(unlist(frontier[names_read],use.names=FALSE)))
@@ -78,7 +78,7 @@ sl_c12c_resolve <- function(source,profile,namespace,revision,name,kind="templat
                 parents=a$parents,randomization_requested=FALSE,value=NULL)
         }else{
             law<-inspect(x$law,"stochastic");lt<-law$contract$type
-            vector_draw<-m2&&identical(lt$law,"MVNormal")&&identical(lt$sample$kind,"array")&&!is.null(x$count)
+            vector_draw<-m2&&identical(lt$law,"MVNormal")&&identical(lt$sample$kind,"array")&&(rc2||!is.null(x$count))
             need(identical(lt$kind,"distribution")&&(sl_c12b_scalar(lt$sample)||vector_draw),"GENERATOR_PROFILE","registered scalar-carrier law descriptor required",key)
             count<-NULL;dim<-NULL;t<-lt$sample;parents<-law$parents
             if(!is.null(x$count)){
@@ -90,6 +90,8 @@ sl_c12c_resolve <- function(source,profile,namespace,revision,name,kind="templat
                 t<-sl_c_type(lt$sample$domain,c(list(dim),lt$sample$dimensions))
                 parents<-sorted(c(parents,count$parents))
             }
+            if(rc2)need((length(parents)==0L&&is.null(x$parents))||length(x$parents)>0L,
+                "GENERATOR_PARENTS","explicit stochastic-parent list required",key)
             if(length(x$parents)){
                 asserted<-unlist(x$parents,use.names=FALSE)
                 need(!anyDuplicated(asserted)&&identical(sorted(asserted),parents),"GENERATOR_PARENTS","asserted direct stochastic parents differ from derived frontier",key)
@@ -204,6 +206,33 @@ sl_c7_scalar_draw_record_local <- function(sample,t,name){
     o<-sl_a4_available(t,payload,prov)
     sl_e4_record(o,exact=rep(exact,count),proof=if(array)'replayed_batch_generator_sample'else'replayed_scalar_generator_sample',backend='R-C7-generator-r1')
 }
+# Common source-ordered realization of a previously verified generator graph.
+# Dispatch is an internal engine closure, never supplied by source or callers.
+sl_c7_generator_walk_local <- function(body,entries,evaluate,draw,env=list(),store=list(),stop_after=NULL){
+    records<-list();halt<-FALSE
+    for(x in body){
+        if(x$tag%in%c("observe","input_slot"))next
+        if(!is.null(stop_after)&&length(records)>=stop_after)break
+        n<-x$name;e<-entries[[n]]
+        if(halt){
+            records[[n]]<-list(status='Blocked',parents=e$parents,reason='earlier_generator_value_unavailable',sample=NULL,result=NULL)
+            next
+        }
+        if(x$tag=='binding'){
+            r<-evaluate(x$expression,env,store,paste0('generator:',n))
+            records[[n]]<-list(status=r$status,parents=e$parents,sample=NULL,result=r)
+        }else {
+            records[[n]]<-draw(x,e,env,store)
+            r<-records[[n]]$result
+        }
+        if(is.null(r)||r$status!='Available'){halt<-TRUE;next}
+        sl_c12a_need(identical(r$outcome$type,e$type),'STOCHASTIC_TYPE',
+            'realized generator binding differs from declared type')
+        env[[n]]<-sl_c_binding(e$type,authorized=TRUE);store[[n]]<-r
+    }
+    list(records=records,store=store,halt=halt)
+}
+
 sl_c7_scalar_generator_execute_local <- function(reg,task,profile,stop_after=NULL){
     need<-sl_c12a_need
     sl_c7_scalar_generator_check_local(task,profile);sl_5a_check(reg)
@@ -216,42 +245,29 @@ sl_c7_scalar_generator_execute_local <- function(reg,task,profile,stop_after=NUL
     ast<-sl_parse(task$source,profile,'module')$tree$declarations
     g<-Filter(function(x)identical(x$tag,'generate_declaration')&&identical(x$name,task$name),ast)[[1L]]
     if(!is.null(stop_after))sl_5a_int(stop_after,0L,as.integer(length(task$generator$entries)-1L))
-    env<-list();store<-list();records<-list();halt<-FALSE
-    for(x in g$body){
-        if(x$tag=='observe')next
-        if(!is.null(stop_after)&&length(records)>=stop_after)break
-        n<-x$name;e<-task$generator$entries[[n]]
-        if(halt){
-            records[[n]]<-list(status='Blocked',parents=e$parents,reason='earlier_generator_value_unavailable',sample=NULL,result=NULL)
-            next
+    evaluate<-function(a,env,store,id)sl_e4_core(sl_5d_text(source,a),profile,env,store,id)
+    draw<-function(x,e,env,store){
+        n<-x$name
+        text<-sl_5d_text(source,x$law)
+        law<-sl_e4_core(text,profile,env,store,'sampling-law')
+        if(law$status!='Available'||!sl_d4_exact(law)){
+            return(list(status='Unavailable',parents=e$parents,reason='law_not_exact_on_replayed_inputs',
+                law=law,sample=NULL,result=NULL))
         }
-        if(x$tag=='binding'){
-            r<-sl_e4_core(sl_5d_text(source,x$expression),profile,env,store,paste0('generator:',n))
-            records[[n]]<-list(status=r$status,parents=e$parents,sample=NULL,result=r)
-        }else{
-            text<-sl_5d_text(source,x$law)
-            law<-sl_e4_core(text,profile,env,store,'sampling-law')
-            if(law$status!='Available'||!sl_d4_exact(law)){
-                records[[n]]<-list(status='Unavailable',parents=e$parents,reason='law_not_exact_on_replayed_inputs',
-                    law=law,sample=NULL,result=NULL)
-                halt<-TRUE;next
-            }
-            plan<-sl_5c_plan_result_local(NULL,text,law)
-            q<-task$requests[[n]]
-            cursor<-sl_5b_open(reg,q$address,q$contract)
-            count<-if(isTRUE(task$batch_profile))task$counts[[n]]else 1L
-            k<-as.integer(count*plan$steps_per_sample)
-            need(k<=q$budget,'STOCHASTIC_BUDGET','realized law exceeds reserved primitive-step bound')
-            batch<-sl_5b_draw(reg,cursor,k)
-            sample<-sl_5c_sample_local(cursor,plan,count,k,batch)
-            r<-sl_c7_scalar_draw_record_local(sample,e$type,n)
-            records[[n]]<-list(status=r$status,parents=e$parents,allocation=q,realized_law_contract=plan$contract,
-                law=law,sample=sample,result=r)
-        }
-        if(r$status!='Available'){halt<-TRUE;next}
-        need(identical(r$outcome$type,e$type),'STOCHASTIC_TYPE','realized scalar binding differs from declared type')
-        env[[n]]<-sl_c_binding(e$type,authorized=TRUE);store[[n]]<-r
+        plan<-sl_5c_plan_result_local(NULL,text,law)
+        q<-task$requests[[n]]
+        cursor<-sl_5b_open(reg,q$address,q$contract)
+        count<-if(isTRUE(task$batch_profile))task$counts[[n]]else 1L
+        k<-as.integer(count*plan$steps_per_sample)
+        need(k<=q$budget,'STOCHASTIC_BUDGET','realized law exceeds reserved primitive-step bound')
+        batch<-sl_5b_draw(reg,cursor,k)
+        sample<-sl_5c_sample_local(cursor,plan,count,k,batch)
+        r<-sl_c7_scalar_draw_record_local(sample,e$type,n)
+        list(status=r$status,parents=e$parents,allocation=q,realized_law_contract=plan$contract,
+            law=law,sample=sample,result=r)
     }
+    realized<-sl_c7_generator_walk_local(g$body,task$generator$entries,evaluate,draw,stop_after=stop_after)
+    records<-realized$records;store<-realized$store;halt<-realized$halt
     if(!is.null(stop_after))return(list(schema='SimLang-C7-generator-prefix-v0.1',task=task,
         stop_after=stop_after,records=records,observed=list(),status='Interrupted',
         scientific_admission=FALSE,dispatch_authorized=FALSE))

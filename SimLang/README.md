@@ -70,4 +70,4 @@ Current reports are not historical snapshots. Exports are projections, not scien
 
 The original `sl_6d_*` and `sl_6e_*` interfaces remain supported in their bounded Normal sample-mean scope. They take a native character source rather than raw bytes. Supply the registered procedure explicitly as `fixed_iid_normal_mean_delta_v1`. See the existing help pages for exact signatures.
 
-The living SimLang Standard Library Reference documents native mathematical operations and forms separately from these host APIs. This candidate does not deploy or modify the live private library.
+The living SimLang Standard Library Reference documents native mathematical operations and forms separately from these host APIs. The [0.0.0.9203 candidate reference](inst/library-reference/SimLang-Standard-Library-Reference.md) records the RC2 library profile and installed native examples. This candidate does not deploy or modify the live private library.

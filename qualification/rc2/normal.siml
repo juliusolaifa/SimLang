@@ -1,0 +1,40 @@
+method FitMethod {
+    input count : ℕ₊
+    input X : ℝ(count)
+    target center : ℝ
+    output point : Estimate(center) = mean(X)
+}
+
+study RC2Normal {
+    aims {
+        "Check the registered estimator and its retained represented observations."
+    }
+    design {
+        n : ℕ₊ = 4
+        public(n)
+    }
+    generate {
+        X ~ Normal(0, 0.1) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = 0
+    }
+    method Fit = FitMethod(count = context.n, X = observed.X, center = targets.center)
+    evaluate {
+        Bias = bias(Fit.point, uncertainty = none)
+    }
+    replication {
+        seed = 2049
+        replicates = 2
+    }
+}
+execute RC2Normal {
+    backend = serial
+    store = "results/rc2-normal"
+}
+report RC2Normal {
+    store = "results/rc2-normal"
+    snapshot = "rc2-normal"
+    table(Bias)
+}

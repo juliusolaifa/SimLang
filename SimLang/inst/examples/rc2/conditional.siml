@@ -1,0 +1,44 @@
+method FitMethod {
+    input count : ℕ₊
+    input X : ℝ(count)
+    input Y : ℝ(count)
+    target center : ℝ
+    output point : Estimate(center) = mean(X) + mean(Y)
+}
+
+study RC2Conditional {
+    aims {
+        "Check the registered estimator and its retained represented observations."
+    }
+    design {
+        n : ℕ₊ = 4
+        public(n)
+    }
+    generate {
+        U ~ Bernoulli(0.5)
+        rate = 1 + U
+        X | U ~ Poisson(rate) : n
+        Y | U ~ Normal(rate, 0.1) : n
+        observe(X, Y)
+    }
+    targets {
+        center : ℝ = 3
+    }
+    method Fit = FitMethod(count = context.n, X = observed.X, Y = observed.Y, center = targets.center)
+    evaluate {
+        Bias = bias(Fit.point, uncertainty = none)
+    }
+    replication {
+        seed = 2049
+        replicates = 2
+    }
+}
+execute RC2Conditional {
+    backend = serial
+    store = "results/rc2-conditional"
+}
+report RC2Conditional {
+    store = "results/rc2-conditional"
+    snapshot = "rc2-conditional"
+    table(Bias)
+}

@@ -43,28 +43,28 @@ sl_e4_lookup <- function(name,t,store){
     sl_e4_req(length(e)==k&&all(vapply(e,function(x)is.logical(x)&&length(x)==1L&&!is.na(x),logical(1))),'STORE_INTEGRITY','per-element evidence mismatch')
   };r
 }
-sl_e4_special <- function(x,t){
+sl_e4_special <- function(x,t,rc2=FALSE){
   if(x$tag!='call')return(FALSE)
-  t$kind=='distribution'||identical(sl_b_ungroup(x$callee)$name,'indices')||any(vapply(x$arguments,function(a)identical(a$name,'over'),logical(1)))
+  (rc2&&sl_b_ungroup(x$callee)$name %in% c('sd','quantile'))||t$kind=='distribution'||identical(sl_b_ungroup(x$callee)$name,'indices')||any(vapply(x$arguments,function(a)identical(a$name,'over'),logical(1)))
 }
-sl_e4_core <- function(text,profile,env,store,id,ast=NULL){
+sl_e4_core <- function(text,profile,env,store,id,ast=NULL,rc2=FALSE){
   st<-NULL
   result<-sl_a4_guard(function(){
     sl_i3_text(text);sl_i3_id(id)
     if(is.null(ast))ast<-sl_parse(charToRaw(enc2utf8(text)),profile,'expression')$tree
     ast<-sl_b_ungroup(ast)
-    st<<-sl_c_infer(ast,env);t<-st$type
+    st<<-sl_c_infer(ast,env,if(rc2)sl_rc2_catalog_local()else sl_c_catalog());t<-st$type
     # Static authorization of the whole AST precedes all realized lookups.
     if(ast$tag=='name'){
       r<-sl_e4_lookup(ast$name,t,store)
       return(sl_e4_record(r$outcome,st,r$element_exactness,list(list(event='lookup',span=ast$span,details=list(name=ast$name,source=r$outcome$provenance,element_exactness=r$element_exactness))),proof='replayed_binding'))
     }
-    if(sl_e4_special(ast,t)){
-      r<-sl_e4_statistical(text,profile,env,store,id,ast)
+    if(sl_e4_special(ast,t,rc2)){
+      r<-sl_e4_statistical(text,profile,env,store,id,ast,rc2=rc2)
       if(r$status!='Diagnostic')sl_e4_req(identical(r$outcome$type,t),'INTEGRATION_TYPE','statistical result differs from static type')
       return(sl_e4_record(r$outcome,st,if(r$status=='Available')list(r$exact_on_inputs)else list(),operands=r$operands,proof=r$proof,backend='R-statistical-composition-r1'))
     }
-    r<-sl_e4_array(text,profile,env,store,id,ast)
+    r<-sl_e4_array(text,profile,env,store,id,ast,rc2=rc2)
     if(r$status!='Diagnostic')sl_e4_req(identical(r$outcome$type,t),'INTEGRATION_TYPE','array result differs from static type')
     sl_e4_record(r$outcome,st,r$element_exactness,r$trace,backend='R-array-composition-r1')
   })

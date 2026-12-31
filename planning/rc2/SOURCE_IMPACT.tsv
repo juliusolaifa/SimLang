@@ -1,0 +1,10 @@
+classification	paths	scope	authority	qualification
+reuse	scalar.R arrays.R array_composition.R	existing arithmetic, exact array witnesses and integrated evaluation	II Ch9 and III I4A-I4C	RC2 Q2
+extension	expressions.R integrated.R statistical.R statistical_composition.R	compatible finite binders, quantile and represented descriptor bridge	II Ch9 and III I4	Q1-Q5 and RC1
+wrapping	rc2-numerics.R rc2-library.R	exact membership followed by R linear algebra, law operators and fixed-consumption sampling	II Ch9 and III I4-I5	Q2-Q7 and Q11
+reuse	randomization.R backend.R sampling.R w3c-sampling.R w3d-sampling.R	exact allocator, CMRG transitions, guarded transforms and historical sampler receipts	I F3 and III I5	Q7 and legacy samplers
+refactoring	c1-generator-bindings.R	realized graph walk and qualified law selection	II Ch10 and III I3/I5	Q8 and finite A
+extension	rc2-runtime.R rc1-runtime.R m1-plan.R m1-realization.R m1-lifecycle.R	common typed plan, observed binding, custody and persistence	II Ch10 and III I5-I9	Q8-Q11 and RC1/M1/M2
+extension	w3d-adapters.R rc2-adapters.R	trusted observed-only finite fitting	II §§9.8 and 10.6 and III I4/I6	Q9/Q11 and historical adapters
+extension	package-interface.R report.R rc1-contracts.R	same public dispatch and capability authority	II Ch10 and III I3/I6/I9	Q1/Q10 and C6 custody
+preservation	NAMESPACE AGENTS.md planning/finite-closure planning/phase5-closure	export and protocol custody, adoption and closure evidence	Owner adoption	Q12

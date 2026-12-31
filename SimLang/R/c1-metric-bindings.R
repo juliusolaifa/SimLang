@@ -1,8 +1,8 @@
 # C1.4D: bind registered staged metric contracts to common target/port
 # candidates. No numerical truth, population reduction or MCSE realization.
-sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE,rc1=FALSE) {
+sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE,rc1=FALSE,rc2=FALSE) {
     need<-sl_c12a_need
-    q<-sl_c14c_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1,m2=m2,rc1=rc1)
+    q<-sl_c14c_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1,m2=m2,rc1=rc1,rc2=rc2)
     reg<-q$registry;st<-q$inputs$structural
     aliases<-st$declaration$index$authoring_aliases
     root<-Filter(function(r)identical(r$study,st$study),st$declaration$roots)[[1L]]

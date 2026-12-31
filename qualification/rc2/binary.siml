@@ -1,0 +1,42 @@
+method FitMethod {
+    input count : ℕ₊
+    input x : ℝ(count)
+    input y : ℝ(count)
+    target slope : ℝ
+    fit = stats::glm(RFormula("y ~ x"), data = data(x, y), family = "binomial", link = "logit")
+    output point : Estimate(slope) = coef(fit)["x"]
+}
+study RC2Binary {
+    aims {
+        "Check the registered link-scale regression on observed x and y."
+    }
+    design {
+        n : ℕ₊ = 32
+        public(n)
+    }
+    generate {
+        X ~ Bernoulli(0.5) : n
+        Y ~ Bernoulli(0.5) : n
+        observe(X, Y)
+    }
+    targets {
+        slope : ℝ = 0
+    }
+    method Fit = FitMethod(count = context.n, x = observed.X, y = observed.Y, slope = targets.slope)
+    evaluate {
+        Bias = bias(Fit.point, uncertainty = none)
+    }
+    replication {
+        seed = 2049
+        replicates = 2
+    }
+}
+execute RC2Binary {
+    backend = serial
+    store = "results/rc2-binary"
+}
+report RC2Binary {
+    store = "results/rc2-binary"
+    snapshot = "rc2-binary"
+    table(Bias)
+}

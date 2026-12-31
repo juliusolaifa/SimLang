@@ -1,0 +1,42 @@
+method FitMethod {
+    input count : ℕ₊
+    input x : ℝ(count)
+    input y : ℝ(count)
+    target slope : ℝ
+    fit = stats::glm(RFormula("y ~ x"), data = data(x, y), family = "poisson", link = "log")
+    output point : Estimate(slope) = coef(fit)["x"]
+}
+study RC2Count {
+    aims {
+        "Check the registered link-scale regression on observed x and y."
+    }
+    design {
+        n : ℕ₊ = 32
+        public(n)
+    }
+    generate {
+        X ~ Bernoulli(0.5) : n
+        Y ~ Poisson(2) : n
+        observe(X, Y)
+    }
+    targets {
+        slope : ℝ = 0
+    }
+    method Fit = FitMethod(count = context.n, x = observed.X, y = observed.Y, slope = targets.slope)
+    evaluate {
+        Bias = bias(Fit.point, uncertainty = none)
+    }
+    replication {
+        seed = 2049
+        replicates = 2
+    }
+}
+execute RC2Count {
+    backend = serial
+    store = "results/rc2-count"
+}
+report RC2Count {
+    store = "results/rc2-count"
+    snapshot = "rc2-count"
+    table(Bias)
+}

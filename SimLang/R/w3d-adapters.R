@@ -32,6 +32,12 @@ sl_w3d3_disposition <- function(adapter,rank,converged,scale,coefficients,warnin
         if(!identical(converged,TRUE))return(result('Unresolved','missing_convergence_evidence'))
         if(!is.numeric(scale)||length(scale)!=1L||!is.finite(scale)||scale<=0)return(result('Unresolved','nonpositive_or_unavailable_robust_scale'))
     }
+    if(adapter=='stats::glm'){
+        if(length(warnings))return(result('Unresolved','external_adapter_warning'))
+        if(!identical(converged,TRUE))return(result('Unresolved','glm_iteration_nonconvergence'))
+        if(is.double(coefficients)&&any(abs(coefficients)>30))
+            return(result('Unresolved','glm_boundary_or_coefficient_scope'))
+    }
     if(length(warnings))return(result('Unresolved','external_adapter_warning'))
     if(!is.double(coefficients)||!identical(names(coefficients),c('(Intercept)','x'))||any(!is.finite(coefficients)))
         return(result('TerminalScientificFailure','invalid_required_coefficients'))
@@ -42,7 +48,14 @@ sl_w3d3_fit_local <- function(entry,x,y){
     need(is.double(x)&&is.null(attributes(x))&&length(x)>=3L&&length(x)<=50000L&&all(is.finite(x))&&
         is.double(y)&&is.null(attributes(y))&&length(y)==length(x)&&all(is.finite(y)),
         'REG_OBSERVED','aligned finite plain observed vectors required')
-    need(entry$id %in% c('stats::lm','MASS::rlm'),'REG_ADAPTER','registered adapter required')
+    need(entry$id %in% c('stats::lm','MASS::rlm','stats::glm'),'REG_ADAPTER','registered adapter required')
+    if(entry$id=='stats::glm'){
+        need(identical(entry,sl_rc2_adapter_registry_local()[[entry$family]]),'RC2_ADAPTER_REGISTRY',
+            'closed verified GLM registration required')
+        valid<-if(entry$family=='binomial')all(y %in% c(0,1))else all(y==floor(y)&y>=0&y<=4096)
+        if(!valid)return(list(adapter=entry$id,entry_sha256=sl_w1e4_hash(entry),status='Unresolved',
+            reason='glm_response_domain',diagnostics=list(),scientific_admission=FALSE,dispatch_authorized=FALSE))
+    }
     # No arbitrary formula strings or environments. Only literal x/y data.
     data<-data.frame(x=x,y=y);formula<-stats::as.formula('y ~ x',env=baseenv())
     rank<-NA_integer_;conv<-NULL;scale<-NULL;co<-NULL;warn<-list();error<-NULL;iterations<-NULL;last_change<-NULL
@@ -52,12 +65,14 @@ sl_w3d3_fit_local <- function(entry,x,y){
     }else{
         fit<-tryCatch(withCallingHandlers(
             if(entry$id=='stats::lm')stats::lm(formula,data=data,method='qr',singular.ok=FALSE,na.action=stats::na.fail)
+            else if(entry$id=='stats::glm')sl_rc2_glm_call_local(entry,formula,data)
             else MASS::rlm(formula,data=data,method='M',psi=MASS::psi.huber,k=1.345,scale.est='MAD',init='ls',wt.method='inv.var',
                 maxit=20L,acc=1e-4,test.vec='resid',na.action=stats::na.fail),
             warning=function(w){warn[[length(warn)+1L]]<<-conditionMessage(w);invokeRestart('muffleWarning')}),
             error=function(e){error<<-conditionMessage(e);NULL})
         if(!is.null(fit)){
             rank<-fit$rank;co<-stats::coef(fit)
+            if(entry$id=='stats::glm'){conv<-fit$converged;iterations<-as.integer(fit$iter)}
             if(entry$id=='MASS::rlm'){conv<-fit$converged;scale<-fit$s;iterations<-as.integer(length(fit$conv))
                 if(length(fit$conv))last_change<-tail(fit$conv,1L)}
         }

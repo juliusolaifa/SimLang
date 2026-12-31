@@ -75,7 +75,7 @@ sl_m1_execute_local <- function(source,namespace,revision,study,path,action,slot
     if(!is.null(slots))sl_c5_roster_location(p,slots)
     if(action=="start")return(sl_c5_event_start_local(path,lifecycle$header))
     s <- sl_c5_event_scan_local(path,p,lifecycle$header,v)
-    realize <- if(isTRUE(ctx$graph))sl_finite_graph_unit_local else sl_m1_unit_local
+    realize <- if(isTRUE(ctx$rc2))sl_rc2_unit_local else if(isTRUE(ctx$graph))sl_finite_graph_unit_local else sl_m1_unit_local
     if(action=="run")return(sl_c5_event_run_local(path,p,s,slots,retry,v,
         function(slot)realize(ctx,slot)))
     if(action=="recover"){
@@ -168,7 +168,7 @@ sl_m1_report_local <- function(lifecycle,s) {
             status_counts=table(factor(s$status[indices],levels=c("Pending","Running","Interrupted","Recorded"))),
             cells=cells)
     })
-    identity <- list(schema=if(isTRUE(ctx$rc1))"SimLang-RC1-report-v1"else if(isTRUE(ctx$graph))"SimLang-finite-graph-report-v1"else if(ctx$m2)"SimLang-M2-report-v1"else"SimLang-M1-report-v1",plan_id=ctx$plan$plan_id,source_sha256=h$source_sha256,
+    identity <- list(schema=if(isTRUE(ctx$rc2))"SimLang-RC2-report-v1"else if(isTRUE(ctx$rc1))"SimLang-RC1-report-v1"else if(isTRUE(ctx$graph))"SimLang-finite-graph-report-v1"else if(ctx$m2)"SimLang-M2-report-v1"else"SimLang-M1-report-v1",plan_id=ctx$plan$plan_id,source_sha256=h$source_sha256,
         software_manifest_sha256=h$software_manifest_sha256,request=request,prefix_tip=s$tip,sequence=s$sequence,
         receipt_versions=lapply(s$terminal,function(x)x$sha256),rows_sha256=sl_w1e4_hash(rows))
     list(identity=identity,snapshot_id=sl_w1e4_hash(identity),rows=rows)
