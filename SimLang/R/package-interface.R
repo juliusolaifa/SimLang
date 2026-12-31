@@ -65,7 +65,7 @@ sl_c6_validation_registry <- function(){
         execution_scope=if(i==1L)'none'else if(caps[[i]]=='sequential_precision')'explicit_ordered_batches_or_one_registered_next_look'else if(caps[[i]]=='retained_origin')'ordered_periodic_full_result_retention'else'bounded_explicit_serial_batches',
         scientific_admission=FALSE)),caps)
     c(candidates,list(common_scientific=list(capability="common_scientific",route="common_scientific",
-        nominal_metadata="none",validation_scope="prospective_plan_only",internal_evidence="RC1 Q1–Q10",
+        nominal_metadata="none",validation_scope="prospective_plan_only",internal_evidence="RC1 Q1-Q10",
         public_execution=TRUE,public_reporting=TRUE,execution_scope="bounded_explicit_serial_batches",
         scientific_admission=FALSE)))
 }

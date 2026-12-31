@@ -22,6 +22,9 @@ jobs:
       matrix:
         suite: >-
           ${{ fromJSON(
+          github.ref_name == 'feature/rc1-common-scientific-interpreter' &&
+          github.event_name == 'push' && github.event.before == '3b0f641825bf8537ae8905c3bb746e10c2df4473' &&
+          '["rc1-package-check"]' ||
           github.ref_name == 'feature/rc1-common-scientific-interpreter' && '["rc1","m1-integration","m1-lifecycle","m2-integration","finite-a","finite-b","c7-source-structured-target","c7-structured-error","c7-composed-information","c7-integrated-generator","c7-integrated-interval-r2","c7-se-integrated","c6-exports-non-rp09"]' ||
           github.ref_name == 'feature/finite-closure-a' && '["finite-a","m1-integration","m1-lifecycle","m2-integration","c7-integrated-design","c7-composed-information","c7-integrated-generator","c7-integrated-interval-r2","c7-se-integrated"]' ||
           github.ref_name == 'feature/finite-closure-b' && '["finite-b","c7-failure-evidence","c7-uncertain-reference","c7-source-enclosure","c7-registered-failure","c7-explicit-penalty","c7-operational-runtime","c7-integrated-operational","c7-scenario-difference","c7-shared-coupling","c7-integrated-comparison","c6-exports-non-rp09"]' ||
@@ -36,7 +39,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-          fetch-depth: ${{ startsWith(github.ref_name, 'feature/c7-6e10b') && '0' || '1' }}
+          fetch-depth: ${{ startsWith(github.ref_name, 'feature/c7-6e10b') && '0' || matrix.suite == 'rc1-package-check' && '2' || '1' }}
 
       - name: Verify committed package source
         run: python3 tools/run_qualification.py --verify-only

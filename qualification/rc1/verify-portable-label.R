@@ -1,0 +1,8 @@
+args <- commandArgs(TRUE)
+stopifnot(length(args)==2L)
+library(SimLang,lib.loc=normalizePath(args[[2L]]))
+cap <- sl_capabilities()
+stopifnot(identical(cap$validation$common_scientific$internal_evidence,"RC1 Q1-Q10"))
+stopifnot(identical(cap$validation$common_scientific$execution_scope,"bounded_explicit_serial_batches"))
+stopifnot(length(getNamespaceExports("SimLang"))==38L)
+cat("RC1 PORTABILITY AND DISCOVERY PASS; 3 focused assertions; zero stochastic units\n")
