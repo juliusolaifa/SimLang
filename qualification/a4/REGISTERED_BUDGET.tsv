@@ -1,0 +1,12 @@
+scope	operation	maximum	basis
+supplied diagnostics	native statistical fits	0	Use archived authenticated A3-R1 Q3 receipts and native no-fit arithmetic or validity checks
+supplied diagnostics	independent numerical fitting calls	0	Closed-form Gaussian and balanced Poisson estimates with base R distribution and likelihood calculations
+supplied diagnostics	new scientific attempts or units	0	Read-only queries with supplied operands
+supplied diagnostics	primitive RNG transitions	0	No generation or dispatch
+gated original pilot	unique units and attempts each	32	Eight scenarios with four replications
+gated original pilot	response observations	960	Balanced grid
+gated original pilot	primitive RNG transitions	1440	Two per Gaussian row and one per Poisson row
+gated original pilot	native statistical fits	48	32 full plus 16 Poisson restricted
+gated original pilot	procedure evaluations	64	Two applicable procedures per unit
+gated original pilot	independent numerical fitting calls	0	Proposed closed-form references use the exact retained balanced design
+gated original pilot	retries replacements or replays	0	One attempt per registered unit

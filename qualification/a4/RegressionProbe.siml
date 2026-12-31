@@ -1,0 +1,48 @@
+method FullRegression {
+    input n : ℕ₊
+    input model : ℕ₊
+    input x : ℝ(n)
+    input y : ℝ(n)
+    target coefficients : ℝ(2)
+    target slope : ℝ
+    fit = stats::regression(RFormula("y ~ x"), data = data(x, y), model = model)
+    output point : Estimate(coefficients) = coefficients(fit)
+    output se : StandardError(coefficients) = model_standard_errors(fit)
+}
+study DiagnosticProbe {
+    aims { "Resolve individual baseline interfaces in a static source probe." }
+    design {
+        n : ℕ₊ = 20
+        model : ℕ₊ = 1
+        beta0 : ℝ = 0.5
+        beta1 : ℝ = 0.5
+        public(n, model)
+    }
+    generate {
+        x = repeat_blocks(n, -1, 1)
+        eta = beta0 + beta1 * x
+        y ~ IndependentRows(model, eta, 1)
+        observe(x, y)
+    }
+    targets {
+        coefficients : ℝ(2) = vector([beta0, beta1])
+        slope : ℝ = beta1
+    }
+    method Full = FullRegression(n = context.n, model = context.model, x = observed.x, y = observed.y, coefficients = targets.coefficients, slope = targets.slope)
+    evaluate {
+        Failure = failure_rate(Full.point)
+    }
+    replication {
+        seed = 20260404
+        replicates = 1
+    }
+}
+execute DiagnosticProbe {
+    backend = serial
+    store = "results/diagnostic-probe"
+}
+report DiagnosticProbe {
+    store = "results/diagnostic-probe"
+    snapshot = "diagnostic-probe"
+    table(Failure)
+}
