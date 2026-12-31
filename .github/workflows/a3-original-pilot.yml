@@ -1,0 +1,90 @@
+name: SimLang original A3 bounded acceptance pilot
+
+on:
+  push:
+    branches: [qualification/a3-original-pilot]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+
+jobs:
+  original-a3:
+    if: github.run_attempt == 1 && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Verify adopted source and install the pinned dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 2debf216271b97cb134497b030a72bbdc84963fa
+          test "$(git rev-parse HEAD:SimLang)" = 7aae4152e8c7c3e9fbf34f427872088f17a262a7
+          git diff --exit-code HEAD^ HEAD -- SimLang qualification/a3-r1
+          python3 tools/run_qualification.py --verify-only
+          Rscript --vanilla tools/install_qualification_dependencies.R
+      - name: Verify and install the previously checked package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a3-original"
+          mkdir -p "$base/evidence" "$base/library"
+          gh run download 53000564917 --repo "$GITHUB_REPOSITORY" \
+            --name simlang-a3-r1-4c20c26999843b14e3e7d4bf638bff8c03038d95-1-exact-package \
+            --dir "$base/checked"
+          checked=$(dirname "$(find "$base/checked" -name final-tarball.sha256 -print)")
+          grep -Fx 'commit=4c20c26999843b14e3e7d4bf638bff8c03038d95' "$checked/source-identity.txt"
+          grep -Fx 'manifest_sha256=90aa13eb184a5c50eff1d01f099556605bd419519426534991af31cdeea74a9a' "$checked/source-identity.txt"
+          grep -Fx 'Status: OK' "$checked/SimLang.Rcheck/00check.log"
+          grep -Fx '7aae4152e8c7c3e9fbf34f427872088f17a262a7' "$(find "$base/checked" -name package-tree.txt -print)"
+          grep -Fx '22d6a4db5bd3ec71007239de6a254dce42680ea35c55257d4fc58c977960f916  SimLang_0.0.0.9210.tar.gz' "$checked/final-tarball.sha256"
+          (cd "$checked" && sha256sum -c final-tarball.sha256)
+          cp "$checked/SimLang_0.0.0.9210.tar.gz" "$checked/final-tarball.sha256" "$base/evidence/"
+          cp "$checked/SimLang.Rcheck/00check.log" "$base/evidence/package-check.log"
+          cp "$checked/native.log" "$base/evidence/Q4-native.log"
+          cp "$checked/source-identity.txt" "$base/evidence/checked-package-source.txt"
+          cp "$checked/a3-r1-evidence/Q4-prospective-proof.rds" "$base/evidence/"
+          cp "$checked/a3-r1-evidence/Q4-prospective-roster.tsv" "$base/evidence/qualified-roster.tsv"
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$base/evidence/"
+          cp qualification/a3-pilot/retained-gate.tsv "$base/evidence/"
+          printf 'accepted_commit=%s\nrunner_commit=%s\npackage_tree=%s\n' \
+            "$(git rev-parse HEAD^)" "$GITHUB_SHA" "$(git rev-parse HEAD:SimLang)" | tee "$base/evidence/source-identity.txt"
+          R CMD INSTALL --library="$base/library" "$base/evidence/SimLang_0.0.0.9210.tar.gz" 2>&1 | tee "$base/evidence/install.log"
+      - name: Verify exact prospective identities and run one bounded pilot
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a3-original"
+          /usr/bin/time -v -o "$base/evidence/time-native.txt" \
+            Rscript --vanilla qualification/a3-pilot/PILOT.R "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" \
+            2>&1 | tee "$base/evidence/native.log"
+      - name: Verify retained fits, metrics, MCSE and custody independently
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a3-original"
+          /usr/bin/time -v -o "$base/evidence/time-independent.txt" \
+            Rscript --vanilla qualification/a3-pilot/VERIFY.R "$GITHUB_WORKSPACE" "$base/evidence" \
+            2>&1 | tee "$base/evidence/independent.log"
+      - name: Preserve completed and unsuccessful evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-a3-original-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a3-original/evidence/
+          compression-level: 4
+          if-no-files-found: error
+          retention-days: 14
