@@ -1,0 +1,82 @@
+name: SimLang A2-R1 custody completion
+
+on:
+  push:
+    branches:
+      - qualification/a2-r1-custody-completion
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  custody:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      TZ: UTC
+      CANDIDATE_COMMIT: cb02b8ef0ff98efa5eb7ef8cf820430b6899d70b
+      CANDIDATE_TREE: 9f2f2b71f98c6b7233031105d7bb14c86de22de8
+      CANDIDATE_MANIFEST: 9fe46e7e2c8f72a63fd957c62c30df9a040d17268e6763cbf03f79ccd4e34a07
+      CANDIDATE_TARBALL: cdac20acee7dd06bc9946adbd535a9a8e58182b225888a87f907b06026d0b007
+    steps:
+      - name: Check out custody qualification workflow and verification
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+
+      - name: Check out exact SimLang candidate
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: cb02b8ef0ff98efa5eb7ef8cf820430b6899d70b
+          path: candidate
+          persist-credentials: false
+
+      - name: Verify candidate tree and retrieve retained Linux inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash qualification/a2-r1-completion/prepare.sh
+
+      - name: Set up Ubuntu R 4.5.2
+        uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+
+      - name: Install verified candidate package and pinned dependencies
+        run: |
+          set -euo pipefail
+          Rscript --vanilla candidate/tools/install_qualification_dependencies.R
+          evidence="$RUNNER_TEMP/a2r1-custody"
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$evidence/runtime-dependencies.tsv"
+          mkdir "$RUNNER_TEMP/custody-library"
+          R CMD INSTALL --library="$RUNNER_TEMP/custody-library" "$RUNNER_TEMP/SimLang_0.0.0.9208.tar.gz" 2>&1 | tee "$evidence/install.log"
+
+      - name: Reconcile custody and execute the eight-unit deterministic fixture
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/a2r1-custody"
+          candidate="$GITHUB_WORKSPACE/candidate"
+          script="$GITHUB_WORKSPACE/qualification/a2-r1-completion/verify.R"
+          cd "$evidence"
+          /usr/bin/time -v -o linux-time.txt Rscript --vanilla "$script" "$candidate" "$RUNNER_TEMP/custody-library" 2>&1 | tee native.log
+
+      - name: Record evidence checksums
+        if: always()
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/a2r1-custody"
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS
+
+      - name: Retain Linux logs, ledger, receipts and report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-a2-r1-custody-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a2r1-custody/
+          if-no-files-found: error
+          retention-days: 14
