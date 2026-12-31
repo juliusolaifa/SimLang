@@ -63,13 +63,19 @@ jobs:
             2>&1 | tee "$base/evidence/supplied.log"
           grep -F 'A4-R1 SUPPLIED AND PROSPECTIVE PASS.' "$base/evidence/supplied.log"
           cp SimLang/inst/provenance/manifest.sha256 "$base/evidence/SUPPLIED_PASS"
-      - name: Qualify affected inherited zero-work regressions and exact package
+      - name: Qualify affected inherited zero-work regressions
         run: |
           set -euo pipefail
           base="$RUNNER_TEMP/a4-r1"
           python3 qualification/a4-r1/verify-history.py "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" \
             2>&1 | tee "$base/evidence/historical.log"
+      - name: Check the exact built package
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-r1"
           cd "$base/evidence"
+          test -f SimLang_0.0.0.9211.tar.gz
           R CMD check --no-manual SimLang_0.0.0.9211.tar.gz 2>&1 | tee package-check.log
           grep -Fx 'Status: OK' SimLang.Rcheck/00check.log
       - name: Execute authorized four-unit deterministic custody

@@ -47,6 +47,9 @@ verify_unit <- function(result) {
     check(length(out)==10L&&sum(vapply(ass,function(z)z$status!="NotApplicable",logical(1)))==if(a$model==1)8L else 7L)
     check(length(m$adapter_fits)==if(a$model==1)1L else 2L)
     check(identical(ass$point$fit_sha256,ass$model_se$fit_sha256))
+    inactive<-if(a$model==1)c("lr_probability","lr_decision")else
+        c("student_probability","student_decision","student_interval")
+    check(all(vapply(ass[inactive],function(z)identical(z$status,"NotApplicable"),logical(1))))
     if(!a$valid_full){
         check(all(vapply(ass[c("point","wald_probability","wald_decision","wald_interval","lr_probability","lr_decision")],
             function(z)identical(z$status,"TerminalScientificFailure"),logical(1))))
@@ -54,6 +57,8 @@ verify_unit <- function(result) {
             !m$adapter_fits$full$record$fit$host_attempted)
         check(m$adapter_fits$restricted$record$fit$host_attempted)
     }else{
+        check(all(vapply(ass[setdiff(names(out),inactive)],function(z)
+            identical(z$status,"Admitted"),logical(1))))
         b<-if(a$model==1)mean(a$x*a$y)else diff(log(c(mean(a$y[a$x==-1]),mean(a$y[a$x==1]))))/2
         se<-if(a$model==1)sqrt(sum((a$y-mean(a$y)-a$x*b)^2)/(20*18))else
             sqrt(sum(1/c(sum(a$y[a$x==-1]),sum(a$y[a$x==1])))/4)
@@ -142,7 +147,12 @@ run <- function(){
             message("A4-R1 unexpected scientific error at slot ",slot,". ",conditionMessage(e))
             put(list(slot=slot,condition=conditionMessage(e),code=e$code),"INTEGRATED_FAILURE.rds")
         })
-    batch <- function(path,state,slots)f("sl_c5_event_run_local")(path,l$context$plan,state,slots,FALSE,l$validator,execute)
+    validate <- function(receipt,plan,slot)withCallingHandlers(l$validator(receipt,plan,slot),
+        error=function(e){
+            message("A4-R1 unexpected custody error at slot ",slot,". ",conditionMessage(e))
+            put(list(slot=slot,condition=conditionMessage(e),code=e$code),"INTEGRATED_FAILURE.rds")
+        })
+    batch <- function(path,state,slots)f("sl_c5_event_run_local")(path,l$context$plan,state,slots,FALSE,validate,execute)
     ledger <- file.path(evidence,"ledger")
     continued <- file.path(evidence,"continued")
     first <- batch(ledger,state,c(0L,1L))
@@ -155,6 +165,10 @@ run <- function(){
     check(identical(restore,f("sl_rc4_snapshot_local")(l,prefix,"continue",continued,anchor,NULL)))
     last <- batch(continued,first,c(2L,3L))
     check(last$sequence==8L&&sum(last$status=="Recorded")==4L&&all(last$attempts==1L))
+    stale<-last$terminal[[1L]]
+    stale$record$plan_id<-paste0(stale$record$plan_id,"-stale")
+    stale$sha256<-hash(stale$record)
+    refuse(l$validator(stale,l$context$plan,0L),"RC2_RECEIPT_CUSTODY")
     view <- f("sl_m1_report_local")(l,last)
     check(length(view$rows)==4L)
     for(i in seq_along(view$rows)){

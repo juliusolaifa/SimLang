@@ -28,7 +28,7 @@ suites = {
     "m2-static": ("m2/verify.R", root, "A"),
     "c3-roles": ("c3-4-verify_native.R", q, None),
     "w2b1": ("w2b1-verify_native.R", q, None),
-    "w2b2": ("w2b2-original-verify_native.R", q, None),
+    "w2b2": ("w2b2-verify_native.R", q, None),
     "w1f1": ("w1f1-verify_native.R", q, None),
     "w1f2": ("w1f2-verify_native.R", q, None),
     "c4-3": ("c4-3-verify_native.R", q, None),
@@ -90,7 +90,10 @@ def materialize(label, source, out):
         if label=="m1-static":
             start = text.index('\nif (stage=="A")')
         text = text[:start] + '\ncat("Guarded",a4_inherited_checks,"assertions.\\n")' + text[start:]
-    return guard + "\n" + text
+    # A2 probes three invalid sampler calls. Its own guard stops stream open;
+    # retain that boundary while allowing the three required early refusals.
+    scoped_guard = guard.replace('"sl_rc2_sample_local",', '') if label == "a2-moments" else guard
+    return scoped_guard + "\n" + text
 
 def run_case(entry):
     label, (path, first_arg, scope) = entry
