@@ -1,4 +1,6 @@
-args<-commandArgs(TRUE);stopifnot(length(args)==2L)
+args<-commandArgs(TRUE)
+non_rp09<-length(args)==3L&&identical(args[[3L]],"non-rp09")
+stopifnot(length(args)==2L||non_rp09)
 root<-normalizePath(args[1]);lib<-normalizePath(args[2]);library(SimLang,lib.loc=lib)
 ns<-asNamespace("SimLang");fn<-function(n)get(n,ns)
 k<-0L;check<-function(ok){if(!isTRUE(ok))stop(sprintf("C6.7 assertion %d failed: %s",k+1L,paste(deparse(substitute(ok)),collapse=" ")),call.=FALSE);k<<-k+1L}
@@ -16,6 +18,7 @@ cases<-list(c("NormalMean","normal_estimation","wave1","results/01-normal"),
  c("FailureAware","terminal_refusal","wave2","results/08-failure"),
  c("BootstrapMean","nested_bootstrap","wave4","results/06-bootstrap"),
  c("PrecisionStudy","sequential_precision","wave4","results/09-precision"))
+if(non_rp09)cases<-Filter(function(a)a[[2L]]!="sequential_precision",cases)
 for(a in cases){
  n<-a[1L];cap<-a[2L];w<-a[3L];store<-a[4L];label<-"snapshot-001"
  p<-if(w=="wave1")file.path(root,n)else file.path(root,w,n)
@@ -86,4 +89,8 @@ for(a in cases){
 }
 check(identical(before,seed())&&identical(kind,RNGkind()))
 check(identical(sl_capabilities()$report_custody$export,"sl_export_report"))
-cat(sprintf("C6.7 SCOPED NATIVE REPORT INSPECTION AND EXPORT CUSTODY PASS; %d focused assertions; five actual public profiles, complete native cell records, independent byte anchors, tampered and stale projection refusal, anchored historical W4 export; no projection admission, portable interchange or full campaign\n",k))
+if(non_rp09){
+    cat(sprintf("C6.7 NON-RP09 NATIVE REPORT INSPECTION AND EXPORT CUSTODY PASS; %d focused assertions; %d non-RP09 profiles, no sequential execution\n",k,length(cases)))
+}else{
+    cat(sprintf("C6.7 SCOPED NATIVE REPORT INSPECTION AND EXPORT CUSTODY PASS; %d focused assertions; five actual public profiles, complete native cell records, independent byte anchors, tampered and stale projection refusal, anchored historical W4 export; no projection admission, portable interchange or full campaign\n",k))
+}
