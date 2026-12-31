@@ -14,7 +14,8 @@ sl_regression_registry_local <- function() {
             implementation=if(gaussian)list(lm=fp(stats::lm),kernel=fp(stats::lm.fit),
                 summary=fp(get("summary.lm",asNamespace("stats"))))else
                 list(glm=fp(stats::glm),kernel=fp(stats::glm.fit),family=fp(stats::poisson),
-                    link=fp(stats::make.link),summary=fp(get("summary.glm",asNamespace("stats")))),
+                    link=fp(stats::make.link),qr=fp(get("qr.default",baseenv())),
+                    qr_R=fp(base::qr.R),inverse_information=fp(base::chol2inv)),
             options=list(na_action="na.fail",singular_ok=FALSE,maxit=50L,epsilon="1e-10"))
     })
     setNames(entries,vapply(entries,`[[`,character(1),"key"))
@@ -74,7 +75,21 @@ sl_regression_se_local <- function(information,expected) {
     setNames(as.double(information[,2L,drop=FALSE]),expected)
 }
 
-sl_regression_result_local <- function(entry,fit,warnings,error) {
+# Evaluate information at the final fitted means. The GLM object's stored
+# QR reflects the weights used to compute its final iteration.
+sl_regression_poisson_se_local <- function(design,means,expected) {
+    if(!is.matrix(design)||ncol(design)!=length(expected)||length(means)!=nrow(design)||
+        any(!is.finite(means)|means<=0))return(NULL)
+    weighted <- design*sqrt(means)
+    if(any(!is.finite(weighted)))return(NULL)
+    q <- qr(weighted,tol=1e-7)
+    if(q$rank!=ncol(design))return(NULL)
+    variance <- diag(chol2inv(qr.R(q)))[order(q$pivot)]
+    if(any(!is.finite(variance)|variance<=0))return(NULL)
+    setNames(sqrt(variance),expected)
+}
+
+sl_regression_result_local <- function(entry,fit,warnings,error,design=NULL) {
     fail <- function(reason)list(status="Unresolved",reason=reason)
     if(!is.null(error))return(fail("external_adapter_error"))
     if(entry$family=="poisson"&&!isTRUE(fit$converged))return(fail("glm_iteration_nonconvergence"))
@@ -85,15 +100,15 @@ sl_regression_result_local <- function(entry,fit,warnings,error) {
     if(!identical(names(co),expected)||any(!is.finite(co))||!identical(fit$rank,length(expected)))
         return(fail("regression_numerical_rank_or_coefficient"))
     info_warnings <- character()
-    se <- tryCatch(withCallingHandlers(sl_regression_se_local(summary(fit)$coefficients,expected),
+    se <- tryCatch(withCallingHandlers(
+        if(entry$family=="poisson")sl_regression_poisson_se_local(design,fit$fitted.values,expected)else
+            sl_regression_se_local(summary(fit)$coefficients,expected),
         warning=function(w){
             info_warnings<<-c(info_warnings,conditionMessage(w))
             invokeRestart("muffleWarning")
         }),error=function(e)NULL)
     valid_se <- !length(info_warnings)&&length(se)==length(expected)&&
         identical(names(se),expected)&&all(is.finite(se)&se>0)
-    if(entry$family=="poisson")valid_se <- valid_se&&length(fit$fitted.values)>0L&&
-        all(is.finite(fit$fitted.values)&fit$fitted.values>0)
     list(status="Available",reason=NULL,
         coefficient_bits=as.list(setNames(vapply(c(unname(co),if(!full)0),sl_a4_hex,character(1)),
             unlist(entry$axes))),
@@ -128,7 +143,7 @@ sl_regression_fit_local <- function(entry,x,y) {
                 sl_regression_host_local(entry,formula,data),
                 warning=function(w){warnings[[length(warnings)+1L]]<<-conditionMessage(w);invokeRestart("muffleWarning")}),
                 error=function(e){error<<-conditionMessage(e);NULL})
-            outcome <- sl_regression_result_local(entry,fit,warnings,error)
+            outcome <- sl_regression_result_local(entry,fit,warnings,error,design)
         }
     }
     c(outcome,list(regression=TRUE,host_attempted=host_attempted,validity=validity,estimated=entry$estimated,

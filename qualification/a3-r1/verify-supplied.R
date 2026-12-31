@@ -31,6 +31,12 @@ check(identical(se(one,"(Intercept)"),c("(Intercept)"=0.25)))
 two <- rbind(one,x=c(0.1,0.125))
 check(identical(se(two,c("(Intercept)","x")),c("(Intercept)"=0.25,x=0.125)))
 check(is.null(se(one,"x"))&&is.null(se(two,c("x","(Intercept)"))))
+information <- f("sl_regression_poisson_se_local")
+X <- cbind(1,x)
+lambda <- ifelse(x==-1,1.75,2.25)
+near(information(X,lambda,c("(Intercept)","x")),rep(sqrt((1/17.5+1/22.5)/4),2L),2e-15)
+near(information(X[,1L,drop=FALSE],lambda,"(Intercept)"),1/sqrt(sum(lambda)),2e-15)
+check(is.null(information(X,c(0,lambda[-1L]),c("(Intercept)","x"))))
 missing_information <- structure(list(coefficients=setNames(c(0.5,0.25),c("(Intercept)","x")),
     rank=2L,converged=TRUE),class="lm")
 z <- disposition(full,missing_information,list(),NULL)
@@ -158,7 +164,7 @@ saveRDS(list(plan=ctx$plan,witnesses=model_witnesses),file.path(out,"Q4-prospect
 done()
 
 mode <- if(length(args)>2L)args[[3L]]else "all"
-stopifnot(mode %in% c("all","no-fit","static-only","Q2","Q2-remaining","Q2-intercept","Q3"))
+stopifnot(mode %in% c("all","no-fit","static-only","Q2","Q2-remaining","Q2-poisson-tail","Q2-intercept","Q3"))
 q2 <- startsWith(mode,"Q2")
 if(mode=="static-only")quit(save="no")
 
@@ -289,6 +295,7 @@ run_fits <- function(kind,selected=seq_len(8L)){
 }
 if(mode %in% c("all","Q2"))run_fits("direct")
 if(mode=="Q2-remaining")run_fits("direct",3:8)
+if(mode=="Q2-poisson-tail")run_fits("direct",6:8)
 if(mode=="Q2-intercept")run_fits("direct",2L)
 if(mode %in% c("all","Q3"))run_fits("generated")
 cat(sprintf("A3-R1 supplied-operand gate %s PASS\n",mode))
