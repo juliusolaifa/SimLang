@@ -63,6 +63,10 @@ sl_c14b_inputs <- function(inv,design,row,observed,inventory=FALSE,operations=li
         need(all(deps %in% names(denv)),"TEMPLATE_DIMENSION_SOURCE","dimension requires explicit scalar input")
         t<-sl_b_type(b$formal$type,denv)
         status<-sl_c14b_status(a$type,t,a$value)
+        # A verified shared array crosses one fixed-carrier boundary. Keep
+        # the formal syntax and its extent premises in the binding record.
+        if(identical(a$source$form,"operation")&&identical(status,"satisfied")&&t$kind=="array")
+            t<-sl_d_fixed_array_type(sl_c_type(t$domain,lapply(sl_c4_shape(t),sl_c_dim)))
         out[[n]]<-list(formal=b$formal,expected=t,actual=a,status=status,
             source_authorization="pending",realized_observation=FALSE)
     }

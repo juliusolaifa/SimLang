@@ -1,6 +1,7 @@
 # Book II L1–L4: exact mathematical identities and scoped realization records.
 sl_rc1_registry_local <- function(rc2=FALSE) {
-    catalog <- sl_c2_catalog(if(rc2)"common_probability"else"canonical")
+    legacy <- sl_c2_catalog()
+    catalog <- if(rc2)sl_c2_catalog("common_probability")else legacy
     backend <- sl_d4_catalog(catalog)
     realized <- sl_c4_catalog(catalog)
     sampler_profiles <- sl_c2_sampler_registry()
@@ -14,7 +15,7 @@ sl_rc1_registry_local <- function(rc2=FALSE) {
         sampling <- Filter(function(x)identical(x$key,key),sampler_profiles)
         row<-list(key=key,signature=spec,
             mathematically_recognized=TRUE,numerical_realization=implementation,
-            registered_sampling=sampling,common_method_expression=k %in% names(realized),
+            registered_sampling=sampling,common_method_expression=k %in% names(realized)&&k %in% names(legacy),
             represented_preview=identical(spec$id,"interval"),
             scientific_admission="requires_separate_typed_procedure_contract",
             dispatch_authorized=FALSE)
@@ -24,7 +25,7 @@ sl_rc1_registry_local <- function(rc2=FALSE) {
                 row$registered_sampling$rc2_represented<-sampler
                 row$deterministic_law_operations<-sl_rc2_law_operations_local(spec$id)
             }
-            row$common_probability_expression<-row$common_method_expression ||
+            row$common_probability_expression<-k %in% names(realized) ||
                 (spec$form=="call"&&spec$id %in% c("sd","quantile","indices",names(probability_profiles)))||
                 (spec$form=="binder"&&spec$id %in% c("sum","product","expectation","probability"))
         }

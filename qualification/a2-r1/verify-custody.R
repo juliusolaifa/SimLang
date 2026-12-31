@@ -65,13 +65,24 @@ check(init$declared==8L&&init$recorded==0L)
 empty <- report()
 check(all(vapply(empty$rows,function(r)r$cells$MeanBias$status=="Withheld",logical(1))))
 if(length(args)>2L&&args[[3L]]=="empty-only"){
+    for(sid in h$scenario_order){
+        scenario <- base$context$verified$scenarios[[sid]]
+        for(method in scenario$methods){
+            input <- method$inputs$statistic
+            source <- input$actual$source
+            shared <- scenario$operations[[f("sl_key_token")(source$owner)]]$ports[[source$name]]
+            check(identical(input$expected,shared$type)&&identical(input$actual$type,shared$type))
+            check(identical(input$formal$name,"statistic")&&
+                identical(f("sl_b_dim_names")(input$formal$type),"dimension"))
+        }
+    }
     account("empty-only")
     done("Q6 empty prefix")
     quit(save="no")
 }
 first <- measure("dispatch-4",run("run",slots=c(7L,2L,0L,6L)))
-check(first$recorded==4L&&first$attempts==4L)
 account("first")
+check(first$recorded==4L&&first$attempts==4L,unlist(first$counts))
 partial <- report()
 check(all(vapply(partial$rows,function(r)r$cells$MeanBias$status=="Withheld",logical(1))))
 finished <- measure("dispatch-final-4",run("run",slots=c(1L,3L,5L,4L)))

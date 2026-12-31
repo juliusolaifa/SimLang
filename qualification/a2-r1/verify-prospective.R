@@ -200,6 +200,11 @@ for(sid in h$scenario_order){
     A <- list(SampleMean=diag(q),Uniform=0.8*diag(q),Coordinate=diag(c(.8,rep(1,q-1L))))
     obtained <- list()
     for(m in registered[[sid]]$methods){
+        binding <- m$inputs$statistic
+        port <- registered[[sid]]$operations[[f("sl_key_token")(binding$actual$source$owner)]]$ports[[binding$actual$source$name]]
+        check(identical(binding$expected,port$type)&&identical(binding$actual$type,port$type))
+        check(identical(f("sl_c4_shape")(binding$expected),q)&&
+            identical(f("sl_b_dim_names")(binding$formal$type),"dimension"))
         p <- m$ports$point$role
         model <- f("sl_rc3_affine_model_local")(ctx,sid,p$qualifiers$port)
         check(!is.null(model)&&identical(model$axes,as.character(seq_len(q))))

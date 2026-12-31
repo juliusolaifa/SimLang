@@ -10,7 +10,7 @@ CASES = {
 check("Q1",identical(setdiff(names(registry),c(names(scoped),identity_key)),names(catalog)))
 extra <- registry[[identity_key]]
 check("Q1",identical(extra$signature,fn("sl_c2_catalog")("common_probability")[[identity_key]])&&
-    extra$common_probability_expression&&!extra$dispatch_authorized)'''),
+    extra$common_probability_expression&&!extra$common_method_expression&&!extra$dispatch_authorized)'''),
     'rc2s': (
         '16af4f60e1a5b811496b4613f117d26f480febf9fc24b8fbe42607fa42f63bc7',
         '''check('S1',identical(names(legacy),names(catalog))&&
@@ -20,7 +20,7 @@ check('S1',identical(names(legacy),names(catalog))&&
     identical(setdiff(names(discovery),identity_key),c(names(catalog),names(scoped))))
 extra <- discovery[[identity_key]]
 check('S1',identical(extra$signature,fn("sl_c2_catalog")("common_probability")[[identity_key]])&&
-    extra$common_probability_expression&&!extra$dispatch_authorized)'''),
+    extra$common_probability_expression&&!extra$common_method_expression&&!extra$dispatch_authorized)'''),
     'rc3': (
         'a68a33892715645f99897e4a1c580a86b29be93dfc4f73b00fc4e872fb95d700',
         'start_doc <- which(reference=="~~~simlang")',

@@ -25,10 +25,7 @@ jobs:
       matrix:
         suite: >-
           ${{ fromJSON(
-          github.ref_name == 'feature/a2-r1-multivariate' &&
-          github.event_name == 'push' && github.event.before == 'd1dc7f78d4d5fe57e06d7a4810376d7fb35e3fc2' &&
-          '["a2r1-rc1-static","a2r1-rc2s-preflight","a2r1-rc3-preflight"]' ||
-          github.ref_name == 'feature/a2-r1-multivariate' && '["a2r1","a2r1-covariance-regression","a2r1-moment-regression","a1r1","a2r1-rc1-static","a2r1-rc2s-preflight","a2r1-rc3-preflight","a1r1-history"]' ||
+          github.ref_name == 'feature/a2-r1-multivariate' && '["a2r1-static-recovery","a2r1-covariance-regression","a2r1-moment-regression","a2r1-rc1-static","a2r1-rc2s-preflight","a2r1-rc3-preflight","a1r1-history"]' ||
           github.ref_name == 'feature/a1-r1-usability' && '["a1r1","a1r1-rc1-static","a1r1-rc2s-preflight","a1r1-rc3-preflight","a1r1-history"]' ||
           github.ref_name == 'feature/rc4-integrated-execution' && '["rc4","rc4-rc1-static","rc4-rc2-deterministic","rc4-rc2s-preflight","rc4-rc3-preflight","rc4-history"]' ||
           github.ref_name == 'feature/rc3-common-metrics' && '["rc3","rc3-rc1-static","rc3-rc2-deterministic","rc3-rc2s-preflight","rc3-history"]' ||
@@ -58,10 +55,6 @@ jobs:
 
       - name: Verify committed package source
         run: python3 tools/run_qualification.py --verify-only
-
-      - name: Verify retained A2-R1 package tree for the qualification-only correction
-        if: github.ref_name == 'feature/a2-r1-multivariate' && github.event_name == 'push' && github.event.before == 'd1dc7f78d4d5fe57e06d7a4810376d7fb35e3fc2'
-        run: test "$(git rev-parse HEAD:SimLang)" = d302007db02cd5edc0c9de9884fb7598f2b5aadc
 
       - name: Set up R 4.5.2
         uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2
