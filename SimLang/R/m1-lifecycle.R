@@ -56,7 +56,7 @@ sl_m1_lifecycle_local <- function(source,namespace,revision,study,m2=FALSE) {
     })
 }
 
-sl_m1_execute_local <- function(source,namespace,revision,study,path,action,slots,retry,reason,m2) {
+sl_m1_execute_local <- function(source,namespace,revision,study,path,action,slots,retry,reason,m2,lifecycle=NULL) {
     need <- sl_w1b_need
     need(is.character(action)&&length(action)==1L&&!is.na(action)&&
         action %in% c("start","run","restore","recover","audit"),"M1_ACTION","explicit lifecycle action required")
@@ -68,22 +68,23 @@ sl_m1_execute_local <- function(source,namespace,revision,study,path,action,slot
     if(action %in% c("run","audit"))sl_c5_roster_batch(slots,"M1_SLOTS","distinct exact slot indices required")
     else need(is.null(slots),"M1_SLOTS","slots only for run or audit")
     if(action=="recover")sl_i3_id(reason)else need(is.null(reason),"M1_REASON","reason only for explicit recovery")
-    lifecycle <- sl_m1_lifecycle_local(source,namespace,revision,study,m2=m2)
+    if(is.null(lifecycle))lifecycle <- sl_m1_lifecycle_local(source,namespace,revision,study,m2=m2)
     ctx <- lifecycle$context
     p <- ctx$plan
     v <- lifecycle$validator
     if(!is.null(slots))sl_c5_roster_location(p,slots)
     if(action=="start")return(sl_c5_event_start_local(path,lifecycle$header))
     s <- sl_c5_event_scan_local(path,p,lifecycle$header,v)
+    realize <- if(isTRUE(ctx$graph))sl_finite_graph_unit_local else sl_m1_unit_local
     if(action=="run")return(sl_c5_event_run_local(path,p,s,slots,retry,v,
-        function(slot)sl_m1_unit_local(ctx,slot)))
+        function(slot)realize(ctx,slot)))
     if(action=="recover"){
         need(!is.null(s$active),"M1_ACTIVE","an active attempt is required")
         return(sl_c5_event_append_local(path,p,s,"interrupt",s$active$slot,s$active$attempt,list(reason=reason),v))
     }
     if(action=="audit")for(slot in slots){
         need(s$status[[slot+1L]]=="Recorded","M1_AUDIT","only recorded slots replay")
-        need(identical(s$terminal[[slot+1L]],sl_m1_unit_local(ctx,slot)),
+        need(identical(s$terminal[[slot+1L]],realize(ctx,slot)),
             "M1_REPLAY","record differs from exact same-build recomputation")
     }
     s
@@ -147,21 +148,21 @@ sl_m1_report_local <- function(lifecycle,s) {
     request <- lifecycle$header$request
     rows <- lapply(h$blocks,function(b){
         indices <- seq.int(b$first_slot,b$last_slot)+1L
-        evaluate <- if(ctx$m2)sl_m2_evaluation_cell_local else sl_m1_evaluation_cell_local
+        evaluate <- if(isTRUE(ctx$graph))sl_finite_graph_cell_local else if(ctx$m2)sl_m2_evaluation_cell_local else sl_m1_evaluation_cell_local
         cells <- lapply(request$keys,function(k)evaluate(ctx,s,b$scenario,indices,k))
         names(cells) <- request$columns
         list(scenario=b$scenario,declared=b$replications,attempts=sum(s$attempts[indices]),
             status_counts=table(factor(s$status[indices],levels=c("Pending","Running","Interrupted","Recorded"))),
             cells=cells)
     })
-    identity <- list(schema=if(ctx$m2)"SimLang-M2-report-v1"else"SimLang-M1-report-v1",plan_id=ctx$plan$plan_id,source_sha256=h$source_sha256,
+    identity <- list(schema=if(isTRUE(ctx$graph))"SimLang-finite-graph-report-v1"else if(ctx$m2)"SimLang-M2-report-v1"else"SimLang-M1-report-v1",plan_id=ctx$plan$plan_id,source_sha256=h$source_sha256,
         software_manifest_sha256=h$software_manifest_sha256,request=request,prefix_tip=s$tip,sequence=s$sequence,
         receipt_versions=lapply(s$terminal,function(x)x$sha256),rows_sha256=sl_w1e4_hash(rows))
     list(identity=identity,snapshot_id=sl_w1e4_hash(identity),rows=rows)
 }
 
-sl_m1_report_entry_local <- function(source,namespace,revision,study,path,m2) {
-    l <- sl_m1_lifecycle_local(source,namespace,revision,study,m2=m2)
+sl_m1_report_entry_local <- function(source,namespace,revision,study,path,m2,l=NULL) {
+    if(is.null(l))l <- sl_m1_lifecycle_local(source,namespace,revision,study,m2=m2)
     s <- sl_c5_event_scan_local(path,l$context$plan,l$header,l$validator)
     sl_m1_report_local(l,s)
 }
@@ -171,28 +172,28 @@ sl_m1_verify_export_local <- function(l,x) {
     s <- sl_c5_seal_event_restore_local(x$events,l$header,l$context$plan,l$validator,
         sl_w1g3_apply_local,sl_c5_event_base)
     report <- sl_m1_report_local(l,s)
-    expected <- list(schema=if(l$context$m2)"SimLang-M2-export-v1"else"SimLang-M1-export-v1",label=l$header$request$snapshot,
+    expected <- list(schema=if(isTRUE(l$context$graph))"SimLang-finite-graph-export-v1"else if(l$context$m2)"SimLang-M2-export-v1"else"SimLang-M1-export-v1",label=l$header$request$snapshot,
         snapshot_id=report$snapshot_id,event_bytes_sha256=sl_w1e4_hash(x$events))
     sl_w1b_need(identical(x$identity,expected)&&identical(x$report,report),
         "M1_EXPORT_CUSTODY","exact anchored event prefix and report required")
     invisible(TRUE)
 }
 
-sl_m1_export_entry_local <- function(source,namespace,revision,study,path,store,m2) {
-    l <- sl_m1_lifecycle_local(source,namespace,revision,study,m2=m2)
+sl_m1_export_entry_local <- function(source,namespace,revision,study,path,store,m2,l=NULL) {
+    if(is.null(l))l <- sl_m1_lifecycle_local(source,namespace,revision,study,m2=m2)
     sl_w1b_need(dir.exists(store)&&dir.exists(path)&&
         !identical(normalizePath(store),normalizePath(path)),"M1_EXPORT_STORE","distinct existing export directory required")
     s <- sl_c5_event_scan_local(path,l$context$plan,l$header,l$validator)
     events <- sl_c5_seal_event_bytes_local(path,s)
     report <- sl_m1_report_local(l,s)
     label <- l$header$request$snapshot
-    x <- list(identity=list(schema=if(l$context$m2)"SimLang-M2-export-v1"else"SimLang-M1-export-v1",label=label,snapshot_id=report$snapshot_id,
+    x <- list(identity=list(schema=if(isTRUE(l$context$graph))"SimLang-finite-graph-export-v1"else if(l$context$m2)"SimLang-M2-export-v1"else"SimLang-M1-export-v1",label=label,snapshot_id=report$snapshot_id,
         event_bytes_sha256=sl_w1e4_hash(events)),events=events,report=report)
     sl_c5_seal_write_local(store,label,x,function(q)sl_m1_verify_export_local(l,q))
 }
 
-sl_m1_inspect_entry_local <- function(source,namespace,revision,study,store,anchor,m2) {
-    l <- sl_m1_lifecycle_local(source,namespace,revision,study,m2=m2)
+sl_m1_inspect_entry_local <- function(source,namespace,revision,study,store,anchor,m2,l=NULL) {
+    if(is.null(l))l <- sl_m1_lifecycle_local(source,namespace,revision,study,m2=m2)
     x <- sl_c5_seal_read_local(store,anchor,function(q)sl_m1_verify_export_local(l,q))
     x$report
 }

@@ -3,6 +3,8 @@
 sl_m1_access_local <- function(context,key,kind,name=NULL) {
     parts <- c(list(sl_key_token(key),kind),if(!is.null(name))list(name))
     node <- do.call(sl_i3_path,parts)
+    if(!is.null(context$oracle) && identical(sl_key_token(key),context$oracle$registration[["consumer"]]))
+        return(sl_finite_oracle_access_local(context,key,kind,name,node))
     a <- context$verified$access[[node]]
     sl_w1b_need(!is.null(a) && a$status %in% c("authorized","no_external_information"),
         "M1_ACCESS","unresolved scientific information use")
@@ -22,7 +24,7 @@ sl_m1_numeric_bits_local <- function(result, code) {
     sl_c3_represented_scalar(x$payload$items[[1L]]$bits,code,"finite represented scalar required")
 }
 
-sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rounded) {
+sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rounded,session=NULL) {
     ir <- context$verified$ir
     token <- sl_key_token(key)
     m <- context$verified$scenarios[[task$unit$scenario]]$methods[[token]]
@@ -35,27 +37,32 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
         identical(sl_i3_canonical(sl_ast_payload(declarations[[1L]]$body)),def$body) &&
         identical(sl_i3_canonical(m$procedure),registered$procedure),
         "M1_METHOD_CUSTODY","exact normalized definition and invocation required")
-    # The verified plan restricts the inputs to the public extent and the
-    # observed projection. There is no numeric target/reference input.
-    bindings <- lapply(m$inputs,function(b)sl_c_binding(b$expected,authorized=TRUE))
-    for(n in names(bindings))sl_m1_access_local(context,key,"input",n)
-    inputs <- setNames(lapply(names(m$inputs),function(name){
-        b <- m$inputs[[name]]
-        if(identical(b$actual$source$form,"context"))
-            return(sl_m1_exact_scalar_local(b$expected,b$actual$value,name))
-        sl_w1b_need(identical(b$actual$source$form,"observed")&&
-            identical(b$actual$source$owner,task$port$producer)&&
-            identical(b$actual$source$name,task$port$output),"M1_OBSERVED_INPUT",
-            "exact authorized observation producer and projection required")
-        value <- sl_a4_realize(b$expected,as.list(x),"native",paste0("observed-",name),
-            if(context$m2)sl_c4_shape(b$expected)else task$count)
-        sl_w1b_need(identical(value$status,"Available"),
-            "M1_OBSERVED_VALUE","valid represented observation required")
-        value
-    }),names(m$inputs))
-    if(!context$m2)inputs <- inputs[c("n","X")]
-    base <- sl_e4_start(bindings,inputs,context$profile)
-    state <- sl_e4_replay(base,context$profile)
+    if(is.null(session)){
+        # The verified plan restricts the inputs to the public extent and the
+        # observed projection. There is no numeric target/reference input.
+        bindings <- lapply(m$inputs,function(b)sl_c_binding(b$expected,authorized=TRUE))
+        for(n in names(bindings))sl_m1_access_local(context,key,"input",n)
+        inputs <- setNames(lapply(names(m$inputs),function(name){
+            b <- m$inputs[[name]]
+            if(identical(b$actual$source$form,"context"))
+                return(sl_m1_exact_scalar_local(b$expected,b$actual$value,name))
+            sl_w1b_need(identical(b$actual$source$form,"observed")&&
+                identical(b$actual$source$owner,task$port$producer)&&
+                identical(b$actual$source$name,task$port$output),"M1_OBSERVED_INPUT",
+                "exact authorized observation producer and projection required")
+            value <- sl_a4_realize(b$expected,as.list(x),"native",paste0("observed-",name),
+                if(context$m2)sl_c4_shape(b$expected)else task$count)
+            sl_w1b_need(identical(value$status,"Available"),
+                "M1_OBSERVED_VALUE","valid represented observation required")
+            value
+        }),names(m$inputs))
+        if(!context$m2)inputs <- inputs[c("n","X")]
+        base <- sl_e4_start(bindings,inputs,context$profile)
+        state <- sl_e4_replay(base,context$profile)
+    }else{
+        base <- session$base
+        state <- session$state
+    }
     outputs <- list()
     for(stmt in declarations[[1L]]$body) {
         if(!stmt$tag %in% c("binding","output"))next
@@ -77,7 +84,7 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
                 result <- sl_e4_record(sl_a4_unavailable(m$locals[[n]]$annotation$type,
                     "M1_LOCAL_DIAGNOSTIC",sl_a4_provenance(id,"method_local"),result$outcome$code))
             }
-            state <- sl_w1c4_add(state,n,result,arrays=context$m2)
+            state <- sl_w1c4_add(state,n,result,arrays=context$m2 || !is.null(session))
         }else{
             role <- m$ports[[n]]$role
             sl_d_role_check(ir$rho,role)
