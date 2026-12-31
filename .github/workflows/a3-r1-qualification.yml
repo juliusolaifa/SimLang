@@ -12,15 +12,52 @@ env:
   LANG: C.UTF-8
   LC_ALL: C.UTF-8
   TZ: UTC
-  A3_CHECKED_COMMIT: e9db69e4904d635999590432388b121214a0807a
-  A3_CHECKED_RUN: '52999312654'
-  A3_CHECKED_TREE: 0614f6cf3af4a26273ad69c40364759d557f4bc6
   A3_RETAINED_COMMIT: fe5ca63c44ac16fee30ec90a5aa11ef5ff92d440
   A3_RETAINED_RUN: '52999944865'
 
 jobs:
+  exact-package:
+    if: github.run_attempt == 1 && github.event.before == 'b1dc876063920a620c941216df852ac1f1adb37f'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Install pinned qualification dependencies
+        run: Rscript --vanilla tools/install_qualification_dependencies.R
+      - name: Verify the prospective Gaussian bias route and check the exact package
+        run: |
+          set -euo pipefail
+          python3 tools/run_qualification.py --suite a3r1-package --evidence-dir "$RUNNER_TEMP/a3-r1-checked"
+          git rev-parse HEAD:SimLang > "$RUNNER_TEMP/a3-r1-checked/package-tree.txt"
+      - name: Archive package and preflight qualification
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-a3-r1-${{ github.sha }}-${{ github.run_attempt }}-exact-package
+          path: |
+            ${{ runner.temp }}/a3-r1-checked/package-tree.txt
+            ${{ runner.temp }}/a3-r1-checked/*/source-identity.txt
+            ${{ runner.temp }}/a3-r1-checked/*/native.log
+            ${{ runner.temp }}/a3-r1-checked/*/disposition.txt
+            ${{ runner.temp }}/a3-r1-checked/*/supplied-linux-time.txt
+            ${{ runner.temp }}/a3-r1-checked/*/a3-r1-evidence/**
+            ${{ runner.temp }}/a3-r1-checked/*/SimLang_0.0.0.9210.tar.gz
+            ${{ runner.temp }}/a3-r1-checked/*/final-tarball.sha256
+            ${{ runner.temp }}/a3-r1-checked/*/SimLang.Rcheck/00check.log
+            ${{ runner.temp }}/a3-r1-checked/*/SimLang.Rcheck/00install.out
+            ${{ runner.temp }}/simlang-dependencies.tsv
+          if-no-files-found: error
+          retention-days: 14
+
   approved-supplied:
-    if: github.run_attempt == 1 && github.event.before == 'fe5ca63c44ac16fee30ec90a5aa11ef5ff92d440'
+    needs: exact-package
+    if: github.run_attempt == 1 && needs.exact-package.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -41,22 +78,23 @@ jobs:
           work="$RUNNER_TEMP/a3-r1-authorized"
           mkdir -p "$work/library" "$work/q2-intercept" "$work/q3"
           python3 tools/run_qualification.py --verify-only
-          test "$(git rev-parse HEAD:SimLang)" = "$A3_CHECKED_TREE"
-          gh run download "$A3_CHECKED_RUN" --repo "$GITHUB_REPOSITORY" \
-            --name "simlang-a3-r1-$A3_CHECKED_COMMIT-1-a3r1-package" --dir "$work/package"
+          tree=$(git rev-parse HEAD:SimLang)
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "simlang-a3-r1-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT-exact-package" --dir "$work/package"
           gh run download "$A3_RETAINED_RUN" --repo "$GITHUB_REPOSITORY" \
             --name "simlang-a3-r1-$A3_RETAINED_COMMIT-1-retained-q2-reconciliation" --dir "$work/retained"
           checked=$(dirname "$(find "$work/package" -name final-tarball.sha256 -print)")
           retained=$(find "$work/retained" -name Q2-retained-numerical-reconciliation.rds -print)
           retained_native=$(find "$work/retained" -name native.log -print)
           manifest=$(cat SimLang/inst/provenance/manifest.sha256)
-          grep -Fx "commit=$A3_CHECKED_COMMIT" "$checked/source-identity.txt"
+          grep -Fx "commit=$GITHUB_SHA" "$checked/source-identity.txt"
+          grep -Fx "$tree" "$(find "$(dirname "$checked")" -name package-tree.txt -print)"
           grep -Fx "manifest_sha256=$manifest" "$checked/source-identity.txt"
           grep -Fx "commit=$A3_RETAINED_COMMIT" "$(find "$work/retained" -name source-identity.txt -print)"
           grep -F 'A3-R1 Q2 retained numerical reconciliation PASS' "$retained_native"
           grep -Fx 'Status: OK' "$checked/SimLang.Rcheck/00check.log"
           (cd "$checked" && sha256sum -c final-tarball.sha256)
-          printf 'commit=%s\npackage_tree=%s\nmanifest_sha256=%s\n' "$GITHUB_SHA" "$A3_CHECKED_TREE" "$manifest" | tee "$work/source-identity.txt"
+          printf 'commit=%s\npackage_tree=%s\nmanifest_sha256=%s\n' "$GITHUB_SHA" "$tree" "$manifest" | tee "$work/source-identity.txt"
           printf 'SIMLANG_A3_R1_RETAINED_Q2=%s\n' "$retained" >> "$GITHUB_ENV"
           cp "$checked/final-tarball.sha256" "$work/"
           cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$work/"
@@ -113,15 +151,16 @@ jobs:
           work="$RUNNER_TEMP/a3-r1-custody"
           mkdir -p "$work" "$RUNNER_TEMP/a3-r1-lib"
           python3 tools/run_qualification.py --verify-only
-          test "$(git rev-parse HEAD:SimLang)" = "$A3_CHECKED_TREE"
-          gh run download "$A3_CHECKED_RUN" --repo "$GITHUB_REPOSITORY" \
-            --name "simlang-a3-r1-$A3_CHECKED_COMMIT-1-a3r1-package" --dir "$RUNNER_TEMP/a3-r1-checked"
+          tree=$(git rev-parse HEAD:SimLang)
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "simlang-a3-r1-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT-exact-package" --dir "$RUNNER_TEMP/a3-r1-checked"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
             --name "simlang-a3-r1-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT-approved-supplied" --dir "$RUNNER_TEMP/a3-r1-supplied"
           checked=$(dirname "$(find "$RUNNER_TEMP/a3-r1-checked" -name final-tarball.sha256 -print)")
           supplied=$(dirname "$(find "$RUNNER_TEMP/a3-r1-supplied" -name source-identity.txt -print)")
           manifest=$(cat SimLang/inst/provenance/manifest.sha256)
-          grep -Fx "commit=$A3_CHECKED_COMMIT" "$checked/source-identity.txt"
+          grep -Fx "commit=$GITHUB_SHA" "$checked/source-identity.txt"
+          grep -Fx "$tree" "$(find "$(dirname "$checked")" -name package-tree.txt -print)"
           grep -Fx "commit=$GITHUB_SHA" "$supplied/source-identity.txt"
           for directory in "$checked" "$supplied"; do
             grep -Fx "manifest_sha256=$manifest" "$directory/source-identity.txt"
@@ -135,7 +174,7 @@ jobs:
           cp "$checked/source-identity.txt" "$work/checked-package-source.txt"
           cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$work/"
           cp "$checked/SimLang_0.0.0.9210.tar.gz" "$work/"
-          printf 'commit=%s\npackage_tree=%s\nmanifest_sha256=%s\n' "$GITHUB_SHA" "$A3_CHECKED_TREE" "$manifest" | tee "$work/source-identity.txt"
+          printf 'commit=%s\npackage_tree=%s\nmanifest_sha256=%s\n' "$GITHUB_SHA" "$tree" "$manifest" | tee "$work/source-identity.txt"
           printf 'SIMLANG_APPROVED_MANIFEST=%s\n' "$manifest" >> "$GITHUB_ENV"
           R CMD INSTALL --library="$RUNNER_TEMP/a3-r1-lib" "$work/SimLang_0.0.0.9210.tar.gz" 2>&1 | tee "$work/install.log"
       - name: Run only the four authorized deterministic units

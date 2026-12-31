@@ -114,6 +114,21 @@ for(b in h$blocks){
         f("sl_rc3_affine_model_local")(ctx,b$scenario,m$ports$point$role$qualifiers$port)
     })
     check(all(vapply(models,is.null,logical(1))==(family=="Poisson")),family)
+    # Exercise the actual bias-cell route with an empty prefix. No fake
+    # scientific receipts are produced to claim positive MCSE.
+    route <- ctx
+    route$report_models <- setNames(models,vapply(scenario$methods,function(m)
+        f("sl_rc3_port_token_local")(m$ports$point$role$qualifiers$port),character(1)))
+    bias <- Filter(function(e)identical(e$contract$template$operation,"structured_error_first_moment"),
+        scenario$evaluations)
+    check(length(bias)==2L)
+    empty <- list(status=rep("Pending",h$declared_units),terminal=vector("list",h$declared_units))
+    for(e in bias){
+        cell <- f("sl_m2_evaluation_cell_local")(route,empty,b$scenario,
+            seq.int(b$first_slot,b$last_slot)+1L,e$contract$key)
+        check(identical(cell$status,"Withheld")&&identical(cell$metric_layout$metric,
+            if(family=="Normal")"vector_bias"else NULL))
+    }
     if(family=="Normal"){
         check(identical(models[[1L]]$basis,models[[2L]]$basis))
         for(m in models){

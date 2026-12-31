@@ -72,6 +72,12 @@ sl_m2_evaluation_cell_local <- function(context,s,sid,indices,key) {
     offsets <- match(error_columns,unlist(axes$order,use.names=FALSE))
     metric <- evaluation$template$operation
     if(is.null(metric))metric <- "structured_error_first_moment"
+    # A two-coordinate target can inherit the M2 point layout. A verified
+    # fixed-design Gaussian regression also needs the common vector-bias
+    # contribution layout for its individual and joint MCSE requests.
+    proof <- context$report_models[[sl_rc3_port_token_local(expected$estimate$qualifiers$port)]]
+    if(identical(metric,"structured_error_first_moment")&&
+        identical(proof$basis$kind,"independent_fixed_design_gaussian"))metric <- "vector_bias"
     layout <- sl_rc3_vector_metric_layout_local(metric,error_columns)
     columns <- layout$columns
     uses <- lapply(indices,function(i){
