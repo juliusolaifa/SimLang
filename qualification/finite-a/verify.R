@@ -49,6 +49,7 @@ cols <- lapply(r$terminal,function(q){
     close(unlist(fn("sl_c4_values")(v$generator_audit$observed$X$outcome)),x)
     close(unlist(fn("sl_c4_values")(v$generator_audit$observed$Y$outcome)),y)
     stopifnot(identical(names(v$releases),c("X","Y")),
+        identical(e$X$parents,"U"),identical(e$Y$parents,"U"),
         identical(e$U$sample$primitive_steps,1L),identical(e$X$sample$primitive_steps,8L),
         identical(e$Y$sample$primitive_steps,8L),all(vapply(v$methods,function(m)
             identical(m$admission$estimate$status,"Admitted"),logical(1))))
@@ -77,8 +78,20 @@ refuse(life$validator(q,p,0L),"FINITE_GRAPH_CUSTODY")
 et <- r$terminal[[1L]]$record
 m <- et$methods[[1L]]
 wrong <- et$releases;wrong$X <- wrong$Y
+equal_payload <- et$generator_audit
+equal_payload$observed$Y <- equal_payload$observed$X
+wrong$X$value_sha256 <- fn("sl_w1e4_hash")(equal_payload$observed$X)
 refuse(fn("sl_finite_graph_session_local")(life$context,list(unit=et$unit),m$invocation,
-    et$generator_audit,wrong),"FINITE_GRAPH_RELEASE")
+    equal_payload,wrong),"FINITE_GRAPH_RELEASE")
+o <- life$context$oracle
+regime <- o$identity$regimes[[o$registration[["consumer"]]]]
+granted <- regime$identity$grants[[1L]]$source_token
+information <- fn("sl_d_information")(o$policy,granted)
+stopifnot(fn("sl_d_access")(o$policy,m$invocation,information)$status=="denied")
+base <- fn("sl_c15b_resolve")(source,profile,namespace,revision,study)
+private <- Filter(function(x)identical(x$class,"generator_private")&&identical(x$id,"U"),base$policy$sources)
+stopifnot(length(private)==1L,fn("sl_d_access")(base$policy,m$invocation,
+    fn("sl_d_information")(base$policy,names(private)[[1L]]))$status=="denied")
 bad <- sub("X | U ~ Normal(location, 1)","X | Y ~ Normal(location, 1)",rawToChar(source),fixed=TRUE)
 refuse(fn("sl_c16a_elaborate")(raw(bad),profile,namespace,revision,study))
 cat("LC51 LC56 LC80 PASS: actual Bernoulli/Normal graph, independent replay of both release values, ordinary/oracle outcomes, retry, protected report and producer mutation\n")

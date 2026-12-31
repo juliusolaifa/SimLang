@@ -6,7 +6,9 @@ sl_finite_weighted_measure_local <- function(ctx,source,name) {
     candidates <- Filter(function(d)d$tag=="design_declaration_reference"&&d$name==name,ctx$ast)
     need(length(candidates)==1L,"FINITE_WEIGHT_DECLARATION","one named registered weighted design required")
     call <- sl_b_ungroup(candidates[[1L]]$expression)
-    need(sl_f_call(call,"weighted_design",5L),"FINITE_WEIGHT_DECLARATION","registered weighted_design call required")
+    need(identical(call$tag,"call")&&identical(call$callee$tag,"name")&&
+        identical(call$callee$name,"weighted_design")&&length(call$arguments)==5L,
+        "FINITE_WEIGHT_DECLARATION","registered weighted_design call required")
     fields <- c("first","second","first_weight","second_weight","purpose")
     args <- call$arguments
     need(identical(vapply(args,function(a)if(is.null(a$name))""else a$name,""),fields),

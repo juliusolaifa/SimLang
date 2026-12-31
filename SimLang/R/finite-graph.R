@@ -241,14 +241,22 @@ sl_finite_graph_releases_local <- function(h,unit,generated,hash) {
 
 sl_finite_graph_admit_local <- function(ctx,task,key,row,inputs,regime) {
     admission <- lapply(names(row$outputs),function(name){
-            out <- row$outputs[[name]]
-            sl_m1_port_check_local(ctx,task,key,name,out,inputs)
-            admitted <- identical(out$record$status,"Available")
-            list(status=if(admitted)"Admitted"else"Withheld",role=out$record$role,
-                unit=task$unit,output_sha256=out$sha256,regime=regime)
-        })
+        out <- row$outputs[[name]]
+        sl_m1_port_check_local(ctx,task,key,name,out,inputs)
+        admitted <- identical(out$record$status,"Available")
+        list(status=if(admitted)"Admitted"else"Withheld",role=out$record$role,
+            unit=task$unit,output_sha256=out$sha256,regime=regime)
+    })
     names(admission) <- names(row$outputs)
     admission
+}
+
+sl_finite_graph_skips_local <- function(generated) {
+    lapply(generated$records,function(x){
+        if(!identical(x$status,"Blocked"))return(NULL)
+        blocked <- Filter(function(n) !identical(generated$records[[n]]$status,"Available"),x$parents)
+        list(reason=if(length(blocked))"dependency_unavailable"else"atomic_group_skip",parents=blocked)
+    })
 }
 
 sl_finite_graph_unit_local <- function(ctx,slot) {
@@ -261,11 +269,7 @@ sl_finite_graph_unit_local <- function(ctx,slot) {
     status <- if(identical(generated$status,"ConditionalGeneratorPreview"))"Recorded"else"GeneratorUnavailable"
     hash <- sl_w1e4_hash(generated)
     releases <- sl_finite_graph_releases_local(h,unit,generated,hash)
-    skipped <- lapply(generated$records,function(x){
-        if(!identical(x$status,"Blocked"))return(NULL)
-        blocked <- Filter(function(n) !identical(generated$records[[n]]$status,"Available"),x$parents)
-        list(reason=if(length(blocked))"dependency_unavailable"else"atomic_group_skip",parents=blocked)
-    })
+    skipped <- sl_finite_graph_skips_local(generated)
     if(status=="Recorded")for(key in h$methods){
         session <- sl_finite_graph_session_local(ctx,task,key,generated,releases)
         inputs <- sl_w1e4_hash(list(lineage=session$lineage,regime=session$regime))
@@ -339,7 +343,7 @@ sl_finite_graph_unit_check_local <- function(ctx,slot,receipt) {
             sl_5a_lookup(h$allocation,task$requests[[n]]$address)))
     }
     releases <- sl_finite_graph_releases_local(h,unit,generated,sl_w1e4_hash(generated))
-    require(identical(r$releases,releases))
+    require(identical(r$releases,releases)&&identical(r$skipped,sl_finite_graph_skips_local(generated)))
     if(generated$status=="Withheld"){
         require(identical(r$status,"GeneratorUnavailable")&&all(vapply(r$methods,is.null,logical(1))))
     }else{
