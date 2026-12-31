@@ -37,3 +37,9 @@ latent Normal values, 240 observed responses, 32 shared computations,
 96 method evaluations and 304 native primitive transitions. No retries,
 replacement datasets, fits, independent optimizers or scientific replay
 are authorized.
+
+The first launch, run 53050800723, was canceled during slow runner R
+installation. Its completed logs record both authentication and
+scientific execution as skipped. A fresh runner gets the same qualified R
+version and package, with a bounded setup interval. This uses no
+scientific attempt from the registered pilot.

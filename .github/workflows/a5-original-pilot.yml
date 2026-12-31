@@ -25,6 +25,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        timeout-minutes: 12
         with:
           r-version: '4.5.2'
           use-public-rspm: false
