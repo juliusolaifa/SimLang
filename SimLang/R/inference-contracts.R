@@ -534,6 +534,21 @@ sl_inf_model_local <- function(ctx,sid,m,p,rows) {
     list(basis=model$basis,procedure=p$inference$key,contract="fixed_iid_qualified_gaussian_inference")
 }
 
+# The source descriptor owns shared report metadata. Reducers may attest to
+# the same fields, and their values must agree before adding result fields.
+sl_inf_report_cell_local <- function(metadata,result) {
+    for(part in list(metadata,result)){
+        fields<-names(part)
+        sl_w1b_need(is.list(part)&&length(fields)==length(part)&&!anyNA(fields)&&
+            all(nzchar(fields))&&!anyDuplicated(fields),
+            "INFERENCE_REPORT_FIELDS","inferential report components require unique named fields")
+    }
+    for(n in intersect(names(metadata),names(result)))
+        sl_w1b_need(identical(metadata[[n]],result[[n]]),"INFERENCE_REPORT_CONFLICT",
+            paste("inferential report metadata disagrees for",n))
+    c(metadata,result[setdiff(names(result),names(metadata))])
+}
+
 sl_inf_metric_local <- function(ctx,s,sid,indices,e) {
     m<-ctx$verified$scenarios[[sid]]$methods[[sl_key_token(e$producer)]]
     p<-m$ports[[e$output]]
@@ -597,7 +612,7 @@ sl_inf_metric_local <- function(ctx,s,sid,indices,e) {
     }
     model<-if(identical(result$status,"Available")&&!poisson_partial)
         sl_inf_model_local(ctx,sid,m,p,rows)else NULL
-    c(list(evaluation=e$key,operation=operation,target=p$identity,port=p$port,
+    sl_inf_report_cell_local(list(evaluation=e$key,operation=operation,target=p$identity,port=p$port,
            population=e$population,declared=B,eligible=if(isTRUE(eligible))B else 0L,
            ineligible=if(identical(eligible,FALSE))B else 0L,
            unknown_eligibility=if(is.na(eligible))B else 0L,recorded=recorded,

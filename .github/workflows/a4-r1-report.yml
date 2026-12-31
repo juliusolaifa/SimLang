@@ -1,0 +1,119 @@
+name: SimLang A4-R1 read-only report qualification
+on:
+  push:
+    branches: [qualification/a4-r1-report]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  _R_CHECK_CRAN_INCOMING_: 'false'
+  _R_CHECK_CRAN_INCOMING_REMOTE_: 'false'
+  _R_CHECK_FORCE_SUGGESTS_: 'true'
+
+jobs:
+  reporting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Verify source, seal origins and build exact reporting package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-r1-report"
+          evidence="$base/evidence"
+          mkdir -p "$evidence" "$base/origin" "$base/retained" "$base/origin-library" "$base/report-library"
+          baseline=eb15338c272149a2774d93d101f47d32a1d80425
+          recovery=8d6154577cca72c21908799f898bb23a800c6241
+          test "$(git rev-parse "$baseline:SimLang")" = c06f28e8a7fbae84ce986245be9c7282685a5223
+          test "$(git rev-parse "$recovery:SimLang")" = c06f28e8a7fbae84ce986245be9c7282685a5223
+          git diff --exit-code "$baseline" HEAD -- SimLang ':!SimLang/DESCRIPTION' \
+            ':!SimLang/R/inference-contracts.R' ':!SimLang/inst/provenance/integrated-source.sha256' \
+            ':!SimLang/inst/provenance/manifest.sha256'
+          git diff --exit-code "$recovery" HEAD -- qualification/a4 qualification/a4-r1/A4InferenceCustody.siml
+          git diff --name-status "$baseline" HEAD | tee "$evidence/source-impact.tsv"
+          python3 tools/run_qualification.py --verify-only | tee "$evidence/source-verification.log"
+          printf 'production_commit=%s\npackage_tree=%s\nreporting_manifest=%s\norigin_commit=%s\nrecovery_commit=%s\n' \
+            "$GITHUB_SHA" "$(git rev-parse HEAD:SimLang)" "$(cat SimLang/inst/provenance/manifest.sha256)" \
+            "$baseline" "$recovery" | tee "$evidence/source-identity.txt"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18354365330/zip" > "$base/origin.zip"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18355313523/zip" > "$base/retained.zip"
+          (
+            cd "$base"
+            printf '%s  %s\n' \
+              faf77a6f65edcc35da5c98cb48deb3118356feca171d01847ef223fa6a327f71 origin.zip \
+              3c3f63a2603b435b72d573591fc55195350ef88c0a0683581888270a47f51cdb retained.zip | sha256sum -c
+          ) | tee "$evidence/original-artifact-verification.log"
+          unzip -q "$base/origin.zip" -d "$base/origin"
+          unzip -q "$base/retained.zip" -d "$base/retained"
+          grep -Fx "production_commit=$baseline" "$base/retained/source-identity.txt"
+          grep -Fx "harness_commit=$recovery" "$base/retained/source-identity.txt"
+          cmp "$base/origin/final-tarball.sha256" "$base/retained/final-tarball.sha256"
+          (
+            cd "$base/origin"
+            printf '713006ec7a6ec0898126b56e1665548723c81212a8ebc78a6a8028000de41df0  SimLang_0.0.0.9211.tar.gz\n' \
+              | sha256sum -c
+          ) | tee "$evidence/origin-tarball-verification.log"
+          Rscript --vanilla tools/install_qualification_dependencies.R
+          python3 - "$base/origin/simlang-dependencies.tsv" "$RUNNER_TEMP/simlang-dependencies.tsv" <<'PY'
+          import csv, sys
+          def pins(path):
+              with open(path, newline='') as stream:
+                  return {r['package']: (r['version'],r['source_sha256']) for r in csv.DictReader(stream, delimiter='\t')}
+          assert pins(sys.argv[1]) == pins(sys.argv[2])
+          print("Origin and current dependency source hashes match.")
+          PY
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$evidence/"
+          R CMD INSTALL --library="$base/origin-library" "$base/origin/SimLang_0.0.0.9211.tar.gz" \
+            2>&1 | tee "$evidence/origin-install.log"
+          cd "$evidence"
+          R CMD build "$GITHUB_WORKSPACE/SimLang" 2>&1 | tee build.log
+          sha256sum SimLang_0.0.0.9212.tar.gz > final-tarball.sha256
+          R CMD INSTALL --library="$base/report-library" SimLang_0.0.0.9212.tar.gz 2>&1 | tee report-install.log
+      - name: Authenticate origin execution evidence in the origin build
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-r1-report"
+          /usr/bin/time -v -o "$base/evidence/origin-time.txt" Rscript --vanilla \
+            qualification/a4-r1-report/verify-origin.R "$GITHUB_WORKSPACE" "$base/retained" \
+            "$base/evidence" "$base/origin-library" 2>&1 | tee "$base/evidence/origin.log"
+          grep -F 'A4-R1 ORIGIN CUSTODY PASS.' "$base/evidence/origin.log"
+      - name: Verify corrected reporting, retained parity and public export boundary
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-r1-report"
+          /usr/bin/time -v -o "$base/evidence/reporting-time.txt" Rscript --vanilla \
+            qualification/a4-r1-report/verify-report.R "$GITHUB_WORKSPACE" "$base/retained" \
+            "$base/evidence" "$base/report-library" 2>&1 | tee "$base/evidence/reporting.log"
+          grep -F 'A4-R1 REPORTING QUALIFICATION PASS.' "$base/evidence/reporting.log"
+      - name: Check exact compiled release tarball
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/a4-r1-report/evidence"
+          sha256sum -c final-tarball.sha256
+          R CMD check --no-manual SimLang_0.0.0.9212.tar.gz 2>&1 | tee package-check.log
+          grep -Fx 'Status: OK' SimLang.Rcheck/00check.log
+      - name: Preserve successful and unsuccessful report evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-a4-r1-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a4-r1-report/evidence/
+          if-no-files-found: error
+          retention-days: 14
