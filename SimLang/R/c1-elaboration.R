@@ -18,6 +18,14 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
     }
     # Registered mathematical operations are shared, exact declarations.
     for(r in (if(m1)sl_c2_registry("W1C")else sl_c_registry())$records)reg<-sl_reg_add(reg,r)
+    if(rc2){
+        scoped<-sl_c2_rc2s_signatures()
+        used<-unlist(lapply(q$reported_expression_candidates,function(b)
+            vapply(b$operations,function(o)sl_i3_path(o$form,o$id),character(1))),
+            use.names=FALSE)
+        for(k in intersect(names(scoped),used))
+            put(sl_key("operation",k,scoped[[k]]$revision),scoped[[k]])
+    }
     for(k in B$A)put(k,list(question=sl_reg_get(syntax,k,"aim")$payload,
         evaluation_link_status="pending_aim_interpretation"))
     d<-u$design;dc<-d$composition$source_contract

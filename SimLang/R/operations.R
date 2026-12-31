@@ -50,6 +50,32 @@ sl_c2_catalog <- function(profile="canonical") {
   }
   out
 }
+# Closed RC2S additions. Contract IDs are separate from source spellings.
+sl_c2_rc2s_signatures <- function() {
+  continuous <- c("Normal","StudentT","Uniform","Exponential")
+  atomic <- c("Bernoulli","Binomial","Poisson","PointMass")
+  scalar <- c(continuous,atomic)
+  contract <- function(id,callable,operation,parameters,domains,result,laws=character(),measure=NULL) {
+    sl_c_contract(id,"call","rc2s",as.list(parameters),as.list(domains),
+      list(callable=callable,operation=operation,result=result,laws=as.list(laws),measure=measure))
+  }
+  signatures <- list(
+    contract("density","density","density",c("D","x"),c("ContinuousLaw","LawQuery"),"NonnegativeReal",
+      c(continuous,"MVNormal"),"full_dimensional_lebesgue"),
+    contract("mass","mass","mass",c("D","x"),c("AtomicLaw","Real"),"Probability",atomic,"counting_on_atoms"),
+    contract("cdf","cdf","cdf",c("D","x"),c("OrderedScalarLaw","Real"),"Probability",scalar),
+    contract("population_mean","mean","mean","x","SupportedLaw","LawMean",c(scalar,"MVNormal")),
+    contract("sample_variance","variance","sample_variance","x","RealVector","NonnegativeReal"),
+    contract("population_variance","variance","variance","x","OrderedScalarLaw","NonnegativeReal",scalar),
+    contract("covariance","covariance","covariance","D","MVNormalLaw","LawCovariance","MVNormal"),
+    contract("solve","solve","solve",c("A","b"),c("RealSquareMatrix","RealVector"),"SolutionVector")
+  )
+  setNames(signatures,vapply(signatures,function(s)sl_i3_path(s$form,s$id),character(1)))
+}
+sl_c2_rc2s_named <- function(catalog,name) {
+  signatures <- attr(catalog,"rc2s")
+  Filter(function(s)identical(s$metadata$callable,name),signatures)
+}
 sl_c_catalog <- function() sl_c2_catalog("I3C")
 sl_c_lookup <- function(catalog,form,id) {
   k<-sl_i3_path(form,id);if(!k %in% names(catalog))sl_c_fail('UNKNOWN_OPERATION',paste('unregistered',form,id));catalog[[k]]

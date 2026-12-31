@@ -13,7 +13,7 @@ sl_e4_array <- function(text,profile,env,store,id,ast,rc2=FALSE){
     # constructors, not general runtime carriers. Unresolved dimensions refused.
     build<-function(x){
       x<-sl_b_ungroup(x);s<-sl_c_infer(x,env,c0);t<-s$type;sl_c4_type(t);tag<-x$tag;ch<-list();key<-NULL;selectors<-NULL;op<-NULL;form<-NULL
-      if(sl_e4_special(x,t,rc2))return(list(x=x,type=t,special=TRUE))
+      if(!is.null(s$resolved_call)||sl_e4_special(x,t,rc2))return(list(x=x,type=t,special=TRUE))
       if(tag %in% c('number','boolean','name')){}
       else if(tag=='unary'){form<-'unary';op<-x$operator;ch<-list(build(x$operand))}
       else if(tag=='binary'){form<-'binary';op<-x$operator;ch<-list(build(x$left),build(x$right))}
@@ -55,7 +55,11 @@ sl_e4_array <- function(text,profile,env,store,id,ast,rc2=FALSE){
       if(isTRUE(p$special)){r<-sl_e4_core(text,profile,env,store,id,x,rc2=rc2);emit('statistical_subexpression',x,list(result=r));return(wrap(r$outcome,unlist(r$element_exactness,use.names=FALSE)))}
       if(tag %in% c('number','boolean')){emit('literal',x);o<-sl_a4_realize(t,list(x$value),'literal',id);return(wrap(o,o$status=='Available'&&o$payload$items[[1L]]$relation=='exact'))}
       if(tag=='name'){
-        r<-sl_e4_lookup(x$name,t,store);emit('lookup',x,list(name=x$name,source=r$outcome$provenance,element_exactness=r$element_exactness));return(wrap(r$outcome,unlist(r$element_exactness,use.names=FALSE)))
+        r<-sl_e4_lookup(x$name,t,store)
+        details<-list(name=x$name,source=r$outcome$provenance,element_exactness=r$element_exactness)
+        if(is.list(r$proof)&&identical(r$proof$kind,'rc2s_call'))details$proof<-r$proof
+        emit('lookup',x,details)
+        return(wrap(r$outcome,unlist(r$element_exactness,use.names=FALSE)))
       }
       if(form=='binary'&&op %in% c('and','or')){
         a<-run(p$children[[1L]]);r<-prop(t,list(a));if(!is.null(r))return(r);b<-sl_c4_items(a$out)[[1L]]

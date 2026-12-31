@@ -186,6 +186,7 @@ sl_rc2_transform_local <- function(D,u,numerators=NULL) {
 sl_rc2_catalog_local <- function(){
     catalog<-sl_w1c_catalog()
     attr(catalog,"rc2")<-TRUE
+    attr(catalog,"rc2s")<-sl_c2_rc2s_signatures()
     catalog
 }
 

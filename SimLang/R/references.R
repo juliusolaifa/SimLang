@@ -48,7 +48,13 @@ sl_e_refs <- function(ast,bindings=list(),mode='value',catalog=sl_c_catalog()) {
     }
     p<-path_of(cal);shadowed<-!is.null(p)&&length(p)==1L&&(p[[1L]] %in% bound||sl_e_path_token(p) %in% names(env))
     c<-if(is.null(id)||shadowed)NULL else catalog[[sl_i3_path('call',id)]]
-    if(!is.null(c))ops[[length(ops)+1L]]<<-list(id=id,form='call',revision=c$revision) else {issue('UNRESOLVED_CALL_CONTRACT',cal,list());if(!is.null(p)&&sl_e_path_token(p) %in% names(env))add(p,cal,bound,rel)}
+    candidates<-if(is.null(id)||shadowed)NULL else sl_c2_rc2s_named(catalog,id)
+    if(length(candidates)){
+      if(!is.null(c))candidates<-c(list(c),candidates)
+      ops[[length(ops)+1L]]<<-list(id=id,form='call',
+        candidates=unname(lapply(candidates,function(s)list(id=s$id,revision=s$revision))))
+    }else if(!is.null(c))ops[[length(ops)+1L]]<<-list(id=id,form='call',revision=c$revision)
+    else {issue('UNRESOLVED_CALL_CONTRACT',cal,list());if(!is.null(p)&&sl_e_path_token(p) %in% names(env))add(p,cal,bound,rel)}
     for(y in args)walk(y$expression,bound,rel);invisible(NULL)
   }
   walk(ast);sl_i3_canonical(list(schema='SimLang-I3E-references-v0.1',references=refs,issues=issues,binders=locals,operations=ops,status=if(length(issues))'unresolved'else'declared_fragment_candidate',runnable=FALSE))

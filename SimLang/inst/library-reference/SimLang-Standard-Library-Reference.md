@@ -1,6 +1,6 @@
 # SimLang Standard Library Reference
 
-Software version 0.0.0.9203, bounded R reference profile. This is package documentation for the candidate, separate from adopted language and mathematical specifications and from the live private reference.
+Software version 0.0.0.9204, bounded R reference profile. This is package documentation for the candidate, separate from adopted language and mathematical specifications and from the live private reference.
 
 Use capability common_probability with the common source and host workflow. Compile and validate return a static candidate and prospective plan. They do not grant scientific admission or dispatch. Pass the raw single-module source and NULL for the separate execution and report source arguments to sl_execute and sl_report. Use the matching labels from the embedded requests and a trusted local path.
 
@@ -27,7 +27,37 @@ Use capability common_probability with the common source and host workflow. Comp
 
 The software's capability records give versioned realization identities. Numeric selection is on the represented law; source intent and approximation are retained. Valid parameters outside the numerical bands are withheld by the bounded profile. Exact degeneracies consume zero primitive steps. A rounded probability endpoint or rate zero cannot select a deterministic case. StudentT requires df above one for its mean, above two for its variance, and above four for its fourth moment.
 
-The qualified library interfaces for density, mass, CDF, moments, sample variance, linear-system solving and covariance factors do not define new native callable signatures. Those signatures are reserved for separate owner review. Gamma, IndependentPoisson, general multivariate CDF and quantile, and general integration and optimization remain outside RC2.
+## Native mathematical callables
+
+These deterministic calls are available in the `common_probability` expression profile. Pass a compatible law descriptor or numeric operand. `mean(x)` retains the collection reduction; a law passed to the same formal selects the registered population moment. `variance(x)` uses divisor n−1 for a complete numeric vector of 2–4096 items. A scalar law passed to `variance` selects the finite population central second moment. StudentT variance requires degrees of freedom above two, independently of its fourth moment.
+
+| Call | Arguments and result |
+|---|---|
+| `density(D, x)` | Lebesgue density for Normal, StudentT, Uniform, Exponential or PD MVNormal. Supply a finite scalar or a compatible Gaussian vector. Uniform includes both endpoints in this density version. Exponential includes zero. The result is a nonnegative real. |
+| `mass(D, x)` | Probability at a query point under Bernoulli, Binomial, Poisson or numeric scalar PointMass. Off-support mass is zero when the support comparison is resolved. |
+| `cdf(D, x)` | Right-continuous lower-tail probability at a finite scalar threshold for the eight scalar laws. An atom at the threshold is included. |
+| `mean(x)` with a law | Finite scalar population mean or a Euclidean vector of the MVNormal mean's extent. |
+| `variance(x)` | Nonnegative sample variance for a vector, or nonnegative finite population variance for an ordered scalar law. |
+| `covariance(D)` | The ordinary real q by q covariance matrix of a qualified MVNormal descriptor, with the descriptor's PSD evidence. Singular and rank-zero covariances are included. |
+| `solve(A, b)` | The unique solution vector for a square real matrix and compatible numeric vector RHS. The numerical profile requires order 1–16, operand magnitudes at most 10¹², reciprocal one-norm condition at least 2⁻³⁰, and an accepted residual. |
+
+A source-side moment boundary, a discontinuous comparison, or a numerical failure can withhold a result. The result retains its represented-law and approximation evidence. Pure evaluation grants no target, port or uncertainty admission. The reduced-rank covariance factor continues to serve MVNormal internally. Native factor result shape and Gamma, IndependentPoisson, multivariate CDF and quantile, and general integration and optimization remain outside this profile.
+
+The following native expressions are checked as written by the focused qualification. The two uses of `mean` retain separate operation identities.
+
+```simlang
+density(Uniform(0, 0.5), 0.25)
+mass(Binomial(2, 0.5), 1)
+cdf(PointMass(2), 2)
+mean(vector([1, 2, 3])) + mean(Normal(4, 1))
+variance(vector([1, 2, 3]))
+variance(StudentT(3))
+mean(MVNormal(vector([1, -1]), matrix([[1, 0.5], [0.5, 1]])))
+covariance(MVNormal(vector([0, 0]), matrix([[1, 1], [1, 1]])))
+solve(matrix([[2, 1], [1, 1]]), vector([5, 3]))
+```
+
+Use the installed `examples/rc2s/callables.siml` module for a complete source-bound example. It applies the native solve and collection mean to a fixed PointMass experiment. Read the module with `sl_read`, use capability `common_probability`, and pass `NULL` for the separate execute and report sources. The embedded store and snapshot labels are `results/rc2s-callables` and `rc2s-callables`. Supply a trusted local ledger path, start it, then run the one declared slot (slot 0). The retained bias for the declared target of 4 is zero within the solve tolerance. This draw uses zero random primitive transitions.
 
 ## Exercising the installed examples
 

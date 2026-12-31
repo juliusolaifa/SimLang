@@ -94,3 +94,171 @@ sl_e4_statistical <- function(text,profile,env,store,id,ast,rc2=FALSE){
   o<-sl_a4_guard(main)
   sl_i3_canonical(list(schema='SimLang-I4D-evaluation-v0.1',status=o$status,outcome=o,static=static,operands=records,exact_on_inputs=o$status=='Available'&&exact,proof=proof,scientific_admission='not_established',dispatch_authorized=FALSE))
 }
+
+# RC2S guards apply to native call semantics. Historical law and sampler
+# kernels continue to receive the same represented operands.
+sl_rc2s_decimal_local <- function(item,exact,syntax=NULL) {
+  if(!is.null(item$source))return(sl_b_scalar(item$source)$exact)
+  if(exact)return(sl_a4_dyadic_decimal(sl_a4_unhex(item$bits)))
+  x<-sl_b_ungroup(syntax)
+  if(identical(x$tag,'number')||(identical(x$tag,'unary')&&
+      x$operator %in% c('+','-')&&identical(x$operand$tag,'number')))
+    return(sl_f_literal(x)$exact)
+  NULL
+}
+
+sl_rc2s_law_query_local <- function(D,operation,query=NULL) {
+  descriptor<-D$payload$rc2
+  if(is.null(descriptor))return(sl_rc2_withheld('REPRESENTED_LAW_REQUIRED'))
+  law<-D$type$law
+  sig<-sl_c2_lookup('call',law,D$type$revision,'I3C')
+  expected_key<-sl_i3_canonical(sl_key('operation',sl_i3_path('call',law),sig$revision))
+  expected_profile<-sl_i3_canonical(sl_rc2_sampler_profiles()[[law]])
+  sl_d4_req(identical(D$payload$key,expected_key)&&identical(D$payload$signature,sig)&&
+      identical(descriptor$profile,expected_profile),
+    'LAW_CALL_CUSTODY','exact registered law and represented descriptor required')
+  p<-sl_rc2_law_values_local(descriptor)
+  parameter<-function(n)sl_rc2s_decimal_local(descriptor$evidence[[n]]$operands[[1L]],
+      isTRUE(descriptor$evidence[[n]]$exact[[1L]]),D$type$parameters[[n]])
+  compare<-function(a,b)if(is.null(a)||is.null(b))NA_integer_ else sl_d4_signed_cmp(a,b)
+  if(law=='StudentT'&&operation %in% c('mean','variance')){
+    threshold<-if(operation=='mean')1 else 2
+    resolved<-compare(parameter('df'),sl_a4_dyadic_decimal(threshold))
+    if(is.na(resolved))return(sl_rc2_withheld('MOMENT_EXISTENCE_UNRESOLVED'))
+    if(resolved<=0)return(sl_rc2_invalid('MOMENT_NOT_FINITE'))
+    if(p$df<=threshold)return(sl_rc2_withheld('MOMENT_BOUNDARY_ROUNDING'))
+  }
+  x<-if(is.null(query))NULL else sl_c4_values(query$outcome)
+  positive<-NA
+  if(operation=='density'){
+    positive<-TRUE
+    if(law %in% c('Uniform','Exponential')){
+      q<-sl_rc2s_decimal_local(query$outcome$payload$items[[1L]],sl_d4_exact(query),query$static$syntax)
+      if(law=='Uniform'){
+        a<-compare(q,parameter('a'));b<-compare(q,parameter('b'))
+        positive<-x>=p$a&&x<=p$b
+        intended<-a>=0&&b<=0
+      }else{
+        positive<-x>=0
+        intended<-compare(q,sl_a4_dyadic_decimal(0))>=0
+      }
+      if(is.na(intended)||intended!=positive)return(sl_rc2_withheld('QUERY_BOUNDARY_UNRESOLVED'))
+    }
+  }
+  if(operation %in% c('mass','cdf')){
+    if(law=='PointMass'){
+      q<-sl_rc2s_decimal_local(query$outcome$payload$items[[1L]],sl_d4_exact(query),query$static$syntax)
+      relation<-compare(q,parameter('x'))
+      positive<-x==p$x
+      matches<-if(operation=='mass')relation==0 else (relation>=0)==(x>=p$x)
+      if(is.na(matches)||(operation=='mass'&&matches!=positive)||(operation=='cdf'&&!matches))
+        return(sl_rc2_withheld('QUERY_BOUNDARY_UNRESOLVED'))
+    }else if(law %in% c('Bernoulli','Binomial','Poisson')){
+      integer<-x==floor(x)
+      if(!sl_d4_exact(query)){
+        q<-sl_rc2s_decimal_local(query$outcome$payload$items[[1L]],FALSE,query$static$syntax)
+        if(operation=='mass'){
+          at_atom<-compare(q,sl_a4_dyadic_decimal(x))
+          if(is.na(at_atom)||(q$exponent>=0L)!=integer||(integer&&at_atom!=0))
+            return(sl_rc2_withheld('QUERY_BOUNDARY_UNRESOLVED'))
+        }else{
+          lower<-floor(x);upper<-lower+1
+          lo<-compare(q,sl_a4_dyadic_decimal(lower));hi<-compare(q,sl_a4_dyadic_decimal(upper))
+          if(is.na(lo)||is.na(hi)||lo<0||hi>=0)
+            return(sl_rc2_withheld('QUERY_BOUNDARY_UNRESOLVED'))
+        }
+      }
+      if(operation=='mass')positive<-integer&&x>=0&&switch(law,
+        Bernoulli=x<=1&&(if(x==0)p$p<1 else p$p>0),
+        Binomial=x<=p$n&&(x==0||p$p>0)&&(x==p$n||p$p<1),
+        Poisson=x==0||p$rate>0)
+    }
+  }
+  result<-sl_rc2_law_query_local(D,operation,x)
+  if(result$status=='Available'&&isTRUE(positive)&&result$value==0)
+    return(sl_rc2_withheld('NONZERO_UNDERFLOW'))
+  if(result$status=='Available'&&identical(positive,FALSE)&&operation %in% c('mass','density'))
+    result$exact<-TRUE
+  result
+}
+
+sl_e4_rc2s_call_local <- function(text,profile,env,store,id,ast,static) {
+  call<-static$resolved_call
+  registry<-sl_c2_rc2s_signatures()
+  key<-sl_i3_path(call$form,call$id)
+  signature<-registry[[key]]
+  sl_d4_req(!is.null(signature)&&identical(call$revision,signature$revision),
+    'OPERATION_REVISION','exact native callable revision required')
+  actuals<-sl_d4_args(ast,signature)
+  args<-setNames(vector('list',length(actuals)),names(actuals))
+  records<-list()
+  position<-1L
+  reasons<-list()
+  proof<-list(kind='rc2s_call',key=sl_key('operation',key,call$revision),
+    callable=signature$metadata$callable,measure=signature$metadata$measure,
+    realization='R-rc2s-native-r1')
+  typed_absence<-function(code,detail)sl_a4_unavailable(static$type,code,
+    sl_a4_provenance(id,'rc2s_operation'),detail)
+  finish<-function(outcome,exact=FALSE){
+    count<-length(outcome$payload$items)
+    sl_e4_record(outcome,static,rep(exact,count),operands=records,proof=proof,
+      backend='R-rc2s-native-r1')
+  }
+  for(actual in ast$arguments){
+    formal<-actual$name
+    if(is.null(formal)){
+      formal<-names(actuals)[[position]]
+      position<-position+1L
+    }
+    record<-sl_e4_core(text,profile,env,store,id,actual$expression,rc2=TRUE)
+    args[[formal]]<-record
+    records[[length(records)+1L]]<-record
+    if(record$status=='Diagnostic')return(finish(record$outcome))
+    if(record$status=='Unavailable'){
+      for(reason in record$outcome$reasons)reasons[[length(reasons)+1L]]<-
+        list(code=reason$code,detail=reason$detail,formal=formal,
+             source=record$outcome$provenance,prior=reason)
+    }
+  }
+  if(length(reasons)){
+    outcome<-typed_absence('OPERAND_UNAVAILABLE','required native call operands are unavailable')
+    outcome$reasons<-reasons
+    return(finish(outcome))
+  }
+  proof$operands<-lapply(args,function(r)list(sha256=sl_w1e4_hash(r),type=r$outcome$type,
+    source=r$outcome$provenance,exactness=r$element_exactness))
+  op<-signature$metadata$operation
+  if(op=='sample_variance'){
+    result<-sl_rc2_variance_local(sl_c4_values(args$x$outcome))
+    if(result$status=='Available'&&result$exact_constant){
+      if(!sl_d4_exact(args$x))result<-sl_rc2_withheld('UNRESOLVED_ZERO_VARIANCE')
+      else result$exact<-TRUE
+    }
+  }else if(op=='solve'){
+    shape<-sl_c4_shape(args$A$outcome$type)
+    entries<-sl_c4_values(args$A$outcome)
+    A<-sl_c4_matrix(entries,shape)
+    b<-sl_c4_values(args$b$outcome)
+    if(sl_d4_exact(args$A)&&sl_c4_small_matrix(entries,shape)&&sl_b_det(A)==0)
+      result<-sl_rc2_invalid('SINGULAR_SYSTEM')
+    else result<-sl_rc2_linear_local(A,'solve',b)
+    if(result$status=='Available')proof$numerical_checks<-lapply(
+      result[c('rcond','residual','residual_limit')],sl_a4_hex)
+  }else{
+    D<-args[[1L]]$outcome
+    query<-if(op %in% c('density','mass','cdf'))args$x else NULL
+    result<-sl_rc2s_law_query_local(D,op,query)
+    proof$law<-list(key=D$payload$key,evidence=D$payload$rc2$evidence,
+      covariance_evidence=if(op %in% c('covariance','density'))D$payload$rc2$factor else NULL)
+  }
+  if(result$status=='Diagnostic')
+    return(finish(sl_c4_diag(result$code,paste('invalid operands for',signature$metadata$callable))))
+  if(result$status!='Available')
+    return(finish(typed_absence(result$code,'native call realization unavailable')))
+  proof$algorithm<-result$algorithm
+  proof$approximation<-if(isTRUE(result$exact))'exact_structural_zero'else'represented_no_general_error_bound'
+  shape<-sl_c4_shape(static$type)
+  items<-as.list(if(is.matrix(result$value))as.double(t(result$value))else result$value)
+  outcome<-sl_a4_realize(static$type,items,'native',id,if(length(shape))shape else NULL)
+  finish(outcome,isTRUE(result$exact))
+}

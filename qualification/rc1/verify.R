@@ -42,7 +42,14 @@ check("Q1",all(c("m1","m2","finite_graph","finite_weighted","finite_reference",
     "finite_paired","finite_cost","finite_loss") %in% names(info$qualified_profiles)))
 registry <- info$operation_realizations
 catalog <- fn("sl_c2_catalog")()
-check("Q1",identical(names(registry),names(catalog)))
+scoped <- fn("sl_c2_rc2s_signatures")()
+check("Q1",identical(setdiff(names(registry),names(scoped)),names(catalog)))
+check("Q1",identical(names(fn("sl_rc1_registry_local")()),names(catalog)))
+for(k in names(scoped)){
+    r <- registry[[k]]
+    check("Q1",identical(r$signature,scoped[[k]])&&r$common_probability_expression&&
+        !r$common_method_expression&&!r$dispatch_authorized)
+}
 for(k in names(catalog)){
     e <- registry[[k]]
     check("Q1",identical(e$signature,catalog[[k]])&&identical(e$key$revision,e$signature$revision)&&

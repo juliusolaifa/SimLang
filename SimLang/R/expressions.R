@@ -26,8 +26,20 @@ sl_c_infer <- function(ast,env=list(),catalog=sl_c_catalog()) {
   issue<-function(code,status,at,guards,details=list()) {
     obligations[[length(obligations)+1L]]<<-list(code=code,status=status,span=at$span,guards=guards,details=details)
   }
-  use<-function(form,id){c<-sl_c_lookup(catalog,form,id);k<-sl_i3_path(form,id);used[[k]]<<-list(form=form,id=id,revision=c$revision);c}
-  result<-function(type,value=NULL)list(type=type,value=value)
+  record<-function(c,before=NULL){
+    k<-sl_i3_path(c$form,c$id)
+    entry<-list(form=c$form,id=c$id,revision=c$revision)
+    if(is.null(before))used[[k]]<<-entry
+    else {
+      # Typed selection follows child inference. Keep the existing call-first
+      # inventory order, including the identity of inherited collection mean.
+      before[[k]]<-entry
+      used<<-c(before,used[setdiff(names(used),names(before))])
+    }
+    c
+  }
+  use<-function(form,id)record(sl_c_lookup(catalog,form,id))
+  result<-function(type,value=NULL,call=NULL)list(type=type,value=value,call=call)
   numeric_req<-function(x,scalar=FALSE) {if(!(if(scalar)sl_c_scalar_numeric(x$type)else sl_c_numeric(x$type)))sl_c_fail('NUMERIC_TYPE','numeric carrier required')}
   bool_req<-function(x)if(!sl_c_bool(x$type))sl_c_fail('BOOLEAN_TYPE','scalar Boolean required')
   eqdim<-function(a,b,at,g) {
@@ -102,7 +114,11 @@ sl_c_infer <- function(ast,env=list(),catalog=sl_c_catalog()) {
     if(tag!='call')sl_c_fail('UNSUPPORTED_EXPRESSION',paste('no admitted expression contract for',tag))
     cal<-sl_b_ungroup(x$callee);if(!cal$tag %in% c('name','math_callable'))sl_c_fail('UNKNOWN_OPERATION','external/domain calls require separate contract')
     id<-cal$name;an<-vapply(x$arguments,function(a)if(is.null(a$name))''else a$name,character(1));binder<-'over' %in% an
-    c<-use(if(binder)'binder'else'call',id);args<-assign_args(x$arguments,unlist(c$parameters,use.names=FALSE))
+    candidates<-if(!binder)sl_c2_rc2s_named(catalog,id)else NULL
+    before<-if(length(candidates))used else NULL
+    c<-if(length(candidates))candidates[[1L]]else use(if(binder)'binder'else'call',id)
+    if(length(candidates)&&id %in% names(e))sl_c_fail('CALLABLE_BINDING','registered callable cannot be replaced by a value')
+    args<-assign_args(x$arguments,unlist(c$parameters,use.names=FALSE))
     if(binder) {
       n<-sl_b_ungroup(args$over);if(n$tag!='name')sl_c_fail('BINDER_NAME','binder must be name');n<-n$name
       islaw<-id %in% c('expectation','probability');dom<-if(islaw)args$law else args$domain
@@ -119,7 +135,55 @@ sl_c_infer <- function(ast,env=list(),catalog=sl_c_catalog()) {
     # Type-check arguments in source order, then bind them to the signature.
     vals<-lapply(x$arguments,function(a)infer(a$expression,e,g));a<-setNames(vector('list',length(args)),names(args));j<-1L
     for(i in seq_along(vals)){k<-x$arguments[[i]]$name;if(is.null(k)){k<-names(a)[j];j<-j+1L};a[[k]]<-vals[[i]]}
-    z<-a[[1L]];t<-z$type;rule<-c$rule
+    z<-a[[1L]];t<-z$type
+    if(length(candidates)){
+      if(id=='mean'&&t$kind!='distribution')c<-sl_c_lookup(catalog,'call','mean')
+      if(id=='variance') {
+        selected<-if(t$kind=='distribution')'population_variance'else'sample_variance'
+        c<-candidates[[sl_i3_path('call',selected)]]
+      }
+      c<-record(c,before)
+    }
+    rule<-c$rule
+    if(rule=='rc2s'){
+      m<-c$metadata;op<-m$operation;out<-NULL
+      if(op=='sample_variance'){
+        if(!sl_c_numeric(t)||length(t$dimensions)!=1L)
+          sl_c_fail('SAMPLE_VARIANCE_SHAPE','numeric vector required')
+        d<-t$dimensions[[1L]]
+        status<-if(d$status!='satisfied')'unresolved'else if(d$value<2L)'violated'else'satisfied'
+        issue('SAMPLE_VARIANCE_COUNT',status,x,g,list(minimum=2L))
+      }else if(op=='solve'){
+        b<-a$b$type
+        if(!sl_c_numeric(t)||length(t$dimensions)!=2L||
+           !sl_c_numeric(b)||length(b$dimensions)!=1L)
+          sl_c_fail('LINEAR_SHAPE','square matrix and vector right-hand side required')
+        eqdim(t$dimensions[[1L]],t$dimensions[[2L]],x,g)
+        eqdim(t$dimensions[[1L]],b$dimensions[[1L]],x,g)
+        issue('NONSINGULAR',if(t$domain=='PD')'satisfied'else'unresolved',x,g)
+        out<-sl_c_type('Real',t$dimensions[1L])
+      }else{
+        if(t$kind!='distribution'||!identical(t$revision,'r1')||
+           !t$law %in% unlist(m$laws,use.names=FALSE)||
+           (t$law!='MVNormal'&&!sl_c_scalar_numeric(t$sample)))
+          sl_c_fail('LAW_CALL_SCOPE',paste('registered law required for',id))
+        if(op %in% c('density','mass','cdf')){
+          q<-a$x$type
+          if(t$law=='MVNormal'){
+            if(!sl_c_numeric(q)||length(q$dimensions)!=1L)
+              sl_c_fail('QUERY_SHAPE','real vector query required')
+            eqdim(t$sample$dimensions[[1L]],q$dimensions[[1L]],x,g)
+            issue('DENSITY_PD','unresolved',x,g)
+          }else numeric_req(a$x,TRUE)
+        }
+        if(t$law=='StudentT'&&op %in% c('mean','variance'))
+          issue('FINITE_LAW_MOMENT','unresolved',x,g,list(df_strictly_above=if(op=='mean')1L else 2L))
+        if(op=='mean')out<-sl_c_type('Real',t$sample$dimensions)
+        if(op=='covariance')out<-sl_c_type('Real',rep(t$sample$dimensions,2L))
+      }
+      if(is.null(out))out<-sl_c_type(m$result)
+      return(result(out,call=list(form=c$form,id=c$id,revision=c$revision)))
+    }
     # W1C1 opt-in rules; inherited default catalog does not contain these signatures.
     if(rule=='w1c_sample_sd') {
       numeric_req(z)
@@ -173,5 +237,7 @@ sl_c_infer <- function(ast,env=list(),catalog=sl_c_catalog()) {
     result(sl_c_type('Real'))
   }
   z<-infer(ast,env)
-  sl_i3_canonical(list(schema='SimLang-I3C-expression-v0.1',syntax=sl_ast_payload(ast),type=z$type,capabilities=as.list(sort(capabilities,method='radix')),operations=unname(used),binders=bindings,obligations=obligations,runnable=FALSE,status='static_contract_candidate'))
+  contract<-list(schema='SimLang-I3C-expression-v0.1',syntax=sl_ast_payload(ast),type=z$type,capabilities=as.list(sort(capabilities,method='radix')),operations=unname(used),binders=bindings,obligations=obligations,runnable=FALSE,status='static_contract_candidate')
+  if(!is.null(z$call))contract$resolved_call<-z$call
+  sl_i3_canonical(contract)
 }

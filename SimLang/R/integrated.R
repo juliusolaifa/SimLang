@@ -57,8 +57,10 @@ sl_e4_core <- function(text,profile,env,store,id,ast=NULL,rc2=FALSE){
     # Static authorization of the whole AST precedes all realized lookups.
     if(ast$tag=='name'){
       r<-sl_e4_lookup(ast$name,t,store)
-      return(sl_e4_record(r$outcome,st,r$element_exactness,list(list(event='lookup',span=ast$span,details=list(name=ast$name,source=r$outcome$provenance,element_exactness=r$element_exactness))),proof='replayed_binding'))
+      binding_proof<-if(is.list(r$proof)&&identical(r$proof$kind,'rc2s_call'))r$proof else 'replayed_binding'
+      return(sl_e4_record(r$outcome,st,r$element_exactness,list(list(event='lookup',span=ast$span,details=list(name=ast$name,source=r$outcome$provenance,element_exactness=r$element_exactness))),proof=binding_proof))
     }
+    if(!is.null(st$resolved_call))return(sl_e4_rc2s_call_local(text,profile,env,store,id,ast,st))
     if(sl_e4_special(ast,t,rc2)){
       r<-sl_e4_statistical(text,profile,env,store,id,ast,rc2=rc2)
       if(r$status!='Diagnostic')sl_e4_req(identical(r$outcome$type,t),'INTEGRATION_TYPE','statistical result differs from static type')

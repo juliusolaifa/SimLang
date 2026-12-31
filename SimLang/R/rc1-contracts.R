@@ -30,7 +30,17 @@ sl_rc1_registry_local <- function(rc2=FALSE) {
         }
         row
     })
-    setNames(rows,names(catalog))
+    rows<-setNames(rows,names(catalog))
+    if(!rc2)return(rows)
+    signatures<-sl_c2_rc2s_signatures()
+    scoped<-lapply(names(signatures),function(k){
+        list(key=sl_key('operation',k,signatures[[k]]$revision),signature=signatures[[k]],
+            mathematically_recognized=TRUE,numerical_realization='R-rc2s-native-r1',
+            registered_sampling=list(),common_method_expression=FALSE,
+            common_probability_expression=TRUE,represented_preview=FALSE,
+            scientific_admission='requires_separate_typed_procedure_contract',dispatch_authorized=FALSE)
+    })
+    c(rows,setNames(scoped,names(signatures)))
 }
 
 sl_rc1_expression_contract_local <- function(contract,registry=sl_rc1_registry_local(rc2),rc2=FALSE) {

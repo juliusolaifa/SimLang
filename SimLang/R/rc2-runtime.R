@@ -274,7 +274,10 @@ sl_rc2_receipt_check_local <- function(context,slot,receipt) {
         m<-r$methods[[sl_key_token(k)]]
         expected_method<-context$verified$scenarios[[task$unit$scenario]]$methods[[sl_key_token(k)]]
         expected_fits<-Filter(function(x)!is.null(x$adapter),expected_method$locals)
-        need(identical(names(m$adapter_fits),names(expected_fits)),"RC2_ADAPTER_CUSTODY","exact fit inventory required")
+        # Selecting fits from named non-adapter locals can yield named list().
+        # Both empty inventories denote zero fits.
+        need(is.list(m$adapter_fits)&&identical(as.character(names(m$adapter_fits)),
+            as.character(names(expected_fits))),"RC2_ADAPTER_CUSTODY","exact fit inventory required")
         for(n in names(expected_fits)){
             f<-m$adapter_fits[[n]]
             need(identical(f$sha256,sl_w1e4_hash(f$record))&&identical(f$record$plan_id,task$plan_id)&&

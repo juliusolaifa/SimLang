@@ -1,0 +1,41 @@
+method CallableEstimate {
+    input count : ℕ₊
+    input X : ℝ(count)
+    target center : ℝ
+    sol = solve(matrix([[2, 1], [1, 1]]), vector([5, 3]))
+    output point : Estimate(center) = mean(X) + sol[1]
+}
+
+study RC2SCallables {
+    aims {
+        "Evaluate a fixed linear adjustment to the sample mean under a point mass."
+    }
+    design {
+        n : ℕ₊ = 4
+        public(n)
+    }
+    generate {
+        X ~ PointMass(2) : n
+        observe(X)
+    }
+    targets {
+        center : ℝ = 4
+    }
+    method Fit = CallableEstimate(count = context.n, X = observed.X, center = targets.center)
+    evaluate {
+        Bias = bias(Fit.point, uncertainty = none)
+    }
+    replication {
+        seed = 2049
+        replicates = 1
+    }
+}
+execute RC2SCallables {
+    backend = serial
+    store = "results/rc2s-callables"
+}
+report RC2SCallables {
+    store = "results/rc2s-callables"
+    snapshot = "rc2s-callables"
+    table(Bias)
+}
