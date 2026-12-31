@@ -1,12 +1,13 @@
 # Closed regression configurations. The source selects a registry entry; it
 # cannot supply an R formula, function, environment, weights or optimizer.
-sl_regression_registry_local <- function() {
+sl_regression_registry_local <- function(inference=FALSE) {
     fp <- function(f) sl_w1e4_hash(list(formals=paste(deparse(formals(f)),collapse="\n"),
         body=paste(deparse(body(f)),collapse="\n")))
     entries <- lapply(c("normal_full","normal_intercept","poisson_full","poisson_intercept"),function(key){
         full <- endsWith(key,"_full")
         gaussian <- startsWith(key,"normal_")
-        list(key=key,revision="regression-r2",id=if(gaussian)"stats::lm"else"stats::glm",
+        list(key=if(inference)paste0(key,"_inference")else key,
+            revision=if(inference)"regression-inference-r1"else"regression-r2",id=if(gaussian)"stats::lm"else"stats::glm",
             version=as.character(utils::packageVersion("stats")),family=if(gaussian)"gaussian"else"poisson",
             link=if(gaussian)"identity"else"log",formula=if(full)"y ~ x"else"y ~ 1",
             columns=list("x","y"),axes=list("intercept","slope"),
@@ -21,7 +22,7 @@ sl_regression_registry_local <- function() {
     setNames(entries,vapply(entries,`[[`,character(1),"key"))
 }
 
-sl_regression_bind_local <- function(call,inputs) {
+sl_regression_bind_local <- function(call,inputs,inference=FALSE) {
     need <- sl_c12a_need
     args <- call$arguments
     need(length(args)==3L && is.null(args[[1L]]$name) &&
@@ -46,7 +47,8 @@ sl_regression_bind_local <- function(call,inputs) {
     full <- identical(form$value,"y ~ x")
     family <- if(is.null(v))"Normal"else sl_row_family(sl_f_integer(v))
     key <- paste0(if(family=="Normal")"normal"else"poisson",if(full)"_full"else"_intercept")
-    entry <- sl_regression_registry_local()[[key]]
+    if(inference)key<-paste0(key,"_inference")
+    entry <- sl_regression_registry_local(inference)[[key]]
     list(key=key,entry_sha256=sl_w1e4_hash(entry),columns=columns,regression=TRUE,
         estimated=entry$estimated,selector=selector$name)
 }
@@ -123,7 +125,8 @@ sl_regression_host_local <- function(entry,formula,data) {
 }
 
 sl_regression_fit_local <- function(entry,x,y) {
-    sl_w1b_need(identical(entry,sl_regression_registry_local()[[entry$key]]),
+    inference<-identical(entry$revision,"regression-inference-r1")
+    sl_w1b_need(identical(entry,sl_regression_registry_local(inference)[[entry$key]]),
         "RC2_ADAPTER_REGISTRY","registered regression profile required")
     validity <- sl_regression_validity_local(entry,x,y)
     outcome <- validity
@@ -146,6 +149,7 @@ sl_regression_fit_local <- function(entry,x,y) {
             outcome <- sl_regression_result_local(entry,fit,warnings,error,design)
         }
     }
+    if(inference)outcome$inference<-sl_inf_fit_evidence_local(entry,outcome,x,y,fit$rank,fit$df.residual)
     c(outcome,list(regression=TRUE,host_attempted=host_attempted,validity=validity,estimated=entry$estimated,
         diagnostics=list(converged=fit$converged,rank=fit$rank,warnings=warnings,error=error)))
 }
@@ -205,7 +209,7 @@ sl_regression_admit_local <- function(reg,method,outputs,fits) {
                 scope="model_based_statistical_standard_error")
         }
     }
-    admitted[names(outputs)]
+    admitted[intersect(names(outputs),names(admitted))]
 }
 
 # Wholly fixed source inputs and one independent Normal response law suffice

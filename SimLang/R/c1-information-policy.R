@@ -106,7 +106,8 @@ sl_c15b_resolve <- function(source,profile,namespace,revision,study,max_rows=256
     # Method port/evaluation handoff needs separate scientific admission;
     # it is not a license to read method internals or source data.
     reference_nodes<-character()
-    for(r in m$requests)if(r$form=="metric"){
+    for(r in m$requests)if(r$form=="metric"||
+        r$form=="inferential_metric"&&!is.null(r$reference_target)){
         n<-id(r$key,"reference_request");reference_nodes<-c(reference_nodes,n)
         for(t in origins[[n]]){
             a<-policy$sources[[t]]

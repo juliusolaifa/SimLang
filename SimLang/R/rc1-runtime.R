@@ -4,17 +4,22 @@ sl_rc1_plan_contracts_local <- function(verified,rc2=FALSE) {
     lapply(verified$scenarios,function(s){
         methods <- lapply(s$methods,function(m){
             expressions <- c(m$locals,m$ports)
-            list(definition=m$definition,procedure=m$procedure,inputs=m$inputs,
+            result<-list(definition=m$definition,procedure=m$procedure,inputs=m$inputs,
                 targets=m$targets,ports=lapply(m$ports,function(p)p$role),
                 realizations=lapply(expressions,function(e)
-                    sl_rc1_expression_contract_local(e$expression$contract,operations,rc2=rc2)))
+                    if(identical(e$kind,"ConfidenceSet"))list()else
+                        sl_rc1_expression_contract_local(e$expression$contract,operations,rc2=rc2)))
+            if(!is.null(m$inference))result$inference<-list(procedures=m$inference,
+                locals=lapply(m$locals,function(e)list(active=e$active,guard=e$guard)),
+                ports=lapply(m$ports,function(e)list(active=e$active,guard=e$guard)))
+            result
         })
         shared <- lapply(s$operations,function(op)lapply(op$ports,function(p)
             list(port=p$port,type=p$type,inputs=p$inputs,
                 realizations=sl_rc1_expression_contract_local(p$contract,operations,rc2=rc2))))
         targets <- lapply(s$instances,function(i){
             t <- sl_d_target_get(verified$ir$rho,i$key)
-            realization <- if(!is.null(t$exact_vector_expression)){
+            realization <- if(t$class=="hypothesis")list()else if(!is.null(t$exact_vector_expression)){
                 realizations <- sl_rc1_expression_contract_local(t$exact_vector_expression,operations,rc2=rc2)
                 realizations
             }else if(is.null(t$rc1_expression)){

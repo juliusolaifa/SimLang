@@ -37,15 +37,25 @@ sl_rc3_request_local <- function(reg,aliases,scope,mod,inventory,targets,request
         })
         if(name=="mcse"){
             r <- operands[[1L]]
-            need(r$form %in% c("metric","comparison")&&
+            need(r$form %in% c("metric","comparison","inferential_metric")&&
                 !identical(r$template$uncertainty,"none"),
                 "RC3_UNCERTAINTY_REQUEST","explicitly enabled point or comparison evaluation required")
-            return(list(form="uncertainty",key=key,operand=r$key,method="registered_rc3_delta",
+            method<-if(r$form=="inferential_metric"||identical(r$method,"paired_inference"))
+                "registered_inferential_mcse"else"registered_rc3_delta"
+            return(list(form="uncertainty",key=key,operand=r$key,method=method,
                 conditions=list("complete_ordered_cohort","exact_fixed_reference","finite_moments",
                     "regular_transform","registered_fixed_iid_outer_model"),
                 status="UncertaintyPending",value=NULL))
         }
         a <- operands[[1L]];b <- operands[[2L]]
+        if(identical(a$form,"inferential_metric")&&identical(b$form,"inferential_metric")){
+            need(!identical(a$key,b$key)&&identical(a$operation,b$operation)&&
+                a$operation%in%c("coverage","mean_interval_length","rejection_rate")&&
+                identical(a$target,b$target)&&identical(a$nominal,b$nominal),
+                "INFERENCE_PAIR_ALIGNMENT","paired requests must share outcome, target and nominal level")
+            return(list(form="comparison",key=key,operands=list(a$key,b$key),target=a$target,
+                population="eligible",method="paired_inference",conditions=list("complete_aligned_eligible_cohort")))
+        }
         need(a$form=="metric"&&b$form=="metric"&&!identical(a$key,b$key)&&
             a$template$operation%in%c("bias","vector_bias","structured_error_first_moment")&&
             identical(a$template$operation,b$template$operation)&&
@@ -70,6 +80,26 @@ sl_rc3_request_local <- function(reg,aliases,scope,mod,inventory,targets,request
         p <- inventory[[sl_key_token(k)]]$ports[[a$name]]
         need(!is.null(p)&&is.null(p$confidence)&&is.null(p$standard_error),"METRIC_PORT","estimate port required")
         list(key=k,output=a$name,target=p$target)
+    }
+    if(name%in%c("coverage","mean_interval_length","rejection_rate","size","power","failure_rate")&&
+       length(args)==1L){
+        a<-sl_b_ungroup(args[[1L]]$expression)
+        if(identical(a$tag,"field")&&identical(a$object$tag,"name")){
+            method<-sl_resolve(reg,aliases,scope,"method",a$object$name)
+            p<-inventory[[sl_key_token(method)]]$ports[[a$name]]
+            if(!is.null(p$inference)){
+                expect<-switch(name,coverage="ConfidenceSet",mean_interval_length="ConfidenceSet",
+                    rejection_rate="TestDecision",size="TestDecision",power="TestDecision",
+                    failure_rate=c("ConfidenceSet","TestDecision"))
+                need(p$role$role%in%expect&&is.null(args[[1L]]$name),
+                    "INFERENCE_EVALUATION_ROLE","compatible inferential output port required")
+                nominal<-if(p$role$role=="ConfidenceSet")p$inference$level else p$inference$alpha
+                return(list(form="inferential_metric",key=key,operation=name,producer=method,
+                    output=a$name,target=p$target,nominal=nominal,population="complete_declared_eligible_cohort",
+                    reference_target=if(name%in%c("coverage","size","power"))p$target else NULL,
+                    conditions=list("qualified_inferential_operand","complete_declared_eligible_cohort")))
+            }
+        }
     }
     if(name=="failure_rate"){
         need(sl_f_call(call,name,1L)&&is.null(args[[1L]]$name),

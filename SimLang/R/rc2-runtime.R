@@ -40,6 +40,8 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resourc
     scenario_ids<-sort(names(design$assignments),method="radix")
     stream_count<-as.integer(length(draws))
     if(is.null(resources)){
+        need(!any(vapply(verified$scenarios,function(s)any(vapply(s$methods,function(m)
+            !is.null(m$inference),logical(1))),logical(1))),"RC2_RESOURCE_CONTRACT","inference requires explicit work limits")
         need(identical(replication$policy,"fixed")&&replication$replicates%in%1:4&&length(scenario_ids)%in%1:4,
             "RC2_ROSTER","bounded fixed serial roster required")
     }else roster<-sl_rc2_resource_roster_local(resources,scenario_ids,replication,stream_count,composed)
@@ -162,6 +164,8 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resourc
     if(any(vapply(verified$scenarios,function(s)any(vapply(s$methods,function(m)
         any(vapply(m$locals,function(l)isTRUE(l$adapter$regression),logical(1))),logical(1))),logical(1))))
         h$trusted_adapters<-c(h$trusted_adapters,sl_regression_registry_local())
+    if(!is.null(inventory$declared_work$procedures))
+        h$trusted_adapters<-c(h$trusted_adapters,sl_regression_registry_local(TRUE))
     if(composed)h$shared_contract<-"ordinary_verified_observation_producers_v1"
     if(!is.null(resources))h$resources<-inventory
     plan<-sl_c5_roster_plan_local(list(schema=h$schema,identity=h,plan_id=sl_w1e4_hash(h),
@@ -392,7 +396,7 @@ sl_rc2_receipt_check_local <- function(context,slot,receipt) {
             shared_inputs[[n]],r$shared,obs$sha256)$link)
         if(length(links))names(links)<-names(shared_inputs)
         need(identical(m$shared_inputs,links),"RC1_SHARED_CUSTODY","exact consuming formal producer links required")
-        expected_fits<-Filter(function(x)!is.null(x$adapter),expected_method$locals)
+        expected_fits<-Filter(function(x)!is.null(x$adapter)&&!identical(x$active,FALSE),expected_method$locals)
         # Selecting fits from named non-adapter locals can yield named list().
         # Both empty inventories denote zero fits.
         need(is.list(m$adapter_fits)&&identical(as.character(names(m$adapter_fits)),
@@ -411,7 +415,20 @@ sl_rc2_receipt_check_local <- function(context,slot,receipt) {
                 operands<-sl_rc2_fit_operands_local(entry,session$state)
                 need(identical(f$record$operands_sha256,sl_w1e4_hash(operands)),
                     "REGRESSION_OPERAND_CUSTODY","exact ordered observed operands required")
+                if(isTRUE(spec$inference)&&identical(f$record$fit$status,"Available")){
+                    out<-f$record$fit
+                    evidence<-sl_inf_fit_evidence_local(entry,out,operands[[1L]],operands[[2L]],
+                        out$diagnostics$rank,out$inference$residual_df)
+                    need(identical(evidence,out$inference),"INFERENCE_FIT_CUSTODY","fitted quantities must replay from authenticated operands")
+                }
             }
+        }
+        if(!is.null(expected_method$inference)){
+            session<-sl_rc2_method_session_local(context,task,k,expected_method,obs,r$shared)
+            recreated<-sl_m1_realize_method_local(context,task,k,NULL,obs$sha256,rounded=TRUE,
+                session=session,retained_fits=m$adapter_fits)
+            need(identical(m$outputs,recreated$outputs),"INFERENCE_OUTPUT_CUSTODY",
+                "deterministic projections must replay from retained fits without refitting")
         }
         need(identical(m$invocation,k)&&identical(m$definition,expected_method$definition)&&
             identical(m$unit,task$unit)&&identical(m$observation_sha256,obs$sha256)&&

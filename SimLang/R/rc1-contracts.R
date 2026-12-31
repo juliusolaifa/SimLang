@@ -119,7 +119,9 @@ sl_rc1_operations_local <- function(reg,keys,observed,design,row=list(),inventor
 }
 
 sl_rc1_estimate_contract_local <- function(source,inv,method) {
-    sl_c12a_need(length(method$ports)>0L && length(method$ports)<=8L,
+    active <- if(is.null(method$inference))length(method$ports)else
+        sum(vapply(method$ports,function(p)!identical(p$active,FALSE),logical(1)))
+    sl_c12a_need(active>0L && active<=8L,
         "RC1_ESTIMATE_PORTS","one to eight estimate ports required")
     list(schema="SimLang-RC1-estimate-contract-v1",source_sha256=sl_m1_source_hash(source),
         invocation=inv$owner,definition=inv$definition,

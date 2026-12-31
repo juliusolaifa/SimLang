@@ -1,0 +1,127 @@
+method SlopeInference {
+    input n : ℕ₊
+    input model : ℕ₊
+    input x : ℝ(n)
+    input y : ℝ(n)
+    target coefficients : ℝ(2)
+    target slope : ℝ
+    target null_slope : Hypothesis
+    alpha = 0.05
+    level = 0.95
+    full = stats::regression(RFormula("y ~ x"), data = data(x, y), model = model)
+    restricted = if(model == 2, stats::regression(RFormula("y ~ 1"), data = data(x, y), model = model), not_applicable())
+    beta = coefficient_coordinate(full, "slope")
+    se_beta = standard_error_coordinate(full, "slope")
+    df = residual_degrees_of_freedom(full)
+    z = beta / se_beta
+    critical_normal = quantile(Normal(0, 1), (1 + level) / 2)
+    critical_student = if(model == 1, quantile(StudentT(df), (1 + level) / 2), not_applicable())
+    p_wald = 2 * cdf(Normal(0, 1), -abs(z))
+    p_student = if(model == 1, 2 * cdf(StudentT(df), -abs(z)), not_applicable())
+    lr = if(model == 2, likelihood_ratio_statistic(full, restricted), not_applicable())
+    p_lr = if(model == 2, 2 * cdf(Normal(0, 1), -sqrt(lr)), not_applicable())
+    output point : Estimate(coefficients) = coefficients(full)
+    output model_se : StandardError(coefficients) = model_standard_errors(full)
+    output wald_probability : PValue(null_slope) = p_wald
+    output wald_decision : TestDecision(null_slope) = p_wald < alpha
+    output wald_interval : ConfidenceSet(slope) = interval(beta - critical_normal * se_beta, beta + critical_normal * se_beta)
+    output student_probability : PValue(null_slope) = p_student
+    output student_decision : TestDecision(null_slope) = if(model == 1, p_student < alpha, not_applicable())
+    output student_interval : ConfidenceSet(slope) = if(model == 1, interval(beta - critical_student * se_beta, beta + critical_student * se_beta), not_applicable())
+    output lr_probability : PValue(null_slope) = p_lr
+    output lr_decision : TestDecision(null_slope) = if(model == 2, p_lr < alpha, not_applicable())
+}
+study A4InferenceCustody {
+    aims {
+        "Compare exact Student and Normal Wald slope inference under balanced fixed-design Gaussian regression."
+        "Compare Normal Wald and likelihood ratio slope tests under balanced fixed-design Poisson regression."
+    }
+    design {
+        n : ℕ₊ = 20
+        model : ℕ₊ = [1, 2]
+        beta0 : ℝ = 0.5
+        beta1 : ℝ = [0, 0.5]
+        public(n, model)
+    }
+    generate {
+        x = repeat_blocks(n, -1, 1)
+        residuals = vector([-1, 1, -1, 1, -1, 1, -1, 1, -1, 1, -1, 1, -1, 1, -1, 1, -1, 1, -1, 1])
+        gaussian_fixture = 0.5 + (0.46875 + 0.4375 * beta1) * x + (1 - beta1) * residuals
+        count_fixture = repeat_blocks(n, 2 * beta1, 2 + 2 * beta1)
+        response_fixture = (2 - model) * gaussian_fixture + (model - 1) * count_fixture
+        y ~ PointMass(response_fixture)
+        observe(x, y)
+    }
+    targets {
+        coefficients : ℝ(2) = vector([beta0, beta1])
+        slope : ℝ = beta1
+        null_slope : Hypothesis = (beta1 == 0)
+    }
+    method Inference = SlopeInference(n = context.n, model = context.model, x = observed.x, y = observed.y, coefficients = targets.coefficients, slope = targets.slope, null_slope = targets.null_slope)
+    evaluate {
+        WaldCoverage = coverage(Inference.wald_interval)
+        StudentCoverage = coverage(Inference.student_interval)
+        WaldLength = mean_interval_length(Inference.wald_interval)
+        StudentLength = mean_interval_length(Inference.student_interval)
+        WaldReject = rejection_rate(Inference.wald_decision)
+        StudentReject = rejection_rate(Inference.student_decision)
+        LRReject = rejection_rate(Inference.lr_decision)
+        WaldSize = size(Inference.wald_decision)
+        StudentSize = size(Inference.student_decision)
+        LRSize = size(Inference.lr_decision)
+        WaldPower = power(Inference.wald_decision)
+        StudentPower = power(Inference.student_decision)
+        LRPower = power(Inference.lr_decision)
+        GaussianCoverageContrast = paired_difference(StudentCoverage, WaldCoverage)
+        GaussianLengthContrast = paired_difference(StudentLength, WaldLength)
+        GaussianRejectContrast = paired_difference(StudentReject, WaldReject)
+        PoissonRejectContrast = paired_difference(LRReject, WaldReject)
+        WaldFailure = failure_rate(Inference.wald_decision)
+        StudentFailure = failure_rate(Inference.student_decision)
+        LRFailure = failure_rate(Inference.lr_decision)
+        WaldIntervalFailure = failure_rate(Inference.wald_interval)
+        StudentIntervalFailure = failure_rate(Inference.student_interval)
+        WaldCoverageMCSE = mcse(WaldCoverage)
+        StudentCoverageMCSE = mcse(StudentCoverage)
+        WaldLengthMCSE = mcse(WaldLength)
+        StudentLengthMCSE = mcse(StudentLength)
+        WaldRejectMCSE = mcse(WaldReject)
+        StudentRejectMCSE = mcse(StudentReject)
+        LRRejectMCSE = mcse(LRReject)
+        WaldSizeMCSE = mcse(WaldSize)
+        StudentSizeMCSE = mcse(StudentSize)
+        LRSizeMCSE = mcse(LRSize)
+        WaldPowerMCSE = mcse(WaldPower)
+        StudentPowerMCSE = mcse(StudentPower)
+        LRPowerMCSE = mcse(LRPower)
+        GaussianCoverageContrastMCSE = mcse(GaussianCoverageContrast)
+        GaussianLengthContrastMCSE = mcse(GaussianLengthContrast)
+        GaussianRejectContrastMCSE = mcse(GaussianRejectContrast)
+        PoissonRejectContrastMCSE = mcse(PoissonRejectContrast)
+        WaldFailureMCSE = mcse(WaldFailure)
+        StudentFailureMCSE = mcse(StudentFailure)
+        LRFailureMCSE = mcse(LRFailure)
+        WaldIntervalFailureMCSE = mcse(WaldIntervalFailure)
+        StudentIntervalFailureMCSE = mcse(StudentIntervalFailure)
+    }
+    replication {
+        seed = 20260404
+        replicates = 1
+    }
+}
+execute A4InferenceCustody {
+    backend = serial
+    store = "results/a4-inference-custody"
+}
+report A4InferenceCustody {
+    store = "results/a4-inference-custody"
+    snapshot = "a4-inference-custody"
+    table(WaldCoverage, StudentCoverage, WaldLength, StudentLength, WaldReject, StudentReject, LRReject,
+          WaldSize, StudentSize, LRSize, WaldPower, StudentPower, LRPower,
+          GaussianCoverageContrast, GaussianLengthContrast, GaussianRejectContrast, PoissonRejectContrast,
+          WaldFailure, StudentFailure, LRFailure, WaldIntervalFailure, StudentIntervalFailure,
+          WaldCoverageMCSE, StudentCoverageMCSE, WaldLengthMCSE, StudentLengthMCSE, WaldRejectMCSE, StudentRejectMCSE, LRRejectMCSE,
+          WaldSizeMCSE, StudentSizeMCSE, LRSizeMCSE, WaldPowerMCSE, StudentPowerMCSE, LRPowerMCSE,
+          GaussianCoverageContrastMCSE, GaussianLengthContrastMCSE, GaussianRejectContrastMCSE, PoissonRejectContrastMCSE,
+          WaldFailureMCSE, StudentFailureMCSE, LRFailureMCSE, WaldIntervalFailureMCSE, StudentIntervalFailureMCSE)
+}

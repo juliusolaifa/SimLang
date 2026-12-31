@@ -26,6 +26,8 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
         for(k in intersect(names(scoped),used))
             put(sl_key("operation",k,scoped[[k]]$revision),scoped[[k]])
     }
+    if(rc2)for(r in p$registry$records)
+        if(identical(r$payload$scope,"registered_inference_procedure"))reg<-sl_reg_add(reg,r)
     for(k in B$A)put(k,list(question=sl_reg_get(syntax,k,"aim")$payload,
         evaluation_link_status="pending_aim_interpretation"))
     d<-u$design;dc<-d$composition$source_contract
@@ -100,7 +102,8 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
         k<-v$key
         edges<-if(v$form=="metric")list(sl_edge("template",v$template_key),
             sl_edge("data",v$producer),sl_edge("data",v$target))else if(v$form=="failure_rate")
-            list(sl_edge("data",v$producer),sl_edge("data",v$target))else
+            list(sl_edge("data",v$producer),sl_edge("data",v$target))else if(v$form=="inferential_metric")
+            list(sl_edge("data",v$producer),sl_edge("descriptive",v$target))else
             lapply(if(v$form=="comparison")v$operands else list(v$operand),function(o)sl_edge("data",o))
         put(k,v,edges)
     }

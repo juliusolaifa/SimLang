@@ -240,3 +240,23 @@ moment and regularity checks pass. Poisson coefficient MCSE is withheld.
 Unconditional Poisson coefficient performance is withheld under a generating
 law with positive probability of nonexistence. Statistical SE and MCSE have
 separate scientific meanings and admission conditions.
+
+### Scoped fixed-design regression inference
+
+The common probability route resolves registered hypothesis targets alongside coefficient estimands. It checks a case's observed fit provenance before it projects individual coordinates. A coordinate SE refers to the estimated coordinate of that same fit. An intercept-only model has a structural zero slope and no estimated slope SE. Residual degrees of freedom use the observed row count and authenticated fitted rank. Nominal significance and confidence levels are exact source declarations.
+
+Use these forms inside the bounded regression inference profile:
+
+```simlang
+slope_value = coefficient_coordinate(full, "slope")
+slope_se = standard_error_coordinate(full, "slope")
+df = residual_degrees_of_freedom(full)
+t_value = slope_value / slope_se
+p_value = 2 * cdf(StudentT(df), -abs(t_value))
+```
+
+A confidence interval uses ordered endpoints, the registered critical quantile and the associated slope SE. In the qualified independent fixed-design Gaussian model the Student t reference has exact finite-sample calibration. The Normal Wald reference uses the same estimate and SE with a Normal tail and critical value. Its calibration is approximate when the variance is estimated.
+
+A Poisson likelihood ratio uses `likelihood_ratio_statistic(full, restricted)` on authenticated full and intercept-only log-link fits of the exact same balanced observed case. Its one-degree-of-freedom asymptotic upper tail can be expressed using `2 * cdf(Normal(0, 1), -sqrt(lr))`. Unsupported nesting, nonexistence of a finite fit and unresolved likelihood ordering keep explicit outcomes. A scenario guard with a `not_applicable()` branch selects the registered restricted fit without calling it outside its active family.
+
+Inferential report requests operate on the complete registered applicable cohort. A size or power request requires independently established hypothesis classification. Inference failure rates use their own outcome contract. The applicable MCSE uses sample variance divided by the replication count. Paired contrasts preserve aligned contributions and covariance. A zero observed variance does not establish zero population uncertainty.

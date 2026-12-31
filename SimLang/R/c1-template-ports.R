@@ -1,7 +1,7 @@
 # C1.4C: normalize scalar scenario target contracts and estimate ports using
 # the existing I3D identities and roles. Source syntax inventory is custody,
 # not a second scientific authority. No truth realization or admission.
-sl_c14c_targets <- function(q,root,structured=FALSE,m2=FALSE,rc1=FALSE) {
+sl_c14c_targets <- function(q,root,structured=FALSE,m2=FALSE,rc1=FALSE,rc2=FALSE) {
     need<-sl_c12a_need
     syntax<-q$structural$declaration$index$registry
     types<-q$design$types
@@ -22,6 +22,10 @@ sl_c14c_targets <- function(q,root,structured=FALSE,m2=FALSE,rc1=FALSE) {
             next
         }
         t<-sl_b_type(x$type)
+        if(rc2&&identical(t$domain,"Hypothesis")){
+            targets[[sl_key_token(key)]]<-list(key=key,contract=sl_inf_target_local(x,types),syntax=rec)
+            next
+        }
         need(sl_d_numeric_scalar(t),"TEMPLATE_TARGET_PROFILE","numeric scalar scenario estimand required")
         a<-sl_b_ungroup(x$expression)
         if(rc1){
@@ -66,6 +70,7 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
     targets<-list();env<-list();locals<-list();ports<-list();refs<-list()
     denv<-list();fits<-list()
     adapters<-NULL
+    inference<-rc2&&sl_inf_method_local(d)
     if(isTRUE(structured)){
         need(!is.null(instances),'TEMPLATE_TARGET_PROFILE','resolved structured target instances required')
         for(n in names(inputs)){
@@ -86,6 +91,8 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
             need(identical(t$kind,'array')&&sl_b_type_same(t,z)$status=='satisfied',
                 'TEMPLATE_TARGET_CARRIER','formal structured carrier differs from resolved target')
             t<-sl_d_fixed_array_type(sl_c_type(t$domain,lapply(t$dimensions,function(d)sl_c_dim(d$value))))
+        }else if(inference&&identical(p$class,"hypothesis")){
+            need(identical(t$domain,"Hypothesis"),"TEMPLATE_TARGET_CARRIER","formal hypothesis required")
         }else need(sl_d_numeric_scalar(t)&&sl_b_type_same(t,p$carrier)$status=="satisfied",
             "TEMPLATE_TARGET_CARRIER","formal target carrier differs from actual target")
         targets[[n]]<-list(key=tk,carrier=t,identity=if(is.null(instances))NULL else instances[[sl_key_token(tk)]])
@@ -117,11 +124,36 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
             sig<-sl_c2_stat_signature('interval')
             catalog[[sl_i3_path(sig$form,sig$id)]]<-sig
         }
-        a<-sl_b_ungroup(x$expression)
+        branch<-if(inference)sl_inf_branch_local(x$expression,inputs)else
+            list(expression=sl_b_ungroup(x$expression),active=TRUE,guard=NULL)
+        a<-branch$expression
+        kind<-sl_inf_role_name_local(x)
+        inferential_port<-inference&&kind%in%c("ConfidenceSet","PValue","TestDecision")
+        if(inferential_port){
+            b<-sl_b_ungroup(x$type)
+            arg<-sl_inf_args_local(b,kind,1L)[[1L]]
+            tg<-targets[[sl_inf_name_local(arg)]]
+            need(!is.null(tg)&&!x$name%in%names(ports),"TEMPLATE_PORT_TARGET","exact target formal and unique port required")
+            if(kind=="PValue"&&identical(a$tag,"name")&&identical(locals[[a$name]]$active,FALSE)){
+                branch$active<-FALSE
+                branch$guard<-locals[[a$name]]$guard
+            }
+            if(kind=="ConfidenceSet"){
+                sig<-sl_c2_stat_signature("interval")
+                catalog[[sl_i3_path(sig$form,sig$id)]]<-sig
+            }
+            rr<-sl_e_refs(a,refs,catalog=catalog)
+            need(!length(rr$issues),"TEMPLATE_BODY_REFERENCE","authorized declared inferential operands required")
+            st<-sl_c_infer(a,env,catalog=catalog,dimensions=denv)
+            ports[[x$name]]<-list(port=sl_d_port(reg,inv$owner,x$name),target=tg$key,identity=tg$identity,
+                expression=list(contract=st,references=rr),syntax=x,kind=kind,
+                realize=a,active=branch$active,guard=branch$guard,admitted=FALSE,value=NULL)
+            next
+        }
         external<-rc2&&identical(a$tag,"call")&&identical(a$callee$tag,"qualified")
         if(external&&is.null(adapters))adapters<-sl_rc2_adapter_registry_local()
         adapter<-if(external&&identical(a$callee$namespace,"stats")&&identical(a$callee$name,"regression"))
-            sl_regression_bind_local(a,inputs)else if(external)sl_rc2_adapter_call_local(a,adapters)else NULL
+            sl_regression_bind_local(a,inputs,inference)else if(external)sl_rc2_adapter_call_local(a,adapters)else NULL
         if(!is.null(adapter)){
             need(x$tag=="binding"&&is.null(x$type)&&!x$name%in%c(names(env),names(targets),names(fits)),
                 "RC2_ADAPTER_BINDING","immutable inferred trusted fit binding required")
@@ -135,13 +167,23 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
                 "RC2_ADAPTER_CARRIER","aligned numeric vector inputs required")
             z<-sl_rc2_static_adapter_expression_local(x$expression,adapter$columns,refs)
             refs[[length(refs)+1L]]<-sl_e_binding(list(x$name),sl_i3_path(sl_key_token(inv$owner),"local",x$name))
+            if(inference)adapter$inference<-TRUE
             fits[[x$name]]<-adapter
             locals[[x$name]]<-list(syntax=x,expression=z,annotation=list(type=sl_c_type("Real")),
                 adapter=adapter,value=NULL)
+            if(inference){
+                locals[[x$name]]$realize<-a
+                locals[[x$name]]$active<-branch$active
+                locals[[x$name]]$guard<-branch$guard
+            }
             next
         }
         projection<-NULL
-        if(rc2&&a$tag=="call"&&a$callee$name %in% c("coefficients","model_standard_errors")){
+        fit_projection<-if(inference&&x$tag=="binding")sl_inf_projection_bind_local(a,fits,refs)else NULL
+        if(!is.null(fit_projection)){
+            projection<-fit_projection$projection
+            z<-fit_projection$expression
+        }else if(rc2&&a$tag=="call"&&a$callee$name %in% c("coefficients","model_standard_errors")){
             kind<-a$callee$name
             b<-sl_b_ungroup(a$arguments[[1L]]$expression)
             need(sl_f_call(a,kind,1L)&&is.null(a$arguments[[1L]]$name)&&
@@ -154,7 +196,7 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
             z<-sl_rc2_static_adapter_expression_local(x$expression,list(b),refs,type)
         }else{
             coefficient<-if(rc2)sl_rc2_coefficient_local(x$expression,fits)else NULL
-            z<-if(is.null(coefficient))inspect(x$expression,catalog)else
+            z<-if(is.null(coefficient))inspect(if(inference)a else x$expression,catalog)else
                 sl_rc2_static_adapter_expression_local(x$expression,list(coefficient),refs)
         }
         coefficient<-if(is.null(projection))coefficient else NULL
@@ -171,6 +213,12 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
             add(x$name,ann$type,"local")
             locals[[x$name]]<-list(syntax=x,expression=z,annotation=ann,value=NULL)
             if(!is.null(coefficient))locals[[x$name]]$coefficient<-coefficient$name
+            if(inference){
+                locals[[x$name]]$projection<-projection
+                locals[[x$name]]$realize<-a
+                locals[[x$name]]$active<-branch$active
+                locals[[x$name]]$guard<-branch$guard
+            }
         }else{
             a<-sl_b_ungroup(x$type)
             allowed<-if(rc1)c("Estimate",if(identical(projection$kind,"model_standard_errors"))"StandardError")else c('Estimate',if(!is.null(confidence))'ConfidenceSet',if(!isTRUE(structured)||m2)'StandardError')
@@ -253,16 +301,23 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
             if(!is.null(projection))ports[[x$name]]$projection<-projection
         }
     }
-    list(owner=inv$owner,definition=inv$definition,inputs=inputs,targets=targets,locals=locals,ports=ports,
+    result<-list(owner=inv$owner,definition=inv$definition,inputs=inputs,targets=targets,locals=locals,ports=ports,
         authorization_granted=FALSE,runnable=FALSE,sharing_authorized=FALSE)
+    if(inference){
+        p<-sl_inf_procedures_local(reg,inv$owner,locals,ports)
+        result$ports<-p$ports
+        result$inference<-p$procedures
+    }
+    result
 }
 sl_c14c_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE,rc1=FALSE,rc2=FALSE) {
     q<-sl_c14b_resolve(source,profile,namespace,revision,study,max_rows,m2=m2,rc1=rc1,rc2=rc2)
     sk<-q$structural$study
     root<-Filter(function(r)identical(r$study,sk),q$structural$declaration$roots)[[1L]]
-    tc<-sl_c14c_targets(q,root,structured=m2,m2=m2,rc1=rc1);reg<-tc$registry
+    tc<-sl_c14c_targets(q,root,structured=m2,m2=m2,rc1=rc1,rc2=rc2);reg<-tc$registry
     mi<-Filter(function(v)v$kind=="method",q$structural$invocations)
     sl_c12a_need(length(mi)==length(root$B$M),"TEMPLATE_METHOD_PROFILE","reusable method references required in this increment")
+    if(rc2)reg<-sl_inf_registry_local(reg,mi)
     registration<-if(rc1)NULL else if(m2)sl_m2_procedures_local(source,profile,q,tc)else if(m1)sl_m1_procedures_local(source,profile,q$structural)else NULL
     if(m1)confidence_metadata<-registration$confidence
     confidence<-NULL

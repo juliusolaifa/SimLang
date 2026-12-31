@@ -105,12 +105,15 @@ sl_c15a_resolve <- function(source,profile,namespace,revision,study,max_rows=256
         for(n in names(m$locals)){
             z<-m$locals[[n]];a<-node(id(k,"local",n),k,"post_realization","replicate",consumer=k)
             edge(a,md,"template")
+            if(!is.null(z$guard))edge(a,inputid(z$guard$formal),"validation")
+            if(isTRUE(z$adapter$inference))edge(a,inputid(z$adapter$selector),"validation")
             for(r in z$expression$references$references)edge(a,r$producer,r$relation)
         }
         for(n in names(m$ports)){
             z<-m$ports[[n]];a<-node(portid(k,n),k,"post_realization","replicate",consumer=k)
             edge(a,md,"template")
             edge(a,targetid(z$target),"identity")
+            if(!is.null(z$guard))edge(a,inputid(z$guard$formal),"validation")
             for(r in z$expression$references$references)edge(a,r$producer,r$relation)
         }
     }
@@ -119,6 +122,14 @@ sl_c15a_resolve <- function(source,profile,namespace,revision,study,max_rows=256
         k<-r$key;a<-node(evid(k),k,"evaluation","evaluation",consumer=k)
         if(r$form=="uncertainty")edge(a,evid(r$operand),"value")
         else if(r$form=="failure_rate")edge(a,portid(r$producer,r$output),"value")
+        else if(r$form=="inferential_metric"){
+            edge(a,portid(r$producer,r$output),"value")
+            if(!is.null(r$reference_target)){
+                ref<-node(id(k,"reference_request"),k,"evaluation","evaluation",consumer=k)
+                edge(ref,targetid(r$reference_target),"value")
+                edge(a,ref,"value")
+            }
+        }
         else if(r$form=="comparison")for(o in r$operands)edge(a,evid(o),"value")
         else{
             md<-definition(r$template_key)

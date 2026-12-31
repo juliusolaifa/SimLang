@@ -183,6 +183,15 @@ sl_m1_report_local <- function(lifecycle,s) {
             reg<-ctx$verified$ir$rho
             e<-sl_reg_get(reg,k,"evaluation")$payload
             token<-sl_key_token(k)
+            if(isTRUE(ctx$rc2)&&e$form=="inferential_metric"){
+                cells[token]<-list(sl_inf_metric_local(ctx,s,b$scenario,indices,e))
+                next
+            }
+            if(isTRUE(ctx$rc2)&&(identical(e$method,"paired_inference")||
+                identical(e$method,"registered_inferential_mcse"))){
+                cells[token]<-list(sl_inf_dependent_local(e,cells))
+                next
+            }
             if(isTRUE(ctx$rc2)&&e$form=="failure_rate"){
                 cells[token]<-list(sl_rc3_failure_cell_local(ctx,s,b$scenario,indices,e))
                 next

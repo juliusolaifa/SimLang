@@ -1,0 +1,92 @@
+name: SimLang A4-R1 staged deterministic qualification
+on:
+  push:
+    branches: [qualification/a4-r1]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  _R_CHECK_CRAN_INCOMING_: 'false'
+  _R_CHECK_CRAN_INCOMING_REMOTE_: 'false'
+  _R_CHECK_FORCE_SUGGESTS_: 'true'
+
+jobs:
+  deterministic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Verify the candidate and authenticate retained data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-r1"
+          mkdir -p "$base/evidence" "$base/library"
+          path="$base/evidence"
+          test "$(git rev-parse 2debf216271b97cb134497b030a72bbdc84963fa:SimLang)" = 7aae4152e8c7c3e9fbf34f427872088f17a262a7
+          git diff --exit-code bb851c58427a81a8337ddd7c0a1d4e99e56d9a2a HEAD -- qualification/a3-r1 qualification/a4
+          python3 tools/run_qualification.py --verify-only | tee "$path/source-verification.log"
+          printf 'candidate_commit=%s\npackage_tree=%s\nmanifest_sha256=%s\n' \
+            "$GITHUB_SHA" "$(git rev-parse HEAD:SimLang)" "$(cat SimLang/inst/provenance/manifest.sha256)" \
+            | tee "$path/source-identity.txt"
+          Rscript --vanilla tools/install_qualification_dependencies.R
+          gh run download 53014912847 --repo "$GITHUB_REPOSITORY" \
+            --name simlang-a4-diagnostics-bb851c58427a81a8337ddd7c0a1d4e99e56d9a2a-1 --dir "$base/retained"
+          cp "$(find "$base/retained" -name Q3-supplied-typed-operands.rds -print)" "$path/"
+          cp "$(find "$base/retained" -name Q3-supplied-results.rds -print)" "$path/"
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$path/"
+          cd "$path"
+          R CMD build "$GITHUB_WORKSPACE/SimLang" 2>&1 | tee build.log
+          sha256sum SimLang_0.0.0.9211.tar.gz > final-tarball.sha256
+          R CMD INSTALL --library="$base/library" SimLang_0.0.0.9211.tar.gz 2>&1 | tee install.log
+      - name: Qualify supplied inference and unchanged original A4 prospective plan
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-r1"
+          /usr/bin/time -v -o "$base/evidence/time-supplied.txt" Rscript --vanilla \
+            qualification/a4-r1/verify-supplied.R "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" \
+            2>&1 | tee "$base/evidence/supplied.log"
+          grep -F 'A4-R1 SUPPLIED AND PROSPECTIVE PASS.' "$base/evidence/supplied.log"
+          cp SimLang/inst/provenance/manifest.sha256 "$base/evidence/SUPPLIED_PASS"
+      - name: Qualify affected inherited zero-work regressions and exact package
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-r1"
+          python3 qualification/a4-r1/verify-history.py "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" \
+            2>&1 | tee "$base/evidence/historical.log"
+          cd "$base/evidence"
+          R CMD check --no-manual SimLang_0.0.0.9211.tar.gz 2>&1 | tee package-check.log
+          grep -Fx 'Status: OK' SimLang.Rcheck/00check.log
+      - name: Execute authorized four-unit deterministic custody
+        if: hashFiles('qualification/a4-r1/INTEGRATED_GATE') != '' && github.run_attempt == 1
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-r1"
+          test "$(cat qualification/a4-r1/INTEGRATED_GATE)" = "$(cat SimLang/inst/provenance/manifest.sha256)"
+          /usr/bin/time -v -o "$base/evidence/time-integrated.txt" Rscript --vanilla \
+            qualification/a4-r1/verify-integrated.R "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" \
+            2>&1 | tee "$base/evidence/integrated.log"
+          grep -F 'A4-R1 INTEGRATED DETERMINISTIC PASS.' "$base/evidence/integrated.log"
+      - name: Preserve successful and unsuccessful evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-a4-r1-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a4-r1/evidence/
+          if-no-files-found: error
+          retention-days: 14

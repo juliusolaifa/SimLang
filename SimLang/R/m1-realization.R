@@ -24,7 +24,7 @@ sl_m1_numeric_bits_local <- function(result, code) {
     sl_c3_represented_scalar(x$payload$items[[1L]]$bits,code,"finite represented scalar required")
 }
 
-sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rounded,session=NULL,shared=list()) {
+sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rounded,session=NULL,shared=list(),retained_fits=NULL) {
     ir <- context$verified$ir
     token <- sl_key_token(key)
     m <- context$verified$scenarios[[task$unit$scenario]]$methods[[token]]
@@ -69,16 +69,31 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
         if(!stmt$tag %in% c("binding","output"))next
         n <- stmt$name
         sl_m1_access_local(context,key,if(stmt$tag=="binding")"local"else"port",n)
-        expr <- sl_5d_text(context$text,stmt$expression)
-        id <- paste0(stmt$tag,":",n)
         checked<-if(stmt$tag=="binding")m$locals[[n]]else m$ports[[n]]
+        syntax<-if(is.null(m$inference))stmt$expression else
+            sl_inf_branch_local(stmt$expression,m$inputs)$expression
+        expr <- sl_5d_text(context$text,syntax)
+        id <- paste0(stmt$tag,":",n)
+        if(stmt$tag=="binding"&&identical(checked$active,FALSE))next
+        if(!is.null(checked$guard))
+            sl_m1_access_local(context,key,"input",checked$guard$formal)
         if(isTRUE(context$rc2)&&!is.null(checked$adapter)){
-            adapter_fits[[n]]<-sl_rc2_fit_from_state_local(context,task,key,n,checked$adapter,state,observation_sha256)
+            adapter_fits[[n]]<-if(is.null(retained_fits))
+                sl_rc2_fit_from_state_local(context,task,key,n,checked$adapter,state,observation_sha256)else retained_fits[[n]]
             next
         }
-        result <- if(isTRUE(context$rc2)){
+        result <- if(!is.null(checked$inference)){
+            sl_inf_realize_port_local(checked,state,outputs,context,id,expr)
+        }else if(stmt$tag=="binding"&&!is.null(checked$projection)){
+            q<-checked$projection
+            if(q$kind=="likelihood_ratio"){
+                read<-lapply(c("x","y"),function(n)sl_c4_values(state$store[[n]]$outcome))
+                sl_inf_lr_local(adapter_fits[[q$fit]],adapter_fits[[q$restricted]],read[[1L]],read[[2L]],id)
+            }else sl_inf_coordinate_local(adapter_fits[[q$fit]],q,id)
+        }else if(isTRUE(context$rc2)){
             if(!is.null(checked$projection))sl_regression_projection_local(adapter_fits[[checked$projection$fit]],id,checked$projection)
-            else if(is.null(checked$coefficient))sl_e4_core(expr,context$profile,state$env,state$store,id,rc2=TRUE,dimensions=state$dimensions)
+            else if(is.null(checked$coefficient))sl_e4_core(expr,context$profile,state$env,state$store,id,
+                rc2=TRUE,dimensions=state$dimensions)
             else sl_rc2_coefficient_outcome_local(adapter_fits[[checked$coefficient]],id)
         }else sl_w1c4_core(base,state,expr,context$profile,id)
         if(stmt$tag=="binding"){
@@ -145,6 +160,11 @@ sl_m1_port_check_local <- function(context,task,key,name,receipt,observation_sha
             lo <- sl_c3_represented_scalar(p$lower_bits,"M1_INTERVAL_BITS","finite lower endpoint required")
             hi <- sl_c3_represented_scalar(p$upper_bits,"M1_INTERVAL_BITS","finite upper endpoint required")
             sl_w1b_need(lo<=hi,"M1_INTERVAL_ORDER","closed endpoints out of order")
+        }else if(row$role$role=="TestDecision"){
+            items<-row$result$outcome$payload$items
+            sl_w1b_need(length(items)==1L&&identical(items[[1L]]$kind,"boolean")&&
+                is.logical(items[[1L]]$value)&&!is.na(items[[1L]]$value),
+                "INFERENCE_BOOLEAN","represented Boolean decision required")
         }else sl_m1_numeric_bits_local(row$result,"M1_SCALAR_PORT")
     }
     invisible(TRUE)
@@ -156,6 +176,7 @@ sl_m1_admit_method_local <- function(context,task,key,outputs,observation_sha256
     sl_w1b_need(identical(names(outputs),names(m$ports)),
         "M1_METHOD_PORTS","exact method output inventory required")
     for(n in names(outputs))sl_m1_port_check_local(context,task,key,n,outputs[[n]],observation_sha256)
+    if(!is.null(m$inference))return(sl_inf_admission_local(ir$rho,m,outputs,fits))
     if(any(vapply(m$ports,function(p)!is.null(p$projection),logical(1))))
         return(sl_regression_admit_local(ir$rho,m,outputs,fits))
     if(isTRUE(context$rc1))return(sl_rc1_admit_estimates_local(ir$rho,outputs))

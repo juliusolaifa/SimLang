@@ -154,7 +154,7 @@ sl_rc2_fit_from_state_local <- function(context,task,key,name,spec,state,observa
     }
     operands<-sl_rc2_fit_operands_local(entry,state)
     fit<-if(any(vapply(operands,is.null,logical(1))))list(status="Unresolved",reason="observed_operand_unavailable")else
-        if(identical(entry$revision,"regression-r2"))sl_regression_fit_local(entry,operands[[1L]],operands[[2L]])else
+        if(entry$revision%in%c("regression-r2","regression-inference-r1"))sl_regression_fit_local(entry,operands[[1L]],operands[[2L]])else
             sl_w3d3_fit_local(entry,operands[[1L]],operands[[2L]])
     if(isTRUE(spec$regression)&&!isTRUE(fit$regression))
         fit<-c(fit,list(regression=TRUE,estimated=entry$estimated,host_attempted=FALSE))
