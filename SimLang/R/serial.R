@@ -346,17 +346,24 @@ sl_c5_seal_write_local <- function(store,label,x,validate){
     },sl_w1b_need,'SEAL_EXISTS','SEAL_ROUNDTRIP','SEAL_PUBLISH')
     list(label=label,sha256=digest::digest(file=f,algo='sha256',serialize=FALSE),snapshot_id=x$identity$snapshot_id)
 }
-sl_c5_seal_read_local <- function(store,anchor,validate){
+sl_c5_seal_anchor_local <- function(anchor){
     sl_5a_fields(anchor,c('label','sha256','snapshot_id'))
     sl_w1b_need(sl_w1g3_digest_ok(anchor$sha256)&&sl_w1g3_digest_ok(anchor$snapshot_id),
         'SEAL_ANCHOR','independent producer byte and snapshot anchors required')
-    b<-sl_c5_seal_bytes_local(sl_c5_seal_path_local(store,anchor$label))
+}
+sl_c5_seal_unpack_local <- function(b,anchor,validate){
+    sl_c5_seal_anchor_local(anchor)
     sl_w1b_need(identical(digest::digest(b,algo='sha256',serialize=FALSE),anchor$sha256),
         'SEAL_DIGEST','retained bytes differ from producer anchor')
     x<-sl_c5_seal_decode_local(b);validate(x)
     sl_w1b_need(identical(x$identity$snapshot_id,anchor$snapshot_id)&&identical(x$identity$label,anchor$label),
         'SEAL_IDENTITY','retained label and snapshot identity differ')
     x
+}
+sl_c5_seal_read_local <- function(store,anchor,validate){
+    sl_c5_seal_anchor_local(anchor)
+    b<-sl_c5_seal_bytes_local(sl_c5_seal_path_local(store,anchor$label))
+    sl_c5_seal_unpack_local(b,anchor,validate)
 }
 # Retain exact event bytes, not merely their digests. Bounded profile
 # refuses active attempts and orphan files rather than discarding them.

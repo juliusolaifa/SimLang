@@ -1,0 +1,101 @@
+name: SimLang A6-R1 non-dispatch qualification
+on:
+  push:
+    branches: [acceptance/a6-r1-extension-custody]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+
+jobs:
+  a6-r1:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        timeout-minutes: 8
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Authenticate the exact candidate and retained A6 diagnostic evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a6-r1"
+          evidence="$base/evidence"
+          mkdir -p "$evidence" "$base/library" "$base/prior"
+          production=a28256a352ec6ea625b02ea7a79b6f69d4dced79
+          diagnostic=4a2b52fd359e2468a56b1fedfb0c752825fac3cc
+          test "$(git rev-parse "$production:SimLang")" = 7c34368a45b0f68ba14fcb37cd55fc5b79e5dea2
+          git merge-base --is-ancestor "$diagnostic" HEAD
+          git diff --exit-code "$diagnostic" HEAD -- qualification/a5 qualification/a5-r1 qualification/a6
+          git diff --name-status "$production" HEAD -- SimLang > "$evidence/production-source-impact.tsv"
+          printf 'commit=%s\npackage_tree=%s\nsource_manifest=%s\n' "$GITHUB_SHA" "$(git rev-parse HEAD:SimLang)" \
+            "$(cat SimLang/inst/provenance/manifest.sha256)" | tee "$evidence/source-identity.txt"
+          python3 tools/run_qualification.py --verify-only | tee "$evidence/source-verification.log"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/53055367552" > "$evidence/diagnostic-run.json"
+          jq -e --arg diagnostic "$diagnostic" '.head_sha==$diagnostic and .conclusion=="success"' "$evidence/diagnostic-run.json"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18367452563/zip" > "$base/prior.zip"
+          printf '6313987453e3b91099d2de7718f9a65ae65651068ff65392792c0aec38d31d9e  %s\n' "$base/prior.zip" | sha256sum -c
+          unzip -q "$base/prior.zip" -d "$base/prior"
+          (cd "$base/prior"; sha256sum -c MANIFEST.sha256) | tee "$evidence/diagnostic-artifact-verification.log"
+          cp "$base/prior/assertions.tsv" "$evidence/inherited-558-assertions.tsv"
+          Rscript --vanilla tools/install_qualification_dependencies.R 2>&1 | tee "$evidence/dependencies.log"
+          diff -u <(cut -f1-4 "$RUNNER_TEMP/simlang-dependencies.tsv") <(cut -f1-4 "$base/prior/simlang-dependencies.tsv")
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$evidence/"
+          (
+            cd "$base"
+            R CMD build --no-build-vignettes "$GITHUB_WORKSPACE/SimLang"
+            cp SimLang_0.0.0.9214.tar.gz "$evidence/"
+            sha256sum SimLang_0.0.0.9214.tar.gz | tee "$evidence/package.sha256"
+            R CMD INSTALL --library="$base/library" SimLang_0.0.0.9214.tar.gz
+          ) 2>&1 | tee "$evidence/build-install-linux.log"
+      - name: Check the exact package and affected non-dispatch custody regressions
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a6-r1"
+          cd "$base"
+          R CMD check --no-manual SimLang_0.0.0.9214.tar.gz 2>&1 | tee "$base/evidence/r-cmd-check-linux.log"
+          grep -Fx 'Status: OK' "$base/evidence/r-cmd-check-linux.log"
+          Rscript --vanilla "$GITHUB_WORKSPACE/qualification/rc4/verify.R" "$GITHUB_WORKSPACE" "$base/library" preflight 2>&1 \
+            | tee "$base/evidence/rc4-preflight-linux.log"
+          Rscript --vanilla "$GITHUB_WORKSPACE/qualification/a6-r1/historical.R" "$GITHUB_WORKSPACE" "$base/library" 2>&1 \
+            | tee "$base/evidence/historical-linux.log"
+      - name: Verify composed extension evidence without consuming scientific units
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a6-r1"
+          /usr/bin/time -v -o "$base/evidence/process-resources.txt" Rscript --vanilla \
+            qualification/a6-r1/verify.R "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" "$base/prior" 2>&1 \
+            | tee "$base/evidence/a6-r1-linux.log"
+          grep -Fx 'A6-R1 NONDISPATCH QUALIFICATION PASS. Populated custody remains on hold.' "$base/evidence/a6-r1-linux.log"
+          cat "$base/evidence/assertions.tsv" "$base/evidence/accounting.tsv"
+      - name: Preserve completed or stopped evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/a6-r1/evidence"
+          mkdir -p "$evidence"
+          git diff --exit-code -- SimLang qualification/a6
+          cd "$evidence"
+          find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 -r sha256sum > MANIFEST.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: simlang-a6-r1-nondispatch-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a6-r1/evidence/
+          if-no-files-found: error
+          retention-days: 30

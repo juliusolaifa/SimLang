@@ -1,0 +1,5 @@
+stage	fixed_pointmass_units	new_attempts	retained_units	new_observation_values	new_shared_means	new_method_evaluations	primitive_transitions	native_fits	independent_optimizers	retries	replacements	scientific_replays
+1 (one unit)	1	1	0	10	1	2	0	0	0	0	0	0
+2 (two units)	1	1	1	10	1	2	0	0	0	0	0	0
+3 (three units)	1	1	2	10	1	2	0	0	0	0	0	0
+Total new work	3	3		30	3	6	0	0	0	0	0	0

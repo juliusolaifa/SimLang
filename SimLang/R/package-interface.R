@@ -98,7 +98,8 @@ sl_capabilities <- function(){
             finite_loss=list(entry="sl_execute",capability="terminal_refusal",scope="registered_failure_and_explicit_loss")),
         extension=list(entry='sl_extend',scope='bounded_explicit_serial_source_pair_same_build',
             retained_origin='independently_anchored_current_periodic_boundary',
-            common_probability='same_revision_composed_single_scenario_explicit_append_or_evaluation',parallel=FALSE),
+            common_probability='same_revision_composed_single_scenario_explicit_append_or_evaluation',parallel=FALSE,
+            composed_seal='same_build_authenticated_successive_fixed_cohorts'),
         retained_snapshot=list(entry='sl_snapshot',capabilities=c('nested_bootstrap','sequential_precision',
             'common_scientific','common_probability'),scope='trusted_local_independently_anchored'),
         report_custody=list(inspect='sl_inspect_report',export='sl_export_report',scope='same_build_current_or_anchored_W4_projection',portable=FALSE),
@@ -462,20 +463,23 @@ sl_extend <- function(old_source,new_source,execute_source,report_source,namespa
                       origin_slots=integer(),destination_slots=integer(),checkpoint=NULL,expected_sha256=NULL,
                       origin_execute_source=NULL,origin_report_source=NULL,origin_snapshot_label=NULL,
                       origin_path=NULL,origin_checkpoint_anchor=NULL,capability=NULL,path=NULL,
-                      origin_resources=NULL,resources=NULL){
+                      origin_resources=NULL,resources=NULL,extension_seal_store=NULL){
     need<-sl_w1b_need
     if(!is.null(origin_resources))sl_rc2_resources_local(origin_resources,capability)
     if(!is.null(resources))sl_rc2_resources_local(resources,capability)
     if(!is.null(capability)){
-        need(identical(capability,"common_probability")&&identical(action,"extend_retained")&&
+        seal<-identical(action,"extend_and_seal")
+        need(identical(capability,"common_probability")&&(seal||identical(action,"extend_retained"))&&
+            (if(seal)!is.null(extension_seal_store)&&!is.null(path)else is.null(extension_seal_store))&&
             all(vapply(list(execute_source,report_source,checkpoint,expected_sha256,
                 origin_execute_source,origin_report_source),is.null,logical(1)))&&
             identical(origin_slots,integer()),"RC4_EXTENSION_REQUEST",
             "embedded source requests and an anchored common probability snapshot required")
         return(sl_rc4_extend_local(old_source,new_source,namespace,old_revision,new_revision,
             old_store,store,snapshot_label,origin_snapshot_label,origin_path,origin_checkpoint_anchor,
-            path,destination_slots,origin_resources,resources))
+            path,destination_slots,origin_resources,resources,extension_seal_store))
     }
+    need(is.null(extension_seal_store),'PUBLIC_EXTENSION_REQUEST','composed seals require common probability custody')
     need(is.null(path),'PUBLIC_EXTENSION_REQUEST','destination path requires an explicit common probability extension')
     need(is.character(action)&&length(action)==1L&&!is.na(action)&&
         action %in% c('publish_origin','evaluate_fresh','extend_retained','extend_origin'),
@@ -521,6 +525,11 @@ sl_snapshot <- function(source,execute_source,report_source,namespace,revision,c
     if(sl_rc1_public_route_local(capability)){
         l<-sl_rc1_public_lifecycle_local(source,execute_source,report_source,namespace,revision,
             store,snapshot_label,NULL,NULL,capability,resources,evaluation_profile)
+        if(identical(action,"restore_extension")){
+            need(identical(capability,"common_probability")&&is.null(evaluation_profile)&&
+                is.null(path)&&is.null(slots),"RC4_EXTENSION_REQUEST","composed snapshot restore uses its own anchored seal")
+            return(sl_rc4_extension_read_local(l,seal_store,anchor))
+        }
         return(sl_rc4_snapshot_local(l,seal_store,action,path,anchor,slots))
     }
     need(is.character(action)&&length(action)==1L&&!is.na(action)&&action %in% c('seal','restore','audit'),

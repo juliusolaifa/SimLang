@@ -669,3 +669,9 @@ S0F-F final candidate: approved MIT metadata and Unicode notices, refreshed prov
 - Adds the opt-in common-probability certified scalar evaluation profile for
   bounded exponential references, proof-bound ordinary-method failures and
   explicit successful-cohort performance and uncertainty.
+
+## SimLang 0.0.0.9214
+
+- Add explicitly sealed same-build common probability extensions with authenticated
+  predecessor and append evidence, ordered receipt lineage, and public report
+  reconstruction.

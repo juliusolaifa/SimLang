@@ -294,15 +294,22 @@ sl_c6_registered_report_local <- function(ctx,s,snap){
 # supplied report or an exported projection as scientific evidence.
 sl_c6_report_custody_local <- function(source,execute_source,report_source,namespace,revision,capability,
                                        store,snapshot_label,path,metadata,seal_store,snapshot_anchor,checkpoint_anchor=NULL,
-                                       resources=NULL,evaluation_profile=NULL){
+                                       resources=NULL,evaluation_profile=NULL,extension=FALSE){
     sl_sr_profile_local(evaluation_profile,capability)
     need<-sl_w1b_need
     if(!is.null(resources))sl_rc2_resources_local(resources,capability)
+    need(identical(extension,FALSE)||identical(extension,TRUE),'PUBLIC_REPORT_CUSTODY','explicit logical extension selection required')
     historical<-!is.null(seal_store)||!is.null(snapshot_anchor)
-    need(if(historical)is.null(path)&&!is.null(seal_store)&&!is.null(snapshot_anchor)&&is.null(metadata)&&is.null(checkpoint_anchor)
+    need(if(extension)identical(capability,'common_probability')&&is.null(evaluation_profile)&&
+             !is.null(seal_store)&&!is.null(snapshot_anchor)&&is.null(metadata)&&is.null(checkpoint_anchor)
+         else if(historical)is.null(path)&&!is.null(seal_store)&&!is.null(snapshot_anchor)&&is.null(metadata)&&is.null(checkpoint_anchor)
          else !is.null(path),'PUBLIC_REPORT_CUSTODY','choose live source-bound store or independently anchored W4 snapshot')
     if(sl_rc1_public_route_local(capability)){
-        r<-if(historical)sl_snapshot(source,execute_source,report_source,namespace,revision,
+        r<-if(extension){
+            l<-sl_rc1_public_lifecycle_local(source,execute_source,report_source,namespace,revision,
+                store,snapshot_label,NULL,NULL,capability,resources,evaluation_profile)
+            sl_rc4_extension_read_local(l,seal_store,snapshot_anchor,path)
+        }else if(historical)sl_snapshot(source,execute_source,report_source,namespace,revision,
             capability,store,snapshot_label,seal_store,'restore',anchor=snapshot_anchor,resources=resources,evaluation_profile=evaluation_profile)else
             sl_report(source,execute_source,report_source,namespace,revision,capability,store,snapshot_label,
                 path,metadata,checkpoint_anchor,resources,evaluation_profile)
@@ -314,7 +321,9 @@ sl_c6_report_custody_local <- function(source,execute_source,report_source,names
         r$recorded<-sum(vapply(r$rows,function(x)as.integer(x$status_counts[['Recorded']]),integer(1)))
         r$attempts<-sum(vapply(r$rows,function(x)x$attempts,integer(1)))
         r$status<-if(r$recorded==r$declared)'CompleteRecorded'else'Incomplete'
-        r$evidence_assurance<-if(historical)'independently_anchored_common_event_prefix'else'current_common_event_prefix'
+        r$evidence_assurance<-if(extension){
+            if(is.null(path))'independently_anchored_extension_chain'else'live_append_verified_with_anchored_extension_chain'
+        }else if(historical)'independently_anchored_common_event_prefix'else'current_common_event_prefix'
         return(r)
     }
     if(!historical)return(sl_report(source,execute_source,report_source,namespace,revision,capability,
@@ -362,10 +371,10 @@ sl_c6_report_inspection_local <- function(r){
 }
 sl_inspect_report <- function(source,execute_source,report_source,namespace,revision,capability,
                               store,snapshot_label,path=NULL,metadata=NULL,seal_store=NULL,snapshot_anchor=NULL,
-                              checkpoint_anchor=NULL,resources=NULL,evaluation_profile=NULL){
+                              checkpoint_anchor=NULL,resources=NULL,evaluation_profile=NULL,extension=FALSE){
     sl_sr_profile_local(evaluation_profile,capability)
     r<-sl_c6_report_custody_local(source,execute_source,report_source,namespace,revision,capability,
-        store,snapshot_label,path,metadata,seal_store,snapshot_anchor,checkpoint_anchor,resources,evaluation_profile)
+        store,snapshot_label,path,metadata,seal_store,snapshot_anchor,checkpoint_anchor,resources,evaluation_profile,extension)
     sl_c6_report_inspection_local(r)
 }
 # A same-build local export contains the exact report, source and provenance.
@@ -374,7 +383,7 @@ sl_inspect_report <- function(source,execute_source,report_source,namespace,revi
 # deserializes export bytes, even when a caller supplies a matching digest.
 sl_export_report <- function(source,execute_source,report_source,namespace,revision,capability,
                              store,snapshot_label,export_path,action,path=NULL,metadata=NULL,
-                             seal_store=NULL,snapshot_anchor=NULL,anchor=NULL,checkpoint_anchor=NULL,resources=NULL,evaluation_profile=NULL){
+                             seal_store=NULL,snapshot_anchor=NULL,anchor=NULL,checkpoint_anchor=NULL,resources=NULL,evaluation_profile=NULL,extension=FALSE){
     sl_sr_profile_local(evaluation_profile,capability)
     need<-sl_w1b_need
     need(is.character(action)&&length(action)==1L&&!is.na(action)&&action %in% c('publish','verify'),
@@ -383,9 +392,9 @@ sl_export_report <- function(source,execute_source,report_source,namespace,revis
         dir.exists(dirname(export_path)),'PUBLIC_EXPORT_PATH','explicit trusted local export file required')
     need(if(action=='publish')is.null(anchor)&&!file.exists(export_path) else is.list(anchor),
         'PUBLIC_EXPORT_CUSTODY','new file for publish or independently retained anchor for verify')
-    if(!is.null(path)||!is.null(seal_store)){
+    for(directory in Filter(Negate(is.null),list(path,seal_store))){
         parent<-normalizePath(dirname(export_path),mustWork=TRUE)
-        custody<-normalizePath(if(is.null(path))seal_store else path,mustWork=TRUE)
+        custody<-normalizePath(directory,mustWork=TRUE)
         need(!identical(parent,custody)&&!startsWith(parent,paste0(custody,.Platform$file.sep)),
             'PUBLIC_EXPORT_PATH','export must be separate from evidence custody directory')
     }
@@ -394,7 +403,7 @@ sl_export_report <- function(source,execute_source,report_source,namespace,revis
         need(all(vapply(anchor,sl_w1g3_digest_ok,logical(1))),'PUBLIC_EXPORT_ANCHOR','exact independent producer anchor required')
     }
     r<-sl_c6_report_custody_local(source,execute_source,report_source,namespace,revision,capability,
-        store,snapshot_label,path,metadata,seal_store,snapshot_anchor,checkpoint_anchor,resources,evaluation_profile)
+        store,snapshot_label,path,metadata,seal_store,snapshot_anchor,checkpoint_anchor,resources,evaluation_profile,extension)
     z<-list(schema='SimLang-C6-report-export-v0.1',source=source,execute_source=execute_source,
         report_source=report_source,metadata=metadata,
         software_manifest=sl_c5_seal_bytes_local(sl_installed_manifest(),1024^2),
