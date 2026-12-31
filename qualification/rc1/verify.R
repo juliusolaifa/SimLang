@@ -54,8 +54,13 @@ check("Q1",reg("call","mean")$common_method_expression)
 check("Q1",isTRUE(reg("call","interval")$represented_preview)&&!reg("call","interval")$common_method_expression)
 check("Q1",identical(reg("call","StudentT")$registered_sampling$student_t3,fn("sl_c2_sampler_profile")("student_t3")))
 check("Q1",all(c("scalar_normal","standard_normal") %in% names(reg("call","Normal")$registered_sampling)))
-for(law in c("Binomial","Poisson","Uniform","Gamma","Exponential","IndependentPoisson"))
-    check("Q1",reg("call",law)$mathematically_recognized&&!length(reg("call",law)$registered_sampling))
+legacy_registry <- fn("sl_rc1_registry_local")()
+for(law in c("Binomial","Poisson","Uniform","Gamma","Exponential","IndependentPoisson")){
+    entry <- legacy_registry[[fn("sl_i3_path")("call",law)]]
+    check("Q1",entry$mathematically_recognized&&!length(entry$registered_sampling))
+}
+for(law in c("Gamma","IndependentPoisson"))
+    check("Q1",!length(reg("call",law)$registered_sampling))
 
 scalar <- source_of("scalar")
 variant <- source_of("variant")

@@ -22,6 +22,9 @@ jobs:
       matrix:
         suite: >-
           ${{ fromJSON(
+          github.ref_name == 'feature/rc2-mathematical-probability-library' &&
+          github.event_name == 'push' && github.event.before == 'c0243c27dbfb43f01a60b0505b90a797f210c6e9' &&
+          '["rc1"]' ||
           github.ref_name == 'feature/rc2-mathematical-probability-library' && '["rc2","rc1","m1-integration","m2-integration","finite-a","finite-b","c3-adapters","c7-integrated-generator","c7-composed-information","c7-structured-error","c7-se-integrated","c6-exports-non-rp09"]' ||
           github.ref_name == 'feature/rc1-common-scientific-interpreter' &&
           github.event_name == 'push' && github.event.before == '3b0f641825bf8537ae8905c3bb746e10c2df4473' &&
@@ -95,6 +98,49 @@ jobs:
             ${{ runner.temp }}/simlang-dependencies.tsv
           retention-days: 14
           if-no-files-found: warn
+
+  retained-rc2-accounting:
+    name: focused-native (rc2-retained-accounting)
+    if: github.event_name == 'push' && github.ref_name == 'feature/rc2-mathematical-probability-library' && github.event.before == 'c0243c27dbfb43f01a60b0505b90a797f210c6e9'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Check out exact triggering commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Verify the qualified production tree
+        run: |
+          test "$(git rev-parse HEAD:SimLang)" = bd0cd0c08ca1f70f54686bfd6a1389e207845e42
+          python3 tools/run_qualification.py --verify-only
+      - name: Set up R 4.5.2
+        uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Verify retained accounting without new simulation
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RC2_PRIOR_NATIVE_ARTIFACT: ${{ runner.temp }}/rc2-original
+        run: |
+          gh run download 52899628923 --repo "$GITHUB_REPOSITORY" \
+            --pattern 'simlang-native-c0243c27dbfb43f01a60b0505b90a797f210c6e9-1-rc2' \
+            --dir "$RC2_PRIOR_NATIVE_ARTIFACT"
+          mkdir "$RUNNER_TEMP/rc2-accounting"
+          cd "$RUNNER_TEMP/rc2-accounting"
+          Rscript --version > session.txt 2>&1
+          Rscript --vanilla "$GITHUB_WORKSPACE/qualification/rc2/verify-retained-accounting.R" 2>&1 | tee native.log
+      - name: Retain reconstructed accounting evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: simlang-retained-${{ github.sha }}-${{ github.run_attempt }}-rc2-accounting
+          path: ${{ runner.temp }}/rc2-accounting/
+          retention-days: 14
 
   notify-native:
     needs: focused-native

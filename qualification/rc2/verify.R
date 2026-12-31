@@ -267,7 +267,7 @@ for(n in names(fixtures)){
         check("Q8",identical(p$identity$streams_per_unit,3L))
     }
     if(deterministic)next
-    d0<-.rc2_counts$draws;p0<-.rc2_counts$primitive;a0<-.rc2_counts$fit
+    d0<-.rc2_counts$draws;primitive_before<-.rc2_counts$primitive;a0<-.rc2_counts$fit
     result<-do.call(sl_execute,c(labels,action="run",list(slots=if(n=="conditional")1:0 else 0:1)))
     check("Q10",identical(result$recorded,2L))
     state<-fn("sl_c5_event_scan_local")(labels[[9L]],p,l$header,l$validator)
@@ -339,7 +339,7 @@ for(n in names(fixtures)){
         check("Q10",row$cells$Bias$denominator==length(slots))
     }
     accounting[[n]]<-data.frame(fixture=n,logical_units=2L,generator_calls=.rc2_counts$draws-d0,
-        primitive_calls=.rc2_counts$primitive-p0,independent_reference_primitives=.rc2_counts$primitive-p0,
+        primitive_calls=.rc2_counts$primitive-primitive_before,independent_reference_primitives=.rc2_counts$primitive-primitive_before,
         adapter_calls=.rc2_counts$fit-a0,transform_replays=sum(vapply(state$terminal,function(t)
             sum(vapply(t$record$observation$record$records,function(r)
                 if(is.null(r$sample))0L else r$sample$count,integer(1))),integer(1))),

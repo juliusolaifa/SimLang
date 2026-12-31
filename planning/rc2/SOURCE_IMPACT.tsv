@@ -1,10 +1,32 @@
-classification	paths	scope	authority	qualification
-reuse	scalar.R arrays.R array_composition.R	existing arithmetic, exact array witnesses and integrated evaluation	II Ch9 and III I4A-I4C	RC2 Q2
-extension	expressions.R integrated.R statistical.R statistical_composition.R	compatible finite binders, quantile and represented descriptor bridge	II Ch9 and III I4	Q1-Q5 and RC1
-wrapping	rc2-numerics.R rc2-library.R	exact membership followed by R linear algebra, law operators and fixed-consumption sampling	II Ch9 and III I4-I5	Q2-Q7 and Q11
-reuse	randomization.R backend.R sampling.R w3c-sampling.R w3d-sampling.R	exact allocator, CMRG transitions, guarded transforms and historical sampler receipts	I F3 and III I5	Q7 and legacy samplers
-refactoring	c1-generator-bindings.R	realized graph walk and qualified law selection	II Ch10 and III I3/I5	Q8 and finite A
-extension	rc2-runtime.R rc1-runtime.R m1-plan.R m1-realization.R m1-lifecycle.R	common typed plan, observed binding, custody and persistence	II Ch10 and III I5-I9	Q8-Q11 and RC1/M1/M2
-extension	w3d-adapters.R rc2-adapters.R	trusted observed-only finite fitting	II §§9.8 and 10.6 and III I4/I6	Q9/Q11 and historical adapters
-extension	package-interface.R report.R rc1-contracts.R	same public dispatch and capability authority	II Ch10 and III I3/I6/I9	Q1/Q10 and C6 custody
-preservation	NAMESPACE AGENTS.md planning/finite-closure planning/phase5-closure	export and protocol custody, adoption and closure evidence	Owner adoption	Q12
+classification	R_paths	functions_or_responsibility	impact	authority	qualification
+extend	array_composition.R	sl_e4_array	realization metadata and bounded determinant or inverse fallback after exact witnesses	II Ch9; III I4	rc2 Q2; m2-integration
+thread profile	c1-elaboration.R	sl_c16a_elaborate	carry the scoped authorization into common elaboration	II Ch10; III I3	rc2 Q8-Q11; rc1
+refactor	c1-generator-bindings.R	sl_c12c_resolve; sl_c7_generator_walk_local; sl_c7_scalar_generator_execute_local	reuse the conditional graph walker for RC2 and legacy draws	II Ch10; III I5	rc2 Q4,Q7,Q8; finite-a; c7-integrated-generator
+thread profile	c1-information-policy.R	sl_c15b_resolve	keep protected and released information roles in common graph	II Ch10; III I3,I6	rc2 Q8,Q11; finite-a; c7-composed-information
+thread profile	c1-ir-boundary.R	sl_c16c_boundary	retain static common IR boundary for registered profile	II Ch10; III I3	rc2 Q10-Q11; rc1; m1-integration
+thread profile	c1-metric-bindings.R	sl_c14d_resolve	common source-bound metric resolution	II Ch10; III I7	rc2 Q10; rc1; m2-integration
+thread profile	c1-scientific-dependencies.R	sl_c15a_resolve	common dependency ownership and authorization	II Ch10; III I3,I6	rc2 Q8,Q11; finite-a; c7-composed-information
+thread profile	c1-template-inputs.R	sl_c14b_observed; sl_c14b_resolve	resolve multiple typed observed inputs	II Ch10; III I5,I6	rc2 Q8-Q9,Q11; m1-integration; finite-a
+extend	c1-template-ports.R	sl_c14c_method; sl_c14c_resolve	bind qualified calls, adapter configuration and output evidence to compiled method identities	II Ch9-Ch10; III I4,I6	rc2 Q2,Q9-Q11; rc1; m1-integration; c3-adapters
+thread profile	c1-validation.R	sl_c15c_resolve	carry opted-in profile through existing static validation	II Ch10; III I3	rc2 Q10-Q11; rc1
+extend	expressions.R	sl_c_infer	shape inference for compatible finite binders and reference products	II Ch9; III I4	rc2 Q2; rc1; finite-a
+thread profile	integrated.R	sl_e4_special; sl_e4_core	route qualified library calls through existing expression evaluator	II Ch9; III I4	rc2 Q2-Q5; rc1; m1-integration
+extend	m1-lifecycle.R	sl_m1_execute_local; sl_m1_report_local	scoped dispatch and shared retained-prefix reporting	II Ch10; III I7-I9	rc2 Q8-Q11; m1-integration; m2-integration; finite-b
+extend	m1-plan.R	sl_m1_task_local	attach registered draw streams to the shared task identity	II Ch10; III I5,I8	rc2 Q7-Q8; m1-integration; m2-integration; finite-a
+extend	m1-realization.R	sl_m1_realize_method_local; sl_m1_port_check_local	authorized observed inputs and registered fit, port and observation evidence	II Ch9-Ch10; III I4,I6	rc2 Q9-Q11; m1-integration; m2-integration; c7-se-integrated
+extend	m2-evaluation.R	sl_m2_evaluation_cell_local	admitted RC2 receipts contribute to the existing compatible reports	II Ch10; III I7,I9	rc2 Q10-Q11; m2-integration; c7-structured-error; finite-b
+extend	package-interface.R	sl_compile; sl_c6_validation_registry; sl_capabilities; sl_c6_plan_local; sl_execute	register and dispatch common_probability without changing the export set	II Ch10; III I3,I8	rc2 Q1,Q10-Q11; rc1; c6-exports-non-rp09
+extend	rc1-contracts.R	sl_rc1_registry_local; sl_rc1_expression_contract_local	add versioned library operations, applicable profiles and authorization to the common capability authority	II Ch9-Ch10; III I4,I5	rc2 Q1-Q5; rc1
+extend	rc1-runtime.R	sl_rc1_plan_contracts_local; sl_rc1_public_lifecycle_local	preserve the public scientific lifecycle and scope dispatch	II Ch10; III I3,I8-I9	rc2 Q8-Q11; rc1; m1-integration; m2-integration
+add	rc2-adapters.R	sl_rc2_adapter_registry_local; sl_rc2_adapter_access_local; sl_rc2_fit_from_state_local	closed typed registration, observed-only authorizations and retained GLM evidence	II §9.8, §10.6; III I4,I6	rc2 Q9-Q11; c3-adapters
+add	rc2-library.R	sl_rc2_sampler_profiles; sl_rc2_parameter_evidence_local; sl_rc2_law_query_local; sl_rc2_transform_local	law representations, applicable evaluations, inverse tests and fixed-consumption transforms	II Ch9; III I4,I5	rc2 Q1,Q3-Q7,Q11
+add	rc2-numerics.R	sl_rc2_covariance_local; sl_rc2_linear_local; sl_rc2_variance_local	bounded R linear algebra after exact covariance membership and stable variance	II Ch9; III I4	rc2 Q2,Q6,Q11; m2-integration
+add	rc2-runtime.R	sl_rc2_graph_plan_local; sl_rc2_task_local; sl_rc2_generator_local; sl_rc2_lifecycle_local; sl_rc2_receipt_check_local	realize and verify the common graph, CMRG streams, outcomes, custody and persistence	II Ch10; III I5-I9	rc2 Q7-Q11; m1-integration; m2-integration; finite-a; finite-b
+extend	report.R	sl_report	registered common path reuses the compatible public reporting boundary	II Ch10; III I7,I9	rc2 Q10; rc1; c6-exports-non-rp09
+extend	statistical.R	sl_c2_binder_refusal; sl_c2_binder_fold; sl_c2_law_descriptor	compatible finite product fold and represented descriptor bridge	II Ch9; III I4,I5	rc2 Q2-Q5; rc1; finite-a
+extend	statistical_composition.R	sl_e4_statistical	adopted sample and quantile conventions plus looked-up law profile	II Ch9; III I4,I5	rc2 Q2-Q5; rc1; c7-se-integrated
+extend	w3d-adapters.R	sl_w3d3_fit_local; sl_w3d3_disposition	share trusted fitting and qualification with the existing lm and rlm registrations	II §9.8, §10.6; III I4,I6	rc2 Q9; c3-adapters
+reuse	arrays.R; scalar.R; operations.R	existing scalar and array kernels and mathematical catalog	preserve exact witnesses and scoped type contracts	II Ch9; III I4	rc2 Q1-Q2; m2-integration
+reuse	w1c-quantile.R	existing native quantile entry	use adopted callable convention for qualified laws	II Ch9; III I4	rc2 Q2,Q5; rc1
+reuse	randomization.R; backend.R; sampling.R; w3c-sampling.R; w3d-sampling.R	existing allocator, primitive transitions and historical sampler profiles	preserve unaltered legacy streams and receipts	I F3; III I5	rc2 Q7; finite-a; c7-integrated-generator
+reuse	finite-graph.R	existing graph dependency and finite A custody controls	preserve finite closure graph and authorization evidence	II Ch10; III I5,I6	finite-a; c7-composed-information
