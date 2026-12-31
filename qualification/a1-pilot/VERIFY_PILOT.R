@@ -98,6 +98,12 @@ finish_events <- function(events) Filter(function(e)identical(e$record$kind,"fin
 
 close_key <- function(key, name) endsWith(key$id, paste0(nchar(name, type = "bytes"), ":", name))
 tab <- function(x,name) write.table(x,file.path(out,name),sep="\t",quote=FALSE,row.names=FALSE,na="NA")
+# Native canonical and runtime orderings can differ for the same key.
+key_fields <- function(x) {
+    stopifnot(is.list(x),length(x)==3L,setequal(names(x),c("id","kind","revision")))
+    x[c("id","kind","revision")]
+}
+same_key <- function(a,b) identical(key_fields(a),key_fields(b))
 verify <- function() {
     plan <- readRDS(file.path(out, "original-A1-prospective-plan.rds"))
     preflight <- readRDS(file.path(out, "preflight-identities.rds"))
@@ -145,7 +151,10 @@ verify <- function() {
         estimates <- matrix(NA_real_,R,3L,dimnames=list(NULL,a1_methods))
         errors_obs <- numeric(R)
         errors_output <- numeric(R)
-        expected_ports <- lapply(methods,function(m)list(producer=h$methods[[m]],output="point"))
+        expected_ports <- lapply(methods,function(m) {
+            key <- h$methods[[m]]
+            list(output="point",producer=key[c("id","kind","revision")])
+        })
         target <- NULL
         models <- witness[[block$scenario]]
         proofs <- lapply(expected_ports,function(port) {
@@ -204,13 +213,13 @@ verify <- function() {
                 link <- m$shared_inputs$statistic
                 stopifnot(identical(proof$port,output$record$port), identical(b$sampler,start$request$contract),
                     identical(b$parameters,draw$law$outcome$payload$rc2$parameters),
-                    identical(b$count,sample$count), identical(m$invocation,expected_ports[[j]]$producer),
+                    identical(b$count,sample$count), identical(m$invocation,h$methods[[methods[[j]]]]),
                     identical(m$unit,u), identical(output$record$unit,u),
                     identical(m$observation_sha256,r$observation$sha256),
                     identical(m$admission$point$status,"Admitted"), !length(m$adapter_fits),
                     identical(m$admission$point$role$identity,proof$target),
                     identical(m$admission$point$output_sha256,output$sha256),
-                    identical(link$port,port$port), identical(port$port$producer,proofs[[j]]$input$owner),
+                    identical(link$port,port$port), identical(port$port$producer[c("id","kind","revision")],proofs[[j]]$input$owner[c("id","kind","revision")]),
                     identical(link$producer_sha256,aux$sha256), identical(link$result_sha256,port$result_sha256))
                 y <- numbers(output$record$result$outcome)
                 estimate_reference <- a1_a[[j]]*ave+a1_b[[j]]
@@ -246,7 +255,7 @@ verify <- function() {
                     identical(point$target,target), identical(point$reference$target,point$target),
                     identical(point$reference$form,"Exact"), identical(point$reference$use,point$evaluation),
                     identical(point$port,proof$port), identical(point$reference$source_sha256,h$source_sha256),
-                    identical(uc$operand,point$evaluation), identical(uc$target,point$target),
+                    same_key(uc$operand,point$evaluation), identical(uc$target,point$target),
                     identical(lapply(point$contributions,function(x)x$unit),units),
                     identical(a$id,"fixed_iid_affine_normal_mean_delta_v1"),
                     identical(a$reference,"exact_fixed"), identical(a$port,proof$port),
@@ -279,8 +288,8 @@ verify <- function() {
                     joint <- uc$joint
                     order <- joint$rows
                     stopifnot(identical(order,c(metric,if(metric=="bias")"rmse"else"bias")),
-                        identical(joint$evaluations[[1L]],point$evaluation),
-                        identical(joint$evaluations[[2L]],cells[[paste0(ids[[j]],if(metric=="bias")"RMSE"else"Bias")]]$evaluation),
+                        same_key(joint$evaluations[[1L]],point$evaluation),
+                        same_key(joint$evaluations[[2L]],cells[[paste0(ids[[j]],if(metric=="bias")"RMSE"else"Bias")]]$evaluation),
                         !any(joint$physical_unrepresentable))
                     keys <- paste(a1_methods[[j]],order,sep=".")
                     ref <- empirical$covariance[keys,keys]
@@ -307,8 +316,8 @@ verify <- function() {
             ref_se <- sd(d)/sqrt(R)
             constant <- identical(contrast,"ShiftMinusMean")
             stopifnot(identical(c$status,"Available"),identical(u$status,"ModelBasedMCSEAvailable"),
-                c$denominator==R,u$denominator==R,identical(u$operand,c$evaluation),
-                identical(c$operands,unname(lapply(ref_cells,function(x)x$evaluation))),
+                c$denominator==R,u$denominator==R,same_key(u$operand,c$evaluation),
+                identical(lapply(c$operands,key_fields),unname(lapply(ref_cells,function(x)key_fields(x$evaluation)))),
                 identical(u$numerical$ideal_model_zero_contrast_variance,constant),
                 !u$population_zero_variance_established,
                 identical(unname(vapply(u$procedure$assumptions,`[[`,character(1),"basis_sha256")),

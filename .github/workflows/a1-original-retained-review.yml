@@ -1,0 +1,57 @@
+name: A1 retained evidence verification
+
+on:
+  push:
+    branches: [acceptance/a1-original-retained-review]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  base-r-retained-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Verify unchanged scientific package tree and source
+        run: |
+          test "$(git rev-parse HEAD:SimLang)" = 6b095ad4e8bda73e7b2f21a88fa4608d9cea34ab
+          python3 tools/run_qualification.py --verify-only
+          echo '97af1f8428e79d7af5600f599041692c89fe49df72af61e484ccc97e62b57751  qualification/a1-r1/A1_EstimatorComparison.siml' | sha256sum -c -
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Verify existing Linux scientific receipts with base R
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          result="$RUNNER_TEMP/a1-retained-review"
+          mkdir -p "$result"
+          gh run download 52962816423 --repo "$GITHUB_REPOSITORY" \
+            --name a1-original-final-c30cba7d4b741ca634fe9a5e9044115e274e4fc1-1 --dir "$result/inputs"
+          (cd "$result/inputs" && sha256sum -c "$GITHUB_WORKSPACE/qualification/a1-pilot/QUALIFIED.sha256")
+          Rscript --vanilla -e 'stopifnot(as.character(getRversion())=="4.5.2", R.version$platform=="x86_64-pc-linux-gnu"); print(sessionInfo())' 2>&1 | tee "$result/runtime.log"
+          /usr/bin/time -v -o "$result/base-r-time.txt" Rscript --vanilla \
+            qualification/a1-pilot/VERIFY_PILOT.R "$result/inputs" qualification/a1-pilot/REFERENCES.R \
+            2>&1 | tee "$result/independent.log"
+          for name in unit-verification scalar-results within-port-joint paired-results verified-witnesses; do
+            mv "$result/inputs/$name.tsv" "$result/"
+          done
+      - name: Retain read-only verification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: a1-original-retained-review-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/a1-retained-review/*.log
+            ${{ runner.temp }}/a1-retained-review/*.txt
+            ${{ runner.temp }}/a1-retained-review/*.tsv
