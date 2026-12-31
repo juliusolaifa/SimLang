@@ -25,6 +25,12 @@ disposition <- f("sl_regression_result_local")
 check(identical(disposition(full,list(converged=FALSE),list(),NULL)$reason,"glm_iteration_nonconvergence"))
 check(identical(disposition(full,NULL,list(),"backend failure")$reason,"external_adapter_error"))
 check(identical(disposition(full,list(converged=TRUE),list("boundary"),NULL)$reason,"external_adapter_warning"))
+se <- f("sl_regression_se_local")
+one <- matrix(c(0.5,0.25),nrow=1L,dimnames=list("(Intercept)",c("Estimate","Std. Error")))
+check(identical(se(one,"(Intercept)"),c("(Intercept)"=0.25)))
+two <- rbind(one,x=c(0.1,0.125))
+check(identical(se(two,c("(Intercept)","x")),c("(Intercept)"=0.25,x=0.125)))
+check(is.null(se(one,"x"))&&is.null(se(two,c("x","(Intercept)"))))
 missing_information <- structure(list(coefficients=setNames(c(0.5,0.25),c("(Intercept)","x")),
     rank=2L,converged=TRUE),class="lm")
 z <- disposition(full,missing_information,list(),NULL)
@@ -152,7 +158,8 @@ saveRDS(list(plan=ctx$plan,witnesses=model_witnesses),file.path(out,"Q4-prospect
 done()
 
 mode <- if(length(args)>2L)args[[3L]]else "all"
-stopifnot(mode %in% c("all","no-fit","static-only","Q2","Q3"))
+stopifnot(mode %in% c("all","no-fit","static-only","Q2","Q2-remaining","Q2-intercept","Q3"))
+q2 <- startsWith(mode,"Q2")
 if(mode=="static-only")quit(save="no")
 
 stage <- "supplied input prefit"
@@ -201,20 +208,20 @@ inputs <- lapply(b,function(block){
     y <- if(family=="Normal")0.5+0.5*x+rep(c(-0.25,0.25),length.out=n)else rep(c(1,2,3,2),length.out=n)
     direct <- observe(task,supplied(task,n,"x",x),supplied(task,n,"y",y))
     generated <- NULL
-    if(mode!="Q2"){
+    if(!q2){
         z <- f("sl_rc2_generator_walk_local")(ctx,task,delivery)
         check(!z$halt&&identical(names(z$store)[(length(z$store)-2L):length(z$store)],c("x","eta","y")))
         generated <- observe(task,z$store$x,z$store$y)
     }
     list(task=task,n=n,family=family,direct=direct,generated=generated)
 })
-check(length(inputs)==4L&&meter$operands==if(mode=="Q2")0L else 180L)
+check(length(inputs)==4L&&meter$operands==if(q2)0L else 180L)
 saveRDS(inputs,file.path(out,paste0(mode,"-supplied-typed-operands.rds")))
 write_tsv(data.frame(mode=mode,datasets=length(inputs),supplied_primitive_operands=meter$operands,
     scientific_units=0L,primitive_transitions=0L),"supplied-prefit-accounting.tsv")
 m <- ctx$verified$scenarios[[inputs[[1L]]$task$unit$scenario]]$methods[[1L]]
 r <- inputs[[1L]]
-valid_source <- if(mode=="Q2")r$direct else r$generated
+valid_source <- if(q2)r$direct else r$generated
 wrong <- valid_source
 wrong$record$producer$revision <- "stale"
 wrong$sha256 <- hash(wrong$record)
@@ -225,34 +232,44 @@ denied$verified$access[[access_key]]$status <- "unauthorized"
 refuse(f("sl_rc2_method_session_local")(denied,r$task,m$owner,m,valid_source,list()),"M1_ACCESS")
 done()
 if(mode=="no-fit")quit(save="no")
-run_fits <- function(kind){
+run_fits <- function(kind,selected=seq_len(8L)){
     stage <<- if(kind=="direct")"Q2"else"Q3"
     meter$host <- meter$fit_boundary <- meter$independent <- meter$method <- 0L
     meter$rows <- sum(vapply(inputs,function(i)as.double(i$n),numeric(1)))
-    meter_fit(8L,8L,8L)
+    budget <- length(selected)
+    cat("Registered invocation indices",paste(selected,collapse=","),"for",stage,"\n")
+    meter_fit(budget,budget,budget)
     on.exit({
         budget_report()
         suppressMessages(untrace("sl_regression_host_local",where=ns))
         suppressMessages(untrace("sl_rc2_fit_from_state_local",where=ns))
     })
     results <- list()
+    index <- 0L
+    if(kind=="direct"){
+        first <- inputs[[1L]]
+        check(identical(first$family,"Normal")&&first$n==20&&
+            identical(vapply(h$methods,function(k)endsWith(k$id,"4:Full"),logical(1)),c(TRUE,FALSE)))
+    }
     for(i in inputs){
         task <- i$task
         obs <- i[[kind]]
         x <- values(obs$record$observed$x)
         y <- values(obs$record$observed$y)
         for(key in h$methods){
+            index <- index+1L
+            if(!index%in%selected)next
             m <- ctx$verified$scenarios[[task$unit$scenario]]$methods[[f("sl_key_token")(key)]]
             session <- f("sl_rc2_method_session_local")(ctx,task,key,m,obs,list())
-            check(meter$method<8L)
+            check(meter$method<budget)
             meter$method <- meter$method+1L
             actual <- f("sl_m1_realize_method_local")(ctx,task,key,NULL,obs$sha256,TRUE,session)
             saveRDS(list(kind=kind,task=task,observation=obs,method=actual),
-                file.path(out,paste0(stage,"-attempt-",meter$method,".rds")))
+                file.path(out,paste0(stage,"-attempt-",index,".rds")))
             a <- f("sl_m1_admit_method_local")(ctx,task,key,actual$outputs,obs$sha256,TRUE,actual$adapter_fits)
             full <- length(a$point$coefficient_layout$estimated)==2L
             fit <- actual$adapter_fits[[1L]]
-            check(identical(a$point$status,"Admitted")&&identical(a$se$status,"Admitted"),fit$record$fit$reason)
+            check(identical(a$point$status,"Admitted")&&identical(a$se$status,"Admitted"),fit$record$fit$reason,fit$record$fit$se_reason)
             check(identical(a$se$fit_sha256,fit$sha256)&&identical(a$se$estimate_sha256,actual$outputs$point$sha256))
             check(identical(a$point$coefficient_layout$structurally_fixed,if(full)list()else list("slope")))
             expected <- reference_fit(x,y,i$family,full)
@@ -261,14 +278,17 @@ run_fits <- function(kind){
             near(point,expected$point)
             near(se,expected$se)
             if(!full)check(identical(point[[2L]],0))
-            results[[length(results)+1L]] <- list(method=key,point=point,se=se,expected=expected,
-                fit=fit,observation_sha256=obs$sha256)
+            results[[length(results)+1L]] <- list(case_index=index,method=key,point=point,se=se,
+                expected=expected,fit=fit,observation_sha256=obs$sha256)
+            saveRDS(results,file.path(out,paste0(stage,"-supplied-results.rds")))
         }
     }
-    check(meter$host==8L&&meter$fit_boundary==8L&&meter$independent==8L)
+    check(meter$host==budget&&meter$fit_boundary==budget&&meter$independent==budget)
     saveRDS(results,file.path(out,paste0(stage,"-supplied-results.rds")))
     done()
 }
 if(mode %in% c("all","Q2"))run_fits("direct")
+if(mode=="Q2-remaining")run_fits("direct",3:8)
+if(mode=="Q2-intercept")run_fits("direct",2L)
 if(mode %in% c("all","Q3"))run_fits("generated")
 cat(sprintf("A3-R1 supplied-operand gate %s PASS\n",mode))

@@ -22,7 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         suite:
-          - a3r1-rc1-static
+          - a3r1-q2-remaining
+          - a3r1-package
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -61,7 +62,7 @@ jobs:
 
   deterministic-custody:
     needs: staged-gates
-    # This commit reruns only the corrected historical RC1 discovery guard.
+    # The untouched Q2 cases and exact package check are within the remaining budget.
     if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75

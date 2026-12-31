@@ -68,6 +68,12 @@ sl_regression_validity_local <- function(entry,x,y) {
     result("Available")
 }
 
+sl_regression_se_local <- function(information,expected) {
+    if(!is.matrix(information)||ncol(information)<2L||
+        !identical(rownames(information),expected))return(NULL)
+    setNames(as.double(information[,2L,drop=FALSE]),expected)
+}
+
 sl_regression_result_local <- function(entry,fit,warnings,error) {
     fail <- function(reason)list(status="Unresolved",reason=reason)
     if(!is.null(error))return(fail("external_adapter_error"))
@@ -79,7 +85,7 @@ sl_regression_result_local <- function(entry,fit,warnings,error) {
     if(!identical(names(co),expected)||any(!is.finite(co))||!identical(fit$rank,length(expected)))
         return(fail("regression_numerical_rank_or_coefficient"))
     info_warnings <- character()
-    se <- tryCatch(withCallingHandlers(summary(fit)$coefficients[,2L],
+    se <- tryCatch(withCallingHandlers(sl_regression_se_local(summary(fit)$coefficients,expected),
         warning=function(w){
             info_warnings<<-c(info_warnings,conditionMessage(w))
             invokeRestart("muffleWarning")
