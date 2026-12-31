@@ -43,3 +43,14 @@ installation. Its completed logs record both authentication and
 scientific execution as skipped. A fresh runner gets the same qualified R
 version and package, with a bounded setup interval. This uses no
 scientific attempt from the registered pilot.
+
+Run 53051627264 authenticated the frozen plan and recorded slots 0–3.
+Its independent unit checks passed before its early report verifier
+compared evaluation keys with different field order. The continuation
+verifier compares all three canonical key fields. It checks the retained
+early report and authenticates the original eight events in a fresh
+same-build workspace, then verifies both public exports before any further
+dispatch. The initial four slots consumed 48 primitive steps, 40 responses,
+four private latent draws and 12 evaluations. Only slots 4–31 remain
+eligible for execution. The initial attempt and its sealed checkpoint
+remain retained under their original hashes.

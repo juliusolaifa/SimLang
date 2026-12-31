@@ -1,11 +1,13 @@
 args <- commandArgs(TRUE)
-stopifnot(length(args)==6L,args[[6L]]%in%c("preflight","execute"))
+stopifnot(length(args)%in%c(6L,7L),args[[6L]]%in%c("preflight","execute","resume"),
+    (length(args)==7L)==identical(args[[6L]],"resume"))
 root <- normalizePath(args[[1L]])
 out <- normalizePath(args[[2L]])
 lib <- normalizePath(args[[3L]])
 qualified <- normalizePath(args[[4L]])
 custody <- normalizePath(args[[5L]])
 mode <- args[[6L]]
+prefix <- if(mode=="resume")normalizePath(args[[7L]])else NULL
 library(SimLang,lib.loc=lib)
 ns <- asNamespace("SimLang")
 f <- function(n)get(n,envir=ns,inherits=FALSE)
@@ -223,9 +225,8 @@ run <- function(){
     checkpoints <<- file.path(out,"checkpoints")
     exports <<- file.path(out,"report-exports")
     need(!file.exists(ledger)&&dir.create(checkpoints)&&dir.create(exports),"fresh single authorized ledger")
-    state <- f("sl_c5_event_start_local")(ledger,life[["header"]])
     scans <- function()f("sl_c5_event_scan_local")(ledger,plan,life[["header"]],life[["validator"]])
-    sizes <- list(measure("start",state))
+    sizes <- list()
     add_sizes <- function(label,s){
         sizes[[length(sizes)+1L]] <<- measure(label,s)
         tab(do.call(rbind,sizes),"resource-measurements.tsv")
@@ -239,15 +240,23 @@ run <- function(){
             python("losses",file.path(out,name),paste0(label,"-exact-loss-verification.log"))
         }
     }
-    checkpoint <- function(stage,s,publish){
+    checkpoint <- function(stage,s,publish,retained=FALSE){
         meter[["enabled"]] <- FALSE
         folder <- file.path(checkpoints,stage)
-        need(dir.create(folder),"new checkpoint directory")
         original_files <- sort(list.files(ledger,full.names=TRUE))
         before <- vapply(original_files,sha,character(1))
-        a <- do.call(sl_snapshot,c(public,list(seal_store=folder,action="seal",path=ledger)))
+        if(retained){
+            need(file.copy(file.path(prefix,"checkpoints",stage),checkpoints,recursive=TRUE),
+                "copy exact original early checkpoint")
+            a <- readRDS(file.path(prefix,paste0(stage,"-checkpoint-anchor.rds")))
+        }else{
+            need(dir.create(folder),"new checkpoint directory")
+            a <- do.call(sl_snapshot,c(public,list(seal_store=folder,action="seal",path=ledger)))
+        }
         put(a,paste0(stage,"-checkpoint-anchor.rds"))
         x <- do.call(sl_snapshot,c(public,list(seal_store=folder,action="restore",anchor=a)))
+        if(retained)must_equal(x,readRDS(file.path(prefix,paste0(stage,"-native-report.rds"))),
+            "restored exact original early report")
         must_equal(x[["identity"]][["prefix_tip"]],s[["tip"]],"checkpoint ledger tip")
         must_equal(x[["identity"]][["sequence"]],s[["sequence"]],"checkpoint ledger sequence")
         must_equal(x[["identity"]][["receipt_versions"]],lapply(s[["terminal"]],function(z)z[["sha256"]]),
@@ -310,7 +319,53 @@ run <- function(){
         cat("A5 scientific slot",slot,"recorded and independently verified.\n")
         TRUE
     }
-    for(batch in split(0:31,rep(1:8,each=4L))){
+    if(mode=="resume"){
+        must_equal(do.call(sl_bind_requests,public),
+            readRDS(file.path(prefix,"authenticated-binding.rds")),"exact stopped binding")
+        p <- read.delim(file.path(prefix,"computational-accounting.tsv"))
+        usage <- c(units=4,attempts=4,latent=4,responses=40,shared=4,methods=12,primitives=48,fits=0)
+        need(nrow(p)==1L&&identical(as.double(unlist(p[names(usage)])),unname(usage))&&
+            p[["recorded_units"]]==4L&&p[["independently_verified"]]==4L&&
+            all(unlist(p[c("optimizer_calls","retries","replacements","scientific_replays")])==0),
+            "exact stopped pilot work accounting")
+        original_files <- list.files(file.path(prefix,"ledger"))
+        must_equal(sort(original_files),sort(c("header.rds",sprintf("e-%06d.rds",1:8))),
+            "exact stopped ledger inventory")
+        need(dir.create(ledger)&&all(file.copy(file.path(prefix,"ledger",original_files),ledger)),
+            "copy exact original ledger")
+        prefix_hashes <- setNames(vapply(file.path(prefix,"ledger",original_files),sha,character(1)),original_files)
+        must_equal(unname(vapply(file.path(ledger,original_files),sha,character(1))),unname(prefix_hashes),
+            "copied prefix bytes")
+        tab(data.frame(file=names(prefix_hashes),sha256=unname(prefix_hashes)),"retained-ledger-prefix.tsv")
+        state <- scans()
+        must_equal(state[["status"]],c(rep("Recorded",4L),rep("Pending",28L)),"four recorded and 28 pending")
+        must_equal(state[["attempts"]],c(rep(1L,4L),integer(28L)),"no interrupted or repeated slot")
+        meter[["used"]] <- usage
+        meter[["recorded"]] <- 4L
+        attempted <- 0:3
+        prior_audits <- readRDS(file.path(prefix,"independent-unit-audits.rds"))
+        for(slot in 0:3){
+            n <- sprintf("native-unit-%02d.rds",slot)
+            need(file.copy(file.path(prefix,n),out),"copy authentic scientific receipt")
+            raw <- state[["terminal"]][[slot+1L]]
+            must_equal(raw,readRDS(file.path(out,n)),"copied raw receipt and retained ledger")
+            audit <- audit_unit(raw,tasks[[slot+1L]])
+            must_equal(audit,prior_audits[[slot+1L]],"independently verified early unit preserved")
+            unit_audits[slot+1L] <- list(audit)
+            name <- sprintf("stream-audit-%02d.tsv",slot)
+            need(file.copy(file.path(prefix,name),out),"copy retained randomization evidence")
+            python("rng",file.path(out,name),"independent-randomization.log")
+        }
+        put(unit_audits,"independent-unit-audits.rds")
+        account()
+        add_sizes("authenticated-early-prefix",state)
+        checkpoint("early",state,TRUE,retained=TRUE)
+    }else{
+        state <- f("sl_c5_event_start_local")(ledger,life[["header"]])
+        add_sizes("start",state)
+    }
+    slots <- if(mode=="resume")4:31 else 0:31
+    for(batch in split(slots,slots%/%4L)){
         prior <- meter[["used"]]
         observed <- sum(vapply(tasks[batch+1L],function(t)t[["streams"]][["Y"]][["count"]],numeric(1)))
         delta <- c(units=4,attempts=4,latent=4,responses=observed,shared=4,methods=12,primitives=8+observed,fits=0)
@@ -326,6 +381,8 @@ run <- function(){
         if(max(batch)%in%c(3L,15L,31L))
             checkpoint(switch(as.character(max(batch)),"3"="early","15"="midpoint","31"="final"),state,max(batch)!=15L)
     }
+    if(mode=="resume")must_equal(unname(vapply(file.path(ledger,names(prefix_hashes)),sha,character(1))),
+        unname(prefix_hashes),"original eight event files and header unchanged")
     need(identical(sort(attempted),0:31)&&all(state[["attempts"]]==1L)&&
         meter[["recorded"]]==32L&&all(meter[["used"]]==budget)&&all(!vapply(unit_audits,is.null,logical(1))),
         "complete original bounded roster and exact actual work")

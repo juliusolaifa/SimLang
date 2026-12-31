@@ -1,4 +1,9 @@
 # Independent empirical performance on the registered slot order.
+key_token <- function(k) {
+    need(is.list(k)&&length(k)==3L&&setequal(names(k),c("kind","id","revision")),
+        "complete scientific key fields")
+    k[c("kind","id","revision")]
+}
 cohort_counts <- function(values,present,selected) list(
     registered=4L,eligible=4L,ineligible=0L,unknown_eligibility=0L,recorded=as.integer(sum(present)),
     pending=as.integer(sum(!present)),running=0L,interrupted=0L,
@@ -105,7 +110,7 @@ audit_report <- function(report,verified_units,stage,identity_check=TRUE) {
             delta <- NA_real_
             factor <- NA_real_
             dispersion <- NA_real_
-            if(identity_check)must_equal(result[["evaluation"]],h[["evaluations"]][[j]],paste(k,"evaluation key"))
+            if(identity_check)must_equal(key_token(result[["evaluation"]]),key_token(h[["evaluations"]][[j]]),paste(k,"evaluation key"))
             must_equal(result[["population"]],if(v[["conditional"]])"successful"else"eligible",paste(k,"population"))
             must_equal(result[["operation"]],if(mcse)"mcse"else v[["operation"]],paste(k,"operation"))
             observed <- result[["cohort"]]
@@ -114,7 +119,7 @@ audit_report <- function(report,verified_units,stage,identity_check=TRUE) {
                 if(is.list(want))must_equal(observed[[n]],want,paste(k,"paired cohort",n))
                 else need(isTRUE(observed[[n]]==want),paste(k,"cohort",n))
             }
-            if(!mcse&&identity_check)must_equal(result[["target"]],reference[["target"]][["key"]],
+            if(!mcse&&identity_check)must_equal(key_token(result[["target"]]),key_token(reference[["target"]][["key"]]),
                 paste(k,"scientific target"))
             if(!mcse&&!v[["paired"]]&&identity_check){
                 port <- h[["typed_dependencies"]][[sid]][["methods"]][[
@@ -123,7 +128,7 @@ audit_report <- function(report,verified_units,stage,identity_check=TRUE) {
                 must_equal(result[["port"]],port,paste(k,"scientific port"))
             }
             if(mcse){
-                if(identity_check)must_equal(result[["operand"]],h[["evaluations"]][[match(base,columns)]],
+                if(identity_check)must_equal(key_token(result[["operand"]]),key_token(h[["evaluations"]][[match(base,columns)]]),
                     paste(k,"preceding operand identity"))
                 status <- "Withheld"
                 reason <- if(point_status!="Available")"point_unavailable"else "insufficient_independent_replications"
@@ -209,7 +214,7 @@ audit_report <- function(report,verified_units,stage,identity_check=TRUE) {
                 if(identity_check){
                     must_equal(result[["reference_sha256"]],cert[["sha256"]],paste(k,"paired reference custody"))
                     matches <- if(v[["conditional"]])c("LogExpBias","MeanBias")else c("MeanBias","ShrinkBias")
-                    must_equal(result[["operands"]],h[["evaluations"]][match(matches,columns)],paste(k,"paired operands"))
+                    must_equal(lapply(result[["operands"]],key_token),lapply(h[["evaluations"]][match(matches,columns)],key_token),paste(k,"paired operands"))
                 }
             }
             summary[[length(summary)+1L]] <- data.frame(stage=stage,scenario=i,n=p[["n"]],evaluation=k,
