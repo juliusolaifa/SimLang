@@ -118,8 +118,13 @@ sl_c6_diagnostic_local <- function(e,stage){
         details=as.list(e)[setdiff(names(e),c('message','call','code'))],
         scientific_failure=FALSE)
 }
-sl_c6_plan_local <- function(source,profile,namespace,revision,entry,metadata,study){
+sl_c6_plan_local <- function(source,profile,namespace,revision,entry,metadata,study,resources=NULL){
     need<-sl_w1b_need
+    if(!is.null(resources)){
+        sl_rc2_resources_local(resources,entry$capability)
+        need(is.null(metadata),'PUBLIC_NOMINAL_METADATA','common probability requires source-derived metadata')
+        return(sl_rc2_lifecycle_local(source,namespace,revision,study,resources=resources)$context$plan)
+    }
     need(if(entry$nominal_metadata=='none')is.null(metadata)else !is.null(metadata),
         'PUBLIC_NOMINAL_METADATA','explicit matching nominal metadata contract required; no inferred level or unused metadata')
     if(entry$route=='common_scientific'){
@@ -153,7 +158,7 @@ sl_c6_plan_local <- function(source,profile,namespace,revision,entry,metadata,st
 # sampling, evidence admission, scientific failure classification or
 # readiness promotion from a static/plan object. Future public run must
 # reconstruct its source/contract; this result is not a bearer credential.
-sl_validate <- function(source,namespace,revision,capability,metadata=NULL,study=NULL){
+sl_validate <- function(source,namespace,revision,capability,metadata=NULL,study=NULL,resources=NULL){
     need<-sl_w1b_need
     need(is.raw(source)&&is.null(attributes(source)),'PUBLIC_SOURCE','raw native source required; use sl_read()')
     need(is.character(capability)&&is.null(attributes(capability))&&length(capability)==1L&&!is.na(capability)&&nzchar(capability),
@@ -184,7 +189,7 @@ sl_validate <- function(source,namespace,revision,capability,metadata=NULL,study
         if(!is.null(study))need(identical(ds[[1L]]$name,study),'PUBLIC_STUDY','selected study differs from source')
         result$study<-ds[[1L]]$name
         stage<-'contract'
-        q<-sl_c6_plan_local(source,profile,namespace,revision,entry,metadata,study)
+        q<-sl_c6_plan_local(source,profile,namespace,revision,entry,metadata,study,resources)
         if(entry$route=='static'){
             result$status<-'StaticContractValidated'
             result$readiness<-'BlockedStatic'
@@ -213,13 +218,13 @@ sl_validate <- function(source,namespace,revision,capability,metadata=NULL,study
 # a run token. Logical labels do not determine physical paths; later runtime
 # entry points must reconstruct the source and validate explicit host custody.
 sl_bind_requests <- function(source,execute_source,report_source,namespace,revision,capability,
-                             store,snapshot_label,metadata=NULL){
+                             store,snapshot_label,metadata=NULL,resources=NULL){
     need<-sl_w1b_need
     embedded<-sl_rc1_public_route_local(capability)&&is.null(execute_source)&&is.null(report_source)
     need(embedded||is.raw(execute_source)&&is.null(attributes(execute_source))&&
         is.raw(report_source)&&is.null(attributes(report_source)),
         'PUBLIC_REQUEST_SOURCE','raw native execute and report source required')
-    v<-sl_validate(source,namespace,revision,capability,metadata)
+    v<-sl_validate(source,namespace,revision,capability,metadata,resources=resources)
     out<-list(schema='SimLang-C6-request-binding-v0.1',status='SourceRefused',
         validation=v,request=NULL,request_id=NULL,diagnostics=v$diagnostics,
         filesystem_action=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
@@ -227,7 +232,7 @@ sl_bind_requests <- function(source,execute_source,report_source,namespace,revis
     if(embedded){
         return(tryCatch({
             l<-sl_rc1_public_lifecycle_local(source,NULL,NULL,namespace,revision,store,snapshot_label,
-                metadata,NULL,capability)
+                metadata,NULL,capability,resources)
             need(identical(l$context$plan,v$contract),'PUBLIC_PLAN_IDENTITY','exact prospective plan required')
             q<-c(l$header$request,list(capability=capability,plan_id=l$context$plan$plan_id,
                 source_sha256=v$source_sha256,software_manifest_sha256=v$software_manifest_sha256,
@@ -334,8 +339,10 @@ sl_c6_runtime_local <- function(ctx,paths,source,namespace,revision,metadata){
 # Public registered serial lifecycle. All selections are explicit. This is a
 # host function over the native request, not an R scientific declaration DSL.
 sl_execute <- function(source,execute_source,report_source,namespace,revision,capability,
-                       store,snapshot_label,path,action,metadata=NULL,slots=NULL,retry=FALSE,reason=NULL,checkpoint_anchor=NULL){
+                       store,snapshot_label,path,action,metadata=NULL,slots=NULL,retry=FALSE,reason=NULL,checkpoint_anchor=NULL,
+                       resources=NULL){
     need<-sl_w1b_need
+    if(!is.null(resources))sl_rc2_resources_local(resources,capability)
     need(is.character(action)&&length(action)==1L&&!is.na(action)&&
         action %in% c('start','run','run_look','restore','recover','audit'),
         'PUBLIC_EXECUTION_ACTION','explicit registered lifecycle action required')
@@ -349,7 +356,7 @@ sl_execute <- function(source,execute_source,report_source,namespace,revision,ca
     if(action=='recover')sl_i3_id(reason)else need(is.null(reason),'PUBLIC_EXECUTION_REASON','reason only for explicit recovery')
     if(sl_rc1_public_route_local(capability)){
         l<-sl_rc1_public_lifecycle_local(source,execute_source,report_source,namespace,revision,
-            store,snapshot_label,metadata,checkpoint_anchor,capability=capability)
+            store,snapshot_label,metadata,checkpoint_anchor,capability=capability,resources=resources)
         s<-sl_m1_execute_local(source,namespace,revision,NULL,path,action,slots,retry,reason,
             l$context$m2,lifecycle=l)
         ctx<-list(binding=list(binding_id=sl_w1e4_hash(l$header)),plan=l$context$plan)
@@ -452,8 +459,11 @@ sl_extend <- function(old_source,new_source,execute_source,report_source,namespa
                       old_revision,new_revision,old_store,store,snapshot_label,action,
                       origin_slots=integer(),destination_slots=integer(),checkpoint=NULL,expected_sha256=NULL,
                       origin_execute_source=NULL,origin_report_source=NULL,origin_snapshot_label=NULL,
-                      origin_path=NULL,origin_checkpoint_anchor=NULL,capability=NULL,path=NULL){
+                      origin_path=NULL,origin_checkpoint_anchor=NULL,capability=NULL,path=NULL,
+                      origin_resources=NULL,resources=NULL){
     need<-sl_w1b_need
+    if(!is.null(origin_resources))sl_rc2_resources_local(origin_resources,capability)
+    if(!is.null(resources))sl_rc2_resources_local(resources,capability)
     if(!is.null(capability)){
         need(identical(capability,"common_probability")&&identical(action,"extend_retained")&&
             all(vapply(list(execute_source,report_source,checkpoint,expected_sha256,
@@ -462,7 +472,7 @@ sl_extend <- function(old_source,new_source,execute_source,report_source,namespa
             "embedded source requests and an anchored common probability snapshot required")
         return(sl_rc4_extend_local(old_source,new_source,namespace,old_revision,new_revision,
             old_store,store,snapshot_label,origin_snapshot_label,origin_path,origin_checkpoint_anchor,
-            path,destination_slots))
+            path,destination_slots,origin_resources,resources))
     }
     need(is.null(path),'PUBLIC_EXTENSION_REQUEST','destination path requires an explicit common probability extension')
     need(is.character(action)&&length(action)==1L&&!is.na(action)&&
@@ -502,11 +512,12 @@ sl_extend <- function(old_source,new_source,execute_source,report_source,namespa
 # restoration needs no live directory; the independent producer anchor is
 # mandatory. The ordinary sl_report remains an unsealed current view.
 sl_snapshot <- function(source,execute_source,report_source,namespace,revision,capability,
-                        store,snapshot_label,seal_store,action,path=NULL,anchor=NULL,slots=NULL){
+                        store,snapshot_label,seal_store,action,path=NULL,anchor=NULL,slots=NULL,resources=NULL){
     need<-sl_w1b_need
+    if(!is.null(resources))sl_rc2_resources_local(resources,capability)
     if(sl_rc1_public_route_local(capability)){
         l<-sl_rc1_public_lifecycle_local(source,execute_source,report_source,namespace,revision,
-            store,snapshot_label,NULL,NULL,capability)
+            store,snapshot_label,NULL,NULL,capability,resources)
         return(sl_rc4_snapshot_local(l,seal_store,action,path,anchor,slots))
     }
     need(is.character(action)&&length(action)==1L&&!is.na(action)&&action %in% c('seal','restore','audit'),

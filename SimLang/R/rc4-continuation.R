@@ -65,13 +65,16 @@ sl_rc4_extension_definition_local <- function(context) {
 }
 
 sl_rc4_extend_local <- function(old_source,new_source,namespace,old_revision,new_revision,
-    old_store,store,snapshot_label,origin_snapshot_label,origin_path,anchor,path,slots) {
+    old_store,store,snapshot_label,origin_snapshot_label,origin_path,anchor,path,slots,
+    origin_resources=NULL,resources=NULL) {
     need<-sl_w1b_need
     need(identical(old_revision,new_revision),"RC4_EXTENSION_REVISION","same scientific declaration revision required")
+    need(identical(is.null(origin_resources),is.null(resources)),"RC4_EXTENSION_ALLOCATION",
+        "origin and destination must use the same reservation policy")
     origin<-sl_rc1_public_lifecycle_local(old_source,NULL,NULL,namespace,old_revision,
-        old_store,origin_snapshot_label,NULL,NULL,"common_probability")
+        old_store,origin_snapshot_label,NULL,NULL,"common_probability",origin_resources)
     destination<-sl_rc1_public_lifecycle_local(new_source,NULL,NULL,namespace,new_revision,
-        store,snapshot_label,NULL,NULL,"common_probability")
+        store,snapshot_label,NULL,NULL,"common_probability",resources)
     p<-origin$context$plan;q<-destination$context$plan
     a<-p$identity;b<-q$identity
     need(!is.null(a$shared_contract)&&identical(a$shared_contract,b$shared_contract)&&
@@ -80,7 +83,8 @@ sl_rc4_extend_local <- function(old_source,new_source,namespace,old_revision,new
         identical(a$trusted_adapters,b$trusted_adapters)&&identical(a$methods,b$methods)&&
         identical(sl_rc4_extension_definition_local(origin$context),sl_rc4_extension_definition_local(destination$context)),
         "RC4_EXTENSION_COMPATIBILITY","same-build scientific definitions, reference, methods and scenario required")
-    need(b$declared_units>=a$declared_units&&sl_5a_extension(a$allocation,b$allocation),
+    need(identical(a$resources$limits$reserve_units,b$resources$limits$reserve_units)&&
+        b$declared_units>=a$declared_units&&sl_5a_extension(a$allocation,b$allocation),
         "RC4_EXTENSION_ALLOCATION","fixed original roster and allocation prefix must be preserved")
     if(!identical(slots,integer()))sl_c5_roster_batch(slots,"RC4_EXTENSION_SLOTS","explicit distinct appended slots required")
     need(all(slots>=a$declared_units&slots<b$declared_units)&&(!length(slots)||!is.null(path)),

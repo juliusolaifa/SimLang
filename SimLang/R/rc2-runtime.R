@@ -1,10 +1,10 @@
 # I3/I5/I6: a verified common IR feeds the existing allocation and event engine.
-sl_rc2_static_local <- function(source,profile,namespace,revision,study=NULL) {
+sl_rc2_static_local <- function(source,profile,namespace,revision,study=NULL,max_rows=256L) {
     ds<-sl_parse(source,profile,"module")$tree$declarations
     studies<-Filter(function(d)d$tag=="study_declaration"&&(is.null(study)||d$name==study),ds)
     sl_w1b_need(length(studies)==1L,"RC2_STUDY","one selected native study required")
     candidate<-sl_c16a_elaborate(source,profile,namespace,revision,studies[[1L]]$name,
-        m1=TRUE,m2=TRUE,rc1=TRUE,rc2=TRUE)
+        max_rows=max_rows,m1=TRUE,m2=TRUE,rc1=TRUE,rc2=TRUE)
     sl_w1b_need(all(vapply(candidate$access,function(a)
         a$status%in%c("authorized","no_external_information","pending_scientific_port_admission"),logical(1))),
         "RC2_INFORMATION","authorized ordinary graph required")
@@ -13,9 +13,11 @@ sl_rc2_static_local <- function(source,profile,namespace,revision,study=NULL) {
     candidate
 }
 
-sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL) {
+sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resources=NULL) {
+    resources<-sl_rc2_resources_local(resources)
     profile<-sl_installed_profile()
-    verified<-sl_rc2_static_local(source,profile,namespace,revision,study)
+    verified<-sl_rc2_static_local(source,profile,namespace,revision,study,
+        if(is.null(resources))256L else as.integer(resources$max_scenarios))
     ir<-verified$ir
     g<-ir$B$G[[1L]]
     generator<-sl_reg_get(ir$rho,g,"generator")$payload
@@ -36,8 +38,11 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL) {
     replication<-sl_reg_get(ir$rho,ir$B$R[[1L]],"replication")$payload
     design<-sl_reg_get(ir$rho,ir$B$D[[1L]],"design")$payload
     scenario_ids<-sort(names(design$assignments),method="radix")
-    need(identical(replication$policy,"fixed")&&replication$replicates%in%1:4&&length(scenario_ids)%in%1:4,
-        "RC2_ROSTER","bounded fixed serial roster required")
+    stream_count<-as.integer(length(draws))
+    if(is.null(resources)){
+        need(identical(replication$policy,"fixed")&&replication$replicates%in%1:4&&length(scenario_ids)%in%1:4,
+            "RC2_ROSTER","bounded fixed serial roster required")
+    }else roster<-sl_rc2_resource_roster_local(resources,scenario_ids,replication,stream_count,composed)
     source_hash<-sl_m1_source_hash(source)
     software<-digest::digest(file=sl_installed_manifest(),algo="sha256",serialize=FALSE)
     profiles<-sl_rc2_sampler_profiles()
@@ -71,9 +76,11 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL) {
             contract<-sl_i3_path(if(composed)"RC4-declared-draw-r1"else"RC2-declared-draw-r1",
                 if(composed)generator_sha256 else source_hash,software,sl_key_token(g),sampler$algorithm,
                 sl_w1e4_hash(d),as.character(count))
-            list(component=n,visibility=if(n%in%unlist(generator$observation_names,use.names=FALSE))"observed"else"private",
+            stream<-list(component=n,visibility=if(n%in%unlist(generator$observation_names,use.names=FALSE))"observed"else"private",
                 count=count,type=outcome_type,law=law,request_template=sl_5a_request(a,contract,
                     as.integer(max(1L,count*sampler$bound_per_sample))))
+            if(!is.null(resources))stream$primitive_bound<-count*sampler$bound_per_sample
+            stream
         }
         streams<-setNames(lapply(names(draws),template),names(draws))
         need(sum(vapply(streams,function(a)prod(as.double(sl_c4_shape(a$type))),numeric(1)))<=4096,
@@ -99,16 +106,24 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL) {
             streams=streams,premises=genotype)
     }),scenario_ids)
     units<-as.integer(length(scenario_ids)*replication$replicates)
-    stream_count<-as.integer(length(draws))
     # A one-scenario composed plan reserves the existing four-unit limit.
     # Ordinary plans retain their exact-capacity registration.
-    reserved<-composed&&length(scenario_ids)==1L
-    config<-sl_5a_config(namespace,replication$seed,if(reserved)4L*stream_count else units*stream_count)
-    requests<-list()
+    if(is.null(resources)){
+        reserved<-composed&&length(scenario_ids)==1L
+        capacity<-if(reserved)4L*stream_count else units*stream_count
+    }else{
+        reserved<-roster$reservation
+        capacity<-roster$capacity
+        inventory<-sl_rc2_resource_inventory_local(resources,roster,blocks,verified$scenarios,ir$B$M)
+    }
+    config<-sl_5a_config(namespace,replication$seed,capacity)
+    requests<-vector("list",units*stream_count)
+    position<-0L
     for(b in blocks)for(j in seq_len(b$replications))for(s in b$streams){
         a<-s$request_template
         a$address$replicate<-j
-        requests[[length(requests)+1L]]<-a
+        position<-position+1L
+        requests[[position]]<-a
     }
     allocation<-sl_5a_register(sl_5a_start(config),requests)$registry
     h<-list(schema="SimLang-RC2-plan-v1",purpose="trusted_serial_fixed_cohort",study=ir$s,
@@ -122,6 +137,7 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL) {
         information=list(policy=verified$policy,access=verified$access,
             observation_boundaries=verified$observation_boundaries))
     if(composed)h$shared_contract<-"ordinary_verified_observation_producers_v1"
+    if(!is.null(resources))h$resources<-inventory
     plan<-sl_c5_roster_plan_local(list(schema=h$schema,identity=h,plan_id=sl_w1e4_hash(h),
         registered_state_realized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE),
         exact_capacity=!reserved)
@@ -129,20 +145,29 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL) {
         generation=g_ast,study=selected$name,profile=profile,rc1=TRUE,rc2=TRUE,m2=FALSE)
 }
 
+sl_rc2_unit_key_local <- function(plan,slot) {
+    loc<-sl_c5_roster_location(plan,slot)
+    list(study=plan$identity$study,scenario=plan$identity$scenario_order[[loc$scenario_index]],
+        replicate=loc$replication)
+}
+
 sl_rc2_task_local <- function(plan,slot) {
-    h<-plan$identity;loc<-sl_c5_roster_location(plan,slot)
-    b<-h$blocks[[loc$scenario_index]]
+    h<-plan$identity
+    unit<-sl_rc2_unit_key_local(plan,slot)
+    b<-h$blocks[[unit$scenario]]
     streams<-lapply(seq_along(b$streams),function(i){
         s<-b$streams[[i]]
-        record<-sl_c5_project_record(s$request_template,loc$replication,
+        record<-sl_c5_project_record(s$request_template,unit$replicate,
             as.integer(slot*h$streams_per_unit+i-1L))
-        sl_w1b_need(identical(record,sl_5a_lookup(h$allocation,record$request$address)),
+        # The opt-in registry is built and validated during source reconstruction.
+        assigned<-if(is.null(h$resources))sl_5a_lookup(h$allocation,record$request$address)else
+            h$allocation$records[[record$slot+1L]]
+        sl_w1b_need(identical(record,assigned),
             "RC2_ALLOCATION","exact allocated draw identity required")
         c(s,list(record=record))
     })
     names(streams)<-names(b$streams)
-    list(plan_id=plan$plan_id,slot=slot,unit=list(study=h$study,scenario=b$scenario,
-        replicate=loc$replication),streams=streams,premises=b$premises)
+    list(plan_id=plan$plan_id,slot=slot,unit=unit,streams=streams,premises=b$premises)
 }
 
 sl_rc2_sample_local <- function(D,t,count,allocation,stream,id) {
@@ -325,8 +350,8 @@ sl_rc2_receipt_check_local <- function(context,slot,receipt) {
     invisible(TRUE)
 }
 
-sl_rc2_lifecycle_local <- function(source,namespace,revision,study=NULL,store=NULL,snapshot_label=NULL) {
-    ctx<-sl_rc2_graph_plan_local(source,namespace,revision,study)
+sl_rc2_lifecycle_local <- function(source,namespace,revision,study=NULL,store=NULL,snapshot_label=NULL,resources=NULL) {
+    ctx<-sl_rc2_graph_plan_local(source,namespace,revision,study,resources)
     request<-sl_m1_requests_local(ctx,ctx$study)
     if(!is.null(store)||!is.null(snapshot_label))
         sl_w1b_need(identical(store,request$store)&&identical(snapshot_label,request$snapshot),
@@ -335,6 +360,7 @@ sl_rc2_lifecycle_local <- function(source,namespace,revision,study=NULL,store=NU
     header$schema<-"SimLang-RC2-ledger-v1"
     header$request<-request
     header$retention<-"full_bounded_represented_evidence"
+    if(!is.null(ctx$plan$identity$resources))header$max_attempts<-as.integer(ctx$plan$identity$resources$limits$max_attempts)
     list(context=ctx,header=header,validator=function(receipt,plan,slot){
         sl_w1b_need(identical(plan$plan_id,ctx$plan$plan_id),"RC2_LEDGER_PLAN","exact common plan required")
         sl_rc2_receipt_check_local(ctx,slot,receipt)

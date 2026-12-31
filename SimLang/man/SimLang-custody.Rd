@@ -11,12 +11,15 @@ sl_extend(old_source, new_source, execute_source, report_source,
     expected_sha256 = NULL, origin_execute_source = NULL,
     origin_report_source = NULL, origin_snapshot_label = NULL,
     origin_path = NULL, origin_checkpoint_anchor = NULL,
-    capability = NULL, path = NULL)
+    capability = NULL, path = NULL,
+    origin_resources = NULL, resources = NULL)
 sl_snapshot(source, execute_source, report_source, namespace,
     revision, capability, store, snapshot_label, seal_store,
-    action, path = NULL, anchor = NULL, slots = NULL)
+    action, path = NULL, anchor = NULL, slots = NULL, resources = NULL)
 }
 \arguments{
+\item{resources}{Optional exact named common-probability operational limits. Use the same contract to validate, dispatch, inspect and restore. NULL selects the historical bounded route.}
+\item{origin_resources}{Original resource limits for the independently anchored common-probability origin.}
 \item{old_source,new_source,source,execute_source,report_source}{Raw native source bytes. The legacy extension requires a distinct source pair and an explicit serial destination request. Common probability requires embedded execute and report requests and NULL for their separate arguments.}
 \item{namespace,old_revision,new_revision,revision}{Exact scientific identity strings.}
 \item{old_store,store,snapshot_label}{Exact native logical labels, not host paths.}

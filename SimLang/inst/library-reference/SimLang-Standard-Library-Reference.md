@@ -1,6 +1,6 @@
 # SimLang Standard Library Reference
 
-Software version 0.0.0.9206, bounded R reference profile. This is package documentation for the candidate, separate from adopted language and mathematical specifications and from the live private reference.
+Software version 0.0.0.9207, bounded R reference profile. This is package documentation for the candidate, separate from adopted language and mathematical specifications and from the live private reference.
 
 Use capability common_probability with the common source and host workflow. Compile and validate return a static candidate and prospective plan. They do not grant scientific admission or dispatch. Pass the raw single-module source and NULL for the separate execution and report source arguments to sl_execute and sl_report. Use the matching labels from the embedded requests and a trusted local path.
 
@@ -140,3 +140,11 @@ sl_extend(src, charToRaw(enc2utf8(edited)), NULL, NULL, ns, revision, revision,
           origin_snapshot_label = label, origin_path = complete_seal,
           origin_checkpoint_anchor = complete_anchor)$report
 ```
+
+## Explicit resource limits and affine uncertainty
+
+The optional `resources` argument of the common probability lifecycle binds a host work envelope to the same scientific plan. Pass the same named limits to validation, request binding, execution, report, inspection, export and snapshot operations. Use `origin_resources` and `resources` for compatible extension. The scientific declaration supplies the entire cohort. Each serial call still accepts at most 24 distinct slots.
+
+The envelope uses exact nonnegative integers. `max_scenarios` (1–256), `max_units` and `max_streams` (1–1,000,000), `max_elements_per_unit` (0–4,096), `max_observations`, `max_elements`, `max_primitives`, `max_methods`, `max_shared`, `max_fits`, `max_attempts` (1–8) and `reserve_units` (0–1,000,000) are all required. Total work limits cover the conservative prospective bound across attempts. A zero reserve requests the exact roster capacity. A positive reserve includes the original declared units and is available for the composed single-scenario lineage. Appending requires the same explicit capacity and immutable allocation prefix. This resource contract authorizes no scientific audit replay. Ledger and seal format limits still apply.
+
+Under the explicit contract, source-derived applicability supports a finite affine expression of an authorized direct or shared mean of a nonempty scalar Normal observation vector with fixed scenario parameters. An MCSE still requires compatible references, the complete aligned admitted cohort, finite population moments under the registered conditional model and a regular transformation. Bias and compatible paired bias require a second moment, and MSE and RMSE require a fourth moment. Zero observed variation does not establish population degeneracy. Unsupported models and unresolved evidence withhold uncertainty. No-envelope calls retain their previously qualified scope.

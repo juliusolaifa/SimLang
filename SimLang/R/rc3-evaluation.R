@@ -1,8 +1,11 @@
 # Evaluation uses the verified report prefix. These helpers never run a
 # generator, a method, or a reference-estimation procedure.
 sl_rc3_unit_keys_local <- function(ctx,indices) {
+    if(!is.null(ctx$report_roster))return(vapply(ctx$report_roster,sl_w1e4_hash,character(1)))
     vapply(indices,function(i)sl_w1e4_hash(sl_m1_task_local(ctx$plan,as.integer(i-1L))$unit),character(1))
 }
+
+sl_rc3_port_token_local <- function(port)sl_i3_path(sl_key_token(port$producer),port$output)
 
 sl_rc3_column_local <- function(ctx,sid,indices,cell) {
     roster <- sl_rc3_unit_keys_local(ctx,indices)
@@ -70,14 +73,30 @@ sl_rc3_pair_local <- function(ctx,sid,indices,a,b,with_uncertainty=FALSE) {
         return(list(status="Withheld",reason="incomplete_paired_contributions",point=NULL,
             denominator=NULL,uncertainty_status="Withheld",uncertainty_reason="point_unavailable",
             mcse=NULL,covariance=NULL))
-    qualified <- with_uncertainty&&sl_rc3_normal_model_local(ctx,sid,a)&&sl_rc3_normal_model_local(ctx,sid,b)
+    affine <- !is.null(ctx$plan$identity$resources)
+    qualified <- with_uncertainty&&!affine&&sl_rc3_normal_model_local(ctx,sid,a)&&sl_rc3_normal_model_local(ctx,sid,b)
     keys <- vapply(list(a,b),function(r)sl_key_token(r$evaluation),character(1))
     contrast <- matrix(c(1,-1),1L,2L,dimnames=list("left_minus_right",keys))
     complete <- rep(TRUE,length(left$units))
     premises <- setNames(rep(qualified,6L),c("fixed_iid_outer","finite_second_moment","population_regular",
         "reference_compatible","joint_dependence_compatible","conditional_population_model"))
-    sl_c4_comparison(list(left$errors,right$errors),left$units,left$roster,keys,keys,left$recorded,
+    out <- sl_c4_comparison(list(left$errors,right$errors),left$units,left$roster,keys,keys,left$recorded,
         list(complete,complete),"complete_eligible",contrast,"identity",premises,sid,sid)
+    if(!affine||!with_uncertainty||out$status!="Available"||out$denominator<2L)return(out)
+    models <- list(sl_rc3_affine_witness_local(ctx,sid,a,"bias"),sl_rc3_affine_witness_local(ctx,sid,b,"bias"))
+    if(is.null(models[[1L]])||is.null(models[[2L]])||!identical(models[[1L]]$basis,models[[2L]]$basis)){
+        out$uncertainty_reason <- "registered_affine_joint_model_unestablished"
+        return(out)
+    }
+    r <- sl_rc3_affine_pair_preview_local(left,right)
+    out$uncertainty_status <- r$status
+    out$uncertainty_reason <- r$reason
+    out$mcse <- r$mcse
+    out$moments <- r$moments
+    out$covariance <- r$covariance
+    out$assumptions <- lapply(models,sl_rc3_affine_contract_local,metric="bias")
+    out$ideal_model_zero_contrast_variance <- identical(models[[1L]]$slope,models[[2L]]$slope)
+    out
 }
 
 sl_rc3_scalar_mcse_local <- function(ctx,sid,indices,cell,metric) {
@@ -86,29 +105,43 @@ sl_rc3_scalar_mcse_local <- function(ctx,sid,indices,cell,metric) {
         list(status=status,reason=reason,mcse=NULL,denominator=NULL,moments=NULL,
             population_zero_variance_established=FALSE)
     if(cell$status!="Available")return(unavailable("Withheld","complete_admitted_cohort_required"))
-    if(!sl_rc3_normal_model_local(ctx,sid,cell))
+    affine <- NULL
+    if(!is.null(ctx$plan$identity$resources)){
+        affine <- sl_rc3_affine_witness_local(ctx,sid,cell,metric)
+        if(is.null(affine))return(unavailable("Withheld","registered_affine_model_unestablished"))
+    }else if(!sl_rc3_normal_model_local(ctx,sid,cell))
         return(unavailable("Withheld","registered_fixed_iid_normal_mean_model_unestablished"))
+    r <- sl_rc3_scalar_preview_local(d,cell,metric)
+    if(identical(r$status,"ConditionalNumericalPreviewAvailable"))r$status <- "ModelBasedMCSEAvailable"
+    if(!is.null(affine))r$assumptions <- sl_rc3_affine_contract_local(affine,metric)
+    r
+}
+
+# Numerical calculations only; the caller is responsible for model evidence.
+sl_rc3_scalar_preview_local <- function(d,cell,metric) {
     if(metric %in% c("bias","rmse")){
         r <- sl_6c_moments(d$errors)
         status <- unname(r$status[[metric]])
-        return(list(status=if(status=="Available")"ModelBasedMCSEAvailable"else status,
+        return(list(status=if(status=="Available")"ConditionalNumericalPreviewAvailable"else status,
             reason=if(status=="Available")NULL else status,
             mcse=if(status=="Available")unname(r$mcse[[metric]])else NULL,
             denominator=if(status=="Available")as.integer(r$n)else NULL,
             moments=r$moments,joint=r$covariance,observed_zero_variation=r$zero_sample_variation,
             population_zero_variance_established=FALSE))
     }
-    if(metric=="staged_rmse")
-        return(sl_c4_root_expectation_delta(cell$metric_contributions,cell$declared,cell$recorded))
+    if(metric=="staged_rmse"){
+        r <- sl_c4_root_expectation_delta(cell$metric_contributions,cell$declared,cell$recorded)
+        if(identical(r$status,"ModelBasedMCSEAvailable"))r$status <- "ConditionalNumericalPreviewAvailable"
+        return(r)
+    }
     values <- if(metric=="mae")abs(d$errors)else d$errors^2
     if(any(!is.finite(values))||any(values==0&d$errors!=0))
-        return(unavailable("NumericalUnavailable","unrepresentable_moment_contribution"))
+        return(list(status="NumericalUnavailable",reason="unrepresentable_moment_contribution",
+            mcse=NULL,denominator=NULL,moments=NULL,population_zero_variance_established=FALSE))
     premises <- setNames(rep(TRUE,4L),
         c("fixed_iid_outer","finite_second_moment","population_regular","reference_compatible"))
     key <- sl_key_token(cell$evaluation)
-    r <- sl_c4_regular_delta(list(values),d$units,d$roster,key,key,d$recorded,"identity",premises)
-    if(identical(r$status,"ConditionalNumericalPreviewAvailable"))r$status <- "ModelBasedMCSEAvailable"
-    r
+    sl_c4_regular_delta(list(values),d$units,d$roster,key,key,d$recorded,"identity",premises)
 }
 
 sl_rc3_dependent_cell_local <- function(ctx,sid,indices,key,e,cells,requested) {
@@ -138,6 +171,10 @@ sl_rc3_dependent_cell_local <- function(ctx,sid,indices,key,e,cells,requested) {
             reason=q$uncertainty_reason,mcse=if(available)unname(q$mcse[[1L]])else NULL,
             denominator=if(available)q$denominator else NULL,moments=q$moments,
             covariance=q$covariance,population_zero_variance_established=FALSE)
+        if(!is.null(q$assumptions)){
+            r$assumptions<-q$assumptions
+            r$ideal_model_zero_contrast_variance<-q$ideal_model_zero_contrast_variance
+        }
     }else{
         metric <- ev$template$operation
         if(!is.null(point$coordinates)){
@@ -184,10 +221,12 @@ sl_rc3_dependent_cell_local <- function(ctx,sid,indices,key,e,cells,requested) {
     list(evaluation=key,operand=e$operand,target=point$target,status=r$status,reason=r$reason,
         value=r$mcse,denominator=r$denominator,point_status=point$status,
         point_sha256=sl_w1e4_hash(point),joint=joint,numerical=r,
-        procedure=if(admitted)list(assumptions=sl_6c_contract("fixed_iid_normal_mean_delta_v1"),
+        procedure=if(admitted)list(assumptions=if(is.null(r$assumptions))
+            sl_6c_contract("fixed_iid_normal_mean_delta_v1")else r$assumptions,
             functional=if(ev$form=="comparison")"paired_difference"else ev$template$operation,
             uncertainty="empirical_model_conditional_plugin")else NULL,
-        scope=if(admitted)"registered_fixed_iid_normal_model_conditional"else"withheld",
+        scope=if(!admitted)"withheld"else if(is.null(r$assumptions))
+            "registered_fixed_iid_normal_model_conditional"else"registered_affine_normal_model_conditional",
         ideal_law_exactness=FALSE,population_zero_variance_established=FALSE)
 }
 

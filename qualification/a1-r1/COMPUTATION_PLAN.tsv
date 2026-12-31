@@ -1,0 +1,5 @@
+phase	logical_units	draw_calls	observations	rng_primitives	methods	shared	adapter_fits	retries	scientific_replays
+original A1 prospective only	0	0	0	0	0	0	0	0	0
+deterministic multi-batch PointMass	25	25	25	0	50	25	0	0	0
+deterministic PointMass origin and append	7	7	7	0	14	7	0	1	0
+held original A1 authorization	180	180	8400	16800	540	180	0	0	0

@@ -72,6 +72,8 @@ sl_m1_execute_local <- function(source,namespace,revision,study,path,action,slot
     ctx <- lifecycle$context
     p <- ctx$plan
     v <- lifecycle$validator
+    if(!is.null(p$identity$resources))need(action!="audit","RC2_RESOURCE_AUDIT",
+        "the explicit work envelope does not authorize scientific replay")
     if(!is.null(slots))sl_c5_roster_location(p,slots)
     if(action=="start")return(sl_c5_event_start_local(path,lifecycle$header))
     s <- sl_c5_event_scan_local(path,p,lifecycle$header,v)
@@ -112,8 +114,10 @@ sl_m1_evaluation_cell_local <- function(context,s,sid,indices,key) {
     reference <- list(target=expected$truth$identity,form="Exact",bits=truth_bits,
         source_sha256=context$plan$identity$source_sha256,use=key)
     reference$sha256 <- sl_w1e4_hash(reference)
-    uses <- lapply(indices,function(i){
-        unit <- sl_m1_task_local(context$plan,as.integer(i-1L))$unit
+    uses <- lapply(seq_along(indices),function(j){
+        i <- indices[[j]]
+        unit <- if(is.null(context$report_roster))sl_m1_task_local(context$plan,as.integer(i-1L))$unit else
+            context$report_roster[[j]]
         if(s$status[[i]]!="Recorded")return(list(unit=unit,status=s$status[[i]],value=NA_real_))
         r <- s$terminal[[i]]$record
         m <- r$methods[[sl_key_token(evaluation$producer)]]
@@ -166,6 +170,14 @@ sl_m1_report_local <- function(lifecycle,s) {
     request <- lifecycle$header$request
     rows <- lapply(h$blocks,function(b){
         indices <- seq.int(b$first_slot,b$last_slot)+1L
+        if(!is.null(h$resources)){
+            ctx$report_roster<-lapply(indices,function(i)sl_rc2_unit_key_local(ctx$plan,as.integer(i-1L)))
+            ctx$report_records<-s$terminal[indices]
+            ports<-unlist(lapply(ctx$verified$scenarios[[b$scenario]]$methods,function(m)
+                lapply(m$ports,function(p)p$role$qualifiers$port)),recursive=FALSE,use.names=FALSE)
+            ctx$report_models<-setNames(lapply(ports,function(p)sl_rc3_affine_model_local(ctx,b$scenario,p)),
+                vapply(ports,sl_rc3_port_token_local,character(1)))
+        }
         cells <- list()
         for(k in request$keys){
             reg<-ctx$verified$ir$rho

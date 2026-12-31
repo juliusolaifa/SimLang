@@ -6,9 +6,10 @@
 sl_execute(source, execute_source, report_source, namespace,
     revision, capability, store, snapshot_label, path, action,
     metadata = NULL, slots = NULL, retry = FALSE, reason = NULL,
-    checkpoint_anchor = NULL)
+    checkpoint_anchor = NULL, resources = NULL)
 }
 \arguments{
+\item{resources}{Optional exact named common-probability operational limits. Use the same contract to validate, dispatch, inspect and restore. NULL selects the historical bounded route.}
 \item{source,execute_source,report_source}{Raw native source bytes.}
 \item{namespace,revision}{Exact scientific identity strings.}
 \item{capability}{An explicitly enabled capability from \code{sl_capabilities()}.}

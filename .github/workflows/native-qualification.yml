@@ -25,6 +25,7 @@ jobs:
       matrix:
         suite: >-
           ${{ fromJSON(
+          github.ref_name == 'feature/a1-r1-usability' && '["a1r1","a1r1-rc1-static","a1r1-rc2s-preflight","a1r1-rc3-preflight","a1r1-history"]' ||
           github.ref_name == 'feature/rc4-integrated-execution' && '["rc4","rc4-rc1-static","rc4-rc2-deterministic","rc4-rc2s-preflight","rc4-rc3-preflight","rc4-history"]' ||
           github.ref_name == 'feature/rc3-common-metrics' && '["rc3","rc3-rc1-static","rc3-rc2-deterministic","rc3-rc2s-preflight","rc3-history"]' ||
           github.ref_name == 'feature/rc2s-native-callables' && '["rc2s","rc2s-rc1-static","rc2s-rc2-deterministic","rc2s-history"]' ||
@@ -109,6 +110,9 @@ jobs:
             ${{ runner.temp }}/simlang-evidence/*/rc2s-evidence/**
             ${{ runner.temp }}/simlang-evidence/*/rc3-evidence/**
             ${{ runner.temp }}/simlang-evidence/*/rc4-evidence/**
+            ${{ runner.temp }}/simlang-evidence/*/a1r1-evidence/**
+            ${{ runner.temp }}/simlang-evidence/*/a1r1-*-linux-time.txt
+            ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9207.tar.gz
             ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9206.tar.gz
             ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9205.tar.gz
             ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9204.tar.gz

@@ -232,12 +232,17 @@ sl_rc1_shared_check_local <- function(context,task,shared,observation_sha256) {
 }
 
 sl_rc1_public_lifecycle_local <- function(source,execute_source,report_source,namespace,revision,
-    store,snapshot_label,metadata,checkpoint_anchor,capability="common_scientific") {
+    store,snapshot_label,metadata,checkpoint_anchor,capability="common_scientific",resources=NULL) {
     sl_w1b_need(is.raw(source)&&is.null(attributes(source))&&
         is.null(execute_source)&&is.null(report_source)&&is.null(metadata)&&is.null(checkpoint_anchor),
         "RC1_PUBLIC_REQUEST","embedded raw source requests and source-derived metadata required")
     sl_i3_id(store)
     sl_i3_id(snapshot_label)
+    if(!is.null(resources)){
+        sl_rc2_resources_local(resources,capability)
+        return(sl_rc2_lifecycle_local(source,namespace,revision,store=store,snapshot_label=snapshot_label,
+            resources=resources))
+    }
     lifecycle<-if(identical(capability,"common_probability"))sl_rc2_lifecycle_local else sl_rc1_lifecycle_local
     lifecycle(source,namespace,revision,store=store,snapshot_label=snapshot_label)
 }

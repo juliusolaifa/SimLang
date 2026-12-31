@@ -6,9 +6,10 @@
 \usage{
 sl_capabilities()
 sl_validate(source, namespace, revision, capability,
-    metadata = NULL, study = NULL)
+    metadata = NULL, study = NULL, resources = NULL)
 }
 \arguments{
+\item{resources}{Optional exact named common-probability operational limits. Use the same contract to validate, dispatch, inspect and restore. NULL selects the historical bounded route.}
 \item{source}{Raw native source bytes, ordinarily returned by \code{sl_read}.}
 \item{namespace,revision}{Explicit scientific identity strings.}
 \item{capability}{One exact capability identifier listed by \code{sl_capabilities()}. No inferred fallback.}

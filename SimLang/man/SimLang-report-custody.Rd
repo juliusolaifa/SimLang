@@ -7,13 +7,14 @@
 sl_inspect_report(source, execute_source, report_source, namespace,
     revision, capability, store, snapshot_label, path = NULL,
     metadata = NULL, seal_store = NULL, snapshot_anchor = NULL,
-    checkpoint_anchor = NULL)
+    checkpoint_anchor = NULL, resources = NULL)
 sl_export_report(source, execute_source, report_source, namespace,
     revision, capability, store, snapshot_label, export_path, action,
     path = NULL, metadata = NULL, seal_store = NULL,
-    snapshot_anchor = NULL, anchor = NULL, checkpoint_anchor = NULL)
+    snapshot_anchor = NULL, anchor = NULL, checkpoint_anchor = NULL, resources = NULL)
 }
 \arguments{
+\item{resources}{Optional exact named common-probability operational limits. Use the same contract to validate, dispatch, inspect and restore. NULL selects the historical bounded route.}
 \item{source,execute_source,report_source}{Raw native source bytes.}
 \item{namespace,revision,capability,store,snapshot_label}{Exact registered source identity, capability and logical request labels.}
 \item{path}{Existing trusted source-bound live execution directory, or NULL for historical custody.}
