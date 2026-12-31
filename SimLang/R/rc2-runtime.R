@@ -29,8 +29,8 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL) {
     names_body<-unlist(generator$body_names,use.names=FALSE)
     entries<-setNames(generator$body,names_body)
     draws<-generator$draws
-    need(!length(Filter(function(d)d$tag=="operation",selected$body)),
-        "RC2_AUXILIARY","existing common_scientific scope owns declared auxiliary operations")
+    composed<-any(vapply(verified$scenarios,function(s)length(s$operations)>0L,logical(1)))
+    generator_sha256<-if(composed)sl_w1e4_hash(sl_ast_payload(g_ast))else NULL
     need(length(draws) %in% 1:16&&length(entries)<=32L&&length(ir$B$M)%in%1:4,
         "RC2_GRAPH_RESOURCE","bounded stochastic graph and method roster required")
     replication<-sl_reg_get(ir$rho,ir$B$R[[1L]],"replication")$payload
@@ -68,8 +68,9 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL) {
             outcome_type<-if(is.null(statement$count))t else
                 sl_c_type(t$domain,c(list(sl_c_dim(count)),t$dimensions))
             a<-sl_5a_address(namespace,sid,1L,"data",sl_i3_path(sl_key_token(g),"local",n))
-            contract<-sl_i3_path("RC2-declared-draw-r1",source_hash,software,sl_key_token(g),
-                sampler$algorithm,sl_w1e4_hash(d),as.character(count))
+            contract<-sl_i3_path(if(composed)"RC4-declared-draw-r1"else"RC2-declared-draw-r1",
+                if(composed)generator_sha256 else source_hash,software,sl_key_token(g),sampler$algorithm,
+                sl_w1e4_hash(d),as.character(count))
             list(component=n,visibility=if(n%in%unlist(generator$observation_names,use.names=FALSE))"observed"else"private",
                 count=count,type=outcome_type,law=law,request_template=sl_5a_request(a,contract,
                     as.integer(max(1L,count*sampler$bound_per_sample))))
@@ -79,13 +80,18 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL) {
             "RC2_GRAPH_RESOURCE","unit represented draw resource exceeded")
         for(method in scenario$methods)for(b in method$inputs){
             f<-b$actual$source
-            need(identical(b$status,"satisfied")&&f$form%in%c("observed","context","literal"),
+            need(identical(b$status,"satisfied")&&f$form%in%c("observed","context","literal","operation"),
                 "RC2_METHOD_INPUT","resolved ordinary method operands required")
             if(f$form=="observed")
                 need(!is.null(streams[[f$name]])&&identical(f$owner,g)&&
                     identical(sl_c4_shape(streams[[f$name]]$type),sl_c4_shape(b$expected)),
                     "RC2_OBSERVATION_SHAPE","exact observed draw producer and shape required")
         }
+        for(op in scenario$operations)for(p in op$ports)for(a in p$inputs)
+            if(a$form=="observed")need(!is.null(streams[[a$name]])&&
+                identical(streams[[a$name]]$visibility,"observed")&&
+                identical(sl_c4_shape(streams[[a$name]]$type),sl_c4_shape(a$type)),
+                "RC2_OBSERVATION_SHAPE","exact released observation shape required for auxiliary computation")
         for(e in scenario$evaluations)if(!is.null(e$truth))
             sl_rc1_reference_outcome_local(verified,profile,e$truth$identity)
         list(scenario=sid,replications=replication$replicates,
@@ -94,7 +100,10 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL) {
     }),scenario_ids)
     units<-as.integer(length(scenario_ids)*replication$replicates)
     stream_count<-as.integer(length(draws))
-    config<-sl_5a_config(namespace,replication$seed,units*stream_count)
+    # A one-scenario composed plan reserves the existing four-unit limit.
+    # Ordinary plans retain their exact-capacity registration.
+    reserved<-composed&&length(scenario_ids)==1L
+    config<-sl_5a_config(namespace,replication$seed,if(reserved)4L*stream_count else units*stream_count)
     requests<-list()
     for(b in blocks)for(j in seq_len(b$replications))for(s in b$streams){
         a<-s$request_template
@@ -112,8 +121,10 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL) {
         trusted_adapters=sl_rc2_adapter_registry_local(),
         information=list(policy=verified$policy,access=verified$access,
             observation_boundaries=verified$observation_boundaries))
+    if(composed)h$shared_contract<-"ordinary_verified_observation_producers_v1"
     plan<-sl_c5_roster_plan_local(list(schema=h$schema,identity=h,plan_id=sl_w1e4_hash(h),
-        registered_state_realized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE))
+        registered_state_realized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE),
+        exact_capacity=!reserved)
     list(plan=plan,verified=verified,ast=ds,text=enc2utf8(rawToChar(source)),entries=entries,
         generation=g_ast,study=selected$name,profile=profile,rc1=TRUE,rc2=TRUE,m2=FALSE)
 }
@@ -191,8 +202,19 @@ sl_rc2_generator_local <- function(context,task) {
     list(record=id,sha256=sl_w1e4_hash(id))
 }
 
-sl_rc2_method_session_local <- function(context,task,key,m,observation) {
+sl_rc2_observed_operand_local <- function(context,observation,owner,name,type) {
+    r<-observation$record$observed[[name]]
+    sl_w1b_need(identical(owner,context$plan$identity$generator)&&
+        identical(owner,observation$record$producer)&&identical(r$status,"Available")&&
+        identical(sl_c4_shape(r$outcome$type),sl_c4_shape(type)),
+        "RC2_OBSERVATION_CUSTODY","exact released producer and compatible observation carrier required")
+    r$outcome$type<-type
+    sl_i3_canonical(r)
+}
+
+sl_rc2_method_session_local <- function(context,task,key,m,observation,shared) {
     bindings<-lapply(m$inputs,function(b)sl_c_binding(b$expected,authorized=TRUE))
+    links<-list()
     input<-setNames(lapply(names(m$inputs),function(n){
         b<-m$inputs[[n]];a<-b$actual$source
         sl_m1_access_local(context,key,"input",n)
@@ -201,33 +223,34 @@ sl_rc2_method_session_local <- function(context,task,key,m,observation) {
             sl_w1b_need(o$status=="Available","RC2_METHOD_INPUT","finite represented binding required")
             return(sl_e4_input(o,b$expected))
         }
-        sl_w1b_need(identical(a$form,"observed")&&identical(a$owner,observation$record$producer),
-            "RC2_OBSERVATION_CUSTODY","exact observed projection required")
-        r<-observation$record$observed[[a$name]]
-        sl_w1b_need(identical(r$status,"Available")&&identical(sl_c4_shape(r$outcome$type),sl_c4_shape(b$expected)),
-            "RC2_OBSERVATION_CUSTODY","valid aligned observation required")
-        # Preserve per-item origins and exactness even when the compatible
-        # scientific formal is a wider mathematical carrier.
-        r$outcome$type<-b$expected
-        sl_i3_canonical(r)
+        if(identical(a$form,"operation")){
+            r<-sl_rc1_shared_read_local(context,task,key,n,b,shared,observation$sha256)
+            links[[n]]<<-r$link
+            return(r$result)
+        }
+        sl_rc2_observed_operand_local(context,observation,a$owner,a$name,b$expected)
     }),names(m$inputs))
-    list(base=NULL,state=list(env=bindings,store=input),links=list())
+    list(base=NULL,state=list(env=bindings,store=input),links=links)
 }
 
 sl_rc2_unit_local <- function(context,slot) {
     task<-sl_rc2_task_local(context$plan,slot)
     obs<-sl_rc2_generator_local(context,task)
+    composed<-!is.null(context$plan$identity$shared_contract)
+    shared<-if(composed&&obs$record$status=="Available")
+        sl_rc1_shared_realize_local(context,task,NULL,obs$sha256,observation=obs)else list()
     keys<-context$plan$identity$methods
     methods<-setNames(lapply(keys,function(k){
         if(obs$record$status!="Available")return(NULL)
         m<-context$verified$scenarios[[task$unit$scenario]]$methods[[sl_key_token(k)]]
-        session<-sl_rc2_method_session_local(context,task,k,m,obs)
+        session<-sl_rc2_method_session_local(context,task,k,m,obs,shared)
         r<-sl_m1_realize_method_local(context,task,k,NULL,obs$sha256,rounded=TRUE,session=session)
         r$admission<-sl_m1_admit_method_local(context,task,k,r$outputs,obs$sha256,rounded=TRUE)
         r
     }),vapply(keys,sl_key_token,character(1)))
     record<-list(schema="SimLang-RC2-unit-v1",plan_id=task$plan_id,slot=slot,unit=task$unit,
         observation=obs,methods=methods,status=if(obs$record$status=="Available")"Recorded"else"GeneratorUnavailable")
+    if(composed)record$shared<-shared
     list(record=record,sha256=sl_w1e4_hash(record))
 }
 
@@ -260,9 +283,10 @@ sl_rc2_receipt_check_local <- function(context,slot,receipt) {
             identical(sample$algorithm,d$profile$algorithm),
             "RC2_SAMPLE_CUSTODY","exact reserved stream and realized law receipt required")
     }
+    composed<-!is.null(context$plan$identity$shared_contract)
     if(obs$record$status!="Available"){
         need(identical(r$status,"GeneratorUnavailable")&&!length(obs$record$observed)&&
-            all(vapply(r$methods,is.null,logical(1))),
+            all(vapply(r$methods,is.null,logical(1)))&&(!composed||identical(r$shared,list())),
             "RC2_BLOCKED_CUSTODY","unavailable generation cannot supply method results")
         return(invisible(TRUE))
     }
@@ -271,9 +295,15 @@ sl_rc2_receipt_check_local <- function(context,slot,receipt) {
         "RC2_OBSERVATION_CUSTODY","complete effective observation projection required")
     for(n in expected)need(identical(obs$record$observed[[n]],obs$record$records[[n]]$result),
         "RC2_OBSERVATION_CUSTODY","projection must be the effective producer result")
+    if(composed)sl_rc1_shared_check_local(context,task,r$shared,obs$sha256)
     for(k in context$plan$identity$methods){
         m<-r$methods[[sl_key_token(k)]]
         expected_method<-context$verified$scenarios[[task$unit$scenario]]$methods[[sl_key_token(k)]]
+        shared_inputs<-Filter(function(b)identical(b$actual$source$form,"operation"),expected_method$inputs)
+        links<-lapply(names(shared_inputs),function(n)sl_rc1_shared_read_local(context,task,k,n,
+            shared_inputs[[n]],r$shared,obs$sha256)$link)
+        if(length(links))names(links)<-names(shared_inputs)
+        need(identical(m$shared_inputs,links),"RC1_SHARED_CUSTODY","exact consuming formal producer links required")
         expected_fits<-Filter(function(x)!is.null(x$adapter),expected_method$locals)
         # Selecting fits from named non-adapter locals can yield named list().
         # Both empty inventories denote zero fits.

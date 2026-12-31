@@ -296,6 +296,22 @@ sl_c6_report_custody_local <- function(source,execute_source,report_source,names
     historical<-!is.null(seal_store)||!is.null(snapshot_anchor)
     need(if(historical)is.null(path)&&!is.null(seal_store)&&!is.null(snapshot_anchor)&&is.null(metadata)&&is.null(checkpoint_anchor)
          else !is.null(path),'PUBLIC_REPORT_CUSTODY','choose live source-bound store or independently anchored W4 snapshot')
+    if(sl_rc1_public_route_local(capability)){
+        r<-if(historical)sl_snapshot(source,execute_source,report_source,namespace,revision,
+            capability,store,snapshot_label,seal_store,'restore',anchor=snapshot_anchor)else
+            sl_report(source,execute_source,report_source,namespace,revision,capability,store,snapshot_label,
+                path,metadata,checkpoint_anchor)
+        r$identity$snapshot_id<-r$snapshot_id
+        r$identity$snapshot_anchor<-snapshot_anchor
+        r$report_id<-sl_w1e4_hash(r$identity)
+        r$columns<-r$identity$request$columns
+        r$declared<-sum(vapply(r$rows,function(x)x$declared,integer(1)))
+        r$recorded<-sum(vapply(r$rows,function(x)as.integer(x$status_counts[['Recorded']]),integer(1)))
+        r$attempts<-sum(vapply(r$rows,function(x)x$attempts,integer(1)))
+        r$status<-if(r$recorded==r$declared)'CompleteRecorded'else'Incomplete'
+        r$evidence_assurance<-if(historical)'independently_anchored_common_event_prefix'else'current_common_event_prefix'
+        return(r)
+    }
     if(!historical)return(sl_report(source,execute_source,report_source,namespace,revision,capability,
         store,snapshot_label,path,metadata,checkpoint_anchor))
     x<-sl_snapshot(source,execute_source,report_source,namespace,revision,capability,store,snapshot_label,

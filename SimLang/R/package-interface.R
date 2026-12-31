@@ -70,7 +70,7 @@ sl_c6_validation_registry <- function(){
         public_execution=TRUE,public_reporting=TRUE,execution_scope="bounded_explicit_serial_batches",
         scientific_admission=FALSE),
         common_probability=list(capability="common_probability",route="common_scientific",
-        nominal_metadata="none",validation_scope="prospective_plan_only",internal_evidence="RC2 Q1-Q12",
+        nominal_metadata="none",validation_scope="prospective_plan_only",internal_evidence="RC2 Q1-Q12; RC4 Q1-Q10",
         public_execution=TRUE,public_reporting=TRUE,execution_scope="bounded_explicit_serial_probability_graph",
         scientific_admission=FALSE)))
 }
@@ -97,8 +97,10 @@ sl_capabilities <- function(){
             finite_cost=list(entry="sl_finite_cost",scope="registered_operational_observations"),
             finite_loss=list(entry="sl_execute",capability="terminal_refusal",scope="registered_failure_and_explicit_loss")),
         extension=list(entry='sl_extend',scope='bounded_explicit_serial_source_pair_same_build',
-            retained_origin='independently_anchored_current_periodic_boundary',parallel=FALSE),
-        retained_snapshot=list(entry='sl_snapshot',capabilities=c('nested_bootstrap','sequential_precision'),scope='trusted_local_independently_anchored'),
+            retained_origin='independently_anchored_current_periodic_boundary',
+            common_probability='same_revision_composed_single_scenario_explicit_append_or_evaluation',parallel=FALSE),
+        retained_snapshot=list(entry='sl_snapshot',capabilities=c('nested_bootstrap','sequential_precision',
+            'common_scientific','common_probability'),scope='trusted_local_independently_anchored'),
         report_custody=list(inspect='sl_inspect_report',export='sl_export_report',scope='same_build_current_or_anchored_W4_projection',portable=FALSE),
         legacy_execution='sl_6d/6e bounded fixed Normal mean only',
         unavailable=c('general_public_execution','general_native_execute_report_dispatch','single_source_extension',
@@ -213,7 +215,8 @@ sl_validate <- function(source,namespace,revision,capability,metadata=NULL,study
 sl_bind_requests <- function(source,execute_source,report_source,namespace,revision,capability,
                              store,snapshot_label,metadata=NULL){
     need<-sl_w1b_need
-    need(is.raw(execute_source)&&is.null(attributes(execute_source))&&
+    embedded<-sl_rc1_public_route_local(capability)&&is.null(execute_source)&&is.null(report_source)
+    need(embedded||is.raw(execute_source)&&is.null(attributes(execute_source))&&
         is.raw(report_source)&&is.null(attributes(report_source)),
         'PUBLIC_REQUEST_SOURCE','raw native execute and report source required')
     v<-sl_validate(source,namespace,revision,capability,metadata)
@@ -221,6 +224,20 @@ sl_bind_requests <- function(source,execute_source,report_source,namespace,revis
         validation=v,request=NULL,request_id=NULL,diagnostics=v$diagnostics,
         filesystem_action=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
     if(v$status!='ProspectivePlanValidated')return(out)
+    if(embedded){
+        return(tryCatch({
+            l<-sl_rc1_public_lifecycle_local(source,NULL,NULL,namespace,revision,store,snapshot_label,
+                metadata,NULL,capability)
+            need(identical(l$context$plan,v$contract),'PUBLIC_PLAN_IDENTITY','exact prospective plan required')
+            q<-c(l$header$request,list(capability=capability,plan_id=l$context$plan$plan_id,
+                source_sha256=v$source_sha256,software_manifest_sha256=v$software_manifest_sha256,
+                dispatch_authorized=FALSE))
+            out$status<-'RequestsBound';out$request<-q;out$request_id<-sl_w1e4_hash(q)
+            out
+        },error=function(e){
+            out$status<-'RequestRefused';out$diagnostics<-list(sl_c6_diagnostic_local(e,'request_binding'));out
+        }))
+    }
     if(sl_rc1_public_route_local(capability)){
         out$status<-'RequestRefused'
         out$diagnostics<-list(list(stage='request_binding',code='RC1_PUBLIC_REQUEST',
@@ -435,8 +452,19 @@ sl_extend <- function(old_source,new_source,execute_source,report_source,namespa
                       old_revision,new_revision,old_store,store,snapshot_label,action,
                       origin_slots=integer(),destination_slots=integer(),checkpoint=NULL,expected_sha256=NULL,
                       origin_execute_source=NULL,origin_report_source=NULL,origin_snapshot_label=NULL,
-                      origin_path=NULL,origin_checkpoint_anchor=NULL){
+                      origin_path=NULL,origin_checkpoint_anchor=NULL,capability=NULL,path=NULL){
     need<-sl_w1b_need
+    if(!is.null(capability)){
+        need(identical(capability,"common_probability")&&identical(action,"extend_retained")&&
+            all(vapply(list(execute_source,report_source,checkpoint,expected_sha256,
+                origin_execute_source,origin_report_source),is.null,logical(1)))&&
+            identical(origin_slots,integer()),"RC4_EXTENSION_REQUEST",
+            "embedded source requests and an anchored common probability snapshot required")
+        return(sl_rc4_extend_local(old_source,new_source,namespace,old_revision,new_revision,
+            old_store,store,snapshot_label,origin_snapshot_label,origin_path,origin_checkpoint_anchor,
+            path,destination_slots))
+    }
+    need(is.null(path),'PUBLIC_EXTENSION_REQUEST','destination path requires an explicit common probability extension')
     need(is.character(action)&&length(action)==1L&&!is.na(action)&&
         action %in% c('publish_origin','evaluate_fresh','extend_retained','extend_origin'),
         'PUBLIC_EXTENSION_ACTION','explicit origin publication, fresh evaluation or retained extension required')
@@ -476,6 +504,11 @@ sl_extend <- function(old_source,new_source,execute_source,report_source,namespa
 sl_snapshot <- function(source,execute_source,report_source,namespace,revision,capability,
                         store,snapshot_label,seal_store,action,path=NULL,anchor=NULL,slots=NULL){
     need<-sl_w1b_need
+    if(sl_rc1_public_route_local(capability)){
+        l<-sl_rc1_public_lifecycle_local(source,execute_source,report_source,namespace,revision,
+            store,snapshot_label,NULL,NULL,capability)
+        return(sl_rc4_snapshot_local(l,seal_store,action,path,anchor,slots))
+    }
     need(is.character(action)&&length(action)==1L&&!is.na(action)&&action %in% c('seal','restore','audit'),
         'PUBLIC_SNAPSHOT_ACTION','explicit seal, restore or selected audit required')
     need(is.character(capability)&&length(capability)==1L&&!is.na(capability)&&

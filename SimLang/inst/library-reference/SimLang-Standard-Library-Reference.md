@@ -1,6 +1,6 @@
 # SimLang Standard Library Reference
 
-Software version 0.0.0.9205, bounded R reference profile. This is package documentation for the candidate, separate from adopted language and mathematical specifications and from the live private reference.
+Software version 0.0.0.9206, bounded R reference profile. This is package documentation for the candidate, separate from adopted language and mathematical specifications and from the live private reference.
 
 Use capability common_probability with the common source and host workflow. Compile and validate return a static candidate and prospective plan. They do not grant scientific admission or dispatch. Pass the raw single-module source and NULL for the separate execution and report source arguments to sl_execute and sl_report. Use the matching labels from the embedded requests and a trusted local path.
 
@@ -89,3 +89,54 @@ These declarations are executable in the installed example's `evaluate` block. U
 `paired_difference` uses distinct preceding eligible scalar bias evaluations with the same target, exact reference and ordered scenario roster. It pairs corresponding units and retains covariance. Separate `mcse` requests on registered fixed-iid direct Normal sample means give model-conditional empirical uncertainty. Bias and RMSE on the same admitted error record can share joint covariance, with sample covariance divisor R−1 and Monte Carlo divisor R. Numerical availability, model applicability and scientific claim scope are reported separately. One available replication can supply a point estimate while withholding sample covariance. At an observed zero risk, the RMSE derivative is unavailable. An observed zero standard error does not establish population zero variance.
 
 Structured bias retains its ordered scientific coordinates and can expose numerical sample moments. A structured MCSE request is withheld when the registered model is absent. The fixed weighted route uses the prespecified scientific measure and requires every scenario value. Its supplied-covariance arithmetic is a model preview with explicit premises. In particular, scenario labels or unequal replication counts do not establish independence. Qualified legacy testing, prediction, interval, bounded-reference and failure policies retain their original routes.
+# Integrated common probability lifecycle
+
+The installed `examples/rc4/IntegratedStudy.siml` combines conditional Normal observations, two uses of one shared auxiliary result, and a trusted observed-data binomial fit. The auxiliary operation reads the released `Z` vector. `gate` remains inside the generation graph. The fit uses the same fixed formula, observed operands and coefficient contract as the existing binomial logit adapter.
+
+~~~~simlang
+    fit = stats::glm(RFormula("y ~ x"), data = data(x, y), family = "binomial", link = "cloglog")
+    operation Summary {
+        output average : ℝ = mean(Z)
+    }
+        LocationMCSE = mcse(LocationBias)
+~~~~
+
+The example uses a mixture for the location estimate. Its report withholds MCSE because the registered direct Normal sample-mean contract does not apply to this conditional graph and shared producer.
+
+```r
+library(SimLang)
+src <- sl_read(system.file("examples", "rc4", "IntegratedStudy.siml", package = "SimLang"))
+ns <- "reference-guide"
+revision <- "r1"
+cap <- "common_probability"
+store <- "results/rc4-integrated"
+label <- "rc4-integrated"
+live <- tempfile("simlang-live-")
+resumed <- tempfile("simlang-resumed-")
+seal <- tempfile("simlang-seal-")
+dir.create(seal)
+sl_execute(src, NULL, NULL, ns, revision, cap, store, label, live, "start")
+sl_execute(src, NULL, NULL, ns, revision, cap, store, label, live, "run", slots = 1L)
+anchor <- sl_snapshot(src, NULL, NULL, ns, revision, cap, store, label, seal, "seal", path = live)
+sl_snapshot(src, NULL, NULL, ns, revision, cap, store, label, seal, "continue",
+            path = resumed, anchor = anchor)
+sl_execute(src, NULL, NULL, ns, revision, cap, store, label, resumed, "run", slots = 0L)
+sl_report(src, NULL, NULL, ns, revision, cap, store, label, resumed)
+```
+
+Publish the completed prefix in a separate seal directory to reuse both units. The same revision, scientific definitions and randomization allocation prefix are required. The destination below requests a new metric from the already admitted `Second.point` port. It performs no generation or fitting.
+
+```r
+complete_seal <- tempfile("simlang-complete-")
+dir.create(complete_seal)
+complete_anchor <- sl_snapshot(src, NULL, NULL, ns, revision, cap, store, label,
+                               complete_seal, "seal", path = resumed)
+edited <- sub("LocationMCSE = mcse(LocationBias)", "LocationMAE = mae(Second.point)",
+              rawToChar(src), fixed = TRUE)
+edited <- sub("table(LocationBias, SlopeBias, LocationMCSE)",
+              "table(LocationBias, SlopeBias, LocationMAE)", edited, fixed = TRUE)
+sl_extend(src, charToRaw(enc2utf8(edited)), NULL, NULL, ns, revision, revision,
+          store, store, label, "extend_retained", capability = cap,
+          origin_snapshot_label = label, origin_path = complete_seal,
+          origin_checkpoint_anchor = complete_anchor)$report
+```

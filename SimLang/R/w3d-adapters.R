@@ -50,7 +50,9 @@ sl_w3d3_fit_local <- function(entry,x,y){
         'REG_OBSERVED','aligned finite plain observed vectors required')
     need(entry$id %in% c('stats::lm','MASS::rlm','stats::glm'),'REG_ADAPTER','registered adapter required')
     if(entry$id=='stats::glm'){
-        need(identical(entry,sl_rc2_adapter_registry_local()[[entry$family]]),'RC2_ADAPTER_REGISTRY',
+        registry<-sl_rc2_adapter_registry_local()
+        key<-sl_rc2_glm_registration_local(registry,entry$family,entry$link)
+        need(identical(entry,registry[[key]]),'RC2_ADAPTER_REGISTRY',
             'closed verified GLM registration required')
         valid<-if(entry$family=='binomial')all(y %in% c(0,1))else all(y==floor(y)&y>=0&y<=4096)
         if(!valid)return(list(adapter=entry$id,entry_sha256=sl_w1e4_hash(entry),status='Unresolved',

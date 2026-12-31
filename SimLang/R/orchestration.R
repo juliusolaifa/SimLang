@@ -84,11 +84,11 @@ sl_c5_roster_batch <- function(slots,code,message){
 # Validate the common rectangular envelope once at source reconstruction.
 # This is not a generic admission API or proof that a rehashed caller plan
 # is source-derived. Existing public replay entry points remain mandatory.
-sl_c5_roster_plan_local <- function(plan){
+sl_c5_roster_plan_local <- function(plan,exact_capacity=TRUE){
     need<-sl_w1b_need;h<-plan$identity
     B<-if(is.null(h$roster_per_scenario))h$replication$replicates else h$roster_per_scenario
     mult<-if(is.null(h$streams_per_unit))1L else h$streams_per_unit
-    e<-sl_c5_roster_extent(h$scenario_order,B,mult,h$config$capacity)
+    e<-sl_c5_roster_extent(h$scenario_order,B,mult,h$config$capacity,exact_capacity)
     need(identical(plan$plan_id,sl_w1e4_hash(h))&&identical(plan$schema,h$schema)&&
         identical(e$units,h$declared_units)&&
         (is.null(h$declared_streams)||identical(e$streams,h$declared_streams))&&

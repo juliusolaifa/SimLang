@@ -1,0 +1,59 @@
+method LocationFromShared {
+    input statistic : ℝ
+    target location : ℝ
+    output point : Estimate(location) = statistic
+}
+method CloglogSlope {
+    input count : ℕ₊
+    input x : ℝ(count)
+    input y : ℝ(count)
+    target slope : ℝ
+    fit = stats::glm(RFormula("y ~ x"), data = data(x, y), family = "binomial", link = "cloglog")
+    output point : Estimate(slope) = coef(fit)["x"]
+}
+study IntegratedLifecycle {
+    aims {
+        "Evaluate two uses of a shared statistic and an observed-data complementary log-log slope."
+    }
+    design {
+        n : ℕ₊ = 64
+        m : ℕ₊ = 4
+        public(n)
+    }
+    generate {
+        gate ~ Bernoulli(0.5)
+        center = 1 + gate
+        Z | gate ~ Normal(center, 1) : m
+        X ~ Bernoulli(0.5) : n
+        Y ~ Bernoulli(0.5) : n
+        observe(Z, X, Y)
+    }
+    targets {
+        location : ℝ = 1.5
+        slope : ℝ = 0
+    }
+    operation Summary {
+        output average : ℝ = mean(Z)
+    }
+    method First = LocationFromShared(statistic = Summary.average, location = targets.location)
+    method Second = LocationFromShared(statistic = Summary.average, location = targets.location)
+    method Fit = CloglogSlope(count = context.n, x = observed.X, y = observed.Y, slope = targets.slope)
+    evaluate {
+        LocationBias = bias(First.point)
+        SlopeBias = bias(Fit.point)
+        LocationMCSE = mcse(LocationBias)
+    }
+    replication {
+        seed = 2049
+        replicates = 2
+    }
+}
+execute IntegratedLifecycle {
+    backend = serial
+    store = "results/rc4-integrated"
+}
+report IntegratedLifecycle {
+    store = "results/rc4-integrated"
+    snapshot = "rc4-integrated"
+    table(LocationBias, SlopeBias, LocationMCSE)
+}

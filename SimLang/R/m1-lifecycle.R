@@ -211,7 +211,7 @@ sl_m1_verify_export_local <- function(l,x) {
         snapshot_id=report$snapshot_id,event_bytes_sha256=sl_w1e4_hash(x$events))
     sl_w1b_need(identical(x$identity,expected)&&identical(x$report,report),
         "M1_EXPORT_CUSTODY","exact anchored event prefix and report required")
-    invisible(TRUE)
+    invisible(s)
 }
 
 sl_m1_export_entry_local <- function(source,namespace,revision,study,path,store,m2,l=NULL) {

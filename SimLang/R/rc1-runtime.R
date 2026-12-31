@@ -107,7 +107,7 @@ sl_rc1_shared_access_local <- function(context,key,kind,name) {
     else entry$access
 }
 
-sl_rc1_shared_realize_local <- function(context,task,x,observation_sha256) {
+sl_rc1_shared_realize_local <- function(context,task,x,observation_sha256,observation=NULL) {
     s <- context$verified$scenarios[[task$unit$scenario]]
     h <- context$plan$identity
     design <- sl_reg_get(context$verified$ir$rho,context$verified$ir$B$D[[1L]],"design")$payload
@@ -118,16 +118,24 @@ sl_rc1_shared_realize_local <- function(context,task,x,observation_sha256) {
             function(name,source){
                 p <- op$ports[[name]]
                 bindings <- lapply(p$inputs,function(a)sl_c_binding(a$type,authorized=TRUE))
-                values <- lapply(p$inputs,function(a){
+                inputs <- lapply(p$inputs,function(a){
                     if(a$form=="context")return(sl_m1_exact_scalar_local(a$type,
                         design$assignments[[task$unit$scenario]][[a$name]],a$name))
+                    if(!is.null(observation))return(sl_rc2_observed_operand_local(context,
+                        observation,h$generator,a$name,a$type))
                     sl_w1b_need(identical(task$port$output,a$name)&&identical(task$port$producer,h$generator),
                         "RC1_SHARED_OBSERVATION","exact released observation required")
                     sl_a4_realize(a$type,as.list(x),"native",a$name,sl_c4_shape(a$type))
                 })
-                base <- sl_e4_start(bindings,values,context$profile)
-                state <- sl_e4_replay(base,context$profile)
-                r <- sl_w1c4_core(base,state,source,context$profile,paste0("operation:",name))
+                if(!is.null(observation)){
+                    values <- Map(function(a,b)if(identical(a$form,"context"))sl_e4_input(b,a$type)else b,
+                        p$inputs,inputs)
+                    r <- sl_e4_core(source,context$profile,bindings,values,paste0("operation:",name),rc2=TRUE)
+                }else{
+                    base <- sl_e4_start(bindings,inputs,context$profile)
+                    state <- sl_e4_replay(base,context$profile)
+                    r <- sl_w1c4_core(base,state,source,context$profile,paste0("operation:",name))
+                }
                 if(identical(r$status,"Diagnostic"))r <- sl_e4_record(
                     sl_a4_unavailable(p$type,"RC1_SHARED_DIAGNOSTIC",
                         sl_a4_provenance(name,"shared_producer"),r$outcome$code))
@@ -145,7 +153,8 @@ sl_rc1_shared_read_local <- function(context,task,key,name,binding,shared,observ
     recorded <- shared[[token]]
     r <- recorded$record
     sl_w1b_need(!is.null(r) && identical(recorded$sha256,sl_w1e4_hash(r)) &&
-        identical(r$plan_id,task$plan_id)&&identical(r$observation_sha256,observation_sha256),
+        identical(r$unit,task$unit)&&identical(r$plan_id,task$plan_id)&&
+        identical(r$observation_sha256,observation_sha256),
         "RC1_SHARED_CUSTODY","same-plan effective shared producer and observation required")
     op <- context$verified$scenarios[[task$unit$scenario]]$operations[[token]]
     port <- op$ports[[actual$name]]

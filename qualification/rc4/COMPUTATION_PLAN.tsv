@@ -1,0 +1,7 @@
+fixture	mode	logical_units	draw_calls	primitive_transitions	fit_calls	retry_attempts	scientific_replays
+IntegratedStudy.origin	2 units with one pre-dispatch interrupted attempt	2	8	274	2	1	0
+IntegratedStudy.append	one appended unit, two original receipts reused	1	4	137	1	0	0
+IntegratedStudy.evaluation	anchored evidence projection only	0	0	0	0	0	0
+PointMass.order	two independent ledgers with two deterministic units each	4	16	0	0	0	0
+RC2.retained	archived independent Linux qualification	24	32	370	4	0	0
+RC3.retained	archived independent Linux qualification	3	3	24	0	0	0

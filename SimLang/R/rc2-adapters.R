@@ -23,7 +23,30 @@ sl_rc2_adapter_registry_local <- function() {
         entries$lm<-historic[[1L]]
         entries$rlm<-historic[[2L]]
     }
+    # Installed, fingerprinted package data may register another built-in
+    # link for the same fitting boundary. Source cannot supply registrations.
+    path<-sl_installed_resource("adapters","binomial-links.tsv")
+    registered<-grep("  inst/adapters/binomial-links[.]tsv$",readLines(sl_installed_manifest()),value=TRUE)
+    sl_w1b_need(length(registered)==1L&&identical(substr(registered,1L,64L),
+        digest::digest(file=path,algo="sha256",serialize=FALSE)),
+        "RC2_ADAPTER_REGISTRY","installed adapter registration bytes differ from the package manifest")
+    links<-utils::read.delim(path,
+        colClasses="character",quote="",comment.char="")
+    sl_w1b_need(identical(names(links),c("registration","link"))&&nrow(links)<=4L&&
+        all(grepl("^binomial_[a-z]+$",links$registration))&&
+        all(links$link%in%c("probit","cloglog","cauchit"))&&
+        !anyDuplicated(links$registration)&&!anyDuplicated(links$link),
+        "RC2_ADAPTER_REGISTRY","bounded installed binomial link registrations required")
+    for(i in seq_len(nrow(links)))
+        entries[[links$registration[[i]]]]<-glm("binomial",links$link[[i]],stats::binomial)
     entries
+}
+
+sl_rc2_glm_registration_local <- function(registry,family,link) {
+    keys<-names(Filter(function(a)identical(a$id,"stats::glm")&&
+        identical(a$family,family)&&identical(a$link,link),registry))
+    sl_w1b_need(length(keys)==1L,"RC2_ADAPTER_CONFIGURATION","exact installed family and link registration required")
+    keys[[1L]]
 }
 
 sl_rc2_adapter_call_local <- function(x,registry) {
@@ -49,10 +72,9 @@ sl_rc2_adapter_call_local <- function(x,registry) {
     key<-if(id=="stats::glm"){
         family<-sl_b_ungroup(args[[3L]]$expression)
         link<-sl_b_ungroup(args[[4L]]$expression)
-        need(identical(family$tag,"string")&&identical(link$tag,"string")&&
-            family$value%in%c("binomial","poisson")&&identical(link$value,registry[[family$value]]$link),
-            "RC2_ADAPTER_CONFIGURATION","explicit registered Binomial logit or Poisson log configuration required")
-        family$value
+        need(identical(family$tag,"string")&&identical(link$tag,"string"),
+            "RC2_ADAPTER_CONFIGURATION","literal family and link required")
+        sl_rc2_glm_registration_local(registry,family$value,link$value)
     }else a$callee$name
     entry<-registry[[key]]
     need(!is.null(entry)&&identical(entry$id,id),"RC2_ADAPTER_REGISTRY","exact trusted adapter registration required")
