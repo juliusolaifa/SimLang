@@ -332,8 +332,8 @@ sl_finite_graph_unit_check_local <- function(ctx,slot,receipt) {
     unit <- list(study=h$study,scenario=task$scenario,replicate=task$replicate)
     aligned <- list(plan_id=ctx$plan$plan_id,unit=unit)
     need <- sl_w1b_need
-    require <- function(ok)need(ok,"FINITE_GRAPH_CUSTODY","exact source, graph and effective port custody required")
-    require(identical(receipt$sha256,sl_w1e4_hash(r))&&
+    check_custody <- function(ok)need(ok,"FINITE_GRAPH_CUSTODY","exact source, graph and effective port custody required")
+    check_custody(identical(receipt$sha256,sl_w1e4_hash(r))&&
         identical(r$schema,"SimLang-finite-graph-unit-v1")&&identical(r$plan_id,ctx$plan$plan_id)&&
         identical(r$slot,slot)&&identical(r$unit,unit)&&
         identical(names(r$methods),vapply(h$methods,sl_key_token,"")))
@@ -342,29 +342,29 @@ sl_finite_graph_unit_check_local <- function(ctx,slot,receipt) {
         identity=list(task_sha256=lapply(ctx$tasks,sl_w1e4_hash)))
     compact <- sl_c7_generator_compact_local(compact_plan,slot,generated)
     sl_c7_generator_compact_check_local(compact,compact_plan,slot)
-    require(identical(names(generated$records),names(task$generator$entries)))
+    check_custody(identical(names(generated$records),names(task$generator$entries)))
     for(n in names(task$requests)){
         sample <- generated$records[[n]]$sample
-        if(!is.null(sample))require(identical(sample$start$record,
+        if(!is.null(sample))check_custody(identical(sample$start$record,
             sl_5a_lookup(h$allocation,task$requests[[n]]$address)))
     }
     releases <- sl_finite_graph_releases_local(h,unit,generated,sl_w1e4_hash(generated))
-    require(identical(r$releases,releases)&&identical(r$skipped,sl_finite_graph_skips_local(generated)))
+    check_custody(identical(r$releases,releases)&&identical(r$skipped,sl_finite_graph_skips_local(generated)))
     if(generated$status=="Withheld"){
-        require(identical(r$status,"GeneratorUnavailable")&&all(vapply(r$methods,is.null,logical(1))))
+        check_custody(identical(r$status,"GeneratorUnavailable")&&all(vapply(r$methods,is.null,logical(1))))
     }else{
-        require(identical(r$status,"Recorded")&&identical(names(releases),names(task$generator$observed)))
-        for(n in names(releases))require(identical(generated$observed[[n]],generated$records[[n]]$result))
+        check_custody(identical(r$status,"Recorded")&&identical(names(releases),names(task$generator$observed)))
+        for(n in names(releases))check_custody(identical(generated$observed[[n]],generated$records[[n]]$result))
         for(key in h$methods){
             m <- r$methods[[sl_key_token(key)]]
             session <- sl_finite_graph_session_local(ctx,aligned,key,generated,releases)
             input_sha <- sl_w1e4_hash(list(lineage=session$lineage,regime=session$regime))
             expected <- ctx$verified$scenarios[[unit$scenario]]$methods[[sl_key_token(key)]]
-            require(identical(m$executor,"m1-common-w1c-r1")&&identical(m$invocation,key)&&
+            check_custody(identical(m$executor,"m1-common-w1c-r1")&&identical(m$invocation,key)&&
                 identical(m$unit,unit)&&identical(m$definition,expected$definition)&&
                 identical(m$regime,session$regime)&&identical(m$inputs,session$lineage)&&
                 identical(m$observation_sha256,input_sha)&&identical(names(m$outputs),names(expected$ports)))
-            require(identical(m$admission,sl_finite_graph_admit_local(ctx,aligned,key,m,input_sha,session$regime)))
+            check_custody(identical(m$admission,sl_finite_graph_admit_local(ctx,aligned,key,m,input_sha,session$regime)))
         }
     }
     invisible(TRUE)
