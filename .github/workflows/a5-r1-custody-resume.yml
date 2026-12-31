@@ -1,0 +1,86 @@
+name: SimLang A5-R1 same-build deterministic custody continuation
+on:
+  push:
+    branches: [acceptance/a5-r1-custody-resume]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+
+jobs:
+  custody-resume:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Authenticate exact candidate, supplied qualification and original recorded prefix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a5-r1-resume"
+          evidence="$base/evidence"
+          mkdir -p "$base/prior" "$base/library" "$evidence"
+          production=a28256a352ec6ea625b02ea7a79b6f69d4dced79
+          tree=7c34368a45b0f68ba14fcb37cd55fc5b79e5dea2
+          test "$(git rev-parse HEAD:SimLang)" = "$tree"
+          git diff --exit-code "$production" HEAD -- SimLang qualification/a5 qualification/a5-r1/DeterministicCustody.siml
+          printf 'execution_candidate=%s\nharness=%s\npackage_tree=%s\nsource_manifest=%s\n' \
+            "$production" "$GITHUB_SHA" "$tree" "$(cat SimLang/inst/provenance/manifest.sha256)" | tee "$evidence/source-identity.txt"
+          python3 tools/run_qualification.py --verify-only | tee "$evidence/source-verification.log"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18363912387/zip" > "$base/prior.zip"
+          printf '22a897d1a0d92e5ce7651e4d1ce8a52529556d28775450c3886862437dff8a1b  %s\n' "$base/prior.zip" | sha256sum -c | tee "$evidence/inherited-custody-verification.log"
+          unzip -q "$base/prior.zip" -d "$base/prior"
+          (
+            cd "$base/prior"
+            sha256sum -c MANIFEST.sha256
+            sha256sum -c package.sha256
+          ) | tee -a "$evidence/inherited-custody-verification.log"
+          grep -Fx "commit=$production" "$base/prior/source-identity.txt"
+          grep -Fx "package_tree=$tree" "$base/prior/source-identity.txt"
+          grep -Fx 'Status: OK' "$base/prior/r-cmd-check-linux.log"
+          grep -F 'A5-R1 SUPPLIED AND PROSPECTIVE PASS. 1731 assertions.' "$base/prior/supplied-linux.log"
+          test -s "$base/prior/SUPPLIED_PASS"
+          Rscript --vanilla tools/install_qualification_dependencies.R 2>&1 | tee "$evidence/dependencies.log"
+          diff -u <(cut -f1-4 "$RUNNER_TEMP/simlang-dependencies.tsv") <(cut -f1-4 "$base/prior/simlang-dependencies.tsv")
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$evidence/"
+          R CMD INSTALL --library="$base/library" "$base/prior/SimLang_0.0.0.9213.tar.gz" 2>&1 | tee "$evidence/package-install-linux.log"
+      - name: Verify recorded slot and continue the single pending slot
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a5-r1-resume"
+          /usr/bin/time -v -o "$base/evidence/custody-process-resources.txt" Rscript --vanilla \
+            qualification/a5-r1/custody.R "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" "$base/prior" 2>&1 \
+            | tee "$base/evidence/custody-linux.log"
+          test -s "$base/evidence/CUSTODY_PASS"
+      - name: Retain same-build ledger, report and completed or failed evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/a5-r1-resume/evidence"
+          mkdir -p "$evidence"
+          git diff --exit-code -- SimLang qualification/a5
+          cd "$evidence"
+          find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 -r sha256sum > MANIFEST.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: simlang-a5-r1-custody-resume-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a5-r1-resume/evidence/
+          if-no-files-found: error
+          retention-days: 30

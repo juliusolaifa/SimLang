@@ -1,7 +1,15 @@
 source(file.path(commandArgs(TRUE)[[1L]],"qualification/a5-r1/support.R"))
+quota<-new.env()
 run<-function(){
     on.exit(account("custody"))
-    verify(file.exists(file.path(evidence,"SUPPLIED_PASS")))
+    resume<-dir.exists(file.path(prior,"deterministic-ledger"))
+    qualified<-if(resume)prior else evidence
+    verify(file.exists(file.path(qualified,"SUPPLIED_PASS")))
+    earlier_slots<-if(resume)0L else integer()
+    pending_slots<-setdiff(0:1,earlier_slots)
+    new_limit<-length(pending_slots)
+    quota[["attempts"]]<-new_limit
+    quota[["pending"]]<-pending_slots
     source<-sl_read(file.path(root,"qualification/a5-r1/DeterministicCustody.siml"))
     limits<-list(max_scenarios=2,max_units=2,max_streams=4,max_elements_per_unit=6,
         max_observations=12,max_elements=12,max_primitives=0,max_methods=6,max_shared=2,
@@ -17,17 +25,17 @@ run<-function(){
     guard(c("sl_5b_step","sl_rc2_fit_from_state_local","sl_regression_fit_local","sl_regression_host_local",
         "sl_w3d3_fit_local"))
     suppressMessages(trace("sl_rc2_unit_local",quote({
-        if(work[["attempts"]]>=2L)stop("deterministic attempt limit",call.=FALSE)
+        if(work[["attempts"]]>=quota[["attempts"]]||!slot%in%quota[["pending"]])stop("deterministic attempt limit",call.=FALSE)
         work[["attempts"]]<-work[["attempts"]]+1L
         work[["units"]]<-work[["units"]]+1L
     }),where=ns,print=FALSE))
     suppressMessages(trace("sl_rc1_shared_realize_local",quote({
         work[["shared"]]<-work[["shared"]]+1L
-        if(work[["shared"]]>2L)stop("deterministic shared limit",call.=FALSE)
+        if(work[["shared"]]>quota[["attempts"]])stop("deterministic shared limit",call.=FALSE)
     }),where=ns,print=FALSE))
     suppressMessages(trace("sl_m1_realize_method_local",quote({
         work[["methods"]]<-work[["methods"]]+1L
-        if(work[["methods"]]>6L)stop("deterministic method limit",call.=FALSE)
+        if(work[["methods"]]>3L*quota[["attempts"]])stop("deterministic method limit",call.=FALSE)
     }),where=ns,print=FALSE))
     suppressMessages(trace("sl_5b_draw_local",quote({
         work[["rng"]]<-work[["rng"]]+n
@@ -57,11 +65,35 @@ run<-function(){
             export_bytes=bytes(exports),memory=paste(memory,collapse="; "))
         write_tsv(do.call(rbind,resources),"custody-resource-measurements.tsv")
     }
-    verify(is.list(exec("start")))
+    saved_prefix<-NULL
+    if(resume){
+        prior_ledger<-file.path(prior,"deterministic-ledger")
+        earlier<-read.delim(file.path(prior,"custody-accounting.tsv"),check.names=FALSE)
+        verify(nrow(earlier)==1L&&earlier[["attempts"]]==1L&&earlier[["units"]]==1L&&
+            earlier[["shared"]]==1L&&earlier[["methods"]]==3L&&earlier[["rng"]]==0L&&
+            earlier[["fits"]]==0L&&earlier[["replays"]]==0L)
+        original_files<-list.files(prior_ledger,all.files=TRUE,no..=TRUE)
+        verify(identical(sort(original_files),sort(c("header.rds","e-000001.rds","e-000002.rds"))))
+        verify(dir.create(store)&&all(file.copy(file.path(prior_ledger,original_files),store)))
+        saved_prefix<-setNames(vapply(file.path(prior_ledger,original_files),sha,character(1)),original_files)
+        verify(identical(unname(saved_prefix),unname(vapply(file.path(store,original_files),sha,character(1)))))
+        view<-exec("restore")
+        restored_state<-scan()
+        verify(identical(restored_state[["status"]],c("Recorded","Pending"))&&
+            identical(restored_state[["attempts"]],c(1L,0L))&&restored_state[["sequence"]]==2L)
+        save_evidence(view,"retained-prefix-execution-view.rds")
+        write_tsv(data.frame(path=names(saved_prefix),sha256=unname(saved_prefix)),"retained-prefix-file-hashes.tsv")
+        measure("authenticated-retained-prefix",restored_state)
+    }else{
+        verify(is.list(exec("start")))
+    }
     for(slot in 0:1){
-        cat("Attempting registered deterministic slot",slot,"\n")
-        flush.console()
-        exec("run",as.integer(slot))
+        retained<-slot%in%earlier_slots
+        if(retained)cat("Verifying retained deterministic slot",slot,"without replay\n")else{
+            cat("Attempting registered deterministic slot",slot,"\n")
+            flush.console()
+            exec("run",as.integer(slot))
+        }
         s<-scan()
         receipt<-s[["terminal"]][[slot+1L]]
         verify(identical(s[["status"]][[slot+1L]],"Recorded")&&s[["attempts"]][[slot+1L]]==1L)
@@ -74,10 +106,16 @@ run<-function(){
         approx(value(obs[["record"]][["observed"]][["Y"]]),rep(z,5L),0)
         approx(value(obs[["record"]][["records"]][["B"]][["result"]]),z,0)
         for(stream in c("B","Y"))verify(obs[["record"]][["records"]][[stream]][["sample"]][["primitive_steps"]]==0L)
-        work[["parents"]]<-work[["parents"]]+1L
-        work[["responses"]]<-work[["responses"]]+5L
-        work[["values"]]<-work[["values"]]+6L
-        approx(value(r[["shared"]][[1L]][["record"]][["ports"]][["average"]]),z,0)
+        if(!retained){
+            work[["parents"]]<-work[["parents"]]+1L
+            work[["responses"]]<-work[["responses"]]+5L
+            work[["values"]]<-work[["values"]]+6L
+        }
+        shared<-r[["shared"]][[1L]]
+        recorded_mean<-shared[["record"]][["ports"]][["average"]]
+        verify(identical(shared[["sha256"]],hash(shared[["record"]]))&&
+            identical(recorded_mean[["result_sha256"]],hash(recorded_mean[["result"]])))
+        approx(value(recorded_mean[["result"]]),z,0)
         for(j in seq_along(r[["methods"]])){
             m<-r[["methods"]][[j]]
             a<-m[["admission"]][["point"]]
@@ -96,6 +134,8 @@ run<-function(){
         measure(paste0("recorded-",slot),s)
     }
     s<-scan()
+    if(resume)verify(identical(unname(saved_prefix),
+        unname(vapply(file.path(store,names(saved_prefix)),sha,character(1)))))
     live<-report()
     for(row in live[["rows"]]){
         z<-get_internal("sl_c4_values")(h[["blocks"]][[row[["scenario"]]]][["premises"]][["z"]][["outcome"]])
@@ -147,8 +187,8 @@ run<-function(){
     write_tsv(do.call(rbind,export_rows),"public-export-verification.tsv")
     verify(identical(ledger_files,manifest(store))&&identical(seal_files,manifest(seal))&&
         identical(state_before,get0(".Random.seed",envir=.GlobalEnv,inherits=FALSE))&&identical(seed_kind,RNGkind()))
-    verify(work[["attempts"]]==2L&&work[["units"]]==2L&&work[["completed"]]==2L&&
-        work[["shared"]]==2L&&work[["methods"]]==6L&&work[["rng"]]==0L&&work[["blocked"]]==0L)
+    verify(work[["attempts"]]==new_limit&&work[["units"]]==new_limit&&work[["completed"]]==2L&&
+        work[["shared"]]==new_limit&&work[["methods"]]==3L*new_limit&&work[["rng"]]==0L&&work[["blocked"]]==0L)
     measure("verified",s)
     writeLines("A5-R1 DETERMINISTIC CUSTODY PASS",file.path(evidence,"CUSTODY_PASS"))
     cat("A5-R1 DETERMINISTIC CUSTODY PASS.",checks,"assertions.\n")
