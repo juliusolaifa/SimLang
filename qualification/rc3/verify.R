@@ -231,18 +231,32 @@ check("Q3",initial$Bias$status=="Withheld"&&initial$Bias$cohort$pending==3L&&is.
 check("Q3",initial$Paired$status=="Withheld"&&initial$BiasMCSE$status=="Withheld")
 
 recorded <- 0L
+retained_calls <- 0L
+retained_steps <- 0L
 if(!preflight){
-    run <- do.call(sl_execute,c(labels,action="run",list(slots=0:2)))
+    prior <- Sys.getenv("RC3_RETAINED_EVIDENCE")
+    stopifnot(nzchar(prior))
+    prior_ledger <- file.path(prior,"native-ledger")
+    check("Q8",identical(readRDS(file.path(path,"header.rds")),
+        readRDS(file.path(prior_ledger,"header.rds"))))
+    events <- list.files(prior_ledger,"^e-[[:digit:]]+[.]rds$",full.names=TRUE)
+    check("Q8",length(events)==6L&&all(file.copy(events,path)))
+    run <- readRDS(file.path(prior,"public-run.rds"))
     recorded <- run$recorded
     saveRDS(run,file.path(out,"public-run.rds"))
     check("Q8",identical(recorded,3L),capture.output(str(run)))
     state <- f("sl_c5_event_scan_local")(path,ctx$plan,life$header,life$validator)
     report <- do.call(sl_report,labels)
     saveRDS(list(plan=ctx$plan,report=report),file.path(out,"plan-report.rds"))
+    check("Q8",identical(report,readRDS(file.path(prior,"plan-report.rds"))$report))
     cells <- report$rows[[sid]]$cells
+    samples <- lapply(state$terminal,function(t)t$record$observation$record$records$Y$sample)
+    retained_calls <- length(samples)
+    retained_steps <- sum(vapply(samples,function(s)s$primitive_steps,integer(1)))
+    check("Q10",retained_calls==recorded&&retained_steps==plan_budget$primitive_transitions[1L])
     errors <- vapply(state$terminal,function(t){
-        x <- value(t$record$observation$record$observed$Y)
-        stopifnot(length(x)==4L)
+        x <- value(t$record$observation$record$observed$Y$outcome)
+        check("Q4",length(x)==4L&&all(is.finite(x)))
         sum(x)/4
     },numeric(1))
     expected <- c(Bias=mean(errors),Risk=sqrt(mean(errors^2)),MeanSquare=mean(errors^2),Absolute=mean(abs(errors)))
@@ -283,9 +297,11 @@ end_doc <- which(reference=="~~~"&seq_along(reference)>start_doc)[1L]
 check("Q10",length(start_doc)==1L&&all(vapply(reference[seq.int(start_doc+1L,end_doc-1L)],function(x)
     grepl(x,rawToChar(src),fixed=TRUE),logical(1))))
 check("Q10",identical(seed(),seed_before)&&identical(kind_before,RNGkind()))
-check("Q10",identical(.rc3_counters$sl_rc2_sample_local,recorded)&&
-    identical(.rc3_counters$sl_5b_step,8L*recorded)&&.rc3_counters$sl_rc2_fit_from_state_local==0L)
-accounting <- data.frame(new_stochastic_units=recorded,generator_calls=.rc3_counters$sl_rc2_sample_local,
+check("Q10",.rc3_counters$sl_rc2_sample_local==0L&&
+    .rc3_counters$sl_5b_step==0L&&.rc3_counters$sl_rc2_fit_from_state_local==0L)
+accounting <- data.frame(rc3_stochastic_units=recorded,retained_generator_calls=retained_calls,
+    retained_primitive_transitions=retained_steps,
+    new_stochastic_units=0L,generator_calls=.rc3_counters$sl_rc2_sample_local,
     primitive_transitions=.rc3_counters$sl_5b_step,fits=.rc3_counters$sl_rc2_fit_from_state_local,
     retries=0L,replays=0L,inherited_rc2_units=24L,regenerated_rc2_units=0L,
     scalar_reductions=.rc3_counters$sl_c4_scalar_functional,joint_moments=.rc3_counters$sl_c4_joint_moments,

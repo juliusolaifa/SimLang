@@ -17,6 +17,9 @@ jobs:
   focused-native:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -59,6 +62,22 @@ jobs:
       - name: Install and record required dependency
         run: |
           Rscript --vanilla tools/install_qualification_dependencies.R
+
+      - name: Verify retained RC3 fixture evidence
+        if: matrix.suite == 'rc3'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD:SimLang)" = d7c707c2643c901f8f3a1bf983d2b478c53a7cd4
+          gh run download 52909853840 --repo "$GITHUB_REPOSITORY" \
+            --name simlang-native-d5efdde8d5da929328e3e8054a02768143653289-1-rc3 \
+            --dir "$RUNNER_TEMP/rc3-original"
+          prior="$RUNNER_TEMP/rc3-original/simlang-evidence/d5efdde8d5da_s3gtc4gm"
+          grep -Fx 'commit=d5efdde8d5da929328e3e8054a02768143653289' "$prior/source-identity.txt"
+          grep -Fx 'manifest_sha256=83202398e6de1d0fa611573dad77f68feccece8735b9321dd20b2dde8d73fe3a' "$prior/source-identity.txt"
+          cd "$prior/rc3-evidence"
+          sha256sum -c "$GITHUB_WORKSPACE/qualification/rc3/RETAINED_FIXTURE.sha256"
+          printf 'RC3_RETAINED_EVIDENCE=%s\n' "$PWD" >> "$GITHUB_ENV"
 
       - name: Run current focused native suite
         timeout-minutes: 37
