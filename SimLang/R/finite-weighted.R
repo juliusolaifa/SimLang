@@ -59,15 +59,14 @@ sl_finite_weighted_report <- function(source,namespace,revision,study,path,measu
     eligible <- all(vapply(cells,function(row)identical(row$evaluation,key)&&
         identical(row$status,"Available")&&row$denominator==row$declared,logical(1)))
     exact_weights <- w$measure$identity$weights
-    weight <- vapply(exact_weights,function(r)r[[1L]]/r[[2L]],numeric(1))
     v <- vapply(cells,function(cell)if(is.null(cell$value))NA_real_ else cell$value,numeric(1))
-    result <- if(eligible)sum(weight*v)else NULL
-    finite <- !is.null(result)&&is.finite(result)
+    keys <- names(exact_weights)
+    need(identical(names(w$scenario_map),keys),"FINITE_WEIGHT_ROSTER","weights must follow the exact scenario binding order")
+    result <- sl_rc3_weighted_local(exact_weights,setNames(if(eligible)unname(v)else rep(NA_real_,length(v)),keys),keys)
     id <- list(schema="SimLang-finite-weighted-evaluation-v1",plan_id=ctx$plan$plan_id,
         measure_id=w$measure$measure_id,evaluation=key,scenario_map=w$scenario_map,
         snapshot=p$snapshot_id,scientific_weights=exact_weights)
-    list(identity=id,result_id=sl_w1e4_hash(id),value=if(finite)result else NULL,
-        status=if(finite)"Available"else"Withheld",reason=if(finite)NULL else if(eligible)
-            "numerical_unavailable"else"incomplete_eligible_scenario_evaluation",
+    list(identity=id,result_id=sl_w1e4_hash(id),value=result$value,
+        status=result$status,reason=result$reason,
         contributions=cells,uncertainty="NotRequested")
 }

@@ -1,6 +1,6 @@
 # SimLang Standard Library Reference
 
-Software version 0.0.0.9204, bounded R reference profile. This is package documentation for the candidate, separate from adopted language and mathematical specifications and from the live private reference.
+Software version 0.0.0.9205, bounded R reference profile. This is package documentation for the candidate, separate from adopted language and mathematical specifications and from the live private reference.
 
 Use capability common_probability with the common source and host workflow. Compile and validate return a static candidate and prospective plan. They do not grant scientific admission or dispatch. Pass the raw single-module source and NULL for the separate execution and report source arguments to sl_execute and sl_report. Use the matching labels from the embedded requests and a trusted local path.
 
@@ -64,3 +64,28 @@ Use the installed `examples/rc2s/callables.siml` module for a complete source-bo
 Read the modules in examples/rc2 with sl_read. The normal example uses a rounded variance premise. The Gaussian example has correlated and singular scenarios. The conditional example binds two releases from a shared private latent parent; it does not release that parent. Binary and count regressions use registered stats::glm configurations with explicit family and link. The fit is a trusted operation on authenticated observed operands. A numerical coefficient is evaluated under its declared estimate target and establishes no confidence calibration. The earlier stats::lm and MASS::rlm contracts remain available.
 
 Exact parameter domains, algorithm ceilings, consumption profiles and qualification dependencies are recorded with the RC2 review evidence. The full mathematical domains govern the language independently of these numerical limits.
+
+
+## Common scientific metric evaluation
+
+The installed `examples/rc3/CommonNormalMetrics.siml` module uses ordinary `common_probability` source and report requests. Each evaluation binds a source port and the exact reference for its scientific target. Scalar `bias`, `mse`, `rmse` and `mae` use complete eligible cohorts. A typed root-expectation template uses the existing squared-error contribution and population transformation. Missing required results withhold the complete-cohort point. A declared terminal failure remains distinct from interruption, unresolved evidence or an unavailable numerical result.
+
+~~~simlang
+Bias = bias(First.point)
+Risk = rmse(First.point)
+MeanSquare = mse(First.point, uncertainty = none)
+Absolute = mae(First.point, uncertainty = none)
+Staged = RootError(T = targets.location, fit = First.point, truth = reference(targets.location))
+OtherBias = bias(Second.point, uncertainty = none)
+Paired = paired_difference(Bias, OtherBias)
+BiasMCSE = mcse(Bias)
+RiskMCSE = mcse(Risk)
+StagedMCSE = mcse(Staged)
+PairedMCSE = mcse(Paired)
+~~~
+
+These declarations are executable in the installed example's `evaluate` block. Use `sl_read`, `sl_validate`, and the existing `sl_execute` and `sl_report` arguments. The example uses store `results/rc3-common-metrics` and snapshot `rc3-common-metrics`. A start and report with a fresh ledger leaves its outer units pending. The bounded qualification explicitly runs slots 0–2 once. Report evaluation consumes that verified prefix.
+
+`paired_difference` uses distinct preceding eligible scalar bias evaluations with the same target, exact reference and ordered scenario roster. It pairs corresponding units and retains covariance. Separate `mcse` requests on registered fixed-iid direct Normal sample means give model-conditional empirical uncertainty. Bias and RMSE on the same admitted error record can share joint covariance, with sample covariance divisor R−1 and Monte Carlo divisor R. Numerical availability, model applicability and scientific claim scope are reported separately. One available replication can supply a point estimate while withholding sample covariance. At an observed zero risk, the RMSE derivative is unavailable. An observed zero standard error does not establish population zero variance.
+
+Structured bias retains its ordered scientific coordinates and can expose numerical sample moments. A structured MCSE request is withheld when the registered model is absent. The fixed weighted route uses the prespecified scientific measure and requires every scenario value. Its supplied-covariance arithmetic is a model preview with explicit premises. In particular, scenario labels or unequal replication counts do not establish independence. Qualified legacy testing, prediction, interval, bounded-reference and failure policies retain their original routes.

@@ -125,7 +125,7 @@ sl_m1_evaluation_cell_local <- function(context,s,sid,indices,key) {
             "M1_EVALUATION_CUSTODY","exact role, unit and selected output required")
         val <- NA_real_
         if(admitted$status=="Admitted"){
-            if(use=="bias") val <- sl_m1_numeric_bits_local(out$record$result,"M1_EVALUATION_SCALAR")
+            if(use!="coverage") val <- sl_m1_numeric_bits_local(out$record$result,"M1_EVALUATION_SCALAR")
             else{
                 bits <- out$record$result$outcome$payload
                 val <- sl_w1d3_membership(bits$lower_bits,bits$upper_bits,truth_bits)
@@ -137,14 +137,27 @@ sl_m1_evaluation_cell_local <- function(context,s,sid,indices,key) {
     values <- vapply(uses,function(x)as.double(x$value),numeric(1))
     declared <- as.integer(length(indices))
     recorded <- as.integer(sum(s$status[indices]=="Recorded"))
-    result <- if(use=="bias")sl_c4_point_functional(values,sl_a4_unhex(truth_bits),use,declared,recorded)
-        else sl_c4_inferential_binary(values,declared,recorded,"coverage")
-    list(evaluation=key,target=expected$truth$identity,port=expected$estimate$qualifiers$port,
+    result <- if(use=="coverage")sl_c4_inferential_binary(values,declared,recorded,"coverage")
+        else sl_rc3_scalar_reduce_local(evaluation$template,values,sl_a4_unhex(truth_bits),declared,recorded)
+    cell <- list(evaluation=key,target=expected$truth$identity,port=expected$estimate$qualifiers$port,
         reference=reference,procedure=sl_reg_get(reg,evaluation$producer,"method")$payload$procedure,
         population="complete_declared_eligible_scenario",declared=declared,eligible=declared,recorded=recorded,
         evaluable=as.integer(sum(!is.na(values))),denominator=result$denominator,
         status=result$status,reason=result$reason,value=result$value,contributions=uses,
         scope="represented_procedure_not_ideal_calibration",uncertainty="NotRequested")
+    if(!is.null(result$contribution_values))cell$metric_contributions <- result$contribution_values
+    if(!identical(evaluation$template_key$id,sl_i3_path("M1",use))){
+        statuses <- vapply(uses,function(u)u$status,character(1))
+        cell$cohort <- list(registered=declared,eligible=declared,ineligible=0L,unknown_eligibility=0L,
+            recorded=recorded,pending=as.integer(sum(statuses=="Pending")),
+            interrupted=as.integer(sum(statuses=="Interrupted")),running=as.integer(sum(statuses=="Running")),
+            generator_unavailable=as.integer(sum(statuses=="GeneratorUnavailable")),
+            valid_port=as.integer(sum(statuses=="Admitted")),
+            scientific_failure=as.integer(sum(statuses=="TerminalScientificFailure")),
+            evaluable=as.integer(sum(!is.na(values))),
+            denominator_policy="complete_declared_eligible_cohort")
+    }
+    cell
 }
 
 sl_m1_report_local <- function(lifecycle,s) {
@@ -153,7 +166,16 @@ sl_m1_report_local <- function(lifecycle,s) {
     request <- lifecycle$header$request
     rows <- lapply(h$blocks,function(b){
         indices <- seq.int(b$first_slot,b$last_slot)+1L
-        cells <- lapply(request$keys,function(k){
+        cells <- list()
+        for(k in request$keys){
+            reg<-ctx$verified$ir$rho
+            e<-sl_reg_get(reg,k,"evaluation")$payload
+            token<-sl_key_token(k)
+            if(isTRUE(ctx$rc2)&&e$form!="metric"){
+                cell<-sl_rc3_dependent_cell_local(ctx,b$scenario,indices,k,e,cells,request$keys)
+                cells[token]<-list(cell)
+                next
+            }
             structured<-ctx$m2
             if(isTRUE(ctx$rc1)){
                 e<-ctx$verified$scenarios[[b$scenario]]$evaluations[[sl_key_token(k)]]
@@ -161,8 +183,8 @@ sl_m1_report_local <- function(lifecycle,s) {
             }
             evaluate <- if(isTRUE(ctx$graph))sl_finite_graph_cell_local else if(structured)
                 sl_m2_evaluation_cell_local else sl_m1_evaluation_cell_local
-            evaluate(ctx,s,b$scenario,indices,k)
-        })
+            cells[token]<-list(evaluate(ctx,s,b$scenario,indices,k))
+        }
         names(cells) <- request$columns
         list(scenario=b$scenario,declared=b$replications,attempts=sum(s$attempts[indices]),
             status_counts=table(factor(s$status[indices],levels=c("Pending","Running","Interrupted","Recorded"))),

@@ -118,6 +118,7 @@ sl_c15a_resolve <- function(source,profile,namespace,revision,study,max_rows=256
     for(r in q$requests){
         k<-r$key;a<-node(evid(k),k,"evaluation","evaluation",consumer=k)
         if(r$form=="uncertainty")edge(a,evid(r$operand),"value")
+        else if(r$form=="comparison")for(o in r$operands)edge(a,evid(o),"value")
         else{
             md<-definition(r$template_key)
             ref<-node(id(k,"reference_request"),k,"evaluation","evaluation",consumer=k)

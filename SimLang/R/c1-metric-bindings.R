@@ -20,6 +20,14 @@ sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256
         x<-sl_reg_get(reg,k,"evaluation")$payload;a<-sl_b_ungroup(x$expression)
         need(a$tag=="call"&&a$callee$tag=="name","METRIC_CALL","registered metric call required")
         n<-a$callee$name
+        legacy_bias<-n=="bias"&&length(a$arguments)==2L&&
+            identical(a$arguments[[2L]]$name,"uncertainty")&&
+            identical(sl_b_ungroup(a$arguments[[2L]]$expression)$name,"none")
+        if(rc2&&!legacy_bias){
+            requests[[sl_key_token(k)]]<-sl_rc3_request_local(reg,aliases,scope,mod,q$inventory,
+                q$target_contracts,requests,k,a)
+            next
+        }
         if(rc1){
             r<-sl_m1_evaluation_local(reg,aliases,scope,q$inventory,k,a)
             need(identical(r$template$operation,"bias"),"RC1_BIAS","estimate bias with no uncertainty required")
@@ -89,7 +97,7 @@ sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256
     scenarios<-lapply(q$scenarios,function(z){
         out<-list()
         for(r in requests){
-            if(r$form=="uncertainty"){out[[sl_key_token(r$key)]]<-r;next}
+            if(r$form!="metric"){out[[sl_key_token(r$key)]]<-r;next}
             p<-z$methods[[sl_key_token(r$producer)]]$ports[[r$output]]$role
             id<-z$instances[[sl_key_token(r$target)]]
             need(identical(p$identity,id),"METRIC_TARGET_ALIGNMENT","scenario estimate identity mismatch")

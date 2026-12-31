@@ -17,3 +17,115 @@ sl_metric_rmse_template <- function(mt,need) {
     template<-list(target_slot=tn,estimate_slot=en,truth_slot=tr,contribution_slot=cn,value_slot=vn,syntax=sl_ast_payload(mt),contribution_type=sl_c_type('NonnegativeReal'),value_type=sl_c_type('NonnegativeReal'),contribution_stage='replicate',functional_stage='population',contribution='squared_error',functional='sqrt_expectation')
     template
 }
+
+# Scoped Chapter 11 bindings. Dependent evaluations refer only to preceding
+# verified evaluation contracts and do not create a new reference request.
+sl_rc3_request_local <- function(reg,aliases,scope,mod,inventory,targets,requests,key,call) {
+    need <- sl_c12a_need
+    name <- call$callee$name
+    args <- call$arguments
+    if(name %in% c("mcse","paired_difference")){
+        arity <- if(name=="mcse")1L else 2L
+        need(sl_f_call(call,name,arity),"RC3_EVALUATION_ARGUMENT","preceding named evaluations required")
+        operands <- lapply(args,function(arg){
+            a <- sl_b_ungroup(arg$expression)
+            need(a$tag=="name","RC3_EVALUATION_ARGUMENT","explicit evaluation name required")
+            k <- sl_resolve(reg,aliases,scope,"evaluation",a$name)
+            r <- requests[[sl_key_token(k)]]
+            need(!is.null(r),"RC3_EVALUATION_ORDER","preceding evaluation required")
+            r
+        })
+        if(name=="mcse"){
+            r <- operands[[1L]]
+            need(r$form %in% c("metric","comparison")&&
+                !identical(r$template$uncertainty,"none"),
+                "RC3_UNCERTAINTY_REQUEST","explicitly enabled point or comparison evaluation required")
+            return(list(form="uncertainty",key=key,operand=r$key,method="registered_rc3_delta",
+                conditions=list("complete_ordered_cohort","exact_fixed_reference","finite_moments",
+                    "regular_transform","registered_fixed_iid_outer_model"),
+                status="UncertaintyPending",value=NULL))
+        }
+        a <- operands[[1L]];b <- operands[[2L]]
+        need(a$form=="metric"&&b$form=="metric"&&!identical(a$key,b$key)&&
+            identical(a$template$operation,"bias")&&identical(b$template$operation,"bias")&&
+            identical(a$target,b$target)&&identical(a$reference_target,b$reference_target)&&
+            identical(a$population,"eligible")&&identical(b$population,"eligible"),
+            "RC3_PAIR_ALIGNMENT","distinct compatible scalar bias evaluations on one eligible population required")
+        return(list(form="comparison",key=key,operands=list(a$key,b$key),target=a$target,
+            population="eligible",method="paired_difference",conditions=list("same_target_and_reference",
+                "complete_aligned_eligible_cohort"),status="ContractCandidate",value=NULL))
+    }
+    target_key <- function(a){
+        need(a$tag=="target_identity","METRIC_TARGET_BINDING","explicit target identity required")
+        k <- sl_resolve(reg,aliases,scope,"target",a$name)
+        need(sl_key_token(k) %in% names(targets),"METRIC_TARGET_BINDING","selected target required")
+        k
+    }
+    field <- function(a){
+        need(a$tag=="field"&&a$object$tag=="name","METRIC_PORT","explicit method port required")
+        k <- sl_resolve(reg,aliases,scope,"method",a$object$name)
+        p <- inventory[[sl_key_token(k)]]$ports[[a$name]]
+        need(!is.null(p)&&is.null(p$confidence)&&is.null(p$standard_error),"METRIC_PORT","estimate port required")
+        list(key=k,output=a$name,target=p$target)
+    }
+    if(name %in% c("bias","mse","rmse","mae")){
+        need(length(args) %in% 1:2&&is.null(args[[1L]]$name),"RC3_METRIC_ARGUMENTS",
+            "one positional estimate port and optional uncertainty = none required")
+        if(length(args)==2L){
+            u <- sl_b_ungroup(args[[2L]]$expression)
+            need(identical(args[[2L]]$name,"uncertainty")&&u$tag=="name"&&identical(u$name,"none"),
+                "RC3_METRIC_ARGUMENTS","use a separate registered mcse request")
+        }
+        p <- field(sl_b_ungroup(args[[1L]]$expression))
+        tk <- p$target
+        mk <- sl_key("metric",sl_i3_path("RC3",name),"r1")
+        template <- list(operation=name,uncertainty=if(length(args)==2L)"none"else"explicit_request_only")
+    }else{
+        mk <- sl_resolve(reg,aliases,mod,"metric",name)
+        template <- sl_metric_rmse_template(sl_reg_get(reg,mk,"metric")$payload,need)
+        slots <- c(template$target_slot,template$estimate_slot,template$truth_slot)
+        an <- vapply(args,function(a)if(is.null(a$name))""else a$name,character(1))
+        need(length(an)==3L&&!anyDuplicated(an)&&setequal(an,slots),
+            "METRIC_ARGUMENTS","exact named target, estimate and truth slots required")
+        a <- setNames(lapply(args,function(b)sl_b_ungroup(b$expression)),an)
+        tk <- target_key(a[[slots[[1L]]]])
+        p <- field(a[[slots[[2L]]]])
+        ref <- a[[slots[[3L]]]]
+        need(sl_f_call(ref,"reference",1L),"METRIC_REFERENCE","explicit exact reference request required")
+        need(identical(target_key(sl_b_ungroup(ref$arguments[[1L]]$expression)),tk)&&identical(p$target,tk),
+            "METRIC_TARGET_ALIGNMENT","estimate and reference must bind the same target")
+        template$operation <- "staged_rmse"
+        template$uncertainty <- "explicit_request_only"
+    }
+    target <- sl_d_target_get(reg,tk)
+    if(identical(target$carrier$kind,"array")&&identical(name,"bias")){
+        mk <- sl_key("metric",sl_i3_path("RC3","structured_bias",target$coordinates),"r1")
+        template$operation <- "structured_error_first_moment"
+        template$coordinates <- target$coordinates
+    }else need(sl_d_numeric_scalar(target$carrier),"RC3_METRIC_CARRIER","registered scalar target required")
+    list(form="metric",key=key,template_key=mk,template=template,target=tk,producer=p$key,
+        output=p$output,reference_target=tk,population="eligible",
+        eligibility="all_registered_outer_units_in_scenario",
+        denominator_policy="complete_declared_eligible_cohort",missing_operands="withhold_point_estimate",
+        replication_obligation="pending_replication_contract",status="ContractCandidate",value=NULL)
+}
+
+# Common scalar reductions retain the two distinct squared-error
+# representations used by the built-in and the source-staged metrics.
+sl_rc3_scalar_reduce_local <- function(template,values,truth,declared,recorded) {
+    if(!identical(template$operation,"staged_rmse"))
+        return(sl_c4_point_functional(values,truth,template$operation,declared,recorded))
+    squares <- vapply(values,function(x){
+        if(is.na(x))return(NA_real_)
+        z <- sl_c4_metric_square(sl_a4_hex(x),sl_a4_hex(truth))
+        if(is.null(z$squared_error_bits))return(NA_real_)
+        sl_a4_unhex(z$squared_error_bits)
+    },numeric(1),USE.NAMES=FALSE)
+    result <- sl_c4_metric_template_reduce(template,squares,declared,recorded)
+    if(any(!is.na(values)&is.na(squares))){
+        result$status <- "NumericalUnavailable"
+        result$reason <- "unrepresentable_squared_error_contribution"
+    }
+    result$contribution_values <- squares
+    result
+}

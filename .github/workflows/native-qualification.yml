@@ -22,6 +22,7 @@ jobs:
       matrix:
         suite: >-
           ${{ fromJSON(
+          github.ref_name == 'feature/rc3-common-metrics' && '["rc3","rc3-rc1-static","rc3-rc2-deterministic","rc3-rc2s-preflight","rc3-history"]' ||
           github.ref_name == 'feature/rc2s-native-callables' && '["rc2s","rc2s-rc1-static","rc2s-rc2-deterministic","rc2s-history"]' ||
           github.ref_name == 'feature/rc2-mathematical-probability-library' &&
           github.event_name == 'push' && github.event.before == 'c0243c27dbfb43f01a60b0505b90a797f210c6e9' &&
@@ -86,6 +87,8 @@ jobs:
             ${{ runner.temp }}/simlang-evidence/*/rc1-evidence/**
             ${{ runner.temp }}/simlang-evidence/*/rc2-evidence/**
             ${{ runner.temp }}/simlang-evidence/*/rc2s-evidence/**
+            ${{ runner.temp }}/simlang-evidence/*/rc3-evidence/**
+            ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9205.tar.gz
             ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9204.tar.gz
             ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9203.tar.gz
             ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9202.tar.gz

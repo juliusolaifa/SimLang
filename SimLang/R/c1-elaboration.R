@@ -100,7 +100,7 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
         k<-v$key
         edges<-if(v$form=="metric")list(sl_edge("template",v$template_key),
             sl_edge("data",v$producer),sl_edge("data",v$target))else
-            list(sl_edge("data",v$operand))
+            lapply(if(v$form=="comparison")v$operands else list(v$operand),function(o)sl_edge("data",o))
         put(k,v,edges)
     }
     # Fixed replication syntax is recorded, not realized or inferred iid.

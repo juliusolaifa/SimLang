@@ -1,0 +1,6 @@
+fixture	scope	declared_units	generator_calls	primitive_transitions	fits	retries
+CommonNormalMetrics.native	fixed 3 units with 4 scalar Normal observations per unit; one observed stream shared by both methods	3	3	24	0	0
+CommonNormalMetrics.rebound	static and prospective checks only	0	0	0	0	0
+CommonNormalMetrics.model_controls	static and numerical supplied-input checks only	0	0	0	0	0
+RC2.original	inherited verified RC2 receipts; no regeneration	24	32	370	4	0
+RC2S.original	inherited qualified deterministic PointMass evidence	1	1	0	0	0

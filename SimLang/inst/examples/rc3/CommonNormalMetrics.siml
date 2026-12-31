@@ -1,0 +1,62 @@
+metric RootError {
+    target T : ℝ
+    input fit : Estimate(T)
+    input truth : Truth(T)
+    contribution = error(fit, truth)²
+    value = sqrt(𝔼(contribution))
+}
+
+method MeanEstimate {
+    input n : ℕ₊
+    input X : ℝ(n)
+    target T : ℝ
+    output point : Estimate(T) = mean(X)
+}
+
+study CommonNormalMetrics {
+    aims {
+        "Compare aligned estimates and summarize the represented errors."
+    }
+    design {
+        count : ℕ₊ = 4
+        center : ℝ = 0
+        public(count)
+    }
+    generate {
+        Y ~ Normal(center, 1) : count
+        observe(Y)
+    }
+    targets {
+        location : ℝ = center
+    }
+    method First = MeanEstimate(n = context.count, X = observed.Y, T = targets.location)
+    method Second = MeanEstimate(n = context.count, X = observed.Y, T = targets.location)
+    evaluate {
+        Bias = bias(First.point)
+        Risk = rmse(First.point)
+        MeanSquare = mse(First.point, uncertainty = none)
+        Absolute = mae(First.point, uncertainty = none)
+        Staged = RootError(T = targets.location, fit = First.point, truth = reference(targets.location))
+        OtherBias = bias(Second.point, uncertainty = none)
+        Paired = paired_difference(Bias, OtherBias)
+        BiasMCSE = mcse(Bias)
+        RiskMCSE = mcse(Risk)
+        StagedMCSE = mcse(Staged)
+        PairedMCSE = mcse(Paired)
+    }
+    replication {
+        seed = 4030
+        replicates = 3
+    }
+}
+
+execute CommonNormalMetrics {
+    backend = serial
+    store = "results/rc3-common-metrics"
+}
+
+report CommonNormalMetrics {
+    store = "results/rc3-common-metrics"
+    snapshot = "rc3-common-metrics"
+    table(Bias, Risk, MeanSquare, Absolute, Staged, OtherBias, Paired, BiasMCSE, RiskMCSE, StagedMCSE, PairedMCSE)
+}

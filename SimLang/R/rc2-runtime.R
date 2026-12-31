@@ -86,7 +86,8 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL) {
                     identical(sl_c4_shape(streams[[f$name]]$type),sl_c4_shape(b$expected)),
                     "RC2_OBSERVATION_SHAPE","exact observed draw producer and shape required")
         }
-        for(e in scenario$evaluations)sl_rc1_reference_outcome_local(verified,profile,e$truth$identity)
+        for(e in scenario$evaluations)if(!is.null(e$truth))
+            sl_rc1_reference_outcome_local(verified,profile,e$truth$identity)
         list(scenario=sid,replications=replication$replicates,
             first_slot=as.integer((i-1L)*replication$replicates),last_slot=as.integer(i*replication$replicates-1L),
             streams=streams,premises=genotype)
