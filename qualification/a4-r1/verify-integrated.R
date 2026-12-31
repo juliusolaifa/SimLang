@@ -57,19 +57,21 @@ verify_unit <- function(result) {
         b<-if(a$model==1)mean(a$x*a$y)else diff(log(c(mean(a$y[a$x==-1]),mean(a$y[a$x==1]))))/2
         se<-if(a$model==1)sqrt(sum((a$y-mean(a$y)-a$x*b)^2)/(20*18))else
             sqrt(sum(1/c(sum(a$y[a$x==-1]),sum(a$y[a$x==1])))/4)
-        near(values(out$point$record$result)[[2L]],b)
-        near(values(out$model_se$record$result)[[2L]],se)
-        z<-b/se
+        represented_b<-values(out$point$record$result)[[2L]]
+        represented_se<-values(out$model_se$record$result)[[2L]]
+        near(represented_b,b)
+        near(represented_se,se)
+        z<-represented_b/represented_se
         expected_wald<-2*pnorm(-abs(z))
         near(cell_value(out$wald_probability),expected_wald,1e-12)
         check(identical(out$wald_decision$record$result$outcome$payload$items[[1L]]$value,expected_wald<0.05))
         bounds<-function(v){a<-v$record$result$outcome$payload
             unname(vapply(a[c("lower_bits","upper_bits")],f("sl_a4_unhex"),numeric(1)))}
-        near(bounds(out$wald_interval),b+c(-1,1)*qnorm(.975)*se)
+        near(bounds(out$wald_interval),represented_b+c(-1,1)*qnorm(.975)*represented_se,1e-12)
         if(a$model==1){
             expected<-2*pt(-abs(z),18)
             near(cell_value(out$student_probability),expected,1e-12)
-            near(bounds(out$student_interval),b+c(-1,1)*qt(.975,18)*se)
+            near(bounds(out$student_interval),represented_b+c(-1,1)*qt(.975,18)*represented_se,1e-12)
             check(identical(out$student_decision$record$result$outcome$payload$items[[1L]]$value,expected<.05))
             check(m$adapter_fits$full$record$fit$inference$residual_df==18L)
             check(identical(ass$student_probability$fit_sha256,ass$wald_probability$fit_sha256))
@@ -135,7 +137,11 @@ run <- function(){
     suppressMessages(trace("sl_rc2_receipt_check_local",where=ns,print=FALSE,
         tracer=quote({meter$replaying<-TRUE}),exit=quote({meter$replaying<-FALSE})))
     state <- f("sl_c5_event_start_local")(file.path(evidence,"ledger"),l$header)
-    execute <- function(slot)f("sl_rc2_unit_local")(l$context,slot)
+    execute <- function(slot)withCallingHandlers(f("sl_rc2_unit_local")(l$context,slot),
+        error=function(e){
+            message("A4-R1 unexpected scientific error at slot ",slot,". ",conditionMessage(e))
+            put(list(slot=slot,condition=conditionMessage(e),code=e$code),"INTEGRATED_FAILURE.rds")
+        })
     batch <- function(path,state,slots)f("sl_c5_event_run_local")(path,l$context$plan,state,slots,FALSE,l$validator,execute)
     ledger <- file.path(evidence,"ledger")
     continued <- file.path(evidence,"continued")

@@ -164,7 +164,7 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resourc
     if(any(vapply(verified$scenarios,function(s)any(vapply(s$methods,function(m)
         any(vapply(m$locals,function(l)isTRUE(l$adapter$regression),logical(1))),logical(1))),logical(1))))
         h$trusted_adapters<-c(h$trusted_adapters,sl_regression_registry_local())
-    if(!is.null(inventory$declared_work$procedures))
+    if(!is.null(resources)&&!is.null(inventory$declared_work$procedures))
         h$trusted_adapters<-c(h$trusted_adapters,sl_regression_registry_local(TRUE))
     if(composed)h$shared_contract<-"ordinary_verified_observation_producers_v1"
     if(!is.null(resources))h$resources<-inventory
