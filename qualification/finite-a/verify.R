@@ -89,11 +89,31 @@ granted <- regime$identity$grants[[1L]]$source_token
 information <- fn("sl_d_information")(o$policy,granted)
 stopifnot(fn("sl_d_access")(o$policy,m$invocation,information)$status=="denied")
 base <- fn("sl_c15b_resolve")(source,profile,namespace,revision,study)
-private <- Filter(function(x)identical(x$class,"generator_private")&&identical(x$id,"U"),base$policy$sources)
-stopifnot(length(private)==1L,fn("sl_d_access")(base$policy,m$invocation,
-    fn("sl_d_information")(base$policy,names(private)[[1L]]))$status=="denied")
+private <- fn("sl_i3_path")(fn("sl_key_token")(p$identity$generator),"local","U")
+token <- base$source_nodes[[private]]
+stopifnot(identical(base$policy$sources[[token]]$class,"generator_private"),
+    fn("sl_d_access")(base$policy,m$invocation,fn("sl_d_information")(base$policy,token))$status=="denied")
 bad <- sub("X | U ~ Normal(location, 1)","X | Y ~ Normal(location, 1)",rawToChar(source),fixed=TRUE)
 refuse(fn("sl_c16a_elaborate")(raw(bad),profile,namespace,revision,study))
+# The ordinary endpoint case uses the same science path and retains the reservation.
+endpoint <- rawToChar(source);Encoding(endpoint)<-"UTF-8"
+endpoint <- gsub("    method OracleVariance[^
+]*
+|        OracleRMSE[^
+]*
+","",endpoint)
+endpoint <- sub("OracleRMSE, ","",endpoint,fixed=TRUE)
+endpoint <- sub("Bernoulli(0.5)","Bernoulli(0)",endpoint,fixed=TRUE)
+endpoint <- sub("mu : ℝ = 1.5","mu : ℝ = 1",endpoint,fixed=TRUE)
+endpoint <- sub("replicates = 4","replicates = 1",endpoint,fixed=TRUE)
+ed <- function(action,path,slots=NULL)
+    sl_finite_graph(raw(endpoint),namespace,"endpoint-r1",study,action,path,slots)
+ep <- tempfile()
+invisible(ed("start",ep))
+ev <- ed("run",ep,0L)
+on <- ev$terminal[[1L]]$record$generator_audit$records$U
+stopifnot(identical(ev$status,"Recorded"),on$allocation$budget==1L,
+    on$sample$primitive_steps==0L,length(on$sample$numerators)==0L)
 cat("LC51 LC56 LC80 PASS: actual Bernoulli/Normal graph, independent replay of both release values, ordinary/oracle outcomes, retry, protected report and producer mutation\n")
 
 weighted <- load("finite-a/WeightedNormalMethods.siml")

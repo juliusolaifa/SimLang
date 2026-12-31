@@ -61,7 +61,13 @@ sl_finite_graph_witness_local <- function(ctx,task,selected) {
     expr <- function(text)sl_i3_canonical(sl_ast_payload(
         sl_parse(charToRaw(text),ctx$profile,"expression")$tree))
     same <- function(ast,text)identical(sl_i3_canonical(sl_ast_payload(ast)),expr(text))
-    need(is.null(body[[1L]]$count)&&same(body[[1L]]$law,"Bernoulli(0.5)")&&
+    prior <- sl_b_ungroup(body[[1L]]$law)
+    need(is.null(body[[1L]]$count)&&sl_f_call(prior,"Bernoulli",1L),
+        "FINITE_GRAPH_PROFILE","registered private Bernoulli scalar required")
+    probability <- sl_m1_exact_scalar_local(sl_c_type("Probability"),
+        sl_f_literal(prior$arguments[[1L]]$expression),"intercept-probability")
+    p <- sl_a4_unhex(probability$payload$items[[1L]]$bits)
+    need(p %in% c(0,0.5,1)&&
         same(body[[2L]]$expression,paste("1 +",nodes[1L]))&&
         same(body[[3L]]$law,paste0("Normal(",nodes[2L],", 1)"))&&
         same(body[[4L]]$law,paste0("Normal(",nodes[2L],", 4)"))&&
@@ -97,7 +103,7 @@ sl_finite_graph_witness_local <- function(ctx,task,selected) {
         target <- sl_d_instance_check(ir$rho,port$role$identity)
         if(oracle) {
             k <- ctx$oracle$registration[["formal"]]
-            need(identical(projection,nodes[4L])&&length(computation)==1L&&
+            need(p==0.5&&identical(projection,nodes[4L])&&length(computation)==1L&&
                 same(output,sprintf("((%s - %s) @ (%s - %s)) / %s - (%s - 1) * (2 - %s)",
                     name,k,name,k,n,k,k))&&
                 sl_m1_exact_scalar_local(input[[k]]$expected,input[[k]]$actual$value,k)$payload$items[[1L]]$bits==sl_a4_hex(1.5),
@@ -113,7 +119,7 @@ sl_finite_graph_witness_local <- function(ctx,task,selected) {
             need(same(output,sprintf("((%s - %s) @ (%s - %s)) / (%s - 1)",name,center,name,center,n)),
                 "FINITE_GRAPH_WITNESS","registered within-batch quadratic variance required")
         }
-        expected <- if(identical(projection,nodes[3L]))1.5 else 4.0
+        expected <- if(identical(projection,nodes[3L]))1+p else 4.0
         need(identical(sl_finite_graph_truth_local(ctx,selected$id,target),sl_a4_hex(expected)),
             "FINITE_GRAPH_TARGET","reference must match the witnessed sampling law")
     }
