@@ -1,0 +1,104 @@
+name: SimLang A4 retained final report custody
+on:
+  push:
+    branches: [qualification/a4-final-custody]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+
+jobs:
+  read-only-final-custody:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Authenticate retained scientific evidence and identical installed package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-final-custody"
+          evidence="$base/evidence"
+          mkdir -p "$evidence" "$base/retained" "$base/library"
+          production=3286deb5398f7337b9509e4f22b888dc603c591e
+          executor=ab13c5eda1818ced42f9d38922743b5f71c67be8
+          tree=075a1739760080c6275a39ca2a08d05075d23935
+          test "$(git rev-parse HEAD:SimLang)" = "$tree"
+          git merge-base --is-ancestor "$executor" HEAD
+          git diff --exit-code "$production" HEAD -- SimLang qualification/a4
+          git diff --name-status "$executor" HEAD | tee "$evidence/source-impact.tsv"
+          printf 'production_commit=%s\npackage_tree=%s\nexecution_commit=%s\nverification_commit=%s\n' \
+            "$production" "$tree" "$executor" "$GITHUB_SHA" | tee "$evidence/source-identity.txt"
+          python3 tools/run_qualification.py --verify-only | tee "$evidence/source-verification.log"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18360031296/zip" > "$base/retained.zip"
+          (
+            cd "$base"
+            printf '60a56abe262e5653a4affbc056bc8454e0f4db337c84f903112b22e950a4086e  retained.zip\n' | sha256sum -c
+          ) | tee "$evidence/retained-artifact-verification.log"
+          unzip -q "$base/retained.zip" -d "$base/retained"
+          (
+            cd "$base/retained"
+            sha256sum -c --quiet MANIFEST.sha256
+            sha256sum -c final-tarball.sha256
+          ) | tee "$evidence/retained-evidence-before.log"
+          chmod -R a-w "$base/retained"
+          grep -Fx "harness_commit=$executor" "$base/retained/source-identity.txt"
+          grep -Fx 'workflow_run=53033003856' "$base/retained/source-identity.txt"
+          grep -F 'A4 POPULATED EXPORT GATE PASS.' "$base/retained/native-linux.log"
+          grep -F 'A4 assertion 24586 failed. final 3 WaldSize actual  reference 0,0,0,0' "$base/retained/native-linux.log"
+          grep -Fx 'Status: OK' "$base/retained/inherited-exact-package-check.log"
+          Rscript --vanilla tools/install_qualification_dependencies.R 2>&1 | tee "$evidence/dependency-install.log"
+          python3 - "$base/retained/simlang-dependencies.tsv" "$RUNNER_TEMP/simlang-dependencies.tsv" <<'PY'
+          import csv, sys
+          def pins(path):
+              with open(path, newline='') as handle:
+                  return {r['package']: (r['version'],r['source_sha256']) for r in csv.DictReader(handle, delimiter='\t')}
+          assert pins(sys.argv[1]) == pins(sys.argv[2])
+          print("Dependency version and source hashes match the original Linux execution.")
+          PY
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$evidence/"
+          R CMD INSTALL --library="$base/library" "$base/retained/SimLang_0.0.0.9212.tar.gz" 2>&1 | tee "$evidence/install.log"
+      - name: Verify final scientific report and both same-build public exports
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-final-custody"
+          /usr/bin/time -v -o "$base/evidence/process-resources.txt" Rscript --vanilla \
+            qualification/a4-pilot/finish.R "$GITHUB_WORKSPACE" "$base/retained" \
+            "$base/evidence" "$base/library" 2>&1 | tee "$base/evidence/read-only-linux.log"
+          grep -F 'A4 READ-ONLY FINAL CUSTODY PASS.' "$base/evidence/read-only-linux.log"
+      - name: Verify unchanged originals and inventory all retained evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-final-custody"
+          if test -f "$base/retained/MANIFEST.sha256"; then
+            (
+              cd "$base/retained"
+              sha256sum -c MANIFEST.sha256
+            ) | tee "$base/evidence/retained-evidence-after.log"
+          fi
+          cd "$base/evidence"
+          find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 -r sha256sum > MANIFEST.sha256
+      - name: Retain completed and unsuccessful read-only evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-a4-r1-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a4-final-custody/evidence/
+          if-no-files-found: error
+          retention-days: 14
