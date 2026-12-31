@@ -1,0 +1,95 @@
+name: A1 original bounded acceptance pilot
+
+on:
+  push:
+    branches: [acceptance/a1-original-pilot-linux]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: simlang-a1-original-single-pilot
+  cancel-in-progress: false
+
+jobs:
+  original-a1:
+    # A branch creation on its first attempt is the only stochastic entry point.
+    if: github.event.created && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 165
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify unchanged A1 source and production package tree
+        shell: bash
+        run: |
+          A1_ROOT="$RUNNER_TEMP/a1-pilot"
+          printf 'A1_ROOT=%s\n' "$A1_ROOT" >> "$GITHUB_ENV"
+          mkdir -p "$A1_ROOT/evidence"
+          test "$(git rev-parse HEAD^)" = 6446f6373a6f26f233d5f5d1f39dd531b9365706
+          test "$(git rev-parse HEAD:SimLang)" = 6b095ad4e8bda73e7b2f21a88fa4608d9cea34ab
+          git diff --exit-code HEAD^ HEAD -- SimLang qualification/a1-r1 AGENTS.md
+          python3 tools/run_qualification.py --verify-only
+          git rev-parse HEAD HEAD^ HEAD:SimLang | tee "$A1_ROOT/evidence/git-identities.txt"
+          echo '97af1f8428e79d7af5600f599041692c89fe49df72af61e484ccc97e62b57751  qualification/a1-r1/A1_EstimatorComparison.siml' | sha256sum -c -
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Recover and verify the exact qualified package and prospective plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh run download 52959335480 --repo "$GITHUB_REPOSITORY" \
+            --name simlang-native-6446f6373a6f26f233d5f5d1f39dd531b9365706-1-a1r1 --dir "$A1_ROOT/qualified"
+          qualified="$A1_ROOT/qualified/simlang-evidence/6446f6373a6f_jzoe0umh"
+          cp "$qualified/SimLang_0.0.0.9207.tar.gz" "$A1_ROOT/evidence/"
+          cp "$qualified/a1r1-evidence/original-A1-prospective-plan.rds" "$A1_ROOT/evidence/"
+          cp "$qualified/source-identity.txt" "$A1_ROOT/evidence/qualified-source-identity.txt"
+          (cd "$A1_ROOT/evidence" && sha256sum -c "$GITHUB_WORKSPACE/qualification/a1-pilot/QUALIFIED.sha256")
+          Rscript --vanilla tools/install_qualification_dependencies.R 2>&1 | tee "$A1_ROOT/evidence/dependencies.log"
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$A1_ROOT/evidence/"
+          mkdir "$A1_ROOT/library"
+          R CMD INSTALL --library="$A1_ROOT/library" "$A1_ROOT/evidence/SimLang_0.0.0.9207.tar.gz" 2>&1 | tee "$A1_ROOT/evidence/install.log"
+          echo "7286a592f504d40da8b449b9938677a65c9f824c694f4c1f8045e202ceedb318  $A1_ROOT/library/SimLang/provenance/integrated-source.sha256" | sha256sum -c -
+      - name: Verify native source, plan, allocation and empty report before dispatch
+        run: bash qualification/a1-pilot/run-phase.sh preflight
+      - name: Execute and seal first 24 scientific units
+        run: bash qualification/a1-pilot/run-phase.sh first
+      - name: Retain first bounded checkpoint
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: a1-original-first-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a1-pilot/evidence
+      - name: Execute and seal slots 24 through 95
+        id: middle
+        run: bash qualification/a1-pilot/run-phase.sh middle
+      - name: Retain midpoint checkpoints
+        if: ${{ always() && steps.middle.outcome != 'skipped' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: a1-original-midpoint-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a1-pilot/evidence
+      - name: Execute remaining slots and verify final custody
+        run: bash qualification/a1-pilot/run-phase.sh last
+      - name: Verify all retained science with independent base R references
+        shell: bash
+        run: |
+          /usr/bin/time -v -o "$A1_ROOT/evidence/reference-time.txt" \
+            Rscript --vanilla qualification/a1-pilot/VERIFY_PILOT.R "$A1_ROOT/evidence" qualification/a1-pilot/REFERENCES.R \
+            2>&1 | tee "$A1_ROOT/evidence/independent.log"
+      - name: Retain final or interrupted evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: a1-original-final-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a1-pilot/evidence
