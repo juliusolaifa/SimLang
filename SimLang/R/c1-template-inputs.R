@@ -96,6 +96,7 @@ sl_c14b_observed <- function(g,inputs,row,design,owner,inventory=FALSE) {
                 "TEMPLATE_DIMENSION_SOURCE","observed count depends outside bound scalar premises")
             dim<-sl_b_dimension(d$dimension$expression,denv,positive=FALSE)
             t<-sl_c_type(t$domain,c(list(dim),t$dimensions[-1L]))
+            t<-sl_c_resolve_extents_local(t,denv)
         }
         out[[n]]<-list(type=t,owner=owner,draw=d$id,status="conditional_unrealized_projection")
     }
@@ -120,7 +121,7 @@ sl_c14b_resolve <- function(source,profile,namespace,revision,study,max_rows=256
         # Source/type checks still run when the selected design is empty.
         gi0<-if(is.null(ginv))NULL else sl_c14b_inputs(ginv,design,row,list(),inventory)
         obs<-sl_c14b_observed(g,gi0,row,design,root$B$G[[1L]],inventory)
-        ops<-if(rc1)sl_rc1_operations_local(reg,q$operations,obs,design)else list()
+        ops<-if(rc1)sl_rc1_operations_local(reg,q$operations,obs,design,row,inventory,rc2)else list()
         methods<-lapply(mi,function(v)sl_c14b_inputs(v,design,row,obs,inventory,ops))
         result<-list(generator_inputs=gi0,observed=obs,method_inputs=methods,
              target_bindings="pending_carrier_and_instance",

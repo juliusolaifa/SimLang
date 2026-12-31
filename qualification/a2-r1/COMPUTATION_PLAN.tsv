@@ -1,0 +1,8 @@
+scope	scenarios	units	multivariate_observations	scalar_coordinates	primitive_transitions	shared_port_results	method_evaluations	fits	disposition
+Actual A2-R1 diagnosis	0	0	0	0	0	0	0	0	Read-only pure checks, no execution or new evidence
+Proposed deterministic native custody fixture	2	8	16	40	0	8	24	0	Optional only with implementation approval; PointMass p=2 and p=3, n=2, R=4; eight zero-primitive sampler calls, one attempt each, sixteen events
+Affected A1-R1 deterministic execution regression	6	32	32	32	0	32	64	0	Existing qualified PointMass fixtures under the historical separate deterministic budget; no A1 Normal pilot replay
+A2 original unchanged, p=2 subtotal	4	16	560	1120	2240	16	48	0	Full-rank ideal A2 work conditional on later adoption and separate dispatch authority
+A2 original unchanged, p=3 subtotal	4	16	560	1680	3360	16	48	0	Full-rank ideal A2 work conditional on later adoption and separate dispatch authority
+A2 original unchanged total	8	32	1120	2800	5600	32	96	0	Numerical work upper equals rank-full consumption with checked widths and one attempt; never run in this diagnosis
+Existing generic reservation for same roster	8	32	1120	2800	8960	32	96	0	Current planner uses eight primitives per observation; reservation only, no full A2 executable plan

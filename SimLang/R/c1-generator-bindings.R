@@ -78,7 +78,9 @@ sl_c12c_resolve <- function(source,profile,namespace,revision,name,kind="templat
                 parents=a$parents,randomization_requested=FALSE,value=NULL)
         }else{
             law<-inspect(x$law,"stochastic");lt<-law$contract$type
-            vector_draw<-m2&&identical(lt$law,"MVNormal")&&identical(lt$sample$kind,"array")&&(rc2||!is.null(x$count))
+            vector_draw<-m2&&identical(lt$sample$kind,"array")&&
+                ((identical(lt$law,"MVNormal")&&(rc2||!is.null(x$count)))||
+                (rc2&&identical(lt$law,"PointMass")&&length(lt$sample$dimensions)==1L))
             need(identical(lt$kind,"distribution")&&(sl_c12b_scalar(lt$sample)||vector_draw),"GENERATOR_PROFILE","registered scalar-carrier law descriptor required",key)
             count<-NULL;dim<-NULL;t<-lt$sample;parents<-law$parents
             if(!is.null(x$count)){

@@ -1,0 +1,92 @@
+method UseVectorMean {
+    input dimension : ℕ₊
+    input statistic : ℝ(dimension)
+    target center : ℝ(dimension)
+    output point : Estimate(center) = statistic
+}
+
+method UniformShrinkage {
+    input dimension : ℕ₊
+    input statistic : ℝ(dimension)
+    target center : ℝ(dimension)
+    output point : Estimate(center) = 0.8 * statistic
+}
+
+method CoordinateShrinkage {
+    input dimension : ℕ₊
+    input statistic : ℝ(dimension)
+    target center : ℝ(dimension)
+    first_axis = identity(dimension)[:, 1]
+    output point : Estimate(center) = statistic - (0.2 * statistic[1]) * first_axis
+}
+
+study StructuredDeterministicCustody {
+    aims {
+        "Verify shared producer custody on exact deterministic vectors."
+        "Compare ordered bias and second moments of error, squared Euclidean risk and multivariate RMSE."
+    }
+    design {
+        n : ℕ₊ = [2]
+        p : ℕ₊ = [2, 3]
+        public(n, p)
+    }
+    generate {
+        mu = 1 + zero(p)
+        X ~ PointMass(mu) : n
+        observe(X)
+    }
+    targets {
+        location : ℝ(p) = 1 + zero(p)
+    }
+    operation SampleSummary {
+        output average : ℝ(p) = (transpose(X) @ (1 + zero(n))) / n
+    }
+    method SampleMean = UseVectorMean(dimension = context.p, statistic = SampleSummary.average, center = targets.location)
+    method Uniform = UniformShrinkage(dimension = context.p, statistic = SampleSummary.average, center = targets.location)
+    method Coordinate = CoordinateShrinkage(dimension = context.p, statistic = SampleSummary.average, center = targets.location)
+    evaluate {
+        MeanBias = bias(SampleMean.point)
+        UniformBias = bias(Uniform.point)
+        CoordinateBias = bias(Coordinate.point)
+        MeanMSE = mse(SampleMean.point)
+        UniformMSE = mse(Uniform.point)
+        CoordinateMSE = mse(Coordinate.point)
+        MeanRMSE = rmse(SampleMean.point)
+        UniformRMSE = rmse(Uniform.point)
+        CoordinateRMSE = rmse(Coordinate.point)
+        UniformMinusMean = paired_difference(UniformBias, MeanBias)
+        CoordinateMinusMean = paired_difference(CoordinateBias, MeanBias)
+        CoordinateMinusUniform = paired_difference(CoordinateBias, UniformBias)
+        MeanBiasMCSE = mcse(MeanBias)
+        UniformBiasMCSE = mcse(UniformBias)
+        CoordinateBiasMCSE = mcse(CoordinateBias)
+        MeanMSEMCSE = mcse(MeanMSE)
+        UniformMSEMCSE = mcse(UniformMSE)
+        CoordinateMSEMCSE = mcse(CoordinateMSE)
+        MeanRMSEMCSE = mcse(MeanRMSE)
+        UniformRMSEMCSE = mcse(UniformRMSE)
+        CoordinateRMSEMCSE = mcse(CoordinateRMSE)
+        UniformMinusMeanMCSE = mcse(UniformMinusMean)
+        CoordinateMinusMeanMCSE = mcse(CoordinateMinusMean)
+        CoordinateMinusUniformMCSE = mcse(CoordinateMinusUniform)
+    }
+    replication {
+        seed = 20260302
+        replicates = 4
+    }
+}
+
+execute StructuredDeterministicCustody {
+    backend = serial
+    store = "results/a2-r1-custody"
+}
+
+report StructuredDeterministicCustody {
+    store = "results/a2-r1-custody"
+    snapshot = "a2-r1-custody"
+    table(MeanBias, UniformBias, CoordinateBias, MeanMSE, UniformMSE, CoordinateMSE,
+          MeanRMSE, UniformRMSE, CoordinateRMSE, UniformMinusMean, CoordinateMinusMean,
+          CoordinateMinusUniform, MeanBiasMCSE, UniformBiasMCSE, CoordinateBiasMCSE,
+          MeanMSEMCSE, UniformMSEMCSE, CoordinateMSEMCSE, MeanRMSEMCSE, UniformRMSEMCSE,
+          CoordinateRMSEMCSE, UniformMinusMeanMCSE, CoordinateMinusMeanMCSE, CoordinateMinusUniformMCSE)
+}

@@ -1,5 +1,5 @@
 # I4E integration variant of frozen I4C evaluator. Original I4C file remains unchanged.
-sl_e4_array <- function(text,profile,env,store,id,ast,rc2=FALSE){
+sl_e4_array <- function(text,profile,env,store,id,ast,rc2=FALSE,dimensions=list()){
   static<-NULL;trace<-list();wrap<-function(o,exact=FALSE)list(out=o,exact=exact)
   emit<-function(event,x,details=list())trace[[length(trace)+1L]]<<-list(event=event,span=x$span,details=details)
   absent<-function(t,code,msg)wrap(sl_c4_unavailable(t,id,code,msg))
@@ -8,11 +8,11 @@ sl_e4_array <- function(text,profile,env,store,id,ast,rc2=FALSE){
     for(b in env){sl_i3_fields(b,c('type','value','authorized','capability'));sl_e4_type(b$type);sl_c4_req(is.null(b$value),'STATIC_VALUE','no caller supplied value premise');sl_c_binding(b$type,authorized=b$authorized,capability=b$capability)}
     sl_c4_req(all(names(store)%in%names(env)),'STORE','undeclared slot')
     c0<-if(rc2)sl_rc2_catalog_local()else sl_c_catalog();cat0<-sl_c4_catalog(c0)
-    static<<-sl_c_infer(ast,env,c0)
+    static<<-sl_c_infer(ast,env,c0,dimensions)
     # Compile every branch before evaluation. Sequences are only syntax for
     # constructors, not general runtime carriers. Unresolved dimensions refused.
     build<-function(x){
-      x<-sl_b_ungroup(x);s<-sl_c_infer(x,env,c0);t<-s$type;sl_c4_type(t);tag<-x$tag;ch<-list();key<-NULL;selectors<-NULL;op<-NULL;form<-NULL
+      x<-sl_b_ungroup(x);s<-sl_c_infer(x,env,c0,dimensions);t<-s$type;sl_c4_type(t);tag<-x$tag;ch<-list();key<-NULL;selectors<-NULL;op<-NULL;form<-NULL
       if(!is.null(s$resolved_call)||sl_e4_special(x,t,rc2))return(list(x=x,type=t,special=TRUE))
       if(tag %in% c('number','boolean','name')){}
       else if(tag=='unary'){form<-'unary';op<-x$operator;ch<-list(build(x$operand))}
@@ -52,7 +52,7 @@ sl_e4_array <- function(text,profile,env,store,id,ast,rc2=FALSE){
     }
     run<-function(p){
       t<-p$type;d<-sl_c4_shape(t);x<-p$x;tag<-x$tag;op<-p$op;form<-p$form
-      if(isTRUE(p$special)){r<-sl_e4_core(text,profile,env,store,id,x,rc2=rc2);emit('statistical_subexpression',x,list(result=r));return(wrap(r$outcome,unlist(r$element_exactness,use.names=FALSE)))}
+      if(isTRUE(p$special)){r<-sl_e4_core(text,profile,env,store,id,x,rc2=rc2,dimensions=dimensions);emit('statistical_subexpression',x,list(result=r));return(wrap(r$outcome,unlist(r$element_exactness,use.names=FALSE)))}
       if(tag %in% c('number','boolean')){emit('literal',x);o<-sl_a4_realize(t,list(x$value),'literal',id);return(wrap(o,o$status=='Available'&&o$payload$items[[1L]]$relation=='exact'))}
       if(tag=='name'){
         r<-sl_e4_lookup(x$name,t,store)
@@ -75,6 +75,7 @@ sl_e4_array <- function(text,profile,env,store,id,ast,rc2=FALSE){
       prim<-sl_c4_primitive
       dot<-function(a,b,ea,eb){z<-list(value=0,exact=TRUE);for(k in seq_along(a)){v<-prim('binary','*',list(a[[k]],b[[k]]),c(ea[k],eb[k]));if(!is.null(v$code))return(v);z<-prim('binary','+',list(z$value,v$value),c(z$exact,v$exact));if(!is.null(z$code))return(z)};z}
       if(op %in% c('vector','matrix')&&form=='call')return(value(t,lapply(vs,`[[`,1L),vapply(es,function(e)e[1L],logical(1))))
+      if(op=='identity')return(sl_c4_identity_local(t,vs[[1L]][[1L]],es[[1L]][1L],value,absent))
       if(op=='zero'){a<-vs[[1L]][[1L]];if(!es[[1L]][1L]||a!=d[1L])return(absent(t,'UNRESOLVED_DIMENSIONS','zero extent not exact'));return(value(t,rep(list(0),d[1L]),rep(TRUE,d[1L])))}
       if(op=='index'){
         sd<-ds[[1L]];fixed<-list();k<-2L

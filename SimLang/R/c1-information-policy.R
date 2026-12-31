@@ -17,9 +17,11 @@ sl_c15b_resolve <- function(source,profile,namespace,revision,study,max_rows=256
     }
     add_consumer<-function(k,role){consumers[[sl_key_token(k)]]<<-sl_d_consumer(reg,sk,k,role)}
     factorid<-function(n)id(d$owner,"factor",n)
-    # The current target profile is literal or direct factor. Do not infer
-    # general truth-bearing status for arbitrary mathematical target rules.
-    truth<-unique(as.character(unlist(lapply(p$target_contracts,function(t)names(t$contract$context_schema)),use.names=FALSE)))
+    # Dependent target identity retains shape premises. Only a verified
+    # elementwise constructor can establish that a premise affects shape alone.
+    truth<-unique(as.character(unlist(lapply(p$target_contracts,function(t)
+        setdiff(names(t$contract$context_schema),unlist(t$contract$shape_only_context,use.names=FALSE))),
+        use.names=FALSE)))
     public<-unlist(d$public_requested,use.names=FALSE)
     for(n in names(d$types))add_source(factorid(n),if(n %in% public)"public"else"generator_private",n %in% truth)
     for(n in names(g$draws))add_source(id(gk,"local",n),"generator_private")

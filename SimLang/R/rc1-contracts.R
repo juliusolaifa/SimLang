@@ -1,6 +1,6 @@
 # Book II L1–L4: exact mathematical identities and scoped realization records.
 sl_rc1_registry_local <- function(rc2=FALSE) {
-    catalog <- sl_c2_catalog()
+    catalog <- sl_c2_catalog(if(rc2)"common_probability"else"canonical")
     backend <- sl_d4_catalog(catalog)
     realized <- sl_c4_catalog(catalog)
     sampler_profiles <- sl_c2_sampler_registry()
@@ -69,7 +69,7 @@ sl_rc1_scalar_target_local <- function(x,type,types) {
     sl_i3_canonical(target)
 }
 
-sl_rc1_operations_local <- function(reg,keys,observed,design) {
+sl_rc1_operations_local <- function(reg,keys,observed,design,row=list(),inventory=FALSE,rc2=FALSE) {
     need <- sl_c12a_need
     # Scope follows the existing W2D operation syntax. Only observed and
     # explicitly public names are provisioned as operands.
@@ -80,6 +80,7 @@ sl_rc1_operations_local <- function(reg,keys,observed,design) {
     ctx <- lapply(public,function(n)list(form="context",name=n,type=design$types[[n]]))
     inputs <- c(setNames(obs,names(observed)),setNames(ctx,public))
     env <- lapply(inputs,function(a)sl_c_binding(a$type,authorized=TRUE))
+    dimensions <- if(rc2)setNames(lapply(ctx,function(a)sl_b_dim_binding(a$type$domain,row[[a$name]],TRUE)),public)else list()
     refs <- lapply(names(inputs),function(n)sl_e_binding(list(n),n))
     ops <- lapply(unname(keys),function(key){
         definition <- sl_reg_get(reg,key,"operation")$payload
@@ -90,14 +91,21 @@ sl_rc1_operations_local <- function(reg,keys,observed,design) {
         names(body) <- vapply(body,function(s)s$name,character(1))
         need(!anyDuplicated(names(body)),"RC1_SHARED_PORT","distinct declared mathematical outputs required")
         ports <- lapply(body,function(s){
-            type <- sl_b_type(s$type)
-            need(sl_d_numeric_scalar(type),"RC1_SHARED_CARRIER","scalar numeric mathematical output required")
-            read <- sl_e_refs(s$expression,refs,catalog=sl_c_catalog())
+            type <- sl_b_type(s$type,dimensions,inventory=rc2&&inventory)
+            structured <- rc2&&type$kind=="array"&&type$domain=="Real"&&length(type$dimensions)%in%1:2
+            need(sl_d_numeric_scalar(type)||structured,"RC1_SHARED_CARRIER","ordinary numeric shared output required")
+            if(structured&&all(vapply(type$dimensions,function(d)d$status=="satisfied",logical(1))))
+                type <- sl_d_fixed_array_type(sl_c_type("Real",lapply(sl_c4_shape(type),sl_c_dim)))
+            read <- sl_e_refs(s$expression,refs,catalog=if(rc2)sl_rc2_catalog_local()else sl_c_catalog())
             need(!length(read$issues),"RC1_SHARED_ACCESS","only observed or declared public inputs are available")
-            inferred <- sl_c_infer(s$expression,env)
-            sl_rc1_expression_contract_local(inferred)
-            need(identical(type,inferred$type),"RC1_SHARED_CARRIER","declared and inferred shared port types must agree")
+            inferred <- sl_c_infer(s$expression,env,
+                catalog=if(rc2)sl_rc2_catalog_local()else sl_c_catalog(),dimensions=dimensions)
+            sl_rc1_expression_contract_local(inferred,rc2=rc2)
+            compatible <- identical(type,inferred$type) || (structured&&sl_b_type_same(type,inferred$type)$status=="satisfied") || (structured&&inventory&&
+                inferred$type$kind=="array"&&length(inferred$type$dimensions)==length(type$dimensions))
+            need(compatible,"RC1_SHARED_CARRIER","declared and inferred shared port types must agree")
             used <- unique(vapply(read$references,function(r)r$path[[1L]],character(1)))
+            if(structured)used <- union(used,sl_b_dim_names(s$type))
             list(port=list(producer=key,output=s$name),type=type,inputs=inputs[used],
                 contract=inferred,syntax=s)
         })

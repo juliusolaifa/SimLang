@@ -20,7 +20,7 @@ sl_c_implies <- function(a,b) {
 }
 sl_c_element <- function(t) if(t$domain %in% c('PSD','PD','Symmetric'))'Real' else if(t$domain=='Simplex')'Probability' else t$domain
 sl_c_rat <- function(v) if(is.list(v)&&identical(v$kind,'decimal'))sl_b_decimal_rat(v$exact)else NULL
-sl_c_infer <- function(ast,env=list(),catalog=sl_c_catalog()) {
+sl_c_infer <- function(ast,env=list(),catalog=sl_c_catalog(),dimensions=list()) {
   if(!is.list(env)||(length(env)&&is.null(names(env)))||anyDuplicated(names(env)))sl_c_fail('ENV','unique named environment required')
   obligations<-list();capabilities<-character();used<-list();scope<-list();bindings<-list()
   issue<-function(code,status,at,guards,details=list()) {
@@ -225,7 +225,18 @@ sl_c_infer <- function(ast,env=list(),catalog=sl_c_catalog()) {
     }
     if(rule=='unary_numeric'){numeric_req(z);if(id %in% c('sqrt','log')){d<-if(id=='sqrt')'NonnegativeReal'else'PositiveReal';if(t$kind=='scalar')need(z,d,x,g)else issue(paste0('ELEMENTWISE_',d),if(sl_c_implies(t$domain,d))'satisfied'else'unresolved',x,g)};return(result(sl_c_type(if(id=='exp')'PositiveReal'else if(id %in% c('sqrt','abs'))'NonnegativeReal'else'Real',t$dimensions)))}
     if(rule=='reduction'){if(t$kind=='sequence'){if(!sl_c_scalar_numeric(t$element))sl_c_fail('NUMERIC_TYPE','numeric sequence required');nn<-t$count}else{numeric_req(z);if(t$kind!='array')sl_c_fail('REDUCTION_TYPE','collection required');nn<-if(all(vapply(t$dimensions,function(d)d$status=='satisfied',logical(1))))prod(vapply(t$dimensions,function(d)d$value,integer(1)))else NULL};if(id=='mean')issue('NONEMPTY',if(is.null(nn))'unresolved'else if(nn==0)'violated'else'satisfied',x,g);return(result(sl_c_type('Real')))}
-    if(rule=='zero'){s<-need(z,'Natural',x,g);r<-sl_c_rat(z$value);d<-if(s=='satisfied'&&!is.null(r)&&r[2]==1&&r[1]>=0)sl_c_dim(r[1])else sl_c_dim(expression=sl_ast_payload(args[[1]]));return(result(sl_c_type('Real',list(d))))}
+    if(rule %in% c('zero','identity')){
+      positive <- rule=='identity'
+      s <- need(z,if(positive)'PositiveInteger'else'Natural',x,g)
+      a <- args[[1L]]
+      deps <- sl_b_dim_names(a)
+      b <- if(length(deps)&&all(deps %in% names(dimensions)))sl_b_dimension(a,dimensions,positive)else NULL
+      r <- sl_c_rat(z$value)
+      d <- if(!is.null(b)&&b$status=='satisfied')sl_c_dim(b$value)else
+        if(s=='satisfied'&&!is.null(r)&&r[2]==1&&r[1]>=0)sl_c_dim(r[1])else
+          sl_c_dim(expression=sl_ast_payload(a))
+      return(result(sl_c_type('Real',if(positive)list(d,d)else list(d))))
+    }
     if(rule=='vector'){if(t$kind!='sequence'||!sl_c_scalar_numeric(t$element))sl_c_fail('CONSTRUCTION','numeric sequence required');return(result(sl_c_type('Real',list(sl_c_dim(t$count)))))}
     if(rule=='matrix'){if(t$kind!='sequence'||t$element$kind!='sequence'||!sl_c_scalar_numeric(t$element$element))sl_c_fail('CONSTRUCTION','rectangular numeric rows required');return(result(sl_c_type('Real',list(sl_c_dim(t$count),sl_c_dim(t$element$count)))))}
     if(rule=='indices'){if(t$kind=='sequence')nn<-t$count else if(t$kind=='array'&&length(t$dimensions)==1L)nn<-t$dimensions[[1]]$value else sl_c_fail('INDEX_TYPE','vector or sequence required');return(result(sl_c_seq(sl_c_type('PositiveInteger'),nn)))}
@@ -240,4 +251,17 @@ sl_c_infer <- function(ast,env=list(),catalog=sl_c_catalog()) {
   contract<-list(schema='SimLang-I3C-expression-v0.1',syntax=sl_ast_payload(ast),type=z$type,capabilities=as.list(sort(capabilities,method='radix')),operations=unname(used),binders=bindings,obligations=obligations,runnable=FALSE,status='static_contract_candidate')
   if(!is.null(z$call))contract$resolved_call<-z$call
   sl_i3_canonical(contract)
+}
+
+# Only verified fixed scalar premises enter the separate extent environment.
+sl_c_resolve_extents_local <- function(t,dimensions) {
+    if(!identical(t$kind,"array"))return(t)
+    t$dimensions <- lapply(t$dimensions,function(d){
+        if(d$status=="satisfied"||is.null(d$expression))return(d)
+        deps <- sl_b_dim_names(d$expression)
+        if(!all(deps %in% names(dimensions)))return(d)
+        resolved <- sl_b_dimension(d$expression,dimensions,isTRUE(d$positive))
+        if(resolved$status=="satisfied")sl_c_dim(resolved$value)else d
+    })
+    sl_i3_canonical(t)
 }

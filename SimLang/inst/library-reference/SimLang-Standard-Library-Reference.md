@@ -88,7 +88,7 @@ These declarations are executable in the installed example's `evaluate` block. U
 
 `paired_difference` uses distinct preceding eligible scalar bias evaluations with the same target, exact reference and ordered scenario roster. It pairs corresponding units and retains covariance. Separate `mcse` requests on registered fixed-iid direct Normal sample means give model-conditional empirical uncertainty. Bias and RMSE on the same admitted error record can share joint covariance, with sample covariance divisor R−1 and Monte Carlo divisor R. Numerical availability, model applicability and scientific claim scope are reported separately. One available replication can supply a point estimate while withholding sample covariance. At an observed zero risk, the RMSE derivative is unavailable. An observed zero standard error does not establish population zero variance.
 
-Structured bias retains its ordered scientific coordinates and can expose numerical sample moments. A structured MCSE request is withheld when the registered model is absent. The fixed weighted route uses the prespecified scientific measure and requires every scenario value. Its supplied-covariance arithmetic is a model preview with explicit premises. In particular, scenario labels or unequal replication counts do not establish independence. Qualified legacy testing, prediction, interval, bounded-reference and failure policies retain their original routes.
+A vector estimate and compatible exact target use one joint cohort. Vector `bias` returns ordered mean errors. Vector `mse` returns the full symmetric mean error outer-product matrix. Its contribution and uncertainty coordinates list the upper triangle in row order. Vector `rmse` returns the square root of mean squared Euclidean error and carries that mean as `quadratic_risk`. There is no division by vector dimension. `paired_difference` can subtract two compatible bias vectors on the same ordered units. The registered fixed-iid multivariate Normal model supports an exactly witnessed affine transformation of a released uniform row mean. `mcse` also requires complete retained records and exact reference alignment, and root-risk uncertainty requires both positive population risk and positive represented risk. The fixed weighted route uses the prespecified scientific measure and requires every scenario value. Its supplied-covariance arithmetic is a model preview with explicit premises. In particular, scenario labels or unequal replication counts do not establish independence. Qualified legacy testing, prediction, interval, bounded-reference and failure policies retain their original routes.
 # Integrated common probability lifecycle
 
 The installed `examples/rc4/IntegratedStudy.siml` combines conditional Normal observations, two uses of one shared auxiliary result, and a trusted observed-data binomial fit. The auxiliary operation reads the released `Z` vector. `gate` remains inside the generation graph. The fit uses the same fixed formula, observed operands and coefficient contract as the existing binomial logit adapter.
@@ -148,3 +148,35 @@ The optional `resources` argument of the common probability lifecycle binds a ho
 The envelope uses exact nonnegative integers. `max_scenarios` (1–256), `max_units` and `max_streams` (1–1,000,000), `max_elements_per_unit` (0–4,096), `max_observations`, `max_elements`, `max_primitives`, `max_methods`, `max_shared`, `max_fits`, `max_attempts` (1–8) and `reserve_units` (0–1,000,000) are all required. Total work limits cover the conservative prospective bound across attempts. A zero reserve requests the exact roster capacity. A positive reserve includes the original declared units and is available for the composed single-scenario lineage. Appending requires the same explicit capacity and immutable allocation prefix. This resource contract authorizes no scientific audit replay. Ledger and seal format limits still apply.
 
 Under the explicit contract, source-derived applicability supports a finite affine expression of an authorized direct or shared mean of a nonempty scalar Normal observation vector with fixed scenario parameters. An MCSE still requires compatible references, the complete aligned admitted cohort, finite population moments under the registered conditional model and a regular transformation. Bias and compatible paired bias require a second moment, and MSE and RMSE require a fourth moment. Zero observed variation does not establish population degeneracy. Unsupported models and unresolved evidence withhold uncertainty. No-envelope calls retain their previously qualified scope.
+
+
+## Dependent matrix construction in the common probability profile
+
+`identity(n)` uses the existing call grammar and returns an ordinary Real
+matrix with exact ones on its diagonal and zeros elsewhere. The mathematical
+extent is a positive integer. This realization accepts exact verified extents
+of 1 through 64 under the 4,096-cell bound. Available ordinary values alone
+cannot supply a missing or unauthorized dependent extent. Row-major
+realization follows Book II Chapter 9 and Book III Chapter 4. Book II Chapter
+13 uses the identity matrix as a representative mathematical construction.
+
+~~~simlang
+identity(3)
+identity(3)[:, 1]
+identity(3) @ (1 + zero(3))
+covariance(MVNormal(vector([1, 1]), matrix([[1, 0.6], [0.6, 1]])))
+~~~
+
+The strict-PD covariance profile keeps the exact decimal source matrix and
+binary64 operand evidence separately. A bounded exact principal-minor
+certificate and a checked entrywise enclosure prove represented PD before
+factorization. Outside the certificate profile, membership can remain
+unresolved. The exact dyadic route also permits represented singular and
+rank-zero covariances. The factorization residual is a represented numerical
+check. No native covariance-factor callable is introduced.
+
+For an authorized verified 2D or 3D row array `X` with sample size `n`,
+the vector row mean is `(transpose(X) @ (1 + zero(n))) / n`. A single
+source-authored shared output can supply this vector to multiple compatible
+methods. Their declared input shape, producer identity and authorization
+are checked through the common execution path.

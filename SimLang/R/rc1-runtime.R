@@ -14,7 +14,10 @@ sl_rc1_plan_contracts_local <- function(verified,rc2=FALSE) {
                 realizations=sl_rc1_expression_contract_local(p$contract,operations,rc2=rc2))))
         targets <- lapply(s$instances,function(i){
             t <- sl_d_target_get(verified$ir$rho,i$key)
-            realization <- if(is.null(t$rc1_expression)){
+            realization <- if(!is.null(t$exact_vector_expression)){
+                realizations <- sl_rc1_expression_contract_local(t$exact_vector_expression,operations,rc2=rc2)
+                realizations
+            }else if(is.null(t$rc1_expression)){
                 a<-sl_b_ungroup(t$definition)
                 list(operations[[sl_i3_path("call",a$callee$name)]])
             }else sl_rc1_expression_contract_local(t$rc1_expression,operations)
@@ -27,6 +30,8 @@ sl_rc1_plan_contracts_local <- function(verified,rc2=FALSE) {
 sl_rc1_reference_outcome_local <- function(verified,profile,identity) {
     target <- sl_d_instance_check(verified$ir$rho,identity)
     if(identical(target$carrier$kind,"array")){
+        if(!is.null(target$exact_vector_expression))
+            return(sl_rc1_exact_vector_reference_local(target,profile,identity))
         constructed <- sl_c7_structured_target_value_local(target,sl_d_context_values(identity))
         value <- sl_c4_realize(constructed$carrier,lapply(constructed$value$items,function(x)x$literal),
             "literal","rc1-structured-reference",sl_c4_shape(constructed$carrier))
@@ -77,7 +82,7 @@ sl_rc1_admit_estimates_local <- function(reg,outputs) {
         list(role=role,port=row$port,unit=row$unit,
             status=if(available&&membership=="satisfied")"Admitted"else "Withheld",
             reason=reason,represented_status=row$status,output_sha256=receipt$sha256,
-            membership=membership,axes=target$m2_axes,scope="typed_represented_estimate",
+            membership=membership,axes=sl_rc1_target_axes_local(target,role$carrier),scope="typed_represented_estimate",
             ideal_law_exactness=FALSE,calibration="not_established")
     })
 }
@@ -130,7 +135,8 @@ sl_rc1_shared_realize_local <- function(context,task,x,observation_sha256,observ
                 if(!is.null(observation)){
                     values <- Map(function(a,b)if(identical(a$form,"context"))sl_e4_input(b,a$type)else b,
                         p$inputs,inputs)
-                    r <- sl_e4_core(source,context$profile,bindings,values,paste0("operation:",name),rc2=TRUE)
+                    r <- sl_e4_core(source,context$profile,bindings,values,paste0("operation:",name),rc2=TRUE,dimensions=lapply(Filter(function(a)a$form=="context",p$inputs),
+                          function(a)sl_b_dim_binding(a$type$domain,design$assignments[[task$unit$scenario]][[a$name]],TRUE)))
                 }else{
                     base <- sl_e4_start(bindings,inputs,context$profile)
                     state <- sl_e4_replay(base,context$profile)

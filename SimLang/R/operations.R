@@ -8,7 +8,7 @@ sl_c_contract <- function(id,form,rule,parameters=list(),domains=list(),metadata
 # Profile selection changes discovery visibility, never numerical dispatch.
 sl_c2_catalog <- function(profile="canonical") {
   if(!is.character(profile)||length(profile)!=1L||is.na(profile)||
-     !profile %in% c("canonical","I3C","W1C"))
+     !profile %in% c("canonical","I3C","W1C","common_probability"))
     sl_c_fail("CATALOG_PROFILE","exact registered catalog profile required")
   out<-list(); add<-function(id,form,rule,parameters=list(),domains=list(),metadata=list()) {
     k<-sl_i3_path(form,id)
@@ -25,6 +25,7 @@ sl_c2_catalog <- function(profile="canonical") {
   for(op in c('sum','product','mean'))add(op,'call','reduction',list('x'))
   for(op in c('transpose','trace','det','inverse','norm','indices','vector','matrix'))add(op,'call',op,list('x'))
   add('zero','call','zero',list('n'))
+  if(profile=='common_probability')add('identity','call','identity',list('n'),list('PositiveInteger'))
   # Distribution metadata contains a mathematical contract, not R parameter names.
   law<-function(id,pars,domains,sample,dependence='single',support='as_sample_domain')add(id,'call','distribution',as.list(pars),as.list(domains),list(sample=sample,dependence=dependence,support=support))
   law('Normal',c('mean','variance'),c('Real','PositiveReal'),'Real',support='real_line')

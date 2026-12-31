@@ -17,7 +17,7 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
         reg<<-sl_reg_add(reg,sl_record(k,payload,edges))
     }
     # Registered mathematical operations are shared, exact declarations.
-    for(r in (if(m1)sl_c2_registry("W1C")else sl_c_registry())$records)reg<-sl_reg_add(reg,r)
+    for(r in (if(rc2)sl_c2_registry("common_probability")else if(m1)sl_c2_registry("W1C")else sl_c_registry())$records)reg<-sl_reg_add(reg,r)
     if(rc2){
         scoped<-sl_c2_rc2s_signatures()
         used<-unlist(lapply(q$reported_expression_candidates,function(b)

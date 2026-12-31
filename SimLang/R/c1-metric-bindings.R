@@ -101,7 +101,14 @@ sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256
             p<-z$methods[[sl_key_token(r$producer)]]$ports[[r$output]]$role
             id<-z$instances[[sl_key_token(r$target)]]
             need(identical(p$identity,id),"METRIC_TARGET_ALIGNMENT","scenario estimate identity mismatch")
-            truth<-sl_d_role(reg,"Truth",id,sl_d_target_get(reg,r$target)$carrier)
+            target<-sl_d_target_get(reg,r$target)
+            carrier<-target$carrier
+            if(rc1&&identical(carrier$kind,"array"))
+                carrier<-sl_d_target_array_type(carrier,target$context_schema,sl_d_context_values(id))
+            if(identical(r$template$operation,"vector_mse"))
+                need(prod(as.double(sl_c4_shape(carrier)))^2<=4096,
+                    "RC3_METRIC_RESOURCE","MSE matrix exceeds the existing 4096-cell array profile")
+            truth<-sl_d_role(reg,"Truth",id,carrier)
             # Exact is a requested reference form, not admitted evidence.
             ref<-sl_d_reference(reg,id,"Exact","source_target_request","source_target_contract")
             relation<-sl_d_relation(reg,if(m1&&r$template$operation=="coverage")"covers"else"error",p,truth,ref)

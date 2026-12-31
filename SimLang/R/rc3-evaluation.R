@@ -152,12 +152,22 @@ sl_rc3_dependent_cell_local <- function(ctx,sid,indices,key,e,cells,requested) {
             "RC3_EVALUATION_CUSTODY","exact preceding evaluation required")
         v
     }
-    pair <- function(ev,ask)sl_rc3_pair_local(ctx,sid,indices,
-        get_cell(ev$operands[[1L]]),get_cell(ev$operands[[2L]]),ask)
+    pair <- function(ev,ask){
+        a <- get_cell(ev$operands[[1L]])
+        b <- get_cell(ev$operands[[2L]])
+        if(!is.null(a$coordinates)){
+            if(is.null(a$metric_layout)){
+                a$metric_layout<-sl_rc3_vector_metric_layout_local("vector_bias",a$coordinates)
+                b$metric_layout<-sl_rc3_vector_metric_layout_local("vector_bias",b$coordinates)
+            }
+            return(sl_rc3_vector_pair_local(ctx,sid,indices,a,b,ask))
+        }
+        sl_rc3_pair_local(ctx,sid,indices,a,b,ask)
+    }
     if(e$form=="comparison"){
         r <- pair(e,FALSE)
         return(list(evaluation=key,operands=e$operands,target=e$target,population=e$population,
-            status=r$status,reason=r$reason,value=if(is.null(r$point))NULL else unname(r$point[[1L]]),
+            status=r$status,reason=r$reason,value=if(isTRUE(r$structured))r$point else if(is.null(r$point))NULL else unname(r$point[[1L]]),
             denominator=r$denominator,uncertainty="NotRequested",
             contribution_sha256=lapply(e$operands,function(k)sl_w1e4_hash(get_cell(k)$contributions))))
     }
@@ -168,7 +178,7 @@ sl_rc3_dependent_cell_local <- function(ctx,sid,indices,key,e,cells,requested) {
         q <- pair(ev,TRUE)
         available <- identical(q$uncertainty_status,"ConditionalNumericalPreviewAvailable")
         r <- list(status=if(available)"ModelBasedMCSEAvailable"else q$uncertainty_status,
-            reason=q$uncertainty_reason,mcse=if(available)unname(q$mcse[[1L]])else NULL,
+            reason=q$uncertainty_reason,mcse=if(!available)NULL else if(isTRUE(q$structured))q$mcse else unname(q$mcse[[1L]]),
             denominator=if(available)q$denominator else NULL,moments=q$moments,
             covariance=q$covariance,population_zero_variance_established=FALSE)
         if(!is.null(q$assumptions)){
@@ -177,7 +187,11 @@ sl_rc3_dependent_cell_local <- function(ctx,sid,indices,key,e,cells,requested) {
         }
     }else{
         metric <- ev$template$operation
-        if(!is.null(point$coordinates)){
+        if(!is.null(point$metric_layout)){
+            r <- sl_rc3_vector_mcse_local(ctx,sid,indices,point)
+            if(identical(r$status,"ModelBasedMCSEAvailable"))
+                joint <- sl_rc3_vector_joint_local(ctx,sid,indices,point,e,cells,requested)
+        }else if(!is.null(point$coordinates)){
             axes <- point$reference$record$axes
             columns <- unlist(axes$se_order,use.names=FALSE)
             sl_w1b_need(identical(point$coordinates,columns)&&
@@ -248,4 +262,129 @@ sl_rc3_weighted_local <- function(weights,values,keys,factor=NULL,premises=NULL)
     preview <- if(is.null(factor))NULL else sl_c4_linear_covariance_preview(factor,
         matrix(x,1L,dimnames=list("weighted",keys)),keys,keys,premises)
     list(status="Available",value=point,reason=NULL,uncertainty=preview)
+}
+
+sl_rc3_vector_columns_local <- function(ctx,sid,indices,cell) {
+    r <- cell$reference
+    expected <- ctx$verified$scenarios[[sid]]$evaluations[[sl_key_token(cell$evaluation)]]
+    columns <- cell$metric_layout$columns
+    units <- vapply(cell$contributions,function(u)sl_w1e4_hash(u$unit),character(1))
+    roster <- sl_rc3_unit_keys_local(ctx,indices)
+    sl_w1b_need(identical(units,roster)&&identical(columns,cell$coordinates)&&
+        identical(expected$estimate$qualifiers$port,cell$port)&&
+        identical(r$record$target,expected$truth$identity)&&identical(r$record$target,cell$target)&&
+        identical(r$record$use,cell$evaluation)&&identical(r$record$form,"Exact")&&
+        identical(r$record$source_sha256,ctx$plan$identity$source_sha256)&&
+        identical(r$sha256,sl_w1e4_hash(r$record))&&
+        all(vapply(cell$contributions,function(u)
+            is.null(u$value)||(identical(names(u$value),columns)&&identical(u$reference_sha256,r$sha256)),
+            logical(1))),"RC3_VECTOR_CUSTODY","exact reference, ordered cohort and coordinates required")
+    values <- lapply(columns,function(n)vapply(cell$contributions,function(u)
+        if(is.null(u$value))NA_real_ else u$value[[n]],numeric(1)))
+    list(values=values,units=units,roster=roster,columns=columns,recorded=cell$recorded)
+}
+
+sl_rc3_vector_delta_local <- function(data,transform,proved) {
+    premises <- setNames(rep(proved,4L),
+        c("fixed_iid_outer","finite_second_moment","population_regular","reference_compatible"))
+    r <- sl_c4_regular_delta(data$values,data$units,data$roster,data$columns,data$columns,
+        data$recorded,transform,premises)
+    if(!is.null(r$mcse))names(r$mcse) <- data$columns
+    r
+}
+
+sl_rc3_vector_mcse_local <- function(ctx,sid,indices,cell) {
+    data <- sl_rc3_vector_columns_local(ctx,sid,indices,cell)
+    layout <- cell$metric_layout
+    model <- sl_rc3_affine_witness_local(ctx,sid,cell,layout$metric)
+    if(is.null(model))return(list(status="Withheld",reason=if(cell$status=="Available")
+        "registered_affine_vector_model_unestablished"else"complete_admitted_cohort_required",
+        mcse=NULL,denominator=NULL,population_zero_variance_established=FALSE))
+    r <- sl_rc3_vector_delta_local(data,layout$transform,TRUE)
+    if(identical(r$status,"ConditionalNumericalPreviewAvailable")){
+        r$status <- "ModelBasedMCSEAvailable"
+        r$assumptions <- sl_rc3_affine_contract_local(model,layout$metric)
+    }
+    r
+}
+
+sl_rc3_vector_same_reference_local <- function(a,b) {
+    ra <- a$reference$record
+    rb <- b$reference$record
+    ra$use <- NULL
+    rb$use <- NULL
+    identical(ra,rb)
+}
+
+sl_rc3_vector_pair_local <- function(ctx,sid,indices,a,b,with_uncertainty) {
+    left <- sl_rc3_vector_columns_local(ctx,sid,indices,a)
+    right <- sl_rc3_vector_columns_local(ctx,sid,indices,b)
+    sl_w1b_need(identical(a$metric_layout,b$metric_layout)&&
+        identical(a$metric_layout$metric,"vector_bias")&&sl_rc3_vector_same_reference_local(a,b)&&
+        identical(left$units,right$units)&&identical(left$recorded,right$recorded),
+        "RC3_PAIR_CUSTODY","same vector target, reference, axes and complete roster required")
+    out <- list(structured=TRUE,status="Withheld",reason="incomplete_paired_contributions",
+        point=NULL,denominator=NULL,uncertainty_status="Withheld",uncertainty_reason="point_unavailable",
+        mcse=NULL,covariance=NULL)
+    if(!identical(a$status,"Available")||!identical(b$status,"Available"))return(out)
+    left$values <- unname(Map(`-`,left$values,right$values))
+    if(any(!is.finite(unlist(left$values)))){
+        out$reason <- "unrepresentable_paired_error"
+        return(out)
+    }
+    out$point <- setNames(vapply(left$values,base::mean,numeric(1)),left$columns)
+    out$status <- "Available"
+    out$reason <- NULL
+    out$denominator <- a$denominator
+    if(!with_uncertainty)return(out)
+    models <- lapply(list(a,b),function(c)sl_rc3_affine_witness_local(ctx,sid,c,"vector_bias"))
+    qualified <- all(!vapply(models,is.null,logical(1)))&&identical(models[[1L]]$basis,models[[2L]]$basis)
+    if(!qualified){
+        out$uncertainty_reason <- "registered_affine_vector_joint_model_unestablished"
+        return(out)
+    }
+    r <- sl_rc3_vector_delta_local(left,"identity",TRUE)
+    out$uncertainty_status <- r$status
+    out$uncertainty_reason <- r$reason
+    out$mcse <- r$mcse
+    out$moments <- r$moments
+    out$covariance <- r$covariance
+    out$assumptions <- lapply(models,sl_rc3_affine_contract_local,metric="vector_bias")
+    out$ideal_model_zero_contrast_variance <- identical(models[[1L]]$slope,models[[2L]]$slope)
+    out
+}
+
+# A joint result uses one ordered complete contribution block. Diagonal
+# derivatives apply to the factored covariance on its normalized scale.
+sl_rc3_vector_joint_local <- function(ctx,sid,indices,point,request,cells,requested) {
+    reg <- ctx$verified$ir$rho
+    siblings <- list(point)
+    for(k in requested){
+        e <- sl_reg_get(reg,k,"evaluation")$payload
+        if(!identical(e$form,"uncertainty")||identical(e$operand,request$operand))next
+        other <- cells[[sl_key_token(e$operand)]]
+        if(is.null(other$metric_layout)||!identical(other$port,point$port)||
+            !sl_rc3_vector_same_reference_local(point,other)||
+            is.null(sl_rc3_affine_witness_local(ctx,sid,other,other$metric_layout$metric)))next
+        siblings <- c(siblings,list(other))
+    }
+    if(length(siblings)<2L)return(NULL)
+    parts <- lapply(siblings,function(z)sl_rc3_vector_columns_local(ctx,sid,indices,z))
+    columns <- unlist(Map(function(z,p)paste(z$metric_layout$metric,p$columns,sep=":"),
+        siblings,parts),use.names=FALSE)
+    if(anyDuplicated(columns))return(NULL)
+    values <- unlist(lapply(parts,function(p)p$values),recursive=FALSE,use.names=FALSE)
+    data <- parts[[1L]]
+    q <- sl_c4_joint_moments(values,data$units,data$roster,columns,columns,data$recorded)
+    if(q$status!="MomentsAvailable")return(NULL)
+    root <- startsWith(columns,"vector_rmse:")
+    if(any(q$mean[root]<=0))return(NULL)
+    scale <- q$scale
+    scale[root] <- scale[root]/(2*sqrt(q$mean[root]))
+    if(any(!is.finite(scale))||any(scale==0&q$scale!=0))return(NULL)
+    normalized <- sl_c4_delta_covariance(diag(length(columns)),q$normalized_covariance,q$denominator)
+    if(any(!is.finite(normalized)))return(NULL)
+    dimnames(normalized) <- list(columns,columns)
+    list(evaluations=lapply(siblings,function(z)z$evaluation),rows=columns,scale=scale,
+        normalized=normalized,representation="factored_binary64_delta_covariance")
 }

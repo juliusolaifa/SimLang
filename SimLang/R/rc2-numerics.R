@@ -6,26 +6,29 @@ sl_rc2_value <- function(value,algorithm,...) {
     list(status="Available",value=value,algorithm=algorithm,...)
 }
 
-sl_rc2_covariance_local <- function(A,exact=TRUE) {
+sl_rc2_covariance_local <- function(A,exact=TRUE,source=NULL) {
     if(!is.matrix(A)||!is.numeric(A)||nrow(A)!=ncol(A)||any(!is.finite(A)))
         return(sl_rc2_invalid("COVARIANCE_SHAPE"))
     n<-nrow(A)
     if(n<1L||n>4L)return(sl_rc2_withheld("COVARIANCE_RESOURCE"))
-    if(!isTRUE(exact))return(sl_rc2_withheld("COVARIANCE_MEMBERSHIP_UNRESOLVED"))
+    certificate<-if(!is.null(source)&&!isTRUE(exact))sl_rc2_strict_pd_local(source,A)else NULL
+    if(!is.null(certificate$status))return(certificate)
+    if(is.null(certificate)&&!isTRUE(exact))return(sl_rc2_withheld("COVARIANCE_MEMBERSHIP_UNRESOLVED"))
     if(any(A!=t(A))||any(diag(A)<0))return(sl_rc2_invalid("COVARIANCE_NOT_PSD"))
     grid<-NULL
-    for(s in 0:16){
+    if(is.null(certificate))for(s in 0:16){
         Z<-A*2^s
         if(any(abs(Z)>512))break
         if(all(Z==trunc(Z))){grid<-Z;break}
     }
-    if(is.null(grid))return(sl_rc2_withheld("COVARIANCE_MEMBERSHIP_UNRESOLVED"))
+    if(is.null(certificate)&&is.null(grid))return(sl_rc2_withheld("COVARIANCE_MEMBERSHIP_UNRESOLVED"))
     pivots<-integer()
-    for(k in seq_len(n))for(ix in utils::combn(n,k,simplify=FALSE)){
+    if(is.null(certificate))for(k in seq_len(n))for(ix in utils::combn(n,k,simplify=FALSE)){
         d<-sl_b_det(grid[ix,ix,drop=FALSE])
         if(d<0)return(sl_rc2_invalid("COVARIANCE_NOT_PSD"))
         if(d>0&&length(pivots)<k)pivots<-ix
     }
+    if(!is.null(certificate))pivots<-seq_len(n)
     rank<-length(pivots)
     # The exact proof selects the independent principal block. Factor
     # that block directly, with no threshold-based rank change.
@@ -41,8 +44,12 @@ sl_rc2_covariance_local <- function(A,exact=TRUE) {
     residual<-max(abs(tcrossprod(L)-A))
     bound<-256*.Machine$double.eps*max(abs(A))
     if(!is.finite(residual)||residual>bound)return(sl_rc2_withheld("COVARIANCE_FACTOR_RESIDUAL"))
-    sl_rc2_value(L,"exact-grid-principal-minors-pivot-cholesky-r1",
-        rank=rank,pivots=pivots,grid_exponent=s,residual=residual,residual_limit=bound)
+    algorithm<-if(is.null(certificate))"exact-grid-principal-minors-pivot-cholesky-r1"else
+        "source-decimal-strict-pd-pivot-cholesky-r1"
+    result<-sl_rc2_value(L,algorithm,
+        rank=rank,pivots=pivots,grid_exponent=if(is.null(certificate))s else NULL,residual=residual,residual_limit=bound)
+    if(!is.null(certificate))result$certificate<-certificate
+    result
 }
 
 sl_rc2_linear_local <- function(A,operation,b=NULL) {

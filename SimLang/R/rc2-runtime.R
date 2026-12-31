@@ -64,7 +64,8 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resourc
             d<-draws[[n]];statement<-entries[[n]]$rule
             law<-d$law$type$law;sampler<-profiles[[law]]
             need(!is.null(sampler),"RC2_LAW_UNQUALIFIED","registered RC2 realization required")
-            t<-d$law$type$sample
+            t<-sl_c_resolve_extents_local(d$law$type$sample,dimensions)
+            if(law=="PointMass"&&identical(t$kind,"array"))sampler$algorithm<-"vector-point-mass-exact-v1"
             count<-if(is.null(statement$count))1L else {
                 dim<-sl_b_dimension(statement$count,dimensions,positive=FALSE)
                 need(identical(dim$status,"satisfied"),"RC2_DRAW_COUNT","resolved exact deterministic extent required")
@@ -72,14 +73,17 @@ sl_rc2_graph_plan_local <- function(source,namespace,revision,study=NULL,resourc
             }
             outcome_type<-if(is.null(statement$count))t else
                 sl_c_type(t$domain,c(list(sl_c_dim(count)),t$dimensions))
+            bound<-sampler$bound_per_sample
+            if(!is.null(resources)&&law=="MVNormal"&&all(vapply(t$dimensions,function(d)d$status=="satisfied",logical(1))))
+                bound<-min(bound,2L*sl_c4_shape(t)[[1L]])
             a<-sl_5a_address(namespace,sid,1L,"data",sl_i3_path(sl_key_token(g),"local",n))
             contract<-sl_i3_path(if(composed)"RC4-declared-draw-r1"else"RC2-declared-draw-r1",
                 if(composed)generator_sha256 else source_hash,software,sl_key_token(g),sampler$algorithm,
                 sl_w1e4_hash(d),as.character(count))
             stream<-list(component=n,visibility=if(n%in%unlist(generator$observation_names,use.names=FALSE))"observed"else"private",
                 count=count,type=outcome_type,law=law,request_template=sl_5a_request(a,contract,
-                    as.integer(max(1L,count*sampler$bound_per_sample))))
-            if(!is.null(resources))stream$primitive_bound<-count*sampler$bound_per_sample
+                    as.integer(max(1L,count*bound))))
+            if(!is.null(resources))stream$primitive_bound<-count*bound
             stream
         }
         streams<-setNames(lapply(names(draws),template),names(draws))
@@ -172,6 +176,20 @@ sl_rc2_task_local <- function(plan,slot) {
 
 sl_rc2_sample_local <- function(D,t,count,allocation,stream,id) {
     d<-D$payload$rc2
+    if(identical(D$type$law,"MVNormal")){
+        q<-sl_c4_shape(D$type$sample)
+        represented_shape<-sl_c4_shape(t)
+        rank<-d$factor$rank
+        sl_w1b_need(length(q)==1L&&identical(t,stream$type)&&identical(count,stream$count)&&
+            identical(stream$law,D$type$law)&&identical(utils::tail(represented_shape,1L),q)&&
+            identical(d$factor$order,q)&&length(d$parameters$mean)==q&&
+            length(d$parameters$covariance)==q*q&&length(rank)==1L&&rank>=0L&&rank<=q&&
+            length(d$factor$factor_bits)==q*rank&&identical(d$steps,2L*rank)&&
+            identical(d$profile$algorithm,sl_rc2_sampler_profiles()$MVNormal$algorithm),
+            "RC2_SAMPLE_SHAPE","exact multivariate sampler width, rank, law and plan required")
+    }
+    sl_w1b_need(d$steps*count<=stream$record$request$budget,
+        "RC2_SAMPLE_BUDGET","realized sampler exceeds reserved primitive transitions")
     start<-sl_5b_open(allocation,stream$record$request$address,stream$record$request$contract)
     batch<-sl_5b_draw(allocation,start,as.integer(d$steps*count))
     values<-lapply(seq_len(count),function(i){
@@ -205,13 +223,18 @@ sl_rc2_generator_local <- function(context,task) {
     entries<-context$entries
     for(n in names(task$streams))entries[[n]]$type<-task$streams[[n]]$type
     generator<-context$plan$identity$generator
+    dimensions<-lapply(task$premises,function(a)sl_b_dim_binding(a$type$domain,a$premise,TRUE))
+    for(n in names(entries))if(entries[[n]]$form=="alias")
+        entries[[n]]$type<-sl_c_resolve_extents_local(entries[[n]]$type,dimensions)
     evaluate<-function(a,env,store,id){
         if(startsWith(id,"generator:"))sl_m1_access_local(context,generator,"local",substring(id,11L))
-        sl_e4_core(sl_5d_text(context$text,a),context$profile,env,store,id,rc2=TRUE)
+        sl_e4_core(sl_5d_text(context$text,a),context$profile,env,store,id,rc2=TRUE,dimensions=dimensions)
     }
     draw<-function(x,e,env,store){
         sl_m1_access_local(context,generator,"local",x$name)
-        law<-evaluate(x$law,env,store,"rc2-sampling-law")
+        covariance_source<-sl_rc2_covariance_source_local(x$law,entries,task$premises)
+        law<-sl_e4_core(sl_5d_text(context$text,x$law),context$profile,env,store,
+            "rc2-sampling-law",rc2=TRUE,dimensions=dimensions,covariance_source=covariance_source)
         if(law$status!="Available")return(list(status=law$status,parents=e$parents,law=law,
             sample=NULL,result=NULL))
         s<-task$streams[[x$name]]
@@ -255,7 +278,9 @@ sl_rc2_method_session_local <- function(context,task,key,m,observation,shared) {
         }
         sl_rc2_observed_operand_local(context,observation,a$owner,a$name,b$expected)
     }),names(m$inputs))
-    list(base=NULL,state=list(env=bindings,store=input),links=links)
+    dimensions <- lapply(Filter(function(b)!is.null(b$actual$value),m$inputs),
+        function(b)sl_b_dim_binding(b$expected$domain,b$actual$value,TRUE))
+    list(base=NULL,state=list(env=bindings,store=input,dimensions=dimensions),links=links)
 }
 
 sl_rc2_unit_local <- function(context,slot) {

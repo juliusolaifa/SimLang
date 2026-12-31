@@ -77,7 +77,7 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
             next
         }
         result <- if(isTRUE(context$rc2)){
-            if(is.null(checked$coefficient))sl_e4_core(expr,context$profile,state$env,state$store,id,rc2=TRUE)
+            if(is.null(checked$coefficient))sl_e4_core(expr,context$profile,state$env,state$store,id,rc2=TRUE,dimensions=state$dimensions)
             else sl_rc2_coefficient_outcome_local(adapter_fits[[checked$coefficient]],id)
         }else sl_w1c4_core(base,state,expr,context$profile,id)
         if(stmt$tag=="binding"){

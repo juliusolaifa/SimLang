@@ -56,7 +56,9 @@ sl_c4_check <- function(o,t)sl_a4_guard(function(){
 })
 sl_c4_catalog <- function(c0=sl_c_catalog()){
   ans<-sl_b4_catalog(c0)
-  for(id in c('@','index','vector','matrix','zero','transpose','sum','product','mean','norm','trace','det','inverse')){
+  ids<-c('@','index','vector','matrix','zero','transpose','sum','product','mean','norm','trace','det','inverse')
+  if(sl_i3_path('call','identity')%in%names(c0))ids<-c(ids,'identity')
+  for(id in ids){
     f<-if(id=='@')'binary'else if(id=='index')'postfix'else'call';s<-sl_c_lookup(c0,f,id);k<-sl_i3_path(f,id)
     ans[[k]]<-sl_i3_canonical(list(key=sl_key('operation',k,s$revision),signature=s,backend='R-array-binary64-r1'))
   };ans
@@ -192,4 +194,12 @@ sl_c4_evaluate <- function(text,profile,env=list(),store=list(),id='expression')
   }
   r<-tryCatch(main(),error=function(e)wrap(sl_c4_diag(if(is.null(e$code))'INTERNAL_ERROR'else e$code,conditionMessage(e))))
   sl_i3_canonical(list(schema='SimLang-I4C-evaluation-v0.1',status=r$out$status,outcome=r$out,element_exactness=if(r$out$status=='Available')as.list(r$exact)else list(),static=static,trace=trace,backend='R-array-binary64-r1',scientific_admission='not_established',dispatch_authorized=FALSE))
+}
+
+sl_c4_identity_local <- function(t,n,exact,value,absent) {
+    d <- sl_c4_shape(t)
+    if(!exact||length(d)!=2L||!all(d==n))
+        return(absent(t,"UNRESOLVED_DIMENSIONS","identity extent not exact"))
+    sl_c4_req(n>=1&&n<=64,"ARRAY_RESOURCE","identity extent outside bounded array profile")
+    value(t,as.list(as.double(diag(n))),rep(TRUE,n*n))
 }

@@ -16,7 +16,7 @@ sl_rc2_sampler_profiles <- function() {
     }),names(algorithms))
 }
 
-sl_rc2_parameter_evidence_local <- function(s,rs) {
+sl_rc2_parameter_evidence_local <- function(s,rs,covariance_source=NULL) {
     p<-lapply(rs,function(r)sl_c4_values(r$outcome))
     ev<-lapply(rs,function(r)list(operands=r$outcome$payload$items,exact=r$element_exactness,
         scope=if(sl_d4_exact(r))"exact_on_represented_inputs"else"approximate_no_general_error_bound"))
@@ -34,7 +34,10 @@ sl_rc2_parameter_evidence_local <- function(s,rs) {
         if(d=="RealVector"&&identical(r$outcome$type$kind,"array"))next
         if(d=="PSDMatrix")next
         if(d=="AdmittedCarrier"){
-            if(!sl_c_scalar_numeric(r$outcome$type))return(sl_rc2_withheld("POINT_MASS_CARRIER"))
+            t<-r$outcome$type
+            vector<-identical(t$kind,"array")&&identical(t$domain,"Real")&&
+                length(t$dimensions)==1L&&length(x)%in%1:64&&exact
+            if(!sl_c_scalar_numeric(t)&&!vector)return(sl_rc2_withheld("POINT_MASS_CARRIER"))
             next
         }
         if(length(x)!=1L||!sl_a4_native_domain(d,x))return(
@@ -52,6 +55,8 @@ sl_rc2_parameter_evidence_local <- function(s,rs) {
     }
     profile<-sl_rc2_sampler_profiles()[[s$id]]
     if(is.null(profile))return(sl_rc2_withheld("RC2_LAW_UNQUALIFIED"))
+    if(s$id=="PointMass"&&identical(rs$x$outcome$type$kind,"array"))
+        profile$algorithm<-"vector-point-mass-exact-v1"
     f<-NULL
     ok<-switch(s$id,
         Normal=abs(p$mean)<=1e6&&p$variance>=2^-30&&p$variance<=1e6,
@@ -72,7 +77,7 @@ sl_rc2_parameter_evidence_local <- function(s,rs) {
             shape<-sl_c4_shape(rs$covariance$outcome$type)
             if(length(shape)!=2L||shape[1L]!=length(p$mean)||shape[2L]!=length(p$mean))
                 return(sl_rc2_invalid("LAW_SHAPE"))
-            f<-sl_rc2_covariance_local(sl_c4_matrix(p$covariance,shape),sl_d4_exact(rs$covariance))
+            f<-sl_rc2_covariance_local(sl_c4_matrix(p$covariance,shape),sl_d4_exact(rs$covariance),covariance_source)
             if(f$status!="Available")return(f)
             all(abs(p$mean)<=1e6)
         },FALSE)
@@ -83,10 +88,12 @@ sl_rc2_parameter_evidence_local <- function(s,rs) {
         Poisson=if(p$rate==0)0L else 1L,
         MVNormal=2L*f$rank,profile$bound_per_sample)
     bit_list<-function(x)unname(as.list(vapply(x,sl_a4_hex,character(1))))
+    certificate<-f$certificate
     if(!is.null(f))f<-list(algorithm=f$algorithm,rank=as.integer(f$rank),
         pivots=as.list(f$pivots),order=as.integer(nrow(f$value)),factor_bits=bit_list(t(f$value)),
-        grid_exponent=as.integer(f$grid_exponent),residual_bits=sl_a4_hex(f$residual),
+        grid_exponent=if(is.null(f$grid_exponent))NULL else as.integer(f$grid_exponent),residual_bits=sl_a4_hex(f$residual),
         residual_limit_bits=sl_a4_hex(f$residual_limit))
+    if(!is.null(certificate))f$source_certificate<-certificate
     list(status="Available",parameters=lapply(p,bit_list),evidence=ev,factor=f,
         steps=as.integer(steps),profile=profile)
 }
@@ -184,7 +191,7 @@ sl_rc2_transform_local <- function(D,u,numerators=NULL) {
 }
 
 sl_rc2_catalog_local <- function(){
-    catalog<-sl_w1c_catalog()
+    catalog<-sl_c2_catalog("common_probability")
     attr(catalog,"rc2")<-TRUE
     attr(catalog,"rc2s")<-sl_c2_rc2s_signatures()
     catalog

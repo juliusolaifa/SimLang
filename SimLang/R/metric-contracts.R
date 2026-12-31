@@ -47,10 +47,13 @@ sl_rc3_request_local <- function(reg,aliases,scope,mod,inventory,targets,request
         }
         a <- operands[[1L]];b <- operands[[2L]]
         need(a$form=="metric"&&b$form=="metric"&&!identical(a$key,b$key)&&
-            identical(a$template$operation,"bias")&&identical(b$template$operation,"bias")&&
+            a$template$operation%in%c("bias","vector_bias","structured_error_first_moment")&&
+            identical(a$template$operation,b$template$operation)&&
+            (!identical(a$template$operation,"structured_error_first_moment")||
+                identical(a$template$coordinates,"m2_bivariate_features_r1"))&&
             identical(a$target,b$target)&&identical(a$reference_target,b$reference_target)&&
             identical(a$population,"eligible")&&identical(b$population,"eligible"),
-            "RC3_PAIR_ALIGNMENT","distinct compatible scalar bias evaluations on one eligible population required")
+            "RC3_PAIR_ALIGNMENT","distinct compatible bias evaluations on one eligible population required")
         return(list(form="comparison",key=key,operands=list(a$key,b$key),target=a$target,
             population="eligible",method="paired_difference",conditions=list("same_target_and_reference",
                 "complete_aligned_eligible_cohort"),status="ContractCandidate",value=NULL))
@@ -98,7 +101,13 @@ sl_rc3_request_local <- function(reg,aliases,scope,mod,inventory,targets,request
         template$uncertainty <- "explicit_request_only"
     }
     target <- sl_d_target_get(reg,tk)
-    if(identical(target$carrier$kind,"array")&&identical(name,"bias")){
+    vector <- target$coordinates%in%c("vector_coordinates","m2_bivariate_features_r1")&&
+        identical(target$carrier$domain,"Real")&&length(target$carrier$dimensions)==1L
+    if(vector && name %in% c("bias","mse","rmse") &&
+        (is.null(target$m2_axes)||name!="bias")){
+        template$operation <- paste0("vector_",name)
+        template$coordinates <- target$coordinates
+    }else if(identical(target$carrier$kind,"array")&&identical(name,"bias")){
         mk <- sl_key("metric",sl_i3_path("RC3","structured_bias",target$coordinates),"r1")
         template$operation <- "structured_error_first_moment"
         template$coordinates <- target$coordinates
@@ -128,4 +137,29 @@ sl_rc3_scalar_reduce_local <- function(template,values,truth,declared,recorded) 
     }
     result$contribution_values <- squares
     result
+}
+
+# Every structured quantity is an ordered block of scalar contributions.
+# MSE exposes unique symmetric entries; root-risk has one loss contribution.
+sl_rc3_vector_metric_layout_local <- function(metric, axes) {
+    if(metric=="vector_mse"){
+        q <- length(axes)
+        positions <- do.call(rbind,lapply(seq_len(q),function(i)cbind(i,seq.int(i,q))))
+        return(list(metric=metric,axes=axes,positions=positions,
+            columns=paste(axes[positions[,1L]],axes[positions[,2L]],sep=","),transform="identity"))
+    }
+    list(metric=metric,axes=axes,columns=if(metric=="vector_rmse")"quadratic_risk"else axes,
+        transform=if(metric=="vector_rmse")"sqrt_expectation"else"identity")
+}
+
+sl_rc3_vector_contribution_local <- function(layout, error) {
+    if(!length(error)||any(!is.finite(error)))return(NULL)
+    if(layout$metric %in% c("vector_mse","vector_rmse")){
+        left <- if(layout$metric=="vector_mse")error[layout$positions[,1L]]else error
+        right <- if(layout$metric=="vector_mse")error[layout$positions[,2L]]else error
+        value <- left*right
+        if(any(!is.finite(value))||any(value==0&left!=0&right!=0))return(NULL)
+        if(layout$metric=="vector_rmse")value <- sum(value)
+    }else value <- error
+    if(all(is.finite(value)))setNames(value,layout$columns)else NULL
 }

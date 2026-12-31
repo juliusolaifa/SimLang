@@ -55,7 +55,7 @@ sl_c2_binder_fold <- function(xs,body,weights=NULL,operation='sum'){
 }
 # C2.4: shared descriptor realization; exact signature and source-order operands.
 # Internal callbacks preserve the distinct evaluator trace and failure records.
-sl_c2_law_descriptor <- function(x,t,subeval,propagate,unavailable,mark,id,rc2=FALSE){
+sl_c2_law_descriptor <- function(x,t,subeval,propagate,unavailable,mark,id,rc2=FALSE,covariance_source=NULL){
   fail<-sl_d4_fail
   scalar<-function(r)sl_c4_items(r$outcome)[[1L]]
     sl_d4_req(x$tag=='call'&&t$kind=='distribution'&&t$law %in% sl_d4_laws,'UNSUPPORTED_LAW','registered law call required')
@@ -66,7 +66,7 @@ sl_c2_law_descriptor <- function(x,t,subeval,propagate,unavailable,mark,id,rc2=F
     for(r in rs)if(r$status=='Diagnostic')return(r$outcome)
     for(r in rs)if(r$status!='Available')return(propagate(t,r))
     if(rc2){
-      qualified<-sl_rc2_parameter_evidence_local(s,rs)
+      qualified<-sl_rc2_parameter_evidence_local(s,rs,covariance_source)
       if(qualified$status=='Diagnostic')fail(qualified$code,'invalid qualified law parameter')
       if(qualified$status!='Available')return(unavailable(t,qualified$code,'represented law outside qualified scope'))
       mark(all(vapply(rs,sl_d4_exact,logical(1))))

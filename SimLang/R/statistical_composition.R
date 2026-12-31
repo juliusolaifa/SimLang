@@ -1,22 +1,24 @@
 # I4E integration variant of frozen I4D evaluator. Original I4D file remains unchanged.
-sl_e4_statistical <- function(text,profile,env,store,id,ast,rc2=FALSE){
+sl_e4_statistical <- function(text,profile,env,store,id,ast,rc2=FALSE,dimensions=list(),covariance_source=NULL){
   static<-NULL;records<-list();proof<-NULL;exact<-FALSE
   fail<-function(code,msg)sl_d4_fail(code,msg)
   unavailable<-function(t,code,msg)sl_a4_unavailable(t,code,sl_a4_provenance(id,'statistical_operation'),msg)
   # Preserve the complete failed operand record, including reasons and origin.
   propagate<-function(t,r){if(r$status=='Diagnostic')return(r$outcome);o<-unavailable(t,'OPERAND_UNAVAILABLE','required operand unavailable');o$reasons<-r$outcome$reasons;sl_i3_canonical(o)}
-  subeval<-function(x,e=env,v=store){r<-sl_e4_core(text,profile,e,v,id,x,rc2=rc2);records[[length(records)+1L]]<<-r;r}
+  subeval<-function(x,e=env,v=store){r<-sl_e4_core(text,profile,e,v,id,x,rc2=rc2,dimensions=dimensions);records[[length(records)+1L]]<<-r;r}
   scalar<-function(r)sl_c4_items(r$outcome)[[1L]]
   prim<-function(op,a,b)sl_c4_primitive('binary',op,list(a$value,b$value),c(a$exact,b$exact))
   val<-function(t,z){if(!is.null(z$code))return(unavailable(t,z$code,'numerical binder operation'));exact<<-isTRUE(z$exact);o<-sl_a4_realize(t,list(z$value),'native',id);if(o$status=='Available')o$provenance$origin<-'statistical_operation';sl_i3_canonical(o)}
-  law<-function(x){x<-sl_b_ungroup(x);st<-sl_c_infer(x,env,if(rc2)sl_rc2_catalog_local()else sl_c_catalog());t<-st$type
+  law<-function(x){x<-sl_b_ungroup(x);st<-sl_c_infer(x,env,if(rc2)sl_rc2_catalog_local()else sl_c_catalog(),dimensions);t<-st$type
     if(x$tag=='name'){r<-subeval(x);if(r$status!='Available')return(propagate(t,r));sl_d4_req(t$kind=='distribution'&&identical(r$outcome$payload$kind,'law_descriptor')&&(if(rc2)!is.null(r$outcome$payload$rc2)else sl_d4_exact(r)),'UNRESOLVED_PARAMETER','law binding evidence required');proof<<-'replayed_law_descriptor';exact<<-sl_d4_exact(r);return(r$outcome)}
-    sl_c2_law_descriptor(x,t,subeval,propagate,unavailable,function(e=TRUE){proof<<-if(e)'exact_on_represented_inputs_parameter_checks'else 'represented_approximate_parameter_checks';exact<<-e},id,rc2=rc2)
+    if(rc2&&is.null(covariance_source)&&identical(t$law,"MVNormal"))
+      covariance_source<-sl_rc2_covariance_source_local(x,list(),list())
+    sl_c2_law_descriptor(x,t,subeval,propagate,unavailable,function(e=TRUE){proof<<-if(e)'exact_on_represented_inputs_parameter_checks'else 'represented_approximate_parameter_checks';exact<<-e},id,rc2=rc2,covariance_source=covariance_source)
   }
   main<-function(){sl_i3_id(id);sl_i3_text(text);sl_b4_map(env);sl_b4_map(store)
     for(b in env){sl_i3_fields(b,c('type','value','authorized','capability'));sl_e4_type(b$type);sl_d4_req(is.null(b$value),'STATIC_VALUE','no caller supplied value premise');sl_c_binding(b$type,authorized=b$authorized,capability=b$capability)}
     sl_d4_req(all(names(store)%in%names(env)),'STORE','undeclared slot')
-    ast<-sl_b_ungroup(ast);static<<-sl_c_infer(ast,env,if(rc2)sl_rc2_catalog_local()else sl_c_catalog());t<-static$type
+    ast<-sl_b_ungroup(ast);static<<-sl_c_infer(ast,env,if(rc2)sl_rc2_catalog_local()else sl_c_catalog(),dimensions);t<-static$type
     if(t$kind=='distribution')return(law(ast))
     iscall<-ast$tag=='call';op<-if(iscall)sl_b_ungroup(ast$callee)$name else ''
     binder<-iscall&&any(vapply(ast$arguments,function(a)identical(a$name,'over'),logical(1)))
@@ -182,7 +184,7 @@ sl_rc2s_law_query_local <- function(D,operation,query=NULL) {
   result
 }
 
-sl_e4_rc2s_call_local <- function(text,profile,env,store,id,ast,static) {
+sl_e4_rc2s_call_local <- function(text,profile,env,store,id,ast,static,dimensions=list()) {
   call<-static$resolved_call
   registry<-sl_c2_rc2s_signatures()
   key<-sl_i3_path(call$form,call$id)
@@ -210,7 +212,7 @@ sl_e4_rc2s_call_local <- function(text,profile,env,store,id,ast,static) {
       formal<-names(actuals)[[position]]
       position<-position+1L
     }
-    record<-sl_e4_core(text,profile,env,store,id,actual$expression,rc2=TRUE)
+    record<-sl_e4_core(text,profile,env,store,id,actual$expression,rc2=TRUE,dimensions=dimensions)
     args[[formal]]<-record
     records[[length(records)+1L]]<-record
     if(record$status=='Diagnostic')return(finish(record$outcome))

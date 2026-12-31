@@ -9,9 +9,15 @@ sl_c14c_targets <- function(q,root,structured=FALSE,m2=FALSE,rc1=FALSE) {
     for(key in root$B$T){
         rec<-sl_reg_get(syntax,key,"target");x<-rec$payload
         if(isTRUE(structured)&&identical(sl_b_type(x$type,inventory=TRUE)$kind,'array')){
-            p<-sl_c7_structured_target_contract_local(x,types)
-            if(m2)p<-sl_m2_target_local(p)
-            if(rc1)p$m2_axes$law_slot<-NULL
+            p<-sl_c7_structured_target_contract_local(x,types,rc1)
+            if(m2){
+                fixed <- all(vapply(p$carrier$dimensions,function(d)d$status=="satisfied",logical(1)))
+                if(!rc1||(fixed&&identical(sl_c4_shape(p$carrier),2L))||
+                    (fixed&&p$carrier$domain=="PSD"&&identical(sl_c4_shape(p$carrier),c(2L,2L)))){
+                    p<-sl_m2_target_local(p)
+                    if(rc1)p$m2_axes$law_slot<-NULL
+                }
+            }
             targets[[sl_key_token(key)]]<-list(key=key,contract=p,syntax=rec)
             next
         }
@@ -94,7 +100,7 @@ sl_c14c_method <- function(inv,inputs,reg,instances=NULL,structured=FALSE,confid
         need(!sl_c14a_has_target(a),"TEMPLATE_TARGET_VALUE","target identity is not a numerical operand")
         rr<-sl_e_refs(a,refs,catalog=catalog)
         need(!length(rr$issues),"TEMPLATE_BODY_REFERENCE","unbound or unsupported method value reference")
-        st<-sl_c_infer(a,env,catalog=catalog)
+        st<-sl_c_infer(a,env,catalog=catalog,dimensions=if(rc2)denv else list())
         if(rc1)sl_rc1_expression_contract_local(st,rc2=rc2)
         for(o in st$obligations)need(o$status!="violated"||length(o$guards)>0L,"TEMPLATE_BODY_DOMAIN",o$code)
         list(contract=st,references=rr)
@@ -281,10 +287,12 @@ sl_c14c_check <- function(candidate,source,profile,namespace,revision,study,max_
 
 # E3B: limited source-bound constructor rules; use existing literal,
 # dimension and membership kernels. No general generator truth evaluator.
-sl_c7_structured_target_contract_local <- function(x,types){
+sl_c7_structured_target_contract_local <- function(x,types,rc1=FALSE){
     need<-sl_c12a_need
     t<-sl_b_type(x$type,inventory=TRUE)
     a<-sl_b_ungroup(x$expression)
+    if(rc1&&a$tag=='binary'&&length(t$dimensions)==1L)
+        return(sl_rc1_exact_vector_target_local(t,a,types))
     need(a$tag=='call'&&identical(a$callee$tag,'name')&&
         a$callee$name %in% c('zero','vector','matrix')&&length(a$arguments)==1L&&
         is.null(a$arguments[[1L]]$name),'STRUCTURED_TARGET_RULE','qualified array constructor required')
