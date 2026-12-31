@@ -1,0 +1,76 @@
+name: A3 static and supplied-operand gate investigation
+
+on:
+  push:
+    branches: [acceptance/a3-static-supplied-linux]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  a3-gates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the adopted package source and acceptance-only scope
+        run: |
+          set -euo pipefail
+          base=5ad6a7cf57c3bd8e997fea4b0fa7f002158d6e4e
+          root="$RUNNER_TEMP/a3-gates"
+          mkdir -p "$root/evidence" "$root/library"
+          printf 'A3_ROOT=%s\n' "$root" >> "$GITHUB_ENV"
+          git merge-base --is-ancestor "$base" HEAD
+          test "$(git rev-parse HEAD:SimLang)" = af355aecc41317aa14bd32805f9edb8d9ba8e716
+          git diff --exit-code "$base" HEAD -- SimLang AGENTS.md qualification/a2-r1 qualification/a2-r2
+          python3 tools/run_qualification.py --verify-only
+          git rev-parse HEAD "$base" HEAD:SimLang | tee "$root/evidence/git-identities.txt"
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Install the exact previously checked Linux package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 52982023144 --repo "$GITHUB_REPOSITORY" \
+            --name simlang-a2-r2-5ad6a7cf57c3bd8e997fea4b0fa7f002158d6e4e-1-a2r1-static-recovery \
+            --dir "$A3_ROOT/qualified"
+          checked=$(dirname "$(find "$A3_ROOT/qualified" -name final-tarball.sha256)")
+          grep -Fx 'commit=5ad6a7cf57c3bd8e997fea4b0fa7f002158d6e4e' "$checked/source-identity.txt"
+          grep -Fx 'Status: OK' "$checked/SimLang.Rcheck/00check.log"
+          (cd "$checked" && echo '399d968c802ef615f21f903e67a38d3167e080ee3f59896a244e496f8907ef12  SimLang_0.0.0.9209.tar.gz' | sha256sum -c)
+          cp "$checked/source-identity.txt" "$A3_ROOT/evidence/qualified-source-identity.txt"
+          cp "$checked/SimLang.Rcheck/00check.log" "$A3_ROOT/evidence/qualified-package-check.log"
+          Rscript --vanilla tools/install_qualification_dependencies.R 2>&1 | tee "$A3_ROOT/evidence/dependencies.log"
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$A3_ROOT/evidence/"
+          R CMD INSTALL --library="$A3_ROOT/library" "$checked/SimLang_0.0.0.9209.tar.gz" \
+            2>&1 | tee "$A3_ROOT/evidence/install.log"
+      - name: Calculate deterministic analytic reference tables
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v -o "$A3_ROOT/evidence/time-references.txt" \
+            Rscript --vanilla qualification/a3/REFERENCES.R "$A3_ROOT/evidence" \
+            2>&1 | tee "$A3_ROOT/evidence/analytic.log"
+      - name: Verify qualified subpaths and reproduce native acceptance blockers
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v -o "$A3_ROOT/evidence/time-supplied.txt" \
+            Rscript --vanilla qualification/a3/SUPPLIED.R "$GITHUB_WORKSPACE" "$A3_ROOT/evidence" "$A3_ROOT/library" \
+            2>&1 | tee "$A3_ROOT/evidence/native.log"
+      - name: Preserve Linux diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: a3-gates-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a3-gates/evidence
+          if-no-files-found: error

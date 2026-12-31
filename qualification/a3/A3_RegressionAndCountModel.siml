@@ -1,0 +1,87 @@
+# Frozen scientific source draft. The named operations marked prospective
+# have no registration in 0.0.0.9209. This module must fail before dispatch.
+method FullRegression {
+    input n : ℕ₊
+    input model : ℕ₊
+    input x : ℝ(n)
+    input y : ℝ(n)
+    target coefficients : ℝ(2)
+    # Prospective family-selected trusted fit. Model 1 uses lm, model 2 glm with log link.
+    fit = RegressionFit(RFormula("y ~ x"), data = data(x, y), model = model)
+    output point : Estimate(coefficients) = vector([coef(fit)["(Intercept)"], coef(fit)["x"]])
+    output se : StandardError(coefficients) = RegressionStandardErrors(fit)
+}
+
+method RestrictedRegression {
+    input n : ℕ₊
+    input model : ℕ₊
+    input x : ℝ(n)
+    input y : ℝ(n)
+    target coefficients : ℝ(2)
+    # Prospective trusted intercept-only fit on the same authenticated dataset.
+    fit = RegressionFit(RFormula("y ~ 1"), data = data(x, y), model = model)
+    output point : Estimate(coefficients) = vector([coef(fit)["(Intercept)"], 0])
+    # Prospective contract exposes the intercept SE and marks slope as structurally fixed.
+    output se : StandardError(coefficients) = RegressionStandardErrors(fit)
+}
+
+study A3RegressionAndCountModel {
+    aims {
+        "Compare full and intercept-only estimators of the same ordered intercept and slope target."
+        "Use the same observed covariates and response for both fits in each replication."
+    }
+    design {
+        n : ℕ₊ = [20, 40]
+        model : ℕ₊ = [1, 2]
+        beta0 : ℝ = 0.5
+        beta1 : ℝ = [0, 0.5]
+        public(n, model)
+    }
+    generate {
+        # Prospective fixed constructor: n/2 minus ones followed by n/2 plus ones.
+        x = BalancedCovariates(n)
+        eta = beta0 + beta1 * x
+        # Prospective independent product law: Normal(eta_i, 1) or Poisson(exp(eta_i)).
+        # One response per coordinate. A repeated IID scalar batch would change this study.
+        y ~ RegressionResponses(model, eta, 1)
+        observe(x, y)
+    }
+    targets {
+        coefficients : ℝ(2) = vector([beta0, beta1])
+    }
+    method Full = FullRegression(n = context.n, model = context.model, x = observed.x, y = observed.y, coefficients = targets.coefficients)
+    method Restricted = RestrictedRegression(n = context.n, model = context.model, x = observed.x, y = observed.y, coefficients = targets.coefficients)
+    evaluate {
+        FullBias = bias(Full.point)
+        RestrictedBias = bias(Restricted.point)
+        FullMSE = mse(Full.point)
+        RestrictedMSE = mse(Restricted.point)
+        FullRMSE = rmse(Full.point)
+        RestrictedRMSE = rmse(Restricted.point)
+        BiasDifference = paired_difference(FullBias, RestrictedBias)
+        FullFailure = failure_rate(Full.point)
+        RestrictedFailure = failure_rate(Restricted.point)
+        FullBiasMCSE = mcse(FullBias)
+        RestrictedBiasMCSE = mcse(RestrictedBias)
+        FullMSEMCSE = mcse(FullMSE)
+        RestrictedMSEMCSE = mcse(RestrictedMSE)
+        FullRMSEMCSE = mcse(FullRMSE)
+        RestrictedRMSEMCSE = mcse(RestrictedRMSE)
+        BiasDifferenceMCSE = mcse(BiasDifference)
+    }
+    replication {
+        seed = 20260303
+        replicates = 4
+    }
+}
+execute A3RegressionAndCountModel {
+    backend = serial
+    store = "results/a3-regression-and-count"
+}
+report A3RegressionAndCountModel {
+    store = "results/a3-regression-and-count"
+    snapshot = "a3-regression-and-count"
+    table(FullBias, RestrictedBias, FullMSE, RestrictedMSE, FullRMSE, RestrictedRMSE,
+          BiasDifference, FullFailure, RestrictedFailure, FullBiasMCSE, RestrictedBiasMCSE,
+          FullMSEMCSE, RestrictedMSEMCSE, FullRMSEMCSE, RestrictedRMSEMCSE, BiasDifferenceMCSE)
+}
