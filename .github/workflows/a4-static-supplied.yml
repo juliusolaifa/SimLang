@@ -22,6 +22,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
         with:
           r-version: '4.5.2'
@@ -29,10 +30,10 @@ jobs:
       - name: Verify source identity and pinned dependencies
         run: |
           set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/a4/evidence" "$RUNNER_TEMP/a4/library"
           baseline=2debf216271b97cb134497b030a72bbdc84963fa
           test "$(git rev-parse HEAD:SimLang)" = 7aae4152e8c7c3e9fbf34f427872088f17a262a7
           git diff --exit-code "$baseline" HEAD -- SimLang qualification/a3-r1
-          mkdir -p "$RUNNER_TEMP/a4/evidence" "$RUNNER_TEMP/a4/library"
           printf 'adopted_commit=%s\nrunner_commit=%s\npackage_tree=%s\n' \
             "$baseline" "$GITHUB_SHA" "$(git rev-parse HEAD:SimLang)" | tee "$RUNNER_TEMP/a4/evidence/source-identity.txt"
           python3 tools/run_qualification.py --verify-only | tee "$RUNNER_TEMP/a4/evidence/source-verification.log"
