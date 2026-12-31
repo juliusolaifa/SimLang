@@ -1,0 +1,127 @@
+name: SimLang A2-R2 staged qualification
+
+on:
+  push:
+    branches:
+      - qualification/a2-r2-canonical-representation
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+
+jobs:
+  representation-gates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - a2r2-supplied
+          - a2r1-static-recovery
+          - a2r1-covariance-regression
+          - a2r1-moment-regression
+          - a2r1-rc1-static
+          - a2r1-rc2s-preflight
+          - a2r1-rc3-preflight
+          - a1r1-history
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Install pinned qualification dependencies
+        run: Rscript --vanilla tools/install_qualification_dependencies.R
+      - name: Run scoped zero-dispatch gate
+        run: python3 tools/run_qualification.py --suite "${{ matrix.suite }}" --evidence-dir "$RUNNER_TEMP/a2-r2-gates"
+      - name: Archive gate evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-a2-r2-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.suite }}
+          path: |
+            ${{ runner.temp }}/a2-r2-gates/*/source-identity.txt
+            ${{ runner.temp }}/a2-r2-gates/*/native.log
+            ${{ runner.temp }}/a2-r2-gates/*/disposition.txt
+            ${{ runner.temp }}/a2-r2-gates/*/a2r1-evidence/**
+            ${{ runner.temp }}/a2-r2-gates/*/a2r1-*-linux-time.txt
+            ${{ runner.temp }}/a2-r2-gates/*/rc1-evidence/**
+            ${{ runner.temp }}/a2-r2-gates/*/rc2s-evidence/**
+            ${{ runner.temp }}/a2-r2-gates/*/rc3-evidence/**
+            ${{ runner.temp }}/a2-r2-gates/*/SimLang_0.0.0.9209.tar.gz
+            ${{ runner.temp }}/a2-r2-gates/*/final-tarball.sha256
+            ${{ runner.temp }}/a2-r2-gates/*/SimLang.Rcheck/00check.log
+            ${{ runner.temp }}/a2-r2-gates/*/SimLang.Rcheck/00install.out
+            ${{ runner.temp }}/simlang-dependencies.tsv
+          if-no-files-found: error
+          retention-days: 14
+
+  deterministic-custody:
+    needs: representation-gates
+    if: github.run_attempt == 1 && needs.representation-gates.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Install pinned qualification dependencies
+        run: Rscript --vanilla tools/install_qualification_dependencies.R
+      - name: Verify the completed gate and install its exact checked package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/a2-r2-custody"
+          mkdir -p "$work" "$RUNNER_TEMP/a2-r2-lib"
+          python3 tools/run_qualification.py --verify-only
+          for suite in a2r2-supplied a2r1-static-recovery; do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+              --name "simlang-a2-r2-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT-$suite" --dir "$RUNNER_TEMP/$suite"
+          done
+          checked=$(find "$RUNNER_TEMP/a2r1-static-recovery" -name final-tarball.sha256 -print)
+          supplied=$(find "$RUNNER_TEMP/a2r2-supplied" -name source-identity.txt -print)
+          check_dir=$(dirname "$checked")
+          gate_dir=$(dirname "$supplied")
+          manifest=$(cat SimLang/inst/provenance/manifest.sha256)
+          for d in "$gate_dir" "$check_dir"; do
+            grep -Fx "commit=$GITHUB_SHA" "$d/source-identity.txt"
+            grep -Fx "manifest_sha256=$manifest" "$d/source-identity.txt"
+          done
+          grep -F 'R2C supplied operands, widths 2, 3 and 4 PASS' "$gate_dir/native.log"
+          grep -Fx 'Status: OK' "$check_dir/SimLang.Rcheck/00check.log"
+          (cd "$check_dir" && sha256sum -c final-tarball.sha256)
+          cp "$check_dir/final-tarball.sha256" "$work/"
+          cp "$gate_dir/source-identity.txt" "$work/supplied-gate-source.txt"
+          cp "$check_dir/source-identity.txt" "$work/checked-package-source.txt"
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$work/"
+          cp "$check_dir/SimLang_0.0.0.9209.tar.gz" "$work/"
+          printf 'commit=%s\npackage_tree=%s\nmanifest_sha256=%s\n' "$GITHUB_SHA" "$(git rev-parse HEAD:SimLang)" "$manifest" | tee "$work/source-identity.txt"
+          printf 'SIMLANG_APPROVED_MANIFEST=%s\n' "$manifest" >> "$GITHUB_ENV"
+          R CMD INSTALL --library="$RUNNER_TEMP/a2-r2-lib" "$work/SimLang_0.0.0.9209.tar.gz" 2>&1 | tee "$work/install.log"
+      - name: Execute only the authorized eight-unit deterministic fixture
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/a2-r2-custody"
+          /usr/bin/time -v -o linux-time.txt Rscript --vanilla \
+            "$GITHUB_WORKSPACE/qualification/a2-r2/verify-integrated.R" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/a2-r2-lib" 2>&1 | tee native.log
+      - name: Archive terminal evidence and accounting
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-a2-r2-${{ github.sha }}-${{ github.run_attempt }}-deterministic-custody
+          path: ${{ runner.temp }}/a2-r2-custody/
+          if-no-files-found: error
+          retention-days: 14

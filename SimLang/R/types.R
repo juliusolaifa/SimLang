@@ -43,6 +43,14 @@ sl_b_sequence <- function(items) {if(!is.list(items)||!is.null(names(items))) sl
 # claimed finite set representation; membership verifies distinct scalar values.
 sl_b_set <- function(items) {if(!is.list(items)||!is.null(names(items))) sl_b_fail("SET","expected list of distinct elements"); list(kind="set",items=items)}
 sl_b_domain <- function(d) {if(!is.character(d)||length(d)!=1L||is.na(d)||!d %in% sl_b_domains) sl_b_fail("DOMAIN","unknown scalar domain");d}
+# Decimal caches cross the registry as named maps. Verify the literal and
+# the complete exact tuple in the registry's canonical order.
+sl_b_checked_decimal <- function(v) {
+  sl_i3_fields(v,c("kind","literal","exact"))
+  z <- sl_i3_canonical(sl_b_decimal(v$literal))
+  if(!identical(z,sl_i3_canonical(v$exact))) sl_b_fail("REPRESENTATION","inconsistent decimal descriptor")
+  z
+}
 sl_b_scalar_check <- function(d,v) {
   d <- sl_b_domain(d)
   if(!is.list(v)) return(sl_b_no("not a scalar representation"))
@@ -51,9 +59,7 @@ sl_b_scalar_check <- function(d,v) {
     return(if(d=="Boolean") sl_b_ok() else sl_b_no("Boolean is not a number"))
   }
   if(!identical(v$kind,"decimal")||d=="Boolean") return(sl_b_no("incompatible scalar carrier"))
-  # Reconstruct from the exact source operand; do not trust a forged cache.
-  z <- sl_b_decimal(v$literal)
-  if(!identical(z,v$exact)) sl_b_fail("REPRESENTATION","inconsistent decimal descriptor")
+  z <- sl_b_checked_decimal(v)
   if(is.null(z)) return(sl_b_wait("decimal representation budget"))
   integer <- z$sign==0L || z$exponent>=0L
   yes <- switch(d,Real=TRUE,Rational=TRUE,PositiveReal=z$sign>0L,NonnegativeReal=z$sign>=0L,Integer=integer,Natural=integer&&z$sign>=0L,PositiveInteger=integer&&z$sign>0L,Probability=z$sign>=0L&&(z$sign==0L||nchar(z$digits)+z$exponent<=0L||(z$digits=="1"&&z$exponent==0L)))
@@ -191,7 +197,7 @@ sl_b_membership <- function(t,v) {
     r<-sl_b_merge(lapply(v$items,function(i)sl_b_membership(t$element,i)));if(r$status!="satisfied"||t$kind=="sequence")return(r)
     if(length(v$items)<=1L)return(sl_b_ok())
     if(!identical(t$element$kind,"scalar"))return(sl_b_wait("structured set equality unqualified"))
-    exact<-lapply(v$items,function(i)if(i$kind=="boolean")list(kind="boolean",value=i$value)else i$exact)
+    exact<-lapply(v$items,function(i)if(i$kind=="boolean")list(kind="boolean",value=i$value)else sl_i3_canonical(i$exact))
     if(anyDuplicated(exact))return(sl_b_no("duplicate elements in claimed set representation"));return(sl_b_ok())
   }
   if(t$kind!="array")return(sl_b_wait("unsupported carrier"))
@@ -204,7 +210,7 @@ sl_b_membership <- function(t,v) {
   r<-sl_b_merge(lapply(v$items,function(i)sl_b_scalar_check(domain,i)));if(r$status!="satisfied")return(r)
   if(t$domain %in% c("Symmetric","PSD","PD")) {
     q<-shape[1L];if(shape[2L]!=q)return(sl_b_no("square matrix required"))
-    z<-lapply(v$items,function(i)i$exact)
+    z<-lapply(v$items,function(i)sl_i3_canonical(i$exact))
     for(i in seq_len(q))for(j in seq_len(q))if(!identical(z[[(i-1)*q+j]],z[[(j-1)*q+i]]))return(sl_b_no("matrix not exactly symmetric"))
     if(t$domain!="Symmetric") {
       for(i in seq_len(q)) {sg<-z[[(i-1)*q+i]]$sign;if(sg<0L||(t$domain=="PD"&&sg==0L))return(sl_b_no("diagonal violates cone membership"))}
