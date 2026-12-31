@@ -1,0 +1,67 @@
+method SampleMeanProcedure {
+    input statistic : ℝ
+    target T : ℝ
+    output point : Estimate(T) = statistic
+}
+
+method ShrinkageProcedure {
+    input statistic : ℝ
+    target T : ℝ
+    output point : Estimate(T) = 0.8 * statistic
+}
+
+study A6CompatibleExtension {
+    aims {
+        "Compare the sample mean and its fixed shrinkage on a prospectively extended Normal study."
+    }
+    design {
+        n : ℕ₊ = [10]
+        mu : ℝ = [1]
+        sigma2 : ℝ₊ = [1]
+    }
+    generate {
+        X ~ Normal(mu, sigma2) : n
+        observe(X)
+    }
+    targets {
+        location : ℝ = mu
+    }
+    operation SampleSummary {
+        output average : ℝ = mean(X)
+    }
+    method SampleMean = SampleMeanProcedure(statistic = SampleSummary.average, T = targets.location)
+    method Shrinkage = ShrinkageProcedure(statistic = SampleSummary.average, T = targets.location)
+    evaluate {
+        MeanBias = bias(SampleMean.point)
+        MeanMSE = mse(SampleMean.point)
+        MeanRMSE = rmse(SampleMean.point)
+        ShrinkBias = bias(Shrinkage.point)
+        ShrinkMSE = mse(Shrinkage.point)
+        ShrinkRMSE = rmse(Shrinkage.point)
+        ShrinkMinusMean = paired_difference(ShrinkBias, MeanBias)
+        MeanBiasMCSE = mcse(MeanBias)
+        MeanMSEMCSE = mcse(MeanMSE)
+        MeanRMSEMCSE = mcse(MeanRMSE)
+        ShrinkBiasMCSE = mcse(ShrinkBias)
+        ShrinkMSEMCSE = mcse(ShrinkMSE)
+        ShrinkRMSEMCSE = mcse(ShrinkRMSE)
+        ShrinkMinusMeanMCSE = mcse(ShrinkMinusMean)
+    }
+    replication {
+        seed = 20260606
+        replicates = 4
+    }
+}
+
+execute A6CompatibleExtension {
+    backend = serial
+    store = "results/a6-stage-1"
+}
+
+report A6CompatibleExtension {
+    store = "results/a6-stage-1"
+    snapshot = "a6-stage-1"
+    table(MeanBias, MeanMSE, MeanRMSE, ShrinkBias, ShrinkMSE, ShrinkRMSE,
+          ShrinkMinusMean, MeanBiasMCSE, MeanMSEMCSE, MeanRMSEMCSE,
+          ShrinkBiasMCSE, ShrinkMSEMCSE, ShrinkRMSEMCSE, ShrinkMinusMeanMCSE)
+}

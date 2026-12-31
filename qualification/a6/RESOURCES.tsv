@@ -1,0 +1,2 @@
+max_scenarios	max_units	max_streams	max_elements_per_unit	max_observations	max_elements	max_primitives	max_methods	max_shared	max_fits	max_attempts	reserve_units
+1	16	16	10	160	160	320	32	16	0	1	16

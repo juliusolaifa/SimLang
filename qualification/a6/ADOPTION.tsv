@@ -1,0 +1,6 @@
+scope	disposition	identity	evidence
+Books I through III, RC1 through RC4 and A1 through A4	Inherited	Previously adopted scoped closures and acceptance	Retained archives and owner adoption records
+A5-R1	Owner-adopted	SimLang 0.0.0.9213, a28256a352ec6ea625b02ea7a79b6f69d4dced79	Custody commit 22e1f1dca5eb84f3d31014323a7a008199ed0c75, Linux run 53049302952
+Completed A5 stochastic acceptance	Owner-adopted	32 original units, populated early and final exports	Acceptance commit d4c159ddb6160b72c34d97daf464f0b817018ff0, Linux run 53052232532, artifact 18367130955
+Working SimLang baseline	Owner-adopted	0.0.0.9213, a28256a352ec6ea625b02ea7a79b6f69d4dced79	Package tree 7c34368a45b0f68ba14fcb37cd55fc5b79e5dea2
+Advancement to A6	Authorized with gates	Frozen owner-authorized three-stage fixed Normal extension	Requires positive static and supplied gates and complete-stage custody before stochastic dispatch

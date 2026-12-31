@@ -1,0 +1,89 @@
+name: SimLang A6 extension predispatch
+on:
+  push:
+    branches: [acceptance/a6-compatible-extension]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+
+jobs:
+  a6-predispatch:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        timeout-minutes: 8
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Authenticate the adopted A5 package and scientific evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a6-extension"
+          evidence="$base/evidence"
+          mkdir -p "$evidence" "$base/library" "$base/adopted"
+          production=a28256a352ec6ea625b02ea7a79b6f69d4dced79
+          prior=d4c159ddb6160b72c34d97daf464f0b817018ff0
+          tree=7c34368a45b0f68ba14fcb37cd55fc5b79e5dea2
+          git merge-base --is-ancestor "$prior" HEAD
+          test "$(git rev-parse "$production:SimLang")" = "$tree"
+          test "$(git rev-parse "$GITHUB_SHA:SimLang")" = "$tree"
+          git diff --exit-code "$prior" "$GITHUB_SHA" -- SimLang qualification/a5 qualification/a5-r1
+          printf 'production=%s\npackage_tree=%s\nadopted_a5=%s\nharness=%s\n' \
+            "$production" "$tree" "$prior" "$GITHUB_SHA" | tee "$evidence/source-identity.txt"
+          python3 tools/run_qualification.py --verify-only | tee "$evidence/source-verification.log"
+          gh api repos/"$GITHUB_REPOSITORY"/actions/runs/53052232532 > "$evidence/adopted-a5-run.json"
+          jq -e --arg prior "$prior" '.head_sha==$prior and .conclusion=="success"' "$evidence/adopted-a5-run.json"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18367130955/zip" > "$base/a5.zip"
+          printf '0170aa2af9c4b4ae9c32820cda20b6f410bdbab3028c824cee494ca603ec5036  %s\n' "$base/a5.zip" | sha256sum -c
+          unzip -q "$base/a5.zip" -d "$base/adopted"
+          (cd "$base/adopted"; sha256sum -c MANIFEST.sha256) | tee "$evidence/adopted-a5-verification.log"
+          grep -Fx 'A5 ORIGINAL STOCHASTIC ACCEPTANCE PASS' "$base/adopted/ACCEPTANCE_PASS"
+          grep -Fx 'Status: OK' "$base/adopted/r-cmd-check-linux.log"
+          cp "$base/adopted/r-cmd-check-linux.log" "$evidence/inherited-r-cmd-check.log"
+          tar="$base/adopted/SimLang_0.0.0.9213.tar.gz"
+          printf '0507666820054a0a23cd1cfd66d72ba6ece09f687bdf86c4613d9493be9f10b6  %s\n' "$tar" | sha256sum -c | tee "$evidence/package-verification.log"
+          Rscript --vanilla tools/install_qualification_dependencies.R 2>&1 | tee "$evidence/dependencies.log"
+          diff -u <(cut -f1-4 "$RUNNER_TEMP/simlang-dependencies.tsv") <(cut -f1-4 "$base/adopted/simlang-dependencies.tsv")
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$evidence/"
+          R CMD INSTALL --library="$base/library" "$tar" 2>&1 | tee "$evidence/package-install-linux.log"
+      - name: Run the frozen A6 static, supplied and custody probes without stochastic work
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a6-extension"
+          /usr/bin/time -v -o "$base/evidence/process-resources.txt" Rscript --vanilla \
+            qualification/a6/verify.R qualification/a6 "$base/evidence" "$base/library" 2>&1 \
+            | tee "$base/evidence/a6-linux.log"
+          test -s "$base/evidence/NO_GO_BEFORE_DISPATCH"
+          cat "$base/evidence/assertions.tsv" "$base/evidence/accounting.tsv"
+      - name: Preserve completed or stopped diagnostic evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/a6-extension/evidence"
+          mkdir -p "$evidence"
+          git diff --exit-code -- SimLang qualification/a5 qualification/a5-r1
+          cd "$evidence"
+          find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 -r sha256sum > MANIFEST.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: simlang-a6-predispatch-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a6-extension/evidence/
+          if-no-files-found: error
+          retention-days: 30
