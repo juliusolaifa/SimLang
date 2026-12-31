@@ -22,6 +22,7 @@ jobs:
       matrix:
         suite: >-
           ${{ fromJSON(
+          github.ref_name == 'feature/rc1-common-scientific-interpreter' && '["rc1","m1-integration","m1-lifecycle","m2-integration","finite-a","finite-b","c7-source-structured-target","c7-structured-error","c7-composed-information","c7-integrated-generator","c7-integrated-interval-r2","c7-se-integrated","c6-exports-non-rp09"]' ||
           github.ref_name == 'feature/finite-closure-a' && '["finite-a","m1-integration","m1-lifecycle","m2-integration","c7-integrated-design","c7-composed-information","c7-integrated-generator","c7-integrated-interval-r2","c7-se-integrated"]' ||
           github.ref_name == 'feature/finite-closure-b' && '["finite-b","c7-failure-evidence","c7-uncertain-reference","c7-source-enclosure","c7-registered-failure","c7-explicit-penalty","c7-operational-runtime","c7-integrated-operational","c7-scenario-difference","c7-shared-coupling","c7-integrated-comparison","c6-exports-non-rp09"]' ||
           github.ref_name == 'feature/finite-closure-integration' && '["finite-integrated","m1-lifecycle","c7-structured-target-e3c","c7-source-structured-target","c7-structured-error","c7-integrated-interval-r2","c7-se-integrated","c7-failure-evidence","c7-uncertain-reference","c7-source-enclosure","c7-registered-failure","c7-explicit-penalty","c7-operational-runtime","c7-scenario-difference","c7-shared-coupling","c7-integrated-comparison","c6-exports-non-rp09"]' ||
@@ -74,6 +75,8 @@ jobs:
             ${{ runner.temp }}/simlang-evidence/*/final-tarball.sha256
             ${{ runner.temp }}/simlang-evidence/*/m1-*
             ${{ runner.temp }}/simlang-evidence/*/m2-evidence/**
+            ${{ runner.temp }}/simlang-evidence/*/rc1-evidence/**
+            ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9202.tar.gz
             ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9201.tar.gz
             ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9200.tar.gz
             ${{ runner.temp }}/simlang-evidence/*/SimLang_0.0.0.9199.tar.gz

@@ -1,0 +1,51 @@
+method ScaledSum {
+    input count : ℕ₊
+    input data : ℝ(count)
+    target population : ℝ
+    output point : Estimate(population) = sum(data / count)
+}
+method ShrinkTowardOne {
+    input count : ℕ₊
+    input data : ℝ(count)
+    target population : ℝ
+    center = sum(data) / count
+    output point : Estimate(population) = (3 * center + 1) / 4
+}
+
+study ScalarComparison {
+    aims {
+        "Compare represented estimates on the registered scientific cohort."
+    }
+    design {
+        n : ℕ₊ = [4, 8]
+        mu : ℝ = 2
+        v : ℝ₊ = 1
+        public(n)
+    }
+    generate {
+        Y ~ Normal(mu, v) : n
+        observe(Y)
+    }
+    targets {
+        center : ℝ = mu
+    }
+    method Average = ScaledSum(count = context.n, data = observed.Y, population = targets.center)
+    method Shrink = ShrinkTowardOne(count = context.n, data = observed.Y, population = targets.center)
+    evaluate {
+        MeanBias = bias(Average.point, uncertainty = none)
+        ShrinkBias = bias(Shrink.point, uncertainty = none)
+    }
+    replication {
+        seed = 2026
+        replicates = 4
+    }
+}
+execute ScalarComparison {
+    backend = serial
+    store = "results/rc1-scalar"
+}
+report ScalarComparison {
+    store = "results/rc1-scalar"
+    snapshot = "rc1-scalar"
+    table(MeanBias, ShrinkBias)
+}

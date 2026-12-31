@@ -1,8 +1,8 @@
 # C1.6A: one source-bound common elaboration entry, scoped normalized
 # scientific candidate. Book II root I=(v,s,rho,B). No new executor.
-sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=256L,m1=FALSE,m2=FALSE) {
+sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=256L,m1=FALSE,m2=FALSE,rc1=FALSE) {
     need<-sl_c12a_need
-    q<-sl_c15c_resolve(source,profile,namespace,revision,study,max_rows,m1=m1,m2=m2)
+    q<-sl_c15c_resolve(source,profile,namespace,revision,study,max_rows,m1=m1,m2=m2,rc1=rc1)
     info<-q$information;m<-info$dependency$elaboration;p<-m$ports;u<-p$inputs
     st<-u$structural;sk<-st$study
     root<-Filter(function(r)identical(r$study,sk),st$declaration$roots)[[1L]]
@@ -11,7 +11,7 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
         all(lengths(B[c("A","D","G","M","E","R")])>0L)&&
         all(lengths(B[c("D","G","R")])==1L),
         "IR_ROOT","complete selected responsibility collections required")
-    need(!length(root$auxiliary),"IR_AUXILIARY_PROFILE","auxiliary operation normalization pending")
+    need(rc1||!length(root$auxiliary),"IR_AUXILIARY_PROFILE","auxiliary operation normalization pending")
     reg<-sl_registry(namespace)
     put<-function(k,payload,edges=list()){
         reg<<-sl_reg_add(reg,sl_record(k,payload,edges))
@@ -54,11 +54,19 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
         t<-p$target_contracts[[sl_key_token(k)]]
         put(k,t$contract,list(sl_edge("data",dk)))
     }
+    if(rc1)for(op in u$inventory$operations)put(op$owner,
+        list(form="declared_pure_operation",ports=op$ports),
+        list(sl_edge("data",gk),sl_edge("data",dk)))
     for(v in p$inventory){
         k<-v$owner;edges<-list(sl_edge("template",v$definition))
         forms<-vapply(v$inputs,function(b)b$actual$source$form,character(1))
         if("context" %in% forms)edges<-c(edges,list(sl_edge("data",dk)))
         if("observed" %in% forms)edges<-c(edges,list(sl_edge("data",gk)))
+        if(rc1&&"operation" %in% forms){
+            owners<-lapply(v$inputs[forms=="operation"],function(b)b$actual$source$owner)
+            tokens<-vapply(owners,sl_key_token,character(1))
+            edges<-c(edges,lapply(unname(owners[!duplicated(tokens)]),function(k)sl_edge("data",k)))
+        }
         tk<-lapply(v$targets,function(t)t$key)
         if(length(tk)){
             tk<-tk[!duplicated(vapply(tk,sl_key_token,character(1)))]
@@ -110,14 +118,16 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
     ir<-list(v="0.1",s=sk,rho=reg,B=B)
     scenarios<-lapply(names(p$scenarios),function(sid){
         x<-p$scenarios[[sid]];y<-u$scenarios[[sid]]
-        list(id=sid,observed=y$observed,generator_inputs=y$generator_inputs,
+        scenario<-list(id=sid,observed=y$observed,generator_inputs=y$generator_inputs,
             instances=x$instances,methods=x$methods,evaluations=m$scenarios[[sid]])
+        if(rc1)scenario$operations<-y$operations
+        scenario
     })
     names(scenarios)<-names(p$scenarios)
     # Verify referenced registered operations against the actual contract registry.
     for(b in q$reported_expression_candidates)for(o in b$operations)
         sl_reg_get(reg,sl_key("operation",sl_i3_path(o$form,o$id),o$revision),"operation")
-    candidate<-list(schema=if(m2)"SimLang-M2-static-v1"else if(m1)"SimLang-M1-static-v1"else"SimLang-C1.6A-static-v0.1",status="normalized_scientific_candidate",
+    candidate<-list(schema=if(rc1)"SimLang-RC1-static-v1"else if(m2)"SimLang-M2-static-v1"else if(m1)"SimLang-M1-static-v1"else"SimLang-C1.6A-static-v0.1",status="normalized_scientific_candidate",
         authority=sl_c16c_authority(),
         ir=ir,source_custody=list(source_sha256=st$declaration$source_sha256,
             syntax_index=st$declaration$index,pending_requests=st$declaration$index$requests),
@@ -132,7 +142,7 @@ sl_c16a_elaborate <- function(source,profile,namespace,revision,study,max_rows=2
             "no_aggregation","no_execution","legacy_default_not_migrated"),
         scientific_admission=FALSE,authorization_granted=FALSE,
         runnable=FALSE,dispatch_authorized=FALSE)
-    sl_c16c_boundary(candidate,m1=m1,m2=m2)
+    sl_c16c_boundary(candidate,m1=m1,m2=m2,rc1=rc1)
     candidate
 }
 sl_c16a_check <- function(candidate,source,profile,namespace,revision,study,max_rows=256L,m1=FALSE,m2=FALSE) {

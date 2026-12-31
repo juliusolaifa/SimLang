@@ -1,8 +1,8 @@
 # C1.4D: bind registered staged metric contracts to common target/port
 # candidates. No numerical truth, population reduction or MCSE realization.
-sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE) {
+sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE,rc1=FALSE) {
     need<-sl_c12a_need
-    q<-sl_c14c_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1,m2=m2)
+    q<-sl_c14c_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1,m2=m2,rc1=rc1)
     reg<-q$registry;st<-q$inputs$structural
     aliases<-st$declaration$index$authoring_aliases
     root<-Filter(function(r)identical(r$study,st$study),st$declaration$roots)[[1L]]
@@ -20,6 +20,18 @@ sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256
         x<-sl_reg_get(reg,k,"evaluation")$payload;a<-sl_b_ungroup(x$expression)
         need(a$tag=="call"&&a$callee$tag=="name","METRIC_CALL","registered metric call required")
         n<-a$callee$name
+        if(rc1){
+            r<-sl_m1_evaluation_local(reg,aliases,scope,q$inventory,k,a)
+            need(identical(r$template$operation,"bias"),"RC1_BIAS","estimate bias with no uncertainty required")
+            t<-sl_d_target_get(reg,r$target)
+            if(identical(t$carrier$kind,"array")){
+                r$template_key<-sl_key("metric",sl_i3_path("RC1","structured_bias",t$coordinates),"r1")
+                r$template<-list(operation="structured_error_first_moment",uncertainty="none",
+                    coordinates=t$coordinates)
+            }
+            requests[[sl_key_token(k)]]<-r
+            next
+        }
         if(m1&&!m2){
             requests[[sl_key_token(k)]]<-sl_m1_evaluation_local(reg,aliases,scope,q$inventory,k,a)
             next
@@ -70,7 +82,7 @@ sl_c14d_resolve <- function(source,profile,namespace,revision,study,max_rows=256
             denominator_policy="complete_declared_eligible_cohort",missing_operands="withhold_point_estimate",
             replication_obligation="pending_replication_contract",status="ContractCandidate",value=NULL)
     }
-    if(m2)need(length(requests)==2L&&setequal(
+    if(m2&&!rc1)need(length(requests)==2L&&setequal(
         vapply(requests,function(r)r$template$coordinates,character(1)),
         c("m2_bivariate_features_r1","m2_bivariate_covariance_r1")),
         "M2_EVALUATIONS","one registered evaluation required per structured target")

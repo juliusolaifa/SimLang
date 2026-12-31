@@ -1,7 +1,7 @@
 # C1.5C: source-bound obligation inventory and I3E gate. Mechanical
 # evidence concerns the checked contract only; no runtime or truth admission.
-sl_c15c_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,m1=FALSE,m2=FALSE) {
-    q<-sl_c15b_resolve(source,profile,namespace,revision,study,max_rows,m1=m1,m2=m2)
+sl_c15c_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,m1=FALSE,m2=FALSE,rc1=FALSE) {
+    q<-sl_c15b_resolve(source,profile,namespace,revision,study,max_rows,m1=m1,m2=m2,rc1=rc1)
     m<-q$dependency$elaboration;p<-m$ports;u<-p$inputs;g<-u$generator_contract
     sk<-u$structural$study;scope<-sl_key_token(sk)
     root<-Filter(function(r)identical(r$study,sk),u$structural$declaration$roots)[[1L]]
@@ -69,6 +69,8 @@ sl_c15c_resolve <- function(source,profile,namespace,revision,study,max_rows=256
             put(id(gk,"observation_shape",sid,n),gk,list(check="conditional_observation_shape",scenario=sid,
                 type=t),"typing_access","scenario",status)
         }
+        if(rc1)for(op in z$operations)for(n in names(op$ports))
+            expr(op$ports[[n]]$contract,op$owner,id(op$owner,"shared_port",sid,n),"post_realization")
         for(method in p$scenarios[[sid]]$methods){
             k<-method$owner
             input_checks(method$inputs,k,sid)

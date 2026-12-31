@@ -201,6 +201,11 @@ sl_c6_normal_report_local <- function(ctx,s,p,snap=NULL){
 # one by name. No new event, sampling, task replay or implicit execution.
 sl_report <- function(source,execute_source,report_source,namespace,revision,capability,
                       store,snapshot_label,path,metadata=NULL,checkpoint_anchor=NULL){
+    if(sl_rc1_public_route_local(capability)){
+        l<-sl_rc1_public_lifecycle_local(source,execute_source,report_source,namespace,revision,
+            store,snapshot_label,metadata,checkpoint_anchor)
+        return(sl_m1_report_entry_local(source,namespace,revision,NULL,path,l$context$m2,l=l))
+    }
     if(identical(capability,'retained_origin')){
         sl_w1b_need(is.null(metadata),'PUBLIC_NOMINAL_METADATA','origin metadata derived from source')
         return(sl_c7_origin_report_local(source,execute_source,report_source,namespace,revision,store,snapshot_label,path,checkpoint_anchor))

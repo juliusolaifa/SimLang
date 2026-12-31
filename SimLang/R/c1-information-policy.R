@@ -1,9 +1,9 @@
 # C1.5B: scoped declared-interface authorization using I3D. The I3E
 # computational graph is not itself an access policy. Direct observed draws
 # introduce an explicitly declared observation source, not raw parameter access.
-sl_c15b_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE) {
+sl_c15b_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE,rc1=FALSE) {
     need<-sl_c12a_need
-    q<-sl_c15a_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1,m2=m2)
+    q<-sl_c15a_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1,m2=m2,rc1=rc1)
     m<-q$elaboration;p<-m$ports;u<-p$inputs;d<-u$design;g<-u$generator_contract
     st<-u$structural;sk<-st$study;reg<-p$registry
     root<-Filter(function(r)identical(r$study,sk),st$declaration$roots)[[1L]]
@@ -33,6 +33,7 @@ sl_c15b_resolve <- function(source,profile,namespace,revision,study,max_rows=256
     for(t in p$target_contracts)add_source(id(t$key,"target"),"evaluation_only",TRUE)
     add_consumer(gk,"generator")
     for(z in p$inventory)add_consumer(z$owner,"method")
+    if(rc1)for(z in u$inventory$operations)add_consumer(z$owner,"method")
     for(r in m$requests)add_consumer(r$key,"evaluation")
     policy<-sl_d_policy(reg,sk,unname(sources),unname(consumers))
     tokens<-lapply(sources,sl_d_source_token)
@@ -78,6 +79,21 @@ sl_c15b_resolve <- function(source,profile,namespace,revision,study,max_rows=256
         mode<-if(a$form=="context")"public"else"observed"
         if(sl_d_grant_rule(policy$sources[[t]],policy$consumers[[sl_key_token(z$owner)]],mode))
             grant(t,z$owner,mode,if(mode=="public")"explicit_public_bound_input"else"explicit_observed_bound_input")
+    }
+    if(rc1)for(n in names(graph$nodes)){
+        v<-graph$nodes[[n]]
+        if(is.null(v$consumer))next
+        k<-v$consumer
+        is_shared<-identical(k$kind,"operation") ||
+            (identical(k$kind,"method") && any(vapply(parents[[n]],function(a)
+                identical(graph$nodes[[a]]$contract$kind,"operation"),logical(1))))
+        if(!is_shared)next
+        for(t in origins[[n]]){
+            mode<-policy$sources[[t]]$class
+            if(mode %in% c("public","observed") &&
+                sl_d_grant_rule(policy$sources[[t]],policy$consumers[[sl_key_token(k)]],mode))
+                grant(t,k,mode,"explicit_shared_port_public_or_observed_operand")
+        }
     }
     # Reference requests receive only their target and relevant context.
     # Method port/evaluation handoff needs separate scientific admission;

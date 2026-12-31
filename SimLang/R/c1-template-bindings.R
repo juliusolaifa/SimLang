@@ -6,7 +6,7 @@ sl_c14a_has_target <- function(x) {
     if(identical(x$tag,"target_identity"))return(TRUE)
     any(vapply(x,sl_c14a_has_target,logical(1)))
 }
-sl_c14a_input <- function(a,kind) {
+sl_c14a_input <- function(a,kind,operations=list()) {
     need<-sl_c12a_need
     a<-sl_b_ungroup(a)
     need(!sl_c14a_has_target(a),"TEMPLATE_ROLE","target identity cannot be a mathematical input")
@@ -14,6 +14,9 @@ sl_c14a_input <- function(a,kind) {
     # an ambient factor, observed value, or target truth.
     if(a$tag=="field"&&identical(a$object$tag,"name")){
         space<-a$object$name
+        if(kind=="method" && space %in% names(operations))
+            return(list(form="projection",namespace="operation",name=a$name,
+                owner=operations[[space]],syntax=sl_ast_payload(a),status="pending_shared_port"))
         need(space %in% if(kind=="generator")"context"else c("context","observed"),
             "TEMPLATE_INPUT_PROFILE","explicit context or observed projection required")
         return(list(form="projection",namespace=space,name=a$name,syntax=sl_ast_payload(a),
@@ -24,7 +27,7 @@ sl_c14a_input <- function(a,kind) {
         return(list(form="literal",syntax=sl_ast_payload(a),status="pending_type_and_membership"))
     sl_c12a_fail("TEMPLATE_INPUT_PROFILE","direct projection or scalar literal actual required in this increment")
 }
-sl_c14a_bind <- function(source,profile,namespace,revision,study) {
+sl_c14a_bind <- function(source,profile,namespace,revision,study,rc1=FALSE) {
     need<-sl_c12a_need
     q<-sl_c12a_collect(source,profile,namespace,revision);reg<-q$index$registry
     study<-sl_i3_id(study)
@@ -34,6 +37,8 @@ sl_c14a_bind <- function(source,profile,namespace,revision,study) {
     root<-root[[1L]]
     module_scope<-sl_i3_path(namespace,"module")
     study_scope<-sl_i3_path(namespace,"study",study)
+    operations<-if(rc1)setNames(root$auxiliary,vapply(root$auxiliary,function(k)
+        sl_reg_get(reg,k,"operation")$payload$name,character(1)))else list()
     invocations<-list()
     for(key in c(root$B$G,root$B$M)){
         rec<-sl_reg_get(reg,key);x<-rec$payload
@@ -76,7 +81,7 @@ sl_c14a_bind <- function(source,profile,namespace,revision,study) {
                     "TEMPLATE_ROLE","target must belong to selected study",key)
                 b<-list(form="target_identity",key=tk,syntax=sl_ast_payload(actual),
                         status="pending_carrier_context_and_scope")
-            }else b<-sl_c14a_input(actual,kind)
+            }else b<-sl_c14a_input(actual,kind,operations)
             bindings[[n]]<-list(formal=sl_ast_payload(formal),actual=b)
         }
         invocations[[sl_key_token(key)]]<-list(owner=key,definition=def,kind=kind,
@@ -84,10 +89,12 @@ sl_c14a_bind <- function(source,profile,namespace,revision,study) {
             status="structurally_matched",typechecked=FALSE,authorization_granted=FALSE,
             target_instantiated=FALSE,sharing_authorized=FALSE)
     }
-    list(schema="SimLang-C1.4A-template-binding-candidate-v0.1",declaration=q,study=sk,
+    ans<-list(schema="SimLang-C1.4A-template-binding-candidate-v0.1",declaration=q,study=sk,
          invocations=invocations,status="structural_template_candidate",
          scientific_ir=FALSE,scientific_admission=FALSE,authorization_granted=FALSE,
          runnable=FALSE,dispatch_authorized=FALSE)
+    if(rc1)ans$operations<-operations
+    ans
 }
 sl_c14a_check <- function(candidate,source,profile,namespace,revision,study) {
     sl_c12a_need(identical(candidate,sl_c14a_bind(source,profile,namespace,revision,study)),

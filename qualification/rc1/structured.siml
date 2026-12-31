@@ -1,0 +1,42 @@
+method RotatedMoments {
+    input extent : ℕ₊
+    input sample : ℝ(extent, 2)
+    target center : ℝ(2)
+    left = mean(sample[:, 1])
+    right = mean(sample[:, 2])
+    output rotated : Estimate(center) = vector([(2 * left + right) / 3, (2 * right - left) / 3])
+}
+
+study StructuredVariant {
+    aims {
+        "Compare represented estimates on the registered scientific cohort."
+    }
+    design {
+        n : ℕ₊ = 4
+        public(n)
+    }
+    generate {
+        Y ~ MVNormal(zero(2), matrix([[1, 0], [0, 1]])) : n
+        observe(Y)
+    }
+    targets {
+        rotated_center : ℝ(2) = zero(2)
+    }
+    method Rotate = RotatedMoments(extent = context.n, sample = observed.Y, center = targets.rotated_center)
+    evaluate {
+        RotatedBias = bias(Rotate.rotated, uncertainty = none)
+    }
+    replication {
+        seed = 2026
+        replicates = 4
+    }
+}
+execute StructuredVariant {
+    backend = serial
+    store = "results/rc1-structured"
+}
+report StructuredVariant {
+    store = "results/rc1-structured"
+    snapshot = "rc1-structured"
+    table(RotatedBias)
+}

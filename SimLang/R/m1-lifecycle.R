@@ -101,8 +101,13 @@ sl_m1_evaluation_cell_local <- function(context,s,sid,indices,key) {
     sl_m1_access_local(context,key,"reference_request")
     target <- sl_d_instance_check(reg,expected$truth$identity)
     design <- sl_reg_get(reg,ir$B$D[[1L]],"design")$payload
-    factor <- names(target$context_schema)[[1L]]
-    truth <- sl_m1_exact_scalar_local(target$carrier,design$assignments[[sid]][[factor]],factor)
+    if(isTRUE(context$rc1)){
+        sl_c3_reference_check(reg,expected$reference,expected$truth$identity)
+        truth<-sl_rc1_reference_outcome_local(context$verified,context$profile,expected$truth$identity)
+    }else{
+        factor <- names(target$context_schema)[[1L]]
+        truth <- sl_m1_exact_scalar_local(target$carrier,design$assignments[[sid]][[factor]],factor)
+    }
     truth_bits <- truth$payload$items[[1L]]$bits
     reference <- list(target=expected$truth$identity,form="Exact",bits=truth_bits,
         source_sha256=context$plan$identity$source_sha256,use=key)
@@ -148,14 +153,22 @@ sl_m1_report_local <- function(lifecycle,s) {
     request <- lifecycle$header$request
     rows <- lapply(h$blocks,function(b){
         indices <- seq.int(b$first_slot,b$last_slot)+1L
-        evaluate <- if(isTRUE(ctx$graph))sl_finite_graph_cell_local else if(ctx$m2)sl_m2_evaluation_cell_local else sl_m1_evaluation_cell_local
-        cells <- lapply(request$keys,function(k)evaluate(ctx,s,b$scenario,indices,k))
+        cells <- lapply(request$keys,function(k){
+            structured<-ctx$m2
+            if(isTRUE(ctx$rc1)){
+                e<-ctx$verified$scenarios[[b$scenario]]$evaluations[[sl_key_token(k)]]
+                structured<-identical(e$truth$carrier$kind,"array")
+            }
+            evaluate <- if(isTRUE(ctx$graph))sl_finite_graph_cell_local else if(structured)
+                sl_m2_evaluation_cell_local else sl_m1_evaluation_cell_local
+            evaluate(ctx,s,b$scenario,indices,k)
+        })
         names(cells) <- request$columns
         list(scenario=b$scenario,declared=b$replications,attempts=sum(s$attempts[indices]),
             status_counts=table(factor(s$status[indices],levels=c("Pending","Running","Interrupted","Recorded"))),
             cells=cells)
     })
-    identity <- list(schema=if(isTRUE(ctx$graph))"SimLang-finite-graph-report-v1"else if(ctx$m2)"SimLang-M2-report-v1"else"SimLang-M1-report-v1",plan_id=ctx$plan$plan_id,source_sha256=h$source_sha256,
+    identity <- list(schema=if(isTRUE(ctx$rc1))"SimLang-RC1-report-v1"else if(isTRUE(ctx$graph))"SimLang-finite-graph-report-v1"else if(ctx$m2)"SimLang-M2-report-v1"else"SimLang-M1-report-v1",plan_id=ctx$plan$plan_id,source_sha256=h$source_sha256,
         software_manifest_sha256=h$software_manifest_sha256,request=request,prefix_tip=s$tip,sequence=s$sequence,
         receipt_versions=lapply(s$terminal,function(x)x$sha256),rows_sha256=sl_w1e4_hash(rows))
     list(identity=identity,snapshot_id=sl_w1e4_hash(identity),rows=rows)

@@ -1,0 +1,45 @@
+method TranslatedEstimate {
+    input size : ℕ₊
+    input sample : ℝ(size)
+    target location : ℝ
+    translated = sum(sample + 0.5) / size
+    output shifted : Estimate(location) = translated
+    output undefined : Estimate(location) = 1 / (size - 4)
+}
+
+study DerivedVariant {
+    aims {
+        "Compare represented estimates on the registered scientific cohort."
+    }
+    design {
+        n : ℕ₊ = 4
+        mu : ℝ = 2
+        v : ℝ₊ = 1
+        public(n)
+    }
+    generate {
+        Y ~ Normal(mu, v) : n
+        observe(Y)
+    }
+    targets {
+        shifted_location : ℝ = mu + 0.5
+    }
+    method Fit = TranslatedEstimate(size = context.n, sample = observed.Y, location = targets.shifted_location)
+    evaluate {
+        ShiftBias = bias(Fit.shifted, uncertainty = none)
+        UndefinedBias = bias(Fit.undefined, uncertainty = none)
+    }
+    replication {
+        seed = 2026
+        replicates = 4
+    }
+}
+execute DerivedVariant {
+    backend = serial
+    store = "results/rc1-variant"
+}
+report DerivedVariant {
+    store = "results/rc1-variant"
+    snapshot = "rc1-variant"
+    table(ShiftBias, UndefinedBias)
+}

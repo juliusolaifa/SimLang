@@ -1,9 +1,9 @@
 # C1.5A: source-derived structural computational DAG, using I3E.
 # Computational ancestry is not information provenance across a declared
 # observation boundary; explicit source/consumer authorization follows.
-sl_c15a_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE) {
+sl_c15a_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,confidence_metadata=NULL,m1=FALSE,m2=FALSE,rc1=FALSE) {
     need<-sl_c12a_need
-    q<-sl_c14d_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1,m2=m2)
+    q<-sl_c14d_resolve(source,profile,namespace,revision,study,max_rows,confidence_metadata,m1=m1,m2=m2,rc1=rc1)
     p<-q$ports;u<-p$inputs;d<-u$design;g<-u$generator_contract
     st<-u$structural;sk<-st$study
     root<-Filter(function(r)identical(r$study,sk),st$declaration$roots)[[1L]]
@@ -80,6 +80,16 @@ sl_c15a_resolve <- function(source,profile,namespace,revision,study,max_rows=256
         for(n in names(z$contract$context_schema))edge(a,factor_id(n),"value")
     }
     portid<-function(k,n)id(k,"port",n)
+    if(rc1)for(op in u$inventory$operations){
+        k<-op$owner
+        for(n in names(op$ports)){
+            a<-node(portid(k,n),k,"post_realization","replicate",consumer=k)
+            for(ref in op$ports[[n]]$inputs){
+                if(ref$form=="observed")edge(a,obsid(ref$name),"value")
+                else edge(a,factor_id(ref$name),"value")
+            }
+        }
+    }
     for(m in p$inventory){
         k<-m$owner;md<-definition(m$definition)
         inputid<-function(n)id(k,"input",n)
@@ -89,6 +99,7 @@ sl_c15a_resolve <- function(source,profile,namespace,revision,study,max_rows=256
             v<-b$actual$source
             if(v$form=="context")edge(a,factor_id(v$name),"value")
             if(v$form=="observed")edge(a,obsid(v$name),"value")
+            if(v$form=="operation")edge(a,portid(v$owner,v$name),"value")
             for(t in sl_b_dim_names(b$formal$type))edge(a,inputid(t),"type")
         }
         for(n in names(m$locals)){

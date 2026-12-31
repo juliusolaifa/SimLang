@@ -24,7 +24,7 @@ sl_m1_numeric_bits_local <- function(result, code) {
     sl_c3_represented_scalar(x$payload$items[[1L]]$bits,code,"finite represented scalar required")
 }
 
-sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rounded,session=NULL) {
+sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rounded,session=NULL,shared=list()) {
     ir <- context$verified$ir
     token <- sl_key_token(key)
     m <- context$verified$scenarios[[task$unit$scenario]]$methods[[token]]
@@ -37,6 +37,7 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
         identical(sl_i3_canonical(sl_ast_payload(declarations[[1L]]$body)),def$body) &&
         identical(sl_i3_canonical(m$procedure),registered$procedure),
         "M1_METHOD_CUSTODY","exact normalized definition and invocation required")
+    if(isTRUE(context$rc1))session<-sl_rc1_session_local(context,task,key,m,x,observation_sha256,shared)
     if(is.null(session)){
         # The verified plan restricts the inputs to the public extent and the
         # observed projection. There is no numeric target/reference input.
@@ -75,7 +76,7 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
             # The W1C evaluator treats submitted binary64 operands as exact
             # represented inputs. An all-equal rounded draw cannot certify
             # exact mathematical zero SD for the registered procedure.
-            if(rounded && sl_f_call(stmt$expression,"sd",1L) &&
+            if(!isTRUE(context$rc1) && rounded && sl_f_call(stmt$expression,"sd",1L) &&
                 identical(result$status,"Available") && sl_m1_numeric_bits_local(result,"M1_SD")==0){
                 result <- sl_e4_record(sl_a4_unavailable(result$outcome$type,"UNRESOLVED_ZERO_SD",
                     sl_a4_provenance(id,"sample_sd"),"rounded observation does not establish zero ideal SD"))
@@ -90,7 +91,7 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
             sl_d_role_check(ir$rho,role)
             if(identical(result$status,"Available")){
                 t <- result$outcome$type
-                compatible <- if(context$m2)identical(t$kind,"array")&&sl_c_numeric(t)&&
+                compatible <- if(context$m2&&(!isTRUE(context$rc1)||role$carrier$kind=="array"))identical(t$kind,"array")&&sl_c_numeric(t)&&
                     identical(sl_d_array_shape(t),sl_d_array_shape(role$carrier)) else identical(t,role$carrier)
                 sl_w1b_need(compatible,"M1_PORT_CARRIER","wrong realized carrier")
             }
@@ -101,8 +102,10 @@ sl_m1_realize_method_local <- function(context,task,key,x,observation_sha256,rou
         }
     }
     sl_w1b_need(identical(names(outputs),names(m$ports)),"M1_METHOD_PORTS","exact output inventory required")
-    list(executor="m1-common-w1c-r1",invocation=key,definition=m$definition,
+    answer <- list(executor="m1-common-w1c-r1",invocation=key,definition=m$definition,
         unit=task$unit,observation_sha256=observation_sha256,outputs=outputs)
+    if(isTRUE(context$rc1))answer$shared_inputs<-session$links
+    answer
 }
 
 sl_m1_port_check_local <- function(context,task,key,name,receipt,observation_sha256) {
@@ -116,7 +119,7 @@ sl_m1_port_check_local <- function(context,task,key,name,receipt,observation_sha
         identical(row$plan_id,task$plan_id) && identical(row$status,row$result$status),
         "M1_PORT_CUSTODY","exact producer, procedure, observation and result version required")
     if(identical(row$status,"Available")){
-        if(context$m2){
+        if(context$m2&&(!isTRUE(context$rc1)||row$role$carrier$kind=="array")){
             sl_w1b_need(identical(row$result$outcome$type,m$ports[[name]]$expression$contract$type),
                 "M2_PORT_CARRIER","realized expression differs from the static carrier")
             sl_m2_structured_bits_local(row$result,sl_c4_shape(row$role$carrier))
@@ -143,6 +146,7 @@ sl_m1_admit_method_local <- function(context,task,key,outputs,observation_sha256
     sl_w1b_need(identical(names(outputs),names(m$ports)),
         "M1_METHOD_PORTS","exact method output inventory required")
     for(n in names(outputs))sl_m1_port_check_local(context,task,key,n,outputs[[n]],observation_sha256)
+    if(isTRUE(context$rc1))return(sl_rc1_admit_estimates_local(ir$rho,outputs))
     if(context$m2)return(sl_m2_admit_ports_local(ir$rho,m,outputs,rounded))
     rule <- m$procedure$witness
     estimate <- outputs[[rule$estimate]]
@@ -192,25 +196,28 @@ sl_m1_unit_local <- function(context,slot) {
     methods <- setNames(vector("list",length(context$plan$identity$methods)),
         vapply(context$plan$identity$methods,sl_key_token,character(1)))
     sample <- observation$sample
+    shared <- list()
     if(sample$status=="Available"){
         x <- vapply(sample$payload$items,function(i)
             sl_c3_represented_scalar(i$bits,"M1_OBSERVATION_BITS","finite represented observation required"),numeric(1))
+        if(isTRUE(context$rc1))shared<-sl_rc1_shared_realize_local(context,task,x,observation$receipt_sha256)
         for(key in context$plan$identity$methods){
-            result <- sl_m1_realize_method_local(context,task,key,x,observation$receipt_sha256,rounded=TRUE)
+            result <- sl_m1_realize_method_local(context,task,key,x,observation$receipt_sha256,rounded=TRUE,shared=shared)
             result$admission <- sl_m1_admit_method_local(context,task,key,result$outputs,
                 observation$receipt_sha256,rounded=TRUE)
             methods[[sl_key_token(key)]] <- result
         }
     }
-    receipt <- list(schema=if(context$m2)"SimLang-M2-unit-v1"else"SimLang-M1-unit-v1",plan_id=task$plan_id,slot=slot,unit=task$unit,
+    receipt <- list(schema=if(isTRUE(context$rc1))"SimLang-RC1-unit-v1"else if(context$m2)"SimLang-M2-unit-v1"else"SimLang-M1-unit-v1",plan_id=task$plan_id,slot=slot,unit=task$unit,
         observation=observation,methods=methods,status=if(sample$status=="Available")"Recorded"else"GeneratorUnavailable")
+    if(isTRUE(context$rc1))receipt$shared<-shared
     list(record=receipt,sha256=sl_w1e4_hash(receipt))
 }
 
 sl_m1_unit_check_local <- function(context,slot,receipt) {
     task <- sl_m1_task_local(context$plan,slot)
     r <- receipt$record
-    sl_w1b_need(identical(r$schema,if(context$m2)"SimLang-M2-unit-v1"else"SimLang-M1-unit-v1") &&
+    sl_w1b_need(identical(r$schema,if(isTRUE(context$rc1))"SimLang-RC1-unit-v1"else if(context$m2)"SimLang-M2-unit-v1"else"SimLang-M1-unit-v1") &&
         identical(receipt$sha256,sl_w1e4_hash(r)) && identical(r$plan_id,task$plan_id) &&
         identical(r$slot,slot) && identical(r$unit,task$unit) &&
         identical(names(r$methods),vapply(context$plan$identity$methods,sl_key_token,character(1))),
@@ -219,8 +226,11 @@ sl_m1_unit_check_local <- function(context,slot,receipt) {
     if(r$observation$sample$status!="Available"){
         sl_w1b_need(identical(r$status,"GeneratorUnavailable")&&all(vapply(r$methods,is.null,logical(1))),
             "M1_UNIT_STATUS","generator unavailability cannot produce a method result")
+        if(isTRUE(context$rc1))sl_w1b_need(identical(r$shared,list()),"RC1_SHARED_CUSTODY",
+            "unavailable observation cannot produce a shared result")
         return(invisible(TRUE))
     }
+    if(isTRUE(context$rc1))sl_rc1_shared_check_local(context,task,r$shared,r$observation$receipt_sha256)
     sl_w1b_need(identical(r$status,"Recorded"),"M1_UNIT_STATUS","recorded generated cohort required")
     for(key in context$plan$identity$methods){
         m <- r$methods[[sl_key_token(key)]]
@@ -229,6 +239,15 @@ sl_m1_unit_check_local <- function(context,slot,receipt) {
             identical(sl_key_check(m$definition),sl_key_check(expected$definition))&&identical(m$unit,task$unit)&&
             identical(m$observation_sha256,r$observation$receipt_sha256),
             "M1_METHOD_CUSTODY","method did not bind the effective producer and sample")
+        if(isTRUE(context$rc1)){
+            shared_inputs<-Filter(function(b)identical(b$actual$source$form,"operation"),
+                context$verified$scenarios[[task$unit$scenario]]$methods[[sl_key_token(key)]]$inputs)
+            links<-setNames(lapply(names(shared_inputs),function(n)sl_rc1_shared_read_local(
+                context,task,key,n,shared_inputs[[n]],r$shared,r$observation$receipt_sha256)$link),
+                names(shared_inputs))
+            if(!length(links))links<-list()
+            sl_w1b_need(identical(m$shared_inputs,links),"RC1_SHARED_CUSTODY","effective producer links differ")
+        }
         sl_w1b_need(identical(m$admission,sl_m1_admit_method_local(context,task,key,m$outputs,
             r$observation$receipt_sha256,rounded=TRUE)),
             "M1_PORT_ADMISSION","admission differs from exact role and procedure checks")

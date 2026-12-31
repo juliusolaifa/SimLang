@@ -7,9 +7,9 @@ sl_c16c_authority <- function() list(
     projections="conditional_static_receipts_not_independent_contracts",
     fallback=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
 
-sl_c16c_boundary <- function(candidate,m1=FALSE,m2=FALSE) {
+sl_c16c_boundary <- function(candidate,m1=FALSE,m2=FALSE,rc1=FALSE) {
     need<-sl_c12a_need
-    need(identical(candidate$schema,if(m2)"SimLang-M2-static-v1"else if(m1)"SimLang-M1-static-v1"else"SimLang-C1.6A-static-v0.1")&&
+    need(identical(candidate$schema,if(rc1)"SimLang-RC1-static-v1"else if(m2)"SimLang-M2-static-v1"else if(m1)"SimLang-M1-static-v1"else"SimLang-C1.6A-static-v0.1")&&
          identical(candidate$authority,sl_c16c_authority()),
          "IR_AUTHORITY","normalized candidate authority required")
     ir<-candidate$ir;reg<-ir$rho;sk<-ir$s

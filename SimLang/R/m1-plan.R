@@ -1,8 +1,8 @@
 # M1B: the only planning input is a fresh, verified common scientific candidate.
 # The prospective plan does not carry a bearer dispatch credential.
-sl_m1_context_local <- function(source, namespace, revision, study, candidate=NULL, m2=FALSE) {
+sl_m1_context_local <- function(source, namespace, revision, study, candidate=NULL, m2=FALSE, rc1=FALSE) {
     profile <- sl_installed_profile()
-    verified <- sl_c16a_elaborate(source, profile, namespace, revision, study, m1=TRUE, m2=m2)
+    verified <- if(rc1)sl_rc1_static_local(source,profile,namespace,revision,study)else sl_c16a_elaborate(source, profile, namespace, revision, study, m1=TRUE, m2=m2)
     sl_w1b_need(is.null(candidate) || identical(candidate, verified), "IR_REPLAY",
         "candidate differs from exact source reconstruction")
     ir <- verified$ir
@@ -13,12 +13,14 @@ sl_m1_context_local <- function(source, namespace, revision, study, candidate=NU
         "M1_GENERATOR", "one inline directly observed draw required")
     observation <- fields$observation_names[[1L]]
     ast <- sl_parse(source, profile, "module")$tree$declarations
-    selected <- Filter(function(x) x$tag=="study_declaration" && x$name==study, ast)[[1L]]
+    selected <- Filter(function(x) x$tag=="study_declaration" &&
+        identical(sl_key("study",sl_i3_path(namespace,"module",x$name),revision),ir$s), ast)[[1L]]
     generator <- Filter(function(x) x$tag=="generate", selected$body)[[1L]]
     draw <- Filter(function(x) x$tag=="draw", generator$body)[[1L]]
     sl_w1b_need(identical(sl_i3_canonical(sl_ast_payload(draw)), fields$body[[1L]]$rule),
         "M1_GENERATOR_CUSTODY", "draw must match the normalized contract")
     law <- sl_b_ungroup(draw$law)
+    if(rc1)m2<-sl_f_call(law,"MVNormal",2L)
     if(m2){
         count_factor <- sl_b_ungroup(draw$count)$name
         factors <- character()
@@ -45,9 +47,10 @@ sl_m1_context_local <- function(source, namespace, revision, study, candidate=NU
     scenarios <- sort(names(design$assignments),method="radix")
     sl_w1b_need(identical(replication$policy,"fixed") && replication$replicates %in% 1:4 &&
         length(scenarios) %in% 1:2, "M1_ROSTER", "bounded fixed cohort required")
-    if(m2)sl_w1b_need(length(scenarios)==1L&&identical(replication$replicates,4L)&&
+    if(m2&&!rc1)sl_w1b_need(length(scenarios)==1L&&identical(replication$replicates,4L)&&
         identical(replication$seed,2026L),
         "M2_ROSTER","exact four-replication bivariate fixture required")
+    if(rc1)sl_w1b_need(length(ir$B$M)%in%1:4,"RC1_METHOD_SCOPE","one to four compatible method invocations required")
     capacity <- as.integer(length(scenarios)*replication$replicates)
     config <- sl_5a_config(namespace,replication$seed,capacity)
     text <- rawToChar(source); Encoding(text) <- "UTF-8"
@@ -58,6 +61,14 @@ sl_m1_context_local <- function(source, namespace, revision, study, candidate=NU
         row <- design$assignments[[sid]]
         for (method in verified$scenarios[[sid]]$methods) {
             registered <- sl_reg_get(ir$rho,method$owner,"method")$payload
+            if(rc1){
+                sl_w1b_need(all(vapply(method$inputs,function(b){
+                    a<-b$actual$source
+                    identical(b$status,"satisfied") && (a$form!="operation" ||
+                        identical(b$actual$type,b$expected))
+                },logical(1))),"RC1_INPUTS","resolved compatible method inputs required")
+                next
+            }
             target <- sl_d_target_get(ir$rho,registered$procedure$target)
             if(m2){
                 sl_w1b_need(identical(method$inputs$n$actual$source$form,"context")&&
@@ -77,6 +88,13 @@ sl_m1_context_local <- function(source, namespace, revision, study, candidate=NU
                     identical(method$inputs$X$actual$source$name,observation) &&
                     all(vapply(method$inputs,function(b)identical(b$status,"satisfied"),logical(1))),
                     "M1_INPUTS","qualified method requires its bound public count and observed vector")
+            }
+        }
+        if(rc1){
+            scenario <- verified$scenarios[[sid]]
+            for(e in scenario$evaluations){
+                sl_c3_reference_check(ir$rho,e$reference,e$truth$identity)
+                sl_rc1_reference_outcome_local(verified,profile,e$truth$identity)
             }
         }
         n <- sl_f_integer(row[[count_factor]],8L)
@@ -102,7 +120,7 @@ sl_m1_context_local <- function(source, namespace, revision, study, candidate=NU
     requests <- unname(do.call(c,lapply(blocks,function(b) lapply(seq_len(b$replications),function(j)
         sl_c5_project_record(b$request_template,j,b$first_slot+j-1L)$request))))
     allocation <- sl_5a_register(sl_5a_start(config),requests)
-    id <- list(schema=if(m2)"SimLang-M2-plan-v1"else"SimLang-M1-plan-v1",purpose="trusted_serial_fixed_cohort",
+    id <- list(schema=if(rc1)"SimLang-RC1-plan-v1"else if(m2)"SimLang-M2-plan-v1"else"SimLang-M1-plan-v1",purpose="trusted_serial_fixed_cohort",
         study=ir$s,source_sha256=sl_m1_source_hash(source),ir_sha256=sl_w1e4_hash(ir),
         software_manifest_sha256=digest::digest(file=sl_installed_manifest(),algo="sha256",serialize=FALSE),
         environment=list(R=R.version.string,platform=R.version$platform,arch=R.version$arch),
@@ -110,9 +128,17 @@ sl_m1_context_local <- function(source, namespace, revision, study, candidate=NU
         declared_units=capacity,config=config,blocks=blocks,allocation=allocation$registry,
         generator=g,observation=observation,methods=ir$B$M,evaluations=ir$B$E)
     if(m2)id$axes <- list(rows=as.list(seq_len(4L)),features=list("1","2"),order="row-major")
+    if(rc1){
+        id$dependency_graph <- verified$computational
+        id$typed_dependencies <- sl_rc1_plan_contracts_local(verified)
+        id$information <- list(policy=verified$policy,access=verified$access,
+            observation_boundaries=verified$observation_boundaries)
+    }
     plan <- sl_c5_roster_plan_local(list(schema=id$schema,plan_id=sl_w1e4_hash(id),identity=id,
         registered_state_realized=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE))
-    list(plan=plan,verified=verified,profile=profile,text=text,ast=ast,m2=m2)
+    context <- list(plan=plan,verified=verified,profile=profile,text=text,ast=ast,m2=m2)
+    if(rc1)context$rc1<-TRUE
+    context
 }
 
 sl_m1_exact_scalar_local <- function(type, value, name) {

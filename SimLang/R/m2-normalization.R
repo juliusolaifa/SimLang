@@ -34,6 +34,18 @@ sl_m2_witness_index_local <- function(body,declarations,tag) {
     hits
 }
 
+# Retain the exact qualified generating-law restriction independently of method bodies.
+sl_m2_generation_witness_local <- function(profile,datum,declarations=sl_m2_specimen_local(profile)) {
+    need <- sl_c12a_need
+    law <- sl_b_ungroup(datum$law)
+    g <- Filter(function(x) x$tag=="generate",
+        Filter(function(x) x$tag=="study_declaration",declarations)[[1L]]$body)[[1L]]
+    need(identical(sl_i3_canonical(sl_ast_payload(g$body[[1L]]$law)),sl_i3_canonical(sl_ast_payload(law)))&&
+        identical(datum$count$tag,"name")&&!length(datum$parents),
+        "M2_GENERATOR","exact identity bivariate Normal law and direct count required")
+    invisible(TRUE)
+}
+
 sl_m2_procedures_local <- function(source,profile,q,targets) {
     need <- sl_c12a_need
     st <- q$structural
@@ -45,11 +57,7 @@ sl_m2_procedures_local <- function(source,profile,q,targets) {
     datum <- draw$entries[[observation]]$syntax
     law <- sl_b_ungroup(datum$law)
     declarations <- sl_m2_specimen_local(profile)
-    g <- Filter(function(x) x$tag=="generate",
-        Filter(function(x) x$tag=="study_declaration",declarations)[[1L]]$body)[[1L]]
-    need(identical(sl_i3_canonical(sl_ast_payload(g$body[[1L]]$law)),sl_i3_canonical(law))&&
-        identical(datum$count$tag,"name")&&!length(datum$parents),
-        "M2_GENERATOR","exact identity bivariate Normal law and direct count required")
+    sl_m2_generation_witness_local(profile,datum,declarations)
     count <- datum$count$name
     need(identical(unlist(q$design$public_requested,use.names=FALSE),count)&&
         identical(names(q$design$types),count)&&

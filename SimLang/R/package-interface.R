@@ -37,8 +37,12 @@ sl_parse_source <- function(source, mode = c("module", "expression"), max_depth 
     if (!is.raw(source)) stop("SimLang raw source required; use sl_read()", call. = FALSE)
     sl_parse(source, sl_installed_profile(), match.arg(mode), max_depth)
 }
-sl_compile <- function(source, namespace, revision, study = NULL) {
+sl_compile <- function(source, namespace, revision, study = NULL, capability = NULL) {
     if (!is.raw(source)) stop("SimLang raw source required; use sl_read()", call. = FALSE)
+    if(!is.null(capability)){
+        sl_w1b_need(sl_rc1_public_route_local(capability),"PUBLIC_CAPABILITY","unknown explicit compile capability")
+        return(sl_rc1_static_local(source,sl_installed_profile(),namespace,revision,study))
+    }
     if (is.null(study)) return(sl_f_elaborate(source, sl_installed_profile(), namespace, revision))
     # Explicit opt-in; never fall back after a common elaboration refusal.
     sl_c16a_elaborate(source, sl_installed_profile(), namespace, revision, study)
@@ -55,11 +59,20 @@ sl_c6_validation_registry <- function(){
     evidence<-c('C1.6C scoped freeze','C5.1/C5.4; W1H','C5.1/C5.4; W2H',
         'C5.1/C5.4; W2H','C5.2; W2H','C5.2/C5.3; W2H','C5.4; W2H',
         'C5.1/C5.4; W3E','C5.1/C5.4; W3E','C5.1/C5.4; W3E','C5.3/C5.9','C5.6 actual first look','C7.6C2 registered origin lifecycle')
-    setNames(lapply(seq_along(caps),function(i)list(capability=caps[[i]],route=family[[i]],
+    candidates<-setNames(lapply(seq_along(caps),function(i)list(capability=caps[[i]],route=family[[i]],
         nominal_metadata=metadata[[i]],validation_scope=if(i==1L)'static_contract_only'else'prospective_plan_only',
         internal_evidence=evidence[[i]],public_execution=i!=1L,public_reporting=i!=1L,
         execution_scope=if(i==1L)'none'else if(caps[[i]]=='sequential_precision')'explicit_ordered_batches_or_one_registered_next_look'else if(caps[[i]]=='retained_origin')'ordered_periodic_full_result_retention'else'bounded_explicit_serial_batches',
         scientific_admission=FALSE)),caps)
+    c(candidates,list(common_scientific=list(capability="common_scientific",route="common_scientific",
+        nominal_metadata="none",validation_scope="prospective_plan_only",internal_evidence="RC1 Q1–Q10",
+        public_execution=TRUE,public_reporting=TRUE,execution_scope="bounded_explicit_serial_batches",
+        scientific_admission=FALSE)))
+}
+
+sl_rc1_public_route_local <- function(capability){
+    is.character(capability)&&length(capability)==1L&&!is.na(capability)&&
+        identical(sl_c6_validation_registry()[[capability]]$route,"common_scientific")
 }
 # Public capability inventory; no claim of complete Book II conformance.
 # Software identity is verified, not guessed from an environment or path.
@@ -68,6 +81,16 @@ sl_capabilities <- function(){
     list(schema='SimLang-C6-capabilities-v0.1',
         software_manifest_sha256=digest::digest(file=sl_installed_manifest(),algo='sha256',serialize=FALSE),
         validation=lapply(r,function(x)x[setdiff(names(x),'route')]),
+        operation_realizations=sl_rc1_registry_local(),
+        qualified_profiles=list(
+            m1=list(execute="sl_m1_execute",report="sl_m1_report",scope="registered_scalar_Normal_procedures"),
+            m2=list(execute="sl_m2_execute",report="sl_m2_report",scope="registered_bivariate_Normal_coordinates"),
+            finite_graph=list(entry="sl_finite_graph",scope="bounded_conditional_releases_and_exact_oracle"),
+            finite_weighted=list(entry="sl_finite_weighted_report",scope="bounded_tagged_design"),
+            finite_reference=list(entry="sl_finite_bounded_reference",scope="bounded_joint_reference_completion"),
+            finite_paired=list(entry="sl_finite_paired_normal",scope="registered_paired_Normal_MCSE"),
+            finite_cost=list(entry="sl_finite_cost",scope="registered_operational_observations"),
+            finite_loss=list(entry="sl_execute",capability="terminal_refusal",scope="registered_failure_and_explicit_loss")),
         extension=list(entry='sl_extend',scope='bounded_explicit_serial_source_pair_same_build',
             retained_origin='independently_anchored_current_periodic_boundary',parallel=FALSE),
         retained_snapshot=list(entry='sl_snapshot',capabilities=c('nested_bootstrap','sequential_precision'),scope='trusted_local_independently_anchored'),
@@ -92,6 +115,7 @@ sl_c6_plan_local <- function(source,profile,namespace,revision,entry,metadata,st
     need<-sl_w1b_need
     need(if(entry$nominal_metadata=='none')is.null(metadata)else !is.null(metadata),
         'PUBLIC_NOMINAL_METADATA','explicit matching nominal metadata contract required; no inferred level or unused metadata')
+    if(entry$route=='common_scientific')return(sl_rc1_lifecycle_local(source,namespace,revision,study)$context$plan)
     if(entry$route=='static'){
         need(!is.null(study),'PUBLIC_STUDY','explicit study name required for static validation')
         return(sl_c16a_elaborate(source,profile,namespace,revision,study))
@@ -189,6 +213,13 @@ sl_bind_requests <- function(source,execute_source,report_source,namespace,revis
         validation=v,request=NULL,request_id=NULL,diagnostics=v$diagnostics,
         filesystem_action=FALSE,scientific_admission=FALSE,dispatch_authorized=FALSE)
     if(v$status!='ProspectivePlanValidated')return(out)
+    if(sl_rc1_public_route_local(capability)){
+        out$status<-'RequestRefused'
+        out$diagnostics<-list(list(stage='request_binding',code='RC1_PUBLIC_REQUEST',
+            message='Common scientific requests must be embedded in the authenticated module',
+            scientific_failure=FALSE))
+        return(out)
+    }
     profile<-sl_installed_profile()
     tryCatch({
         summary<-switch(capability,sequential_precision='precision',terminal_refusal='failures',NULL)
@@ -291,6 +322,14 @@ sl_execute <- function(source,execute_source,report_source,namespace,revision,ca
         'PUBLIC_NEXT_LOOK','one exact next-look endpoint slot for sequential precision only')
     need(action=='run'||!retry,'PUBLIC_EXECUTION_RETRY','retry only for run')
     if(action=='recover')sl_i3_id(reason)else need(is.null(reason),'PUBLIC_EXECUTION_REASON','reason only for explicit recovery')
+    if(sl_rc1_public_route_local(capability)){
+        l<-sl_rc1_public_lifecycle_local(source,execute_source,report_source,namespace,revision,
+            store,snapshot_label,metadata,checkpoint_anchor)
+        s<-sl_m1_execute_local(source,namespace,revision,NULL,path,action,slots,retry,reason,
+            l$context$m2,lifecycle=l)
+        ctx<-list(binding=list(binding_id=sl_w1e4_hash(l$header)),plan=l$context$plan)
+        return(sl_c6_execution_view_local(s,ctx,action,if(action=="audit")slots else NULL))
+    }
     if(identical(capability,'retained_origin')){
         need(is.null(metadata),'PUBLIC_NOMINAL_METADATA','origin metadata derived from registered source contract')
         z<-sl_c7_origin_lifecycle_local(source,execute_source,report_source,namespace,revision,store,snapshot_label,

@@ -20,7 +20,7 @@ sl_c14b_status <- function(actual,expected,value=NULL) {
     }
     status
 }
-sl_c14b_inputs <- function(inv,design,row,observed,inventory=FALSE) {
+sl_c14b_inputs <- function(inv,design,row,observed,inventory=FALSE,operations=list()) {
     need<-sl_c12a_need
     bindings<-Filter(function(b)b$formal$tag=="input_slot",inv$bindings)
     actuals<-list();denv<-list()
@@ -40,6 +40,11 @@ sl_c14b_inputs <- function(inv,design,row,observed,inventory=FALSE) {
             actual<-list(type=t,value=if(inventory)NULL else row[[a$name]],
                 source=list(form="context",owner=design$owner,name=a$name,
                     request=if(inv$kind=="generator")"generator_context_candidate"else"public_request_candidate"))
+        }else if(identical(a$namespace,"operation")){
+            p<-operations[[sl_key_token(a$owner)]]$ports[[a$name]]
+            need(!is.null(p),"RC1_SHARED_PORT","declared shared producer and port required")
+            actual<-list(type=p$type,value=NULL,
+                source=list(form="operation",name=a$name,owner=a$owner))
         }else{
             need(a$name %in% names(observed),"TEMPLATE_SOURCE","unknown observed projection")
             actual<-list(type=observed[[a$name]]$type,value=NULL,
@@ -96,9 +101,9 @@ sl_c14b_observed <- function(g,inputs,row,design,owner,inventory=FALSE) {
     }
     out
 }
-sl_c14b_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,m2=FALSE) {
+sl_c14b_resolve <- function(source,profile,namespace,revision,study,max_rows=256L,m2=FALSE,rc1=FALSE) {
     need<-sl_c12a_need
-    q<-sl_c14a_bind(source,profile,namespace,revision,study)
+    q<-sl_c14a_bind(source,profile,namespace,revision,study,rc1=rc1)
     design<-sl_c13f_resolve(source,profile,namespace,revision,study,"inline",max_rows)
     reg<-q$declaration$index$registry
     root<-Filter(function(r)identical(r$study,q$study),q$declaration$roots)[[1L]]
@@ -115,10 +120,13 @@ sl_c14b_resolve <- function(source,profile,namespace,revision,study,max_rows=256
         # Source/type checks still run when the selected design is empty.
         gi0<-if(is.null(ginv))NULL else sl_c14b_inputs(ginv,design,row,list(),inventory)
         obs<-sl_c14b_observed(g,gi0,row,design,root$B$G[[1L]],inventory)
-        methods<-lapply(mi,function(v)sl_c14b_inputs(v,design,row,obs,inventory))
-        list(generator_inputs=gi0,observed=obs,method_inputs=methods,
+        ops<-if(rc1)sl_rc1_operations_local(reg,q$operations,obs,design)else list()
+        methods<-lapply(mi,function(v)sl_c14b_inputs(v,design,row,obs,inventory,ops))
+        result<-list(generator_inputs=gi0,observed=obs,method_inputs=methods,
              target_bindings="pending_carrier_and_instance",
              authorization_granted=FALSE,realized_data=FALSE)
+        if(rc1)result$operations<-ops
+        result
     }
     inventory<-grow(list(),TRUE)
     scenarios<-lapply(design$assignments,grow)

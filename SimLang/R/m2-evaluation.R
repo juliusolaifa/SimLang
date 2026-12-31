@@ -4,9 +4,13 @@ sl_m2_reference_local <- function(context,key,expected) {
     reg <- context$verified$ir$rho
     identity <- expected$truth$identity
     target <- sl_d_instance_check(reg,identity)
-    v <- sl_c7_structured_target_value_local(target,sl_d_context_values(identity))
-    outcome <- sl_c4_realize(v$carrier,lapply(v$value$items,function(x)x$literal),"literal",
-        "m2-source-reference",sl_c4_shape(v$carrier))
+    if(isTRUE(context$rc1)){
+        outcome<-sl_rc1_reference_outcome_local(context$verified,context$profile,identity)
+    }else{
+        v <- sl_c7_structured_target_value_local(target,sl_d_context_values(identity))
+        outcome <- sl_c4_realize(v$carrier,lapply(v$value$items,function(x)x$literal),"literal",
+            "m2-source-reference",sl_c4_shape(v$carrier))
+    }
     sl_w1b_need(identical(outcome$status,"Available")&&
         all(vapply(outcome$payload$items,function(x) identical(x$relation,"exact"),logical(1))),
         "M2_REFERENCE","exact source constructor and carrier membership required")
