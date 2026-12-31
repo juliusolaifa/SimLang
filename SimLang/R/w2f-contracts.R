@@ -34,15 +34,27 @@ sl_w2f1_contracts <- function(source,profile,namespace,revision){
     spec<-sl_fixed_student_specs_local(methods,profile,fn,x,n,tt,mn)
     guarded<-vapply(spec,function(a)!is.null(a$guard),logical(1));need(sum(guarded)==1L,'FAIL_METHOD_PAIR','one regular and one restricted procedure required')
     left<-spec[[which(!guarded)]];right<-spec[[which(guarded)]]
-    es<-block('evaluate');need(length(es)==6L&&all(vapply(es,function(a)a$tag=='evaluation'&&!is.null(a$name),logical(1))),'FAIL_EVALUATIONS','six named evaluation requests required')
+    es<-block('evaluate');need(length(es) %in% 6:8&&all(vapply(es,function(a)a$tag=='evaluation'&&!is.null(a$name),logical(1))),'FAIL_EVALUATIONS','six base requests and at most two optional declared loss evaluations required')
     en<-vapply(es,function(a)a$name,character(1));need(!anyDuplicated(en),'FAIL_EVALUATION_NAMES','unique evaluation names required')
     ex<-lapply(es,function(a)sl_b_ungroup(a$expression));op<-vapply(ex,function(a)if(identical(a$tag,'call')&&identical(a$callee$tag,'name'))a$callee$name else '',character(1))
-    need(identical(op,c('coverage','coverage','joint_success_coverage','failure_rate','completion_bounds','paired_difference')),'FAIL_EVALUATION_FORMS','registered ordered evaluation inventory required')
+    need(identical(op[1:6],c('coverage','coverage','joint_success_coverage','failure_rate','completion_bounds','paired_difference')) &&
+        all(op[-(1:6)]=='penalized_loss'),'FAIL_EVALUATION_FORMS','registered ordered evaluation inventory required')
     for(i in c(1L,3L,4L))need(sl_f_call(ex[[i]],op[[i]],1L)&&field_is(args(ex[[i]])[[1L]],right$name,right$output),'FAIL_PORT','restricted confidence port required')
     need(call_is(ex[[2L]],'coverage',2L)&&identical(argnames(ex[[2L]]),list(NULL,'cohort'))&&field_is(args(ex[[2L]])[[1L]],right$name,right$output)&&name_is(args(ex[[2L]])[[2L]],'available'),'FAIL_AVAILABLE','explicit available cohort required')
     need(sl_f_call(ex[[5L]],'completion_bounds',1L)&&name_is(args(ex[[5L]])[[1L]],en[[1L]]),'FAIL_COMPLETION','completion of base eligible coverage required')
     pair<-args(ex[[6L]])
     need(call_is(ex[[6L]],'paired_difference',3L)&&identical(argnames(ex[[6L]]),list(NULL,NULL,'cohort'))&&sl_f_call(pair[[1L]],'coverage',1L)&&field_is(args(pair[[1L]])[[1L]],left$name,left$output)&&name_is(pair[[2L]],en[[1L]])&&name_is(pair[[3L]],'available'),'FAIL_PAIR','ordered jointly available contrast of base eligible coverages required')
+    penalties<-lapply(ex[-(1:6)],function(a){
+        need(call_is(a,'penalized_loss',5L)&&identical(argnames(a),
+            list(NULL,'loss','failure','penalty','cohort')),'FAIL_PENALTY_SYNTAX',
+            'explicit restricted port, loss, failure, penalty and cohort required')
+        v<-args(a)
+        need(field_is(v[[1L]],right$name,right$output)&&name_is(v[[2L]],'noncoverage')&&
+            name_is(v[[3L]],'terminal_scientific_failure')&&name_is(v[[5L]],'eligible'),
+            'FAIL_PENALTY_SCOPE','noncoverage loss on the registered exact restricted port required')
+        sl_f_literal(v[[4L]])$literal
+    })
+    names(penalties)<-en[-(1:6)]
     rp<-block('replication');rn<-vapply(rp,function(a)a$name,character(1))
     need(length(rp)==2L&&setequal(rn,c('seed','replicates'))&&all(vapply(rp,function(a)a$tag=='binding'&&is.null(a$type),logical(1))),'FAIL_REPLICATION','fixed replication required')
     seed<-sl_f_integer(sl_f_literal(rp[[match('seed',rn)]]$expression),2147483647L,FALSE);B<-sl_f_integer(sl_f_literal(rp[[match('replicates',rn)]]$expression))
@@ -112,6 +124,13 @@ sl_w2f1_contracts <- function(source,profile,namespace,revision){
             make(4L,'eligible',list(port),NULL,'terminal_failure_indicator','complete_eligible_terminal_status',prob),
             make(5L,'eligible',list(port),ek[[1L]],'hypothetical_binary_completion_outer_set','fixed_eligible_count',sl_d_set_type(prob)),
             make(6L,'jointly_available',list(lp,port),ek[[1L]],'ordered_paired_membership_difference','jointly_available_count_positive_after_complete_classification',sl_c_type('Real')))
+        for(i in seq_along(penalties)){
+            j<-i+6L
+            penalty<-sl_c7_penalty_literal_local(penalties[[i]])
+            evals[[j]]<-make(j,'eligible',list(port),NULL,
+                'noncoverage_or_explicit_terminal_penalty','complete_declared_eligible',sl_c_type('NonnegativeReal'))
+            evals[[j]]$penalty_bits<-penalty
+        }
         names(evals)<-en
         list(id=sid,design=cv,count=N,law=law,typed=typed,regular=lr,restricted=rr,estimate=er,truth=truth,reference=ref,reference_factor=mu,
             regular_relation=sl_d_relation(reg,'covers',lr,truth,ref),restricted_relation=sl_d_relation(reg,'covers',rr,truth,ref),evaluations=evals)

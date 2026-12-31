@@ -419,17 +419,21 @@ sl_c5_extension_evaluate_local <- function(ctx,a){
 # This is an internal evaluator-side profile, not new source syntax.
 # Loss on success = 1 - coverage; on declared terminal refusal = penalty.
 # Unknown method or missing valid-port membership is never a failure.
-sl_c7_penalty_contract_local <- function(p,penalty_literal){
+sl_c7_penalty_literal_local <- function(penalty_literal){
     need<-sl_w1b_need
     need(is.character(penalty_literal)&&length(penalty_literal)==1L&&!is.na(penalty_literal),
         'PENALTY_LITERAL','explicit decimal penalty required')
     o<-sl_a4_realize(sl_c_type('NonnegativeReal'),list(penalty_literal),'literal','penalty')
     need(identical(o$status,'Available')&&identical(o$payload$items[[1L]]$relation,'exact'),
         'PENALTY_LITERAL','exact finite nonnegative represented penalty required')
+    o$payload$items[[1L]]$bits
+}
+sl_c7_penalty_contract_local <- function(p,penalty_literal){
+    bits <- sl_c7_penalty_literal_local(penalty_literal)
     list(schema='SimLang-C7-penalty-contract-v0.1',source_sha256=p$source_sha256,
         producer=p$restricted,loss='one_minus_resolved_coverage_on_valid_port',
         failure_event='declared_terminal_scientific_port_refusal',
-        penalty_literal=penalty_literal,penalty_bits=o$payload$items[[1L]]$bits,
+        penalty_literal=penalty_literal,penalty_bits=bits,
         population='complete_declared_eligible_scenario',
         authorization='explicit_evaluator_fixture_contract_not_source_declaration')
 }

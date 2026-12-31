@@ -86,7 +86,7 @@ sl_w2d2_method_local <- function(p,s,h,unit,ops,profile){
     out$status <- if(r$status=='Available')'ComposedIntervalPreviewAvailable'else'IntervalUnavailable'
     out
 }
-sl_w2d2_unit_local <- function(plan,p,profile,slot){
+sl_w2d2_unit_local <- function(plan,p,profile,slot,measure=NULL){
     h <- plan$identity;need <- sl_w1b_need
     slot <- sl_5a_int(slot,0L,h$declared_units-1L)
     i <- slot%/%h$replicates+1L;j <- slot%%h$replicates+1L
@@ -105,8 +105,18 @@ sl_w2d2_unit_local <- function(plan,p,profile,slot){
             v <- sl_a4_unhex(q$bits)
             need(identical(q$kind,'binary64')&&is.finite(v)&&identical(sl_a4_hex(v),q$bits),'COMP_SAMPLE','canonical represented observation required');v
         },numeric(1),USE.NAMES=FALSE)
-        r$operation <- sl_w2d2_operations_local(p,s,h,u,x,profile)
-        r$method <- sl_w2d2_method_local(p,s,h,u,r$operation,profile)
+        operations <- function()sl_w2d2_operations_local(p,s,h,u,x,profile)
+        method <- function(ops)sl_w2d2_method_local(p,s,h,u,ops,profile)
+        if(is.null(measure)){
+            r$operation <- operations()
+            r$method <- method(r$operation)
+        }else{
+            r$operation <- measure("shared",operations())
+            r$method <- measure("incremental",method(r$operation))
+            baseline <- measure("standalone",method(operations()))
+            need(identical(baseline,r$method),"FINITE_COST_SCIENCE",
+                "standalone and shared consumer scientific receipts must agree")
+        }
         r$status <- r$method$status
     }
     list(schema='SimLang-W2D2-unit-preview-v0.1',plan_id=plan$plan_id,slot=slot,receipt=r,receipt_sha256=sl_w1e4_hash(r))

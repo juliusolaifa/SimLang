@@ -84,6 +84,19 @@ sl_w2g4_scenario_local <- function(plan,p,i,rr){
     row$model_reference<-list(failure=pchisq(cut,df=sc$count-1L),success=pchisq(cut,df=sc$count-1L,lower.tail=FALSE),
         variance=variance,n=sc$count,scope='ideal_iid_normal_chisquare_spread_reference_no_joint_independence_claim')
     row$scenario<-sid;row$target<-sc$truth$identity;row$states<-right
+    if(length(sc$evaluations)>6L)for(k in names(sc$evaluations)[-(1:6)]){
+        e <- sc$evaluations[[k]]
+        need(identical(e$target,sc$truth$identity)&&identical(e$ports,list(sc$restricted$qualifiers$port))&&
+            identical(e$operation,'penalized_loss')&&identical(e$population,'eligible')&&e$declared==B,
+            'FAIL_PENALTY_SCOPE','exact eligible cohort and restricted port required')
+        value <- sl_c3_represented_scalar(e$penalty_bits,'PENALTY_LITERAL','finite represented penalty required')
+        z <- sl_c7_penalty_reduce_local(right,B,value)
+        z$contract <- e;z$scenario <- sid
+        z$units <- lapply(seq_len(B),function(j)list(replicate=j,receipt=rr[[j]]$sha256,
+            failure_status=if(is.null(ev[[j]]))'Pending'else ev[[j]]$restricted$status,
+            valid_sibling=!is.null(ev[[j]])&&identical(ev[[j]]$regular$status,'Valid')))
+        row$results[[k]] <- z
+    }
     row$paired<-list(contract=sc$evaluations[[6L]],status='PairedPending',value=NULL)
     e<-sc$evaluations[[6L]]
     need(identical(e$operation,'paired_difference')&&identical(e$population,'jointly_available')&&
