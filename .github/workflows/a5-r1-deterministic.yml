@@ -58,12 +58,6 @@ jobs:
             sha256sum SimLang_0.0.0.9213.tar.gz | tee "$evidence/package.sha256"
             R CMD INSTALL --library="$base/library" SimLang_0.0.0.9213.tar.gz
           ) 2>&1 | tee "$evidence/build-install-linux.log"
-      - name: Qualify supplied operands and the original prospective plan
-        run: |
-          set -euo pipefail
-          base="$RUNNER_TEMP/a5-r1"
-          /usr/bin/time -v -o "$base/evidence/supplied-process-resources.txt" Rscript --vanilla             qualification/a5-r1/supplied.R "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" "$base/prior" 2>&1             | tee "$base/evidence/supplied-linux.log"
-          test -s "$base/evidence/SUPPLIED_PASS"
       - name: Run scoped non-dispatch regressions and exact package check
         run: |
           set -euo pipefail
@@ -72,6 +66,12 @@ jobs:
           cd "$base"
           R CMD check --no-manual SimLang_0.0.0.9213.tar.gz 2>&1 | tee "$base/evidence/r-cmd-check-linux.log"
           grep -Fx 'Status: OK' "$base/evidence/r-cmd-check-linux.log"
+      - name: Qualify supplied operands and the original prospective plan
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a5-r1"
+          /usr/bin/time -v -o "$base/evidence/supplied-process-resources.txt" Rscript --vanilla             qualification/a5-r1/supplied.R "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" "$base/prior" 2>&1             | tee "$base/evidence/supplied-linux.log"
+          test -s "$base/evidence/SUPPLIED_PASS"
       - name: Reconcile and execute two deterministic custody units
         run: |
           set -euo pipefail

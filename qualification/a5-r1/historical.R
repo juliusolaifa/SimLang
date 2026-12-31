@@ -39,8 +39,7 @@ run<-function(){
     verify(point(c(2,NA_real_),c(TRUE,TRUE),ref,"mse")[["status"]]=="Withheld")
     verify(point(c(2,NA_real_),c(TRUE,FALSE),NULL,"mse")[["status"]]=="Withheld")
     u<-get_internal("sl_sr_mcse_local")
-    source<-readRDS(file.path(evidence,"original-prospective.rds"))
-    key<-source[["request"]][["keys"]][[1L]]
+    key<-get_internal("sl_key")("evaluation","supplied-ratio-regression","r1")
     ratio<-list(operation="bias",selected=c(TRUE,TRUE,FALSE,TRUE),reference=list(form="Exact",point=0),
         report=list(evaluation=key,status="Available"),conditional=TRUE,values=c(1,2,NA,3),
         models=list(list(verified_test_premise=TRUE)),units=letters[1:4])
