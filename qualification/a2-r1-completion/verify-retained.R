@@ -18,7 +18,9 @@ ctx <- lifecycle$context
 check(identical(readRDS(file.path(ledger,"header.rds")),lifecycle$header))
 old <- normalizePath("retained-failed",mustWork=TRUE)
 refuse(do.call(sl_execute,c(entry,list(path=old,action="restore",resources=resources))),"LEDGER_HEADER")
-s <- do.call(sl_execute,c(entry,list(path=ledger,action="restore",resources=resources)))
+restored <- do.call(sl_execute,c(entry,list(path=ledger,action="restore",resources=resources)))
+check(identical(restored$status,"CompleteRecorded")&&restored$recorded==8L&&restored$attempts==8L)
+s <- restored$state
 check(identical(s$sequence,16L)&&all(s$status=="Recorded")&&all(s$attempts==1L))
 check(length(original_files)==17L)
 meters <- read.delim("recorded-attempt-meters.tsv")
