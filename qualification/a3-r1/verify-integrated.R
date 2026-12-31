@@ -149,6 +149,16 @@ run_stage <- function(){
     bad$record$methods[[k]]$adapter_fits[[name]] <- mut
     bad$sha256 <- hash(bad$record)
     refuse(f("sl_rc2_receipt_check_local")(ctx,0L,bad),"RC2_ADAPTER_CUSTODY")
+    for(i in seq_along(finished$state$terminal)){
+        original <- finished$state$terminal[[i]]
+        y <- original$record$observation$record$observed$y$outcome$payload$items
+        if(identical(y,rev(y)))next
+        bad <- original
+        bad$record$observation$record$observed$y$outcome$payload$items <- rev(y)
+        bad$record$observation$sha256 <- hash(bad$record$observation$record)
+        bad$sha256 <- hash(bad$record)
+        refuse(f("sl_rc2_receipt_check_local")(ctx,as.integer(i-1L),bad),"RC2_OBSERVATION_CUSTODY")
+    }
     a <- do.call(sl_export_report,c(public,list(export_path=export,action="publish",path=continued,resources=p)))
     v <- do.call(sl_export_report,c(public,list(export_path=export,action="verify",path=continued,resources=p,anchor=a)))
     check(isTRUE(v$verified)&&identical(v$anchor,a))

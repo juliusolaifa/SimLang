@@ -238,13 +238,14 @@ denied$verified$access[[access_key]]$status <- "unauthorized"
 refuse(f("sl_rc2_method_session_local")(denied,r$task,m$owner,m,valid_source,list()),"M1_ACCESS")
 done()
 if(mode=="no-fit")quit(save="no")
-run_fits <- function(kind,selected=seq_len(8L)){
+run_fits <- function(kind,selected=seq_len(8L),retained_reference=NULL){
     stage <<- if(kind=="direct")"Q2"else"Q3"
     meter$host <- meter$fit_boundary <- meter$independent <- meter$method <- 0L
     meter$rows <- sum(vapply(inputs,function(i)as.double(i$n),numeric(1)))
     budget <- length(selected)
     cat("Registered invocation indices",paste(selected,collapse=","),"for",stage,"\n")
-    meter_fit(budget,budget,budget)
+    independent_budget <- if(is.null(retained_reference))budget else 0L
+    meter_fit(budget,budget,independent_budget)
     on.exit({
         budget_report()
         suppressMessages(untrace("sl_regression_host_local",where=ns))
@@ -278,7 +279,13 @@ run_fits <- function(kind,selected=seq_len(8L)){
             check(identical(a$point$status,"Admitted")&&identical(a$se$status,"Admitted"),fit$record$fit$reason,fit$record$fit$se_reason)
             check(identical(a$se$fit_sha256,fit$sha256)&&identical(a$se$estimate_sha256,actual$outputs$point$sha256))
             check(identical(a$point$coefficient_layout$structurally_fixed,if(full)list()else list("slope")))
-            expected <- reference_fit(x,y,i$family,full)
+            expected <- if(is.null(retained_reference))reference_fit(x,y,i$family,full)else{
+                r <- retained_reference$gaussian
+                check(identical(index,2L)&&!full&&i$family=="Normal"&&length(y)==20L)
+                check(identical(r$source_fit$record$operands_sha256,hash(list(x,y)))&&
+                    identical(r$source_fit$sha256,hash(r$source_fit$record)))
+                r$expected
+            }
             point <- values(actual$outputs$point$record$result)
             se <- values(actual$outputs$se$record$result)
             near(point,expected$point)
@@ -289,13 +296,19 @@ run_fits <- function(kind,selected=seq_len(8L)){
             saveRDS(results,file.path(out,paste0(stage,"-supplied-results.rds")))
         }
     }
-    check(meter$host==budget&&meter$fit_boundary==budget&&meter$independent==budget)
+    check(meter$host==budget&&meter$fit_boundary==budget&&meter$independent==independent_budget)
     saveRDS(results,file.path(out,paste0(stage,"-supplied-results.rds")))
     done()
 }
 if(mode %in% c("all","Q2"))run_fits("direct")
 if(mode=="Q2-remaining")run_fits("direct",3:8)
 if(mode=="Q2-poisson-tail")run_fits("direct",6:8)
-if(mode=="Q2-intercept")run_fits("direct",2L)
+if(mode=="Q2-intercept"){
+    ref_path <- Sys.getenv("SIMLANG_A3_R1_RETAINED_Q2")
+    check(file.exists(ref_path))
+    retained <- readRDS(ref_path)
+    check(identical(retained$native_fit_count,0L)&&identical(retained$independent_fit_count,1L))
+    run_fits("direct",2L,retained_reference=retained)
+}
 if(mode %in% c("all","Q3"))run_fits("generated")
 cat(sprintf("A3-R1 supplied-operand gate %s PASS\n",mode))
