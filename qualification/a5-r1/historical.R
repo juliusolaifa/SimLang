@@ -5,10 +5,10 @@ run<-function(){
         "sl_rc2_fit_from_state_local","sl_regression_fit_local","sl_regression_host_local"))
     scripts<-list(
         "c3-6-verify_native.R"=c(1:7,9:36),
-        "c4-3-verify_native.R"=NULL,
+        "c4-3-verify_native.R"=c(1:59,62),
         "c4-7-verify_native.R"=1:54,
         "c4-8-verify_native.R"=1:70,
-        "c4-9-verify_native.R"=NULL,
+        "c4-9-verify_native.R"=c(1:83,86),
         "c7-6e7b-uncertain-reference.R"=NULL,
         "c7-6e7c-source-enclosure.R"=NULL,
         "c7-6e7d-registered-failure.R"=1:15)
@@ -19,6 +19,7 @@ run<-function(){
         if(!is.null(i))lines<-lines[i]
         e<-new.env()
         e$commandArgs<-function(...)c(file.path(root,"qualification"),args[[3L]])
+        e$system2<-function(...)stop("historical regression slice cannot launch child suites",call.=FALSE)
         eval(parse(text=lines),e)
         suites[[name]]<-data.frame(suite=name,assertions=e$k,scope=if(is.null(i))"full non-dispatch"else
             paste(i,collapse=","))
