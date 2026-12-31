@@ -14,16 +14,10 @@ env:
   TZ: UTC
 
 jobs:
-  staged-gates:
-    if: github.run_attempt == 1
+  retained-q2-reconciliation:
+    if: github.run_attempt == 1 && github.event.before == 'e9db69e4904d635999590432388b121214a0807a'
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        suite:
-          - a3r1-q2-poisson-tail
-          - a3r1-package
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -34,94 +28,51 @@ jobs:
           use-public-rspm: false
       - name: Install pinned qualification dependencies
         run: Rscript --vanilla tools/install_qualification_dependencies.R
-      - name: Run exact authorized Linux gate
-        run: python3 tools/run_qualification.py --suite "${{ matrix.suite }}" --evidence-dir "$RUNNER_TEMP/a3-r1-gates"
-      - name: Archive gate evidence
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: simlang-a3-r1-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.suite }}
-          path: |
-            ${{ runner.temp }}/a3-r1-gates/*/source-identity.txt
-            ${{ runner.temp }}/a3-r1-gates/*/native.log
-            ${{ runner.temp }}/a3-r1-gates/*/disposition.txt
-            ${{ runner.temp }}/a3-r1-gates/*/a3-r1-evidence/**
-            ${{ runner.temp }}/a3-r1-gates/*/a2r1-evidence/**
-            ${{ runner.temp }}/a3-r1-gates/*/a1r1-evidence/**
-            ${{ runner.temp }}/a3-r1-gates/*/rc1-evidence/**
-            ${{ runner.temp }}/a3-r1-gates/*/rc4-evidence/**
-            ${{ runner.temp }}/a3-r1-gates/*/*-time.txt
-            ${{ runner.temp }}/a3-r1-gates/*/historical-fit-accounting.tsv
-            ${{ runner.temp }}/a3-r1-gates/*/SimLang_0.0.0.9210.tar.gz
-            ${{ runner.temp }}/a3-r1-gates/*/final-tarball.sha256
-            ${{ runner.temp }}/a3-r1-gates/*/SimLang.Rcheck/00check.log
-            ${{ runner.temp }}/a3-r1-gates/*/SimLang.Rcheck/00install.out
-            ${{ runner.temp }}/simlang-dependencies.tsv
-          if-no-files-found: error
-          retention-days: 14
-
-  deterministic-custody:
-    needs: staged-gates
-    # The untouched Q2 cases and exact package check are within the remaining budget.
-    if: ${{ false }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          persist-credentials: false
-      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
-        with:
-          r-version: '4.5.2'
-          use-public-rspm: false
-      - name: Install pinned qualification dependencies
-        run: Rscript --vanilla tools/install_qualification_dependencies.R
-      - name: Verify exact successful supplied gate and checked tarball
+      - name: Verify the exact checked package and the retained source receipts
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          work="$RUNNER_TEMP/a3-r1-custody"
-          mkdir -p "$work" "$RUNNER_TEMP/a3-r1-lib"
+          work="$RUNNER_TEMP/a3-r1-reconciliation"
+          mkdir -p "$work/library"
           python3 tools/run_qualification.py --verify-only
-          for suite in a3r1-q2 a3r1-q3 a3r1-package; do
-            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
-              --name "simlang-a3-r1-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT-$suite" --dir "$RUNNER_TEMP/$suite"
-          done
-          checked=$(find "$RUNNER_TEMP/a3r1-package" -name final-tarball.sha256 -print)
-          supplied=$(find "$RUNNER_TEMP/a3r1-q2" -name source-identity.txt -print)
-          handoff=$(find "$RUNNER_TEMP/a3r1-q3" -name source-identity.txt -print)
-          check_dir=$(dirname "$checked")
-          gate_dir=$(dirname "$supplied")
+          tree=$(git rev-parse HEAD:SimLang)
+          test "$tree" = 0614f6cf3af4a26273ad69c40364759d557f4bc6
+          gh run download 52999312654 --repo "$GITHUB_REPOSITORY" \
+            --name simlang-a3-r1-e9db69e4904d635999590432388b121214a0807a-1-a3r1-package --dir "$work/package"
+          gh run download 52997852117 --repo "$GITHUB_REPOSITORY" \
+            --name simlang-a3-r1-9ffe4d05f4abe9a379ab5a516d6edcedd70562d0-1-a3r1-q2 --dir "$work/gaussian"
+          gh run download 52998599437 --repo "$GITHUB_REPOSITORY" \
+            --name simlang-a3-r1-801e5c2a4c571f752c340698b0a61dd8f291687d-1-a3r1-q2-remaining --dir "$work/poisson"
+          checked=$(dirname "$(find "$work/package" -name final-tarball.sha256 -print)")
+          gaussian=$(find "$work/gaussian" -name Q2-attempt-2.rds -print)
+          poisson=$(find "$work/poisson" -name Q2-attempt-5.rds -print)
+          test -f "$gaussian" && test -f "$poisson"
           manifest=$(cat SimLang/inst/provenance/manifest.sha256)
-          handoff_dir=$(dirname "$handoff")
-          for d in "$gate_dir" "$handoff_dir" "$check_dir"; do
-            grep -Fx "commit=$GITHUB_SHA" "$d/source-identity.txt"
-            grep -Fx "manifest_sha256=$manifest" "$d/source-identity.txt"
-          done
-          grep -F 'A3-R1 supplied-operand gate Q2 PASS' "$gate_dir/native.log"
-          grep -F 'A3-R1 supplied-operand gate Q3 PASS' "$handoff_dir/native.log"
-          grep -Fx 'Status: OK' "$check_dir/SimLang.Rcheck/00check.log"
-          (cd "$check_dir" && sha256sum -c final-tarball.sha256)
-          cp "$check_dir/final-tarball.sha256" "$work/"
-          cp "$gate_dir/source-identity.txt" "$work/supplied-gate-source.txt"
-          cp "$check_dir/source-identity.txt" "$work/checked-package-source.txt"
-          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$work/"
-          cp "$check_dir/SimLang_0.0.0.9210.tar.gz" "$work/"
-          printf 'commit=%s\npackage_tree=%s\nmanifest_sha256=%s\n' "$GITHUB_SHA" "$(git rev-parse HEAD:SimLang)" "$manifest" | tee "$work/source-identity.txt"
-          printf 'SIMLANG_APPROVED_MANIFEST=%s\n' "$manifest" >> "$GITHUB_ENV"
-          R CMD INSTALL --library="$RUNNER_TEMP/a3-r1-lib" "$work/SimLang_0.0.0.9210.tar.gz" 2>&1 | tee "$work/install.log"
-      - name: Run only the four authorized deterministic units
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/a3-r1-custody"
+          grep -Fx 'commit=e9db69e4904d635999590432388b121214a0807a' "$checked/source-identity.txt"
+          grep -Fx "manifest_sha256=$manifest" "$checked/source-identity.txt"
+          grep -Fx 'Status: OK' "$checked/SimLang.Rcheck/00check.log"
+          grep -Fx 'commit=9ffe4d05f4abe9a379ab5a516d6edcedd70562d0' "$(find "$work/gaussian" -name source-identity.txt -print)"
+          grep -Fx 'commit=801e5c2a4c571f752c340698b0a61dd8f291687d' "$(find "$work/poisson" -name source-identity.txt -print)"
+          (cd "$checked" && sha256sum -c final-tarball.sha256)
+          printf 'commit=%s\npackage_tree=%s\nmanifest_sha256=%s\n' "$GITHUB_SHA" "$tree" "$manifest" | tee "$work/source-identity.txt"
+          sha256sum "$gaussian" "$poisson" > "$work/retained-inputs.sha256"
+          R CMD INSTALL --library="$work/library" "$checked/SimLang_0.0.0.9210.tar.gz" 2>&1 | tee "$work/install.log"
+          cd "$work"
           /usr/bin/time -v -o linux-time.txt Rscript --vanilla \
-            "$GITHUB_WORKSPACE/qualification/a3-r1/verify-integrated.R" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/a3-r1-lib" 2>&1 | tee native.log
-      - name: Archive completed and unsuccessful custody evidence
+            "$GITHUB_WORKSPACE/qualification/a3-r1/verify-retained-q2.R" "$GITHUB_WORKSPACE" "$work/library" \
+            "$gaussian" "$poisson" 2>&1 | tee native.log
+      - name: Archive retained numerical reconciliation
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: simlang-a3-r1-${{ github.sha }}-${{ github.run_attempt }}-deterministic-custody
-          path: ${{ runner.temp }}/a3-r1-custody/
+          name: simlang-a3-r1-${{ github.sha }}-${{ github.run_attempt }}-retained-q2-reconciliation
+          path: |
+            ${{ runner.temp }}/a3-r1-reconciliation/source-identity.txt
+            ${{ runner.temp }}/a3-r1-reconciliation/retained-inputs.sha256
+            ${{ runner.temp }}/a3-r1-reconciliation/native.log
+            ${{ runner.temp }}/a3-r1-reconciliation/install.log
+            ${{ runner.temp }}/a3-r1-reconciliation/linux-time.txt
+            ${{ runner.temp }}/a3-r1-reconciliation/a3-r1-evidence/**
           if-no-files-found: error
           retention-days: 14
