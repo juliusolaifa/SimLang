@@ -1,0 +1,12 @@
+field	value
+issuer	trusted_serial
+authorization_revision	LC80-r1
+namespace	finite-closure
+source_revision	binary-intercept-r1
+study	BinaryInterceptStudy
+source_sha256	a2ee8c2d87135a628f0f64a7319251a7f6c50a18dfa10e2f983b4aeb7812afd9
+source_node	102:6:design69:47:14:finite-closure5:study20:BinaryInterceptStudy6:design9:component19:binary-intercept-r16:factor2:mu
+consumer	6:method75:47:14:finite-closure5:study20:BinaryInterceptStudy6:method14:OracleVariance19:binary-intercept-r1
+formal	k
+purpose	compare_known_marginal_center
+regime	b12de2b43caf25e6f129e85b2e2f52993f2d4e0a2c0bbb2acf43defef36dfa3b

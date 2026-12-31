@@ -1,0 +1,80 @@
+method KnownCenterVariance {
+    input n : ℕ₊
+    input Y : ℝ(n)
+    input k : ℝ
+    target T : ℝ
+    output estimate : Estimate(T) = ((Y - k) @ (Y - k)) / n - (k - 1) * (2 - k)
+}
+
+generate BinaryInterceptData {
+    U ~ Bernoulli(0.5)
+    location = 1 + U
+    X | U ~ Normal(location, 1) : 4
+    Y | U ~ Normal(location, 4) : 4
+    observe(X, Y)
+}
+
+method BatchLocation {
+    input n : ℕ₊
+    input X : ℝ(n)
+    target T : ℝ
+    output estimate : Estimate(T) = mean(X)
+}
+
+method WithinBatchVariance {
+    input n : ℕ₊
+    input Y : ℝ(n)
+    target T : ℝ
+    center = mean(Y)
+    output estimate : Estimate(T) = ((Y - center) @ (Y - center)) / (n - 1)
+}
+
+metric FixedTargetRMSE {
+    target T : ℝ
+    input estimate : Estimate(T)
+    input truth : Truth(T)
+    contribution = error(estimate, truth)²
+    value = sqrt(𝔼(contribution))
+}
+
+study BinaryInterceptStudy {
+    aims {
+        "Estimate the marginal mean of X from its released batch."
+        "Estimate the conditional innovation variance of Y from its released batch."
+    }
+    design {
+        n : ℕ₊ = 4
+        mu : ℝ = 1.5
+        public(n, mu)
+    }
+    generate = BinaryInterceptData
+    targets {
+        marginal_mean : ℝ = mu
+        innovation_variance : ℝ = 4
+    }
+    method Location = BatchLocation(n = context.n, X = observed.X, T = targets.marginal_mean)
+    method Variance = WithinBatchVariance(n = context.n, Y = observed.Y, T = targets.innovation_variance)
+    method OracleVariance = KnownCenterVariance(n = context.n, Y = observed.Y, k = context.mu, T = targets.innovation_variance)
+    evaluate {
+        OracleRMSE = FixedTargetRMSE(T = targets.innovation_variance, estimate = OracleVariance.estimate, truth = reference(targets.innovation_variance))
+        LocationRMSE = FixedTargetRMSE(T = targets.marginal_mean,
+            estimate = Location.estimate, truth = reference(targets.marginal_mean))
+        VarianceRMSE = FixedTargetRMSE(T = targets.innovation_variance,
+            estimate = Variance.estimate, truth = reference(targets.innovation_variance))
+    }
+    replication {
+        seed = 2026
+        replicates = 4
+    }
+}
+
+execute BinaryInterceptStudy {
+    backend = serial
+    store = "results/finite-binary-intercept"
+}
+
+report BinaryInterceptStudy {
+    store = "results/finite-binary-intercept"
+    snapshot = "finite-binary-intercept-001"
+    table(OracleRMSE, LocationRMSE, VarianceRMSE)
+}
