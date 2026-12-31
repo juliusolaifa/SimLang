@@ -116,16 +116,57 @@ for(b in h$blocks){
         plan_sha256=ctx$plan$plan_id)
 }
 check(length(model_witnesses)==4L)
+# Inject a pure result into the real output ABI before any fit. Port and
+# invocation keys have different canonical field order in the common IR.
+sid <- names(model_witnesses)[[1L]]
+task <- f("sl_rc2_task_local")(ctx$plan,h$blocks[[sid]]$first_slot)
+for(key in h$methods){
+    m <- ctx$verified$scenarios[[sid]]$methods[[f("sl_key_token")(key)]]
+    spec <- m$locals$fit$adapter
+    layout <- spec$estimated
+    z <- list(status="Available",regression=TRUE,estimated=layout,
+        coefficient_bits=list(intercept=f("sl_a4_hex")(0.5),slope=f("sl_a4_hex")(if(length(layout)==1L)0 else 0.5)),
+        se_bits=as.list(setNames(rep(f("sl_a4_hex")(0.125),length(layout)),unlist(layout))))
+    r <- list(entry_sha256=spec$entry_sha256,unit=task$unit,invocation=key,
+        observation_sha256=hash("injected-pure-result"),plan_id=task$plan_id,fit=z)
+    fit <- list(record=r,sha256=hash(r))
+    outputs <- setNames(lapply(names(m$ports),function(n){
+        p <- m$ports[[n]]
+        v <- f("sl_regression_projection_local")(fit,paste0("output:",n),p$projection)
+        check(identical(v$status,"Available"),v$outcome$code)
+        row <- list(unit=task$unit,port=p$role$qualifiers$port,role=p$role,definition=m$definition,
+            procedure=m$procedure,plan_id=task$plan_id,observation_sha256=r$observation_sha256,
+            status=v$status,result=v)
+        list(record=row,sha256=hash(row))
+    }),names(m$ports))
+    gate <- f("sl_m1_admit_method_local")(ctx,task,key,outputs,r$observation_sha256,TRUE,list(fit=fit))
+    check(all(vapply(gate,function(g)g$status=="Admitted",logical(1))))
+    wrong <- fit
+    wrong$record$invocation$revision <- "stale"
+    wrong$sha256 <- hash(wrong$record)
+    refuse(f("sl_m1_admit_method_local")(ctx,task,key,outputs,r$observation_sha256,TRUE,list(fit=wrong)),
+        "REGRESSION_FIT_CUSTODY")
+}
 write_tsv(do.call(rbind,case_rows),"Q4-prospective-roster.tsv")
 saveRDS(list(plan=ctx$plan,witnesses=model_witnesses),file.path(out,"Q4-prospective-proof.rds"))
 done()
 
-stage <- "Q3 prefit"
+mode <- if(length(args)>2L)args[[3L]]else "all"
+stopifnot(mode %in% c("all","no-fit","static-only","Q2","Q3"))
+if(mode=="static-only")quit(save="no")
+
+stage <- "supplied input prefit"
+meter$operands <- 0L
+cat("Registered stage budgets: Q2 up to 8 native and 8 independent fits;",
+    "Q3 up to 180 supplied operands, 8 native and 8 independent fits;",
+    "zero integrated units and zero primitive transitions. Mode",mode,"\n")
 # Stage the four deterministic operand sets before invoking the host fitter.
 b <- Filter(function(b)values(list(outcome=b$premises$beta1$outcome))==0.5,h$blocks)
 delivery <- function(law,stream,name){
     d <- law$outcome$payload$rc2
     k <- d$steps
+    check(meter$operands+k<=180L)
+    meter$operands <- meter$operands+k
     numerators <- floor(seq(0.18,0.86,length.out=k)*4294967088)
     u <- numerators*(1/4294967088)
     z <- f("sl_rc2_transform_local")(law$outcome,u,numerators)
@@ -158,28 +199,36 @@ inputs <- lapply(b,function(block){
     family <- task$streams$y$row_family
     x <- rep(c(-1,1),each=n/2)
     y <- if(family=="Normal")0.5+0.5*x+rep(c(-0.25,0.25),length.out=n)else rep(c(1,2,3,2),length.out=n)
-    z <- f("sl_rc2_generator_walk_local")(ctx,task,delivery)
-    check(!z$halt&&identical(names(z$store)[(length(z$store)-2L):length(z$store)],c("x","eta","y")))
-    list(task=task,n=n,family=family,
-        direct=observe(task,supplied(task,n,"x",x),supplied(task,n,"y",y)),
-        generated=observe(task,z$store$x,z$store$y))
+    direct <- observe(task,supplied(task,n,"x",x),supplied(task,n,"y",y))
+    generated <- NULL
+    if(mode!="Q2"){
+        z <- f("sl_rc2_generator_walk_local")(ctx,task,delivery)
+        check(!z$halt&&identical(names(z$store)[(length(z$store)-2L):length(z$store)],c("x","eta","y")))
+        generated <- observe(task,z$store$x,z$store$y)
+    }
+    list(task=task,n=n,family=family,direct=direct,generated=generated)
 })
-stopifnot(length(inputs)==4L)
+check(length(inputs)==4L&&meter$operands==if(mode=="Q2")0L else 180L)
+saveRDS(inputs,file.path(out,paste0(mode,"-supplied-typed-operands.rds")))
+write_tsv(data.frame(mode=mode,datasets=length(inputs),supplied_primitive_operands=meter$operands,
+    scientific_units=0L,primitive_transitions=0L),"supplied-prefit-accounting.tsv")
 m <- ctx$verified$scenarios[[inputs[[1L]]$task$unit$scenario]]$methods[[1L]]
 r <- inputs[[1L]]
-wrong <- r$generated
+valid_source <- if(mode=="Q2")r$direct else r$generated
+wrong <- valid_source
 wrong$record$producer$revision <- "stale"
 wrong$sha256 <- hash(wrong$record)
 refuse(f("sl_rc2_method_session_local")(ctx,r$task,m$owner,m,wrong,list()),"RC2_OBSERVATION_CUSTODY")
 access_key <- f("sl_i3_path")(f("sl_key_token")(m$owner),"input","y")
 denied <- ctx
 denied$verified$access[[access_key]]$status <- "unauthorized"
-refuse(f("sl_rc2_method_session_local")(denied,r$task,m$owner,m,r$generated,list()),"M1_ACCESS")
+refuse(f("sl_rc2_method_session_local")(denied,r$task,m$owner,m,valid_source,list()),"M1_ACCESS")
 done()
-if(length(args)>2L&&args[[3L]]=="no-fit")quit(save="no")
+if(mode=="no-fit")quit(save="no")
 run_fits <- function(kind){
     stage <<- if(kind=="direct")"Q2"else"Q3"
-    meter$host <- meter$fit_boundary <- meter$independent <- 0L
+    meter$host <- meter$fit_boundary <- meter$independent <- meter$method <- 0L
+    meter$rows <- sum(vapply(inputs,function(i)as.double(i$n),numeric(1)))
     meter_fit(8L,8L,8L)
     on.exit({
         budget_report()
@@ -195,7 +244,11 @@ run_fits <- function(kind){
         for(key in h$methods){
             m <- ctx$verified$scenarios[[task$unit$scenario]]$methods[[f("sl_key_token")(key)]]
             session <- f("sl_rc2_method_session_local")(ctx,task,key,m,obs,list())
+            check(meter$method<8L)
+            meter$method <- meter$method+1L
             actual <- f("sl_m1_realize_method_local")(ctx,task,key,NULL,obs$sha256,TRUE,session)
+            saveRDS(list(kind=kind,task=task,observation=obs,method=actual),
+                file.path(out,paste0(stage,"-attempt-",meter$method,".rds")))
             a <- f("sl_m1_admit_method_local")(ctx,task,key,actual$outputs,obs$sha256,TRUE,actual$adapter_fits)
             full <- length(a$point$coefficient_layout$estimated)==2L
             fit <- actual$adapter_fits[[1L]]
@@ -216,6 +269,6 @@ run_fits <- function(kind){
     saveRDS(results,file.path(out,paste0(stage,"-supplied-results.rds")))
     done()
 }
-run_fits("direct")
-run_fits("generated")
-cat("A3-R1 supplied-operand gate PASS\n")
+if(mode %in% c("all","Q2"))run_fits("direct")
+if(mode %in% c("all","Q3"))run_fits("generated")
+cat(sprintf("A3-R1 supplied-operand gate %s PASS\n",mode))

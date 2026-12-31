@@ -135,7 +135,7 @@ sl_regression_projection_local <- function(fit,id,projection) {
     values <- if(projection$kind=="coefficients")result$coefficient_bits else result$se_bits
     proof <- list(fit_sha256=fit$sha256,estimated=result$estimated)
     o <- if(identical(result$status,"Available")&&length(values))
-        sl_a4_realize(t,as.list(vapply(values,sl_a4_unhex,numeric(1))),"native",id,sl_c4_shape(t))else
+        sl_a4_realize(t,unname(as.list(vapply(values,sl_a4_unhex,numeric(1)))),"native",id,sl_c4_shape(t))else
         sl_a4_unavailable(t,if(is.null(result$reason))"regression_information_unavailable"else result$reason,
             sl_a4_provenance(id,"trusted_regression"),"registered regression projection unavailable")
     sl_e4_record(o,exact=rep(FALSE,length(o$payload$items)),proof=proof,backend="R-trusted-regression-r2")
@@ -156,7 +156,7 @@ sl_regression_admit_local <- function(reg,method,outputs,fits) {
         id <- paste0("output:",n)
         sl_w1b_need(isTRUE(fit$regression)&&identical(f$sha256,sl_w1e4_hash(f$record))&&
             identical(f$record$entry_sha256,a$entry_sha256)&&identical(f$record$unit,row$unit)&&
-            identical(f$record$invocation,row$port$producer)&&identical(f$record$plan_id,row$plan_id)&&
+            identical(sl_key_token(f$record$invocation),sl_key_token(row$port$producer))&&identical(f$record$plan_id,row$plan_id)&&
             identical(f$record$observation_sha256,row$observation_sha256)&&
             identical(fit$estimated,z$estimated)&&identical(row$result,sl_regression_projection_local(f,id,z)),
             "REGRESSION_FIT_CUSTODY","registered same-unit fit and exact projection required")
@@ -247,7 +247,7 @@ sl_regression_mcse_record_local <- function(ctx,r,m,sample,model) {
         identical(f$record$fit$status,"Available")&&
         identical(f$record$observation_sha256,r$observation$sha256)&&
         identical(f$record$unit,r$unit)&&
-        identical(f$record$invocation,model$port$producer)&&
+        identical(sl_key_token(f$record$invocation),sl_key_token(model$port$producer))&&
         identical(admission$status,"Admitted")&&identical(admission$fit_sha256,f$sha256)&&
         identical(admission$output_sha256,out$sha256)&&
         identical(sl_w1e4_hash(r$observation$record$observed[[b$design_component]]),b$design_sha256)&&

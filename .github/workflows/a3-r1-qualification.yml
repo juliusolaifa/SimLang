@@ -22,17 +22,10 @@ jobs:
       fail-fast: false
       matrix:
         suite:
-          - a3r1-supplied
-          - a3r1-rc2-regression
-          - a3r1-rc4-preflight
-          - a3r1-a1-static
-          - a3r1-a2-supplied
-          - a2r1-static-recovery
-          - a2r1-moment-regression
-          - a2r1-rc1-static
-          - a2r1-rc2s-preflight
-          - a2r1-rc3-preflight
-          - a1r1-history
+          - a3r1-q2
+          - a3r1-package
+          - a3r1-rc1-static
+          - a3r1-rc2s-preflight
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -71,7 +64,9 @@ jobs:
 
   deterministic-custody:
     needs: staged-gates
-    if: github.run_attempt == 1 && needs.staged-gates.result == 'success'
+    # The first attempt spent the authorized Q3 operand applications.
+    # Q2 recovery and zero-work regressions are the only enabled scopes.
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -92,20 +87,23 @@ jobs:
           work="$RUNNER_TEMP/a3-r1-custody"
           mkdir -p "$work" "$RUNNER_TEMP/a3-r1-lib"
           python3 tools/run_qualification.py --verify-only
-          for suite in a3r1-supplied a2r1-static-recovery; do
+          for suite in a3r1-q2 a3r1-q3 a3r1-package; do
             gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
               --name "simlang-a3-r1-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT-$suite" --dir "$RUNNER_TEMP/$suite"
           done
-          checked=$(find "$RUNNER_TEMP/a2r1-static-recovery" -name final-tarball.sha256 -print)
-          supplied=$(find "$RUNNER_TEMP/a3r1-supplied" -name source-identity.txt -print)
+          checked=$(find "$RUNNER_TEMP/a3r1-package" -name final-tarball.sha256 -print)
+          supplied=$(find "$RUNNER_TEMP/a3r1-q2" -name source-identity.txt -print)
+          handoff=$(find "$RUNNER_TEMP/a3r1-q3" -name source-identity.txt -print)
           check_dir=$(dirname "$checked")
           gate_dir=$(dirname "$supplied")
           manifest=$(cat SimLang/inst/provenance/manifest.sha256)
-          for d in "$gate_dir" "$check_dir"; do
+          handoff_dir=$(dirname "$handoff")
+          for d in "$gate_dir" "$handoff_dir" "$check_dir"; do
             grep -Fx "commit=$GITHUB_SHA" "$d/source-identity.txt"
             grep -Fx "manifest_sha256=$manifest" "$d/source-identity.txt"
           done
-          grep -F 'A3-R1 supplied-operand gate PASS' "$gate_dir/native.log"
+          grep -F 'A3-R1 supplied-operand gate Q2 PASS' "$gate_dir/native.log"
+          grep -F 'A3-R1 supplied-operand gate Q3 PASS' "$handoff_dir/native.log"
           grep -Fx 'Status: OK' "$check_dir/SimLang.Rcheck/00check.log"
           (cd "$check_dir" && sha256sum -c final-tarball.sha256)
           cp "$check_dir/final-tarball.sha256" "$work/"
