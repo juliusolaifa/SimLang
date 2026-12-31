@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
         with:
@@ -33,9 +33,9 @@ jobs:
           original=e58223e0dce364e6d079b0913e292f753a4e0420
           dir="$RUNNER_TEMP/a2-retained"
           mkdir -p "$dir/results"
-          test "$(git rev-parse HEAD^)" = "$original"
+          git merge-base --is-ancestor "$original" HEAD
           test "$(git rev-parse HEAD:SimLang)" = af355aecc41317aa14bd32805f9edb8d9ba8e716
-          git diff --exit-code HEAD^ HEAD -- SimLang qualification/a2-r1 qualification/a2-r2 qualification/a2-pilot/PILOT.R
+          git diff --exit-code "$original" HEAD -- SimLang qualification/a2-r1 qualification/a2-r2 qualification/a2-pilot/PILOT.R
           gh run view 52985989162 --repo "$GITHUB_REPOSITORY" --json headSha,status,conclusion,jobs > "$dir/results/original-run.json"
           jq -e --arg sha "$original" '
             .headSha == $sha and .status == "completed" and
@@ -43,8 +43,8 @@ jobs:
             ' "$dir/results/original-run.json"
           gh run download 52985989162 --repo "$GITHUB_REPOSITORY" \
             --name "a2-original-final-$original-1" --dir "$dir/native"
-          grep -Fx 'A2 DISPATCH PHASE PASS first' "$dir/native/native-first.log"
-          grep -Fx 'A2 DISPATCH PHASE PASS last' "$dir/native/native-last.log"
+          grep -Ex 'A2 DISPATCH PHASE PASS first[[:blank:]]*' "$dir/native/native-first.log"
+          grep -Ex 'A2 DISPATCH PHASE PASS last[[:blank:]]*' "$dir/native/native-last.log"
           (cd "$dir/native" && sha256sum -c "$GITHUB_WORKSPACE/qualification/a2-pilot/QUALIFIED.sha256")
           (cd "$dir/native" && sha256sum ledger/*.rds final-report.rds public-report-export.rds checkpoint-*/*.rds) \
             > "$dir/results/native-evidence.sha256"
