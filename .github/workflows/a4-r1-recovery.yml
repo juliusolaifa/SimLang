@@ -1,0 +1,98 @@
+name: SimLang A4-R1 deterministic custody recovery
+on:
+  push:
+    branches: [qualification/a4-r1-recovery]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    if: github.run_attempt == 1
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Verify immutable source and authenticate original evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-r1-recovery"
+          mkdir -p "$base/evidence" "$base/library" "$base/retained"
+          evidence="$base/evidence"
+          candidate=eb15338c272149a2774d93d101f47d32a1d80425
+          tree=c06f28e8a7fbae84ce986245be9c7282685a5223
+          test "$(git rev-parse HEAD:SimLang)" = "$tree"
+          test "$(git rev-parse "$candidate:SimLang")" = "$tree"
+          git diff --exit-code "$candidate" HEAD -- . ':!qualification/a4-r1' ':!.github/workflows/a4-r1-recovery.yml'
+          git diff --exit-code "$candidate" HEAD -- qualification/a4-r1/A4InferenceCustody.siml
+          git diff --name-status "$candidate" HEAD | tee "$evidence/harness-source-diff.tsv"
+          gate=qualification/a4-r1/RECOVERY_GATE
+          test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$gate")" = "$gate"
+          test "$(cat "$gate")" = "$candidate $tree 53021919302 18354365330 1 4 5"
+          python3 tools/run_qualification.py --verify-only | tee "$evidence/source-verification.log"
+          printf 'production_commit=%s\npackage_tree=%s\nharness_commit=%s\nmanifest_sha256=%s\n' \
+            "$candidate" "$tree" "$GITHUB_SHA" "$(cat SimLang/inst/provenance/manifest.sha256)" \
+            | tee "$evidence/source-identity.txt"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18354365330/zip" > "$base/original.zip"
+          echo 'faf77a6f65edcc35da5c98cb48deb3118356feca171d01847ef223fa6a327f71  original.zip' \
+            | (cd "$base" && sha256sum -c) | tee "$evidence/retained-artifact-verification.log"
+          unzip -q "$base/original.zip" -d "$base/retained"
+          cd "$base/retained"
+          grep -Fx "candidate_commit=$candidate" source-identity.txt
+          grep -Fx "package_tree=$tree" source-identity.txt
+          cmp SUPPLIED_PASS "$GITHUB_WORKSPACE/SimLang/inst/provenance/manifest.sha256"
+          grep -F 'A4-R1 SUPPLIED AND PROSPECTIVE PASS. 202 assertions.' supplied.log
+          grep -Fx 'All 21 guarded historical regression slices passed.' historical.log
+          grep -Fx 'Status: OK' package-check.log
+          printf '713006ec7a6ec0898126b56e1665548723c81212a8ebc78a6a8028000de41df0  SimLang_0.0.0.9211.tar.gz\n' \
+            | sha256sum -c | tee "$evidence/retained-tarball-verification.log"
+          cp final-tarball.sha256 "$evidence/"
+          cp INTEGRATED_ATTEMPTED_WORK.tsv "$evidence/PREVIOUS_ATTEMPT_WORK.tsv"
+          Rscript --vanilla "$GITHUB_WORKSPACE/tools/install_qualification_dependencies.R"
+          python3 - "$RUNNER_TEMP/simlang-dependencies.tsv" <<'PY'
+          import csv
+          import sys
+          def source_hashes(path):
+              with open(path, newline='') as handle:
+                  return {r['package']: (r['version'], r['source_sha256'])
+                          for r in csv.DictReader(handle, delimiter='\t')}
+          assert source_hashes("simlang-dependencies.tsv") == source_hashes(sys.argv[1])
+          print("Pinned dependency versions and source digests match the exact checked tarball run.")
+          PY
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$evidence/"
+          R CMD INSTALL --library="$base/library" SimLang_0.0.0.9211.tar.gz 2>&1 | tee "$evidence/install.log"
+      - name: Prove metering preserves trusted profiles and run once
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a4-r1-recovery"
+          export A4_R1_RETAINED="$base/retained"
+          /usr/bin/time -v -o "$base/evidence/time-integrated.txt" Rscript --vanilla \
+            qualification/a4-r1/verify-integrated.R "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" \
+            2>&1 | tee "$base/evidence/integrated.log"
+          grep -F 'A4-R1 RECOVERY PREDISPATCH PASS.' "$base/evidence/integrated.log"
+          grep -F 'A4-R1 INTEGRATED DETERMINISTIC PASS.' "$base/evidence/integrated.log"
+      - name: Preserve recovery evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-a4-r1-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a4-r1-recovery/evidence/
+          if-no-files-found: error
+          retention-days: 14

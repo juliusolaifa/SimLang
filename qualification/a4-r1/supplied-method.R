@@ -1,7 +1,7 @@
 # Called inside the optimizer- and dispatch-guarded supplied qualification.
 # These records are in-memory operands only. They are never installed in a
 # ledger, published as scientific evidence, or used in the custody run.
-supplied_method <- function(l) {
+supplied_method <- function(l,emit=TRUE) {
     h<-l$context$plan$identity
     reg<-l$context$verified$ir$rho
     model_name<-function(n)if(n==1)"Normal"else"Poisson"
@@ -89,5 +89,6 @@ supplied_method <- function(l) {
             wald_rejection_status=cell$WaldReject$status,lr_rejection_status=cell$LRReject$status,
             wald_mcse_status=cell$WaldRejectMCSE$status)
     })
-    write_tsv(do.call(rbind,rows),"SUPPLIED_METHOD_AND_REPORT.tsv")
+    if(emit)write_tsv(do.call(rbind,rows),"SUPPLIED_METHOD_AND_REPORT.tsv")
+    invisible(list(units=units,report=report))
 }

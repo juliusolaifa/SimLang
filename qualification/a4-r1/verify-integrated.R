@@ -1,8 +1,16 @@
 source(file.path(commandArgs(TRUE)[[1L]],"qualification/a4-r1/helpers.R"))
-check(identical(Sys.info()[["sysname"]],"Linux"),"Linux deterministic custody gate required")
-check(file.exists(file.path(evidence,"SUPPLIED_PASS")),"supplied qualification gate required")
-check(identical(readLines(file.path(evidence,"SUPPLIED_PASS")),
+source(file.path(dir,"recovery-meter.R"))
+source(file.path(dir,"supplied-method.R"))
+preflight_only <- identical(Sys.getenv("A4_R1_PREFLIGHT_ONLY"),"1")
+linux <- identical(Sys.info()[["sysname"]],"Linux")
+check(linux||preflight_only,"Linux deterministic custody gate required")
+retained <- normalizePath(Sys.getenv("A4_R1_RETAINED"),mustWork=TRUE)
+check(identical(readLines(file.path(retained,"SUPPLIED_PASS")),
     sha(f("sl_installed_manifest")())),"supplied gate must bind exact package manifest")
+prior <- read.delim(file.path(retained,"INTEGRATED_ATTEMPTED_WORK.tsv"))
+check(nrow(prior)==1L&&prior$attempts==1L&&prior$recorded_units==0L&&prior$native_fit_calls==0L&&
+    prior$independent_optimizer_calls==0L&&prior$primitive_transitions==0L)
+pristine <- list(stats=stats_implementations(),profiles=trusted_profiles())
 l <- ctx(TRUE)
 h <- l$context$plan$identity
 check(h$declared_units==4L&&h$resources$declared_work$fits==6&&h$resources$declared_work$primitives==0)
@@ -11,17 +19,21 @@ meter$unit <- 0L
 meter$recorded <- 0L
 meter$boundary <- 0L
 meter$fits <- 0L
-meter$host_depth <- 0L
-meter$optimizers <- 0L
-meter$optimizer_kernels <- 0L
+meter$host <- NULL
+meter$host_calls <- list()
+meter$dispatch <- FALSE
 meter$draws <- 0L
 meter$rows <- 0L
 meter$active_slot <- NA_integer_
 meter$procedures <- 0L
-report_work <- function()write_tsv(data.frame(attempts=meter$unit,recorded_units=meter$recorded,fit_boundaries=meter$boundary,
-    native_fit_calls=meter$fits,numerical_optimizer_calls=meter$optimizers,optimizer_kernel_calls=meter$optimizer_kernels,independent_optimizer_calls=0L,
-    draws=meter$draws,response_rows=meter$rows,primitive_transitions=0L,procedures=meter$procedures,
-    replacement_datasets=0L,scientific_replays=0L),"INTEGRATED_ATTEMPTED_WORK.tsv")
+report_work <- function() {
+    write_tsv(data.frame(prior_attempts=prior$attempts,attempts=meter$unit,aggregate_attempts=prior$attempts+meter$unit,
+        recorded_units=meter$recorded,fit_boundaries=meter$boundary,native_fit_calls=meter$fits,
+        independent_optimizer_calls=0L,draws=meter$draws,response_rows=meter$rows,primitive_transitions=0L,
+        stochastic_units=0L,procedures=meter$procedures,replacement_datasets=0L,scientific_replays=0L),
+        "INTEGRATED_ATTEMPTED_WORK.tsv")
+    if(length(meter$host_calls))write_tsv(do.call(rbind,meter$host_calls),"TRUSTED_HOST_CALLS.tsv")
+}
 expect <- function(task) {
     model <- values(list(outcome=task$premises$model$outcome))
     truth <- values(list(outcome=task$premises$beta1$outcome))
@@ -48,6 +60,22 @@ verify_unit <- function(result) {
     check(length(out)==10L&&sum(vapply(ass,function(z)z$status!="NotApplicable",logical(1)))==if(a$model==1)8L else 7L)
     check(length(m$adapter_fits)==if(a$model==1)1L else 2L)
     check(identical(ass$point$fit_sha256,ass$model_se$fit_sha256))
+    definition<-l$context$verified$scenarios[[r$unit$scenario]]$methods[[1L]]
+    for(n in names(ass)){
+        check(identical(ass[[n]]$role,definition$ports[[n]]$role)&&
+            identical(ass[[n]]$unit,r$unit)&&identical(ass[[n]]$output_sha256,out[[n]]$sha256))
+    }
+    for(n in names(m$adapter_fits)){
+        fit<-m$adapter_fits[[n]]$record
+        registered<-definition$locals[[n]]$adapter
+        observed<-meter$host_calls[[paste(r$slot,registered$key,sep="/")]]
+        check(identical(fit$entry_sha256,registered$entry_sha256)&&
+            identical(fit$observation_sha256,obs$sha256)&&
+            identical(fit$operands_sha256,hash(list(a$x,a$y))))
+        if(fit$fit$host_attempted)check(isTRUE(observed$returned)&&
+            identical(observed$entry_sha256,fit$entry_sha256)&&identical(observed$operand_sha256,fit$operands_sha256))
+        else check(is.null(observed))
+    }
     inactive<-if(a$model==1)c("lr_probability","lr_decision")else
         c("student_probability","student_decision","student_interval")
     check(all(vapply(ass[inactive],function(z)identical(z$status,"NotApplicable"),logical(1))))
@@ -106,37 +134,69 @@ verify_unit <- function(result) {
 
 run <- function(){
     on.exit(report_work())
+    seed <- function()get0(".Random.seed",envir=.GlobalEnv,inherits=FALSE)
+    initial_seed <- seed()
+    initial_kind <- RNGkind()
     suppressMessages(trace("sl_5b_step",quote(stop("Deterministic custody cannot consume a primitive transition")),
         where=ns,print=FALSE))
     suppressMessages(trace("sl_rc2_unit_local",where=ns,print=FALSE,tracer=quote({
-        stopifnot(meter$unit<4L,slot==meter$unit)
+        stopifnot(meter$dispatch,meter$unit<4L,slot==meter$unit,prior$attempts+meter$unit<5L)
         meter$unit<-meter$unit+1L;meter$active_slot<-slot
     }),exit=quote({
         value<-returnValue()
         if(!is.null(value))verify_unit(value)
     })))
     suppressMessages(trace("sl_rc2_sample_local",where=ns,print=FALSE,tracer=quote({
-        stopifnot(meter$draws<4L,identical(D$type$law,"PointMass"),D$payload$rc2$steps==0)
+        stopifnot(meter$dispatch,meter$draws<4L,identical(D$type$law,"PointMass"),D$payload$rc2$steps==0)
         meter$draws<-meter$draws+1L;meter$rows<-meter$rows+20L
     })))
     suppressMessages(trace("sl_regression_fit_local",where=ns,print=FALSE,tracer=quote({
-        stopifnot(meter$boundary<6L)
+        stopifnot(meter$dispatch,!isTRUE(meter$replaying),meter$boundary<6L)
         meter$boundary<-meter$boundary+1L
     })))
-    suppressMessages(trace("sl_regression_host_local",where=ns,print=FALSE,tracer=quote({
-        stopifnot(meter$fits<5L,meter$host_depth==0L,
-            !identical(entry$key,"poisson_full_inference")||all(c(sum(data$y[data$x==-1]),sum(data$y[data$x==1]))>0))
-        meter$fits<-meter$fits+1L;meter$host_depth<-1L
-        cat("A4-R1 native host fit",meter$fits,"slot",meter$active_slot,"profile",entry$key,"\n")
-    }),exit=quote({meter$host_depth<-0L})))
-    for(n in c("lm","glm"))suppressMessages(trace(n,quote({
-        stopifnot(meter$host_depth==1L,meter$optimizers<5L)
-        meter$optimizers<-meter$optimizers+1L
-    }),where=asNamespace("stats"),print=FALSE))
-    for(n in c("lm.fit","glm.fit"))suppressMessages(trace(n,quote({
-        stopifnot(meter$host_depth==1L,meter$optimizer_kernels<5L)
-        meter$optimizer_kernels<-meter$optimizer_kernels+1L
-    }),where=asNamespace("stats"),print=FALSE))
+    before <- supplied_method(l,emit=FALSE)
+    install_host_meter()
+    after <- ctx(TRUE)
+    check(identical(after$context$plan,l$context$plan)&&identical(after$header,l$header)&&
+        identical(after$context$verified,l$context$verified))
+    check(identical(trusted_profiles(),pristine$profiles)&&identical(stats_implementations(),pristine$stats))
+    after_supplied <- supplied_method(after)
+    check(identical(before,after_supplied),"meter must preserve supplied inference, admission, report and provenance")
+    witnesses <- function(x)c(vapply(x$units,function(u)u$sha256,character(1)),x$report$snapshot_id)
+    write_tsv(data.frame(scope=c(paste0("supplied_unit_",0:3),"supplied_report"),
+        pristine_sha256=witnesses(before),metered_sha256=witnesses(after_supplied)),
+        "METER_NONINTERFERENCE_WITNESSES.tsv")
+    for(slot in 0:3){
+        task <- f("sl_rc2_task_local")(l$context$plan,slot)
+        expected <- expect(task)
+        walk <- f("sl_rc2_generator_walk_local")(l$context,task,function(law,stream,name){
+            d <- law$outcome$payload$rc2
+            check(identical(law$outcome$type$law,"PointMass")&&d$steps==0L&&
+                all(unlist(d$evidence$x$exact,use.names=FALSE))&&
+                identical(f("sl_rc2_law_values_local")(d)$x,expected$y))
+            # Inspect the instantiated law and stop before sampling.
+            list(result=NULL,sample=NULL)
+        })
+        check(identical(values(walk$store$x),expected$x)&&
+            identical(walk$records$y$law$status,"Available")&&is.null(walk$records$y$sample))
+    }
+    check(meter$unit==0L&&meter$fits==0L&&meter$draws==0L&&meter$boundary==0L&&
+        identical(initial_seed,seed())&&identical(initial_kind,RNGkind()))
+    orig <- ctx()
+    allowed <- c("ir_sha256","typed_dependencies","trusted_adapters",if(!linux)"environment")
+    current <- list(custody=reconcile_retained_plan(l$context$plan,
+        file.path(retained,"DETERMINISTIC_PROSPECTIVE_PLAN.rds"),allowed),
+        original=reconcile_retained_plan(orig$context$plan,file.path(retained,"A4-prospective-plan.rds"),allowed))
+    check(identical(unlist(orig$context$plan$identity$resources$declared_work),
+        c(observations=960,elements=1920,primitives=1440,methods=32,shared=0,fits=48,procedures=64)))
+    write_tsv(do.call(rbind,Map(function(n,x)data.frame(plan=n,retained=x$retained,pristine=x$pristine,changed_fields=x$changed),
+        names(current),current)),"PRISTINE_PLAN_RECONCILIATION.tsv")
+    write_tsv(data.frame(profile=names(pristine$profiles),
+        entry_sha256=vapply(pristine$profiles,hash,character(1))),"PRISTINE_PROFILE_FINGERPRINTS.tsv")
+    put(l$context$plan,"DETERMINISTIC_PROSPECTIVE_PLAN.rds")
+    put(orig$context$plan,"A4-prospective-plan.rds")
+    cat("A4-R1 RECOVERY PREDISPATCH PASS.",count,"assertions. No scientific attempts, fits or primitives.\n")
+    if(preflight_only)return(invisible(NULL))
     suppressMessages(trace("sl_inf_realize_port_local",where=ns,print=FALSE,tracer=quote({
         if(port$kind=="PValue"&&isTRUE(port$active)&&!meter$replaying){
             stopifnot(meter$procedures<8L)
@@ -157,7 +217,9 @@ run <- function(){
     ledger <- file.path(evidence,"ledger")
     continued <- file.path(evidence,"continued")
     lifecycle(ledger,"start")
+    meter$dispatch <- TRUE
     first <- lifecycle(ledger,"run",c(0L,1L))
+    meter$dispatch <- FALSE
     meter$recorded<-sum(first$status=="Recorded")
     check(first$sequence==4L&&sum(first$status=="Recorded")==2L)
     prefix <- file.path(evidence,"prefix")
@@ -166,8 +228,10 @@ run <- function(){
     put(anchor,"prefix-anchor.rds")
     restore <- f("sl_rc4_snapshot_local")(l,prefix,"restore",NULL,anchor,NULL)
     check(identical(restore,f("sl_rc4_snapshot_local")(l,prefix,"continue",continued,anchor,NULL)))
+    meter$dispatch <- TRUE
     last <- lifecycle(continued,"run",c(2L,3L))
     meter$recorded<-sum(last$status=="Recorded")
+    meter$dispatch <- FALSE
     check(last$sequence==8L&&sum(last$status=="Recorded")==4L&&all(last$attempts==1L))
     stale<-last$terminal[[1L]]
     stale$record$plan_id<-paste0(stale$record$plan_id,"-stale")
@@ -209,8 +273,10 @@ run <- function(){
     verified <- do.call(sl_export_report,c(public,list(export_path=export,action="verify",path=continued,resources=policy(TRUE),anchor=a)))
     check(isTRUE(verified$verified))
     put(verified,"report-export-verification.rds")
-    check(meter$unit==4L&&meter$fits==5L&&meter$optimizers==5L&&meter$optimizer_kernels==5L&&meter$procedures==8L&&
-        meter$boundary==6L&&meter$draws==4L&&meter$rows==80L)
+    check(meter$unit==4L&&meter$fits==5L&&length(meter$host_calls)==5L&&meter$procedures==8L&&
+        meter$boundary==6L&&meter$draws==4L&&meter$rows==80L&&identical(initial_seed,seed())&&
+        identical(initial_kind,RNGkind())&&identical(trusted_profiles(),pristine$profiles)&&
+        identical(stats_implementations(),pristine$stats))
     write_tsv(do.call(rbind,report_rows),"INTEGRATED_INFERENCE_RECEIPTS.tsv")
     size <- function(path)sum(file.size(list.files(path,recursive=TRUE,full.names=TRUE)))
     write_tsv(data.frame(records=4L,events=8L,initial_ledger_bytes=size(ledger),
