@@ -29,6 +29,14 @@ for(n in c("IndependentNormal","IndependentRows","IndependentPoisson")){{
         is.null(row$registered_sampling$rc2_represented))
 }}'''
     text = text.replace(old, new).replace(anchor, anchor+"\n"+added)
+    if suite == "rc1":
+        old_sampling = '''for(law in c("Gamma","IndependentPoisson"))
+    check("Q1",!length(reg("call",law)$registered_sampling))'''
+        current_sampling = '''check("Q1",!length(reg("call","Gamma")$registered_sampling))
+check("Q1",identical(names(reg("call","IndependentPoisson")$registered_sampling),"ordered_rows"))'''
+        if text.count(old_sampling) != 1:
+            raise ValueError("exact RC1 unqualified sampler guard required")
+        text = text.replace(old_sampling,current_sampling)
     if suite == "rc2s":
         opening = "open <- which(lines=='```simlang')"
         selected = """open <- which(lines=='```simlang' &
