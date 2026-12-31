@@ -76,7 +76,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: simlang-a2-r1-custody-${{ github.sha }}-${{ github.run_attempt }}
+          name: simlang-a2-r1-custody-${{ github.sha }}-${{ github.run_attempt }}-custody
           path: ${{ runner.temp }}/a2r1-custody/
           if-no-files-found: error
           retention-days: 14
