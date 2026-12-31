@@ -1,0 +1,92 @@
+method MeanFromShared {
+    input m : ℝ
+    target theta : ℝ
+    output point : Estimate(theta) = m
+}
+
+method ShrinkFromShared {
+    input m : ℝ
+    target theta : ℝ
+    output point : Estimate(theta) = 0.8 * m
+}
+
+method LogExpFromShared {
+    input m : ℝ
+    target theta : ℝ
+    output point : Estimate(theta) = exp(log(m))
+}
+
+study A5ConditionalFailureAware {
+    aims {
+        "Compare marginal mean estimators using one conditional Poisson dataset per replication."
+        "Measure domain failures separately from performance conditional on a strictly positive sample mean."
+    }
+    design {
+        n : ℕ₊ = [5, 10]
+        beta : ℝ = [-2, -1]
+        tau : ℝ₊ = [0.5, 1]
+        public(n)
+    }
+    generate {
+        B ~ Normal(0, tau * tau)
+        Y | B ~ Poisson(exp(beta + B)) : n
+        observe(Y)
+    }
+    targets {
+        theta : ℝ = exp(beta + tau * tau / 2)
+    }
+    operation Common {
+        output average : ℝ = mean(Y)
+    }
+    method Mean = MeanFromShared(m = Common.average, theta = targets.theta)
+    method Shrink = ShrinkFromShared(m = Common.average, theta = targets.theta)
+    method LogExp = LogExpFromShared(m = Common.average, theta = targets.theta)
+    evaluate {
+        MeanBias = bias(Mean.point)
+        MeanMSE = mse(Mean.point)
+        MeanRMSE = rmse(Mean.point)
+        ShrinkBias = bias(Shrink.point)
+        ShrinkMSE = mse(Shrink.point)
+        ShrinkRMSE = rmse(Shrink.point)
+        LogExpBias = bias(LogExp.point)
+        LogExpMSE = mse(LogExp.point)
+        LogExpRMSE = rmse(LogExp.point)
+        MeanFailure = failure_rate(Mean.point)
+        ShrinkFailure = failure_rate(Shrink.point)
+        LogExpFailure = failure_rate(LogExp.point)
+        LogExpSuccessBias = bias(LogExp.point, cohort = successful)
+        LogExpSuccessMSE = mse(LogExp.point, cohort = successful)
+        LogExpSuccessRMSE = rmse(LogExp.point, cohort = successful)
+        TotalBiasContrast = paired_difference(MeanBias, ShrinkBias)
+        PositiveBiasContrast = paired_difference(LogExpBias, MeanBias, cohort = successful)
+        MeanBiasMCSE = mcse(MeanBias)
+        MeanMSEMCSE = mcse(MeanMSE)
+        MeanRMSEMCSE = mcse(MeanRMSE)
+        ShrinkBiasMCSE = mcse(ShrinkBias)
+        ShrinkMSEMCSE = mcse(ShrinkMSE)
+        ShrinkRMSEMCSE = mcse(ShrinkRMSE)
+        LogExpSuccessBiasMCSE = mcse(LogExpSuccessBias)
+        LogExpSuccessMSEMCSE = mcse(LogExpSuccessMSE)
+        LogExpSuccessRMSEMCSE = mcse(LogExpSuccessRMSE)
+        TotalBiasContrastMCSE = mcse(TotalBiasContrast)
+        PositiveBiasContrastMCSE = mcse(PositiveBiasContrast)
+        LogExpFailureMCSE = mcse(LogExpFailure)
+    }
+    replication {
+        seed = 20260505
+        replicates = 4
+    }
+}
+execute A5ConditionalFailureAware {
+    backend = serial
+    store = "results/a5-conditional-failure-aware"
+}
+report A5ConditionalFailureAware {
+    store = "results/a5-conditional-failure-aware"
+    snapshot = "a5-conditional-failure-aware"
+    table(MeanBias, MeanMSE, MeanRMSE, ShrinkBias, ShrinkMSE, ShrinkRMSE, LogExpBias, LogExpMSE, LogExpRMSE,
+        MeanFailure, ShrinkFailure, LogExpFailure, LogExpSuccessBias, LogExpSuccessMSE, LogExpSuccessRMSE,
+        TotalBiasContrast, PositiveBiasContrast, MeanBiasMCSE, MeanMSEMCSE, MeanRMSEMCSE, ShrinkBiasMCSE,
+        ShrinkMSEMCSE, ShrinkRMSEMCSE, LogExpSuccessBiasMCSE, LogExpSuccessMSEMCSE, LogExpSuccessRMSEMCSE,
+        TotalBiasContrastMCSE, PositiveBiasContrastMCSE, LogExpFailureMCSE)
+}

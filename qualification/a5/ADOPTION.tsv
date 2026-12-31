@@ -1,0 +1,7 @@
+scope	disposition	identity	evidence
+RC1 through RC4 and A1 through A3	Inherited	Existing owner-approved scopes	Retained qualification and acceptance archives
+A4-R1	Owner-adopted	0.0.0.9211 implementation and 0.0.0.9212 reporting correction	3286deb5398f7337b9509e4f22b888dc603c591e
+Completed A4 stochastic acceptance	Owner-adopted	32 retained units and final live and anchored public reports	53033003856 scientific run and 53038630601 read-only final qualification
+Working SimLang baseline	Owner-adopted	0.0.0.9212 production commit 3286deb5398f7337b9509e4f22b888dc603c591e	Package tree 075a1739760080c6275a39ca2a08d05075d23935
+A4 final qualification	Accepted evidence	64cf3d1645fdd0535234c4ae6110be8f22ee34e2	53038630601 completed success
+Advancement to A5	Authorized with gates	Owner's bounded eight-scenario conditional and failure-aware design	Stochastic launch requires passing full frozen native and supplied scientific gates

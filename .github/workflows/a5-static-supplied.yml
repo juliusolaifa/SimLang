@@ -1,0 +1,107 @@
+name: SimLang A5 static and supplied-operand acceptance diagnostics
+on:
+  push:
+    branches: [acceptance/a5-static-supplied-linux]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+
+jobs:
+  a5-predispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Authenticate adopted source, exact package and A4 qualification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a5"
+          evidence="$base/evidence"
+          mkdir -p "$evidence" "$base/original" "$base/final-a4" "$base/library"
+          production=3286deb5398f7337b9509e4f22b888dc603c591e
+          package_tree=075a1739760080c6275a39ca2a08d05075d23935
+          adopted=64cf3d1645fdd0535234c4ae6110be8f22ee34e2
+          test "$(git rev-parse HEAD:SimLang)" = "$package_tree"
+          git merge-base --is-ancestor "$adopted" HEAD
+          git diff --exit-code "$production" HEAD -- SimLang
+          git diff --exit-code "$adopted" HEAD -- SimLang qualification/a4 qualification/a4-pilot qualification/a4-r1
+          git diff --name-status "$adopted" HEAD | tee "$evidence/source-impact.tsv"
+          printf 'production_commit=%s\npackage_tree_before=%s\nrunner_commit=%s\nfinal_A4_commit=%s\n' \
+            "$production" "$package_tree" "$GITHUB_SHA" "$adopted" | tee "$evidence/source-identity.txt"
+          python3 tools/run_qualification.py --verify-only | tee "$evidence/source-verification.log"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18360031296/zip" > "$base/original.zip"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18360348821/zip" > "$base/final-a4.zip"
+          (
+            cd "$base"
+            printf '%s  %s\n' \
+              60a56abe262e5653a4affbc056bc8454e0f4db337c84f903112b22e950a4086e original.zip \
+              c473ee0b8375c9f699b9062305b705624fc224be35a2c133823ed7083b0b2867 final-a4.zip | sha256sum -c
+          ) | tee "$evidence/inherited-artifact-verification.log"
+          unzip -q "$base/original.zip" -d "$base/original"
+          unzip -q "$base/final-a4.zip" -d "$base/final-a4"
+          test -s "$base/final-a4/FINAL_CUSTODY_PASS"
+          grep -Fx "verification_commit=$adopted" "$base/final-a4/source-identity.txt"
+          grep -F 'A4 READ-ONLY FINAL CUSTODY PASS. 3318 assertions.' "$base/final-a4/read-only-linux.log"
+          grep -Fx 'Status: OK' "$base/original/inherited-exact-package-check.log"
+          (
+            cd "$base/original"
+            printf 'b84563d06b77611a44c0f375f3dee8f1816099bd24c4c27feeb671e17ace8f57  SimLang_0.0.0.9212.tar.gz\n' | sha256sum -c
+          ) | tee "$evidence/package-verification.log"
+          cp "$base/original/inherited-exact-package-check.log" "$evidence/"
+          cp qualification/a5/ADOPTION.tsv qualification/a5/A5_ConditionalFailureAware.siml "$evidence/"
+          Rscript --vanilla tools/install_qualification_dependencies.R 2>&1 | tee "$evidence/dependency-install.log"
+          python3 - "$base/final-a4/simlang-dependencies.tsv" "$RUNNER_TEMP/simlang-dependencies.tsv" <<'PY'
+          import csv, sys
+          def pins(path):
+              with open(path, newline='') as handle:
+                  return {r['package']: (r['version'],r['source_sha256']) for r in csv.DictReader(handle, delimiter='\t')}
+          assert pins(sys.argv[1]) == pins(sys.argv[2])
+          print("Dependency version and source hashes match adopted A4.")
+          PY
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$evidence/"
+          R CMD INSTALL --library="$base/library" "$base/original/SimLang_0.0.0.9212.tar.gz" 2>&1 | tee "$evidence/install.log"
+      - name: Run static and supplied-operand diagnostics without scientific dispatch
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a5"
+          /usr/bin/time -v -o "$base/evidence/process-resources.txt" Rscript --vanilla \
+            qualification/a5/STATIC_SUPPLIED.R "$GITHUB_WORKSPACE" "$base/evidence" "$base/library" 2>&1 \
+            | tee "$base/evidence/native-linux.log"
+          grep -F 'A5 STATIC AND SUPPLIED DIAGNOSTICS PASS.' "$base/evidence/native-linux.log"
+          test -s "$base/evidence/STOCHASTIC_HOLD"
+      - name: Record unchanged production tree and retained evidence hashes
+        if: always()
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/a5/evidence"
+          test "$(git rev-parse HEAD:SimLang)" = 075a1739760080c6275a39ca2a08d05075d23935
+          git diff --exit-code 3286deb5398f7337b9509e4f22b888dc603c591e HEAD -- SimLang
+          git diff --exit-code -- SimLang
+          printf 'package_tree_after=%s\n' "$(git rev-parse HEAD:SimLang)" >> "$evidence/source-identity.txt"
+          cd "$evidence"
+          find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 -r sha256sum > MANIFEST.sha256
+      - name: Retain Linux diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-a5-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a5/evidence/
+          if-no-files-found: error
+          retention-days: 14
