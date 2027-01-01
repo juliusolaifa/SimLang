@@ -15,7 +15,7 @@ use crate::checked::VerifiedDocument;
 use crate::exact::Exact;
 use crate::frontend::Json;
 use crate::identity::{self, CanonicalValue};
-use crate::{BOOK_COMMIT, BUILD_COMMIT, REFERENCE_COMMIT, VERSION, realization, rng};
+use crate::{BOOK_COMMIT, BUILD_COMMIT, REFERENCE_COMMIT, VERSION, invocation, realization, rng};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, DirBuilder, File, Metadata, OpenOptions};
@@ -43,6 +43,7 @@ pub struct OccurrenceError {
     pub message: String,
     pub store_accessed: bool,
     pub begin_may_exist: bool,
+    invocation_progress: Option<Json>,
 }
 impl OccurrenceError {
     fn new(code: &'static str, message: impl Into<String>) -> Self {
@@ -51,6 +52,7 @@ impl OccurrenceError {
             message: message.into(),
             store_accessed: false,
             begin_may_exist: false,
+            invocation_progress: None,
         }
     }
     fn store(mut self, begin_may_exist: bool) -> Self {
@@ -59,7 +61,7 @@ impl OccurrenceError {
         self
     }
     pub fn to_json(&self) -> String {
-        Json::object(vec![
+        let mut fields = vec![
             (
                 "schema",
                 Json::string("SimLang-Native-OccurrenceDiagnostic-v1"),
@@ -74,9 +76,19 @@ impl OccurrenceError {
             ("dispatch_authorized", Json::Bool(false)),
             ("scientific_admission", Json::Bool(false)),
             ("scientific_units_committed", Json::number(0)),
-            ("primitive_words_consumed", Json::number(0)),
-        ])
-        .render()
+            (
+                "primitive_words_consumed",
+                self.invocation_progress
+                    .as_ref()
+                    .and_then(|p| p.get("primitive_words_consumed"))
+                    .cloned()
+                    .unwrap_or_else(|| Json::number(0)),
+            ),
+        ];
+        if let Some(progress) = &self.invocation_progress {
+            fields.push(("invocation_progress", progress.clone()));
+        }
+        Json::object(fields).render()
     }
 }
 impl std::fmt::Display for OccurrenceError {
@@ -274,6 +286,7 @@ pub struct PreparedOccurrence {
     identity: String,
     evidence: Json,
     tasks: Vec<RegisteredTask>,
+    registry: rng::Registry,
 }
 impl PreparedOccurrence {
     pub fn to_json(&self) -> String {
@@ -761,6 +774,7 @@ pub fn prepare_occurrence(
         identity,
         evidence,
         tasks,
+        registry,
     })
 }
 
@@ -1074,6 +1088,7 @@ pub struct OccurrenceStore {
     registration_id: String,
     begin: Option<Record>,
     state: Cell<State>,
+    pub(crate) invocation_progress: invocation::Progress,
 }
 impl OccurrenceStore {
     pub fn path(&self) -> &Path {
@@ -1088,6 +1103,84 @@ impl OccurrenceStore {
     }
     pub fn tasks(&self) -> &[RegisteredTask] {
         self.prepared.tasks()
+    }
+    /// Consume the acknowledged BEGIN into one scoped, store-borrowing invocation.
+    /// No exported descriptor can construct this capability.
+    pub fn prepare_invocation(
+        &mut self,
+        begin: DurableBegin,
+    ) -> invocation::Result<invocation::ScopedInvocation<'_>> {
+        invocation::prepare(self, begin)
+    }
+    fn bind_invocation_error(&self, mut error: OccurrenceError) -> OccurrenceError {
+        if self.invocation_progress.issued() {
+            error.invocation_progress = Some(self.invocation_progress.json());
+        }
+        error
+    }
+    pub(crate) fn invocation_source(&self, begin: &DurableBegin) -> Result<invocation::Source> {
+        self.checked_live()?;
+        need(
+            self.state.get() == State::Open,
+            "INVOCATION_BEGIN_REQUIRED",
+            "an acknowledged live open BEGIN is required",
+        )?;
+        let record = self.begin.as_ref().ok_or_else(|| {
+            OccurrenceError::new("INVOCATION_BEGIN_REQUIRED", "BEGIN record is absent")
+        })?;
+        need(
+            begin.registration == self.registration_id && begin.evidence.render() == record.bytes,
+            "INVOCATION_BEGIN_BINDING",
+            "BEGIN belongs to a different live occurrence or task",
+        )?;
+        let descriptor = field(&begin.evidence, "descriptor")?;
+        let task_id = text(descriptor, "task_identity")?;
+        let task = self
+            .prepared
+            .tasks
+            .iter()
+            .find(|t| t.identity == task_id)
+            .ok_or_else(|| {
+                OccurrenceError::new("INVOCATION_TASK_BINDING", "BEGIN task is not registered")
+            })?;
+        need(
+            task.eligible && field(descriptor, "task")? == &task.evidence,
+            "INVOCATION_TASK_BINDING",
+            "BEGIN no longer matches its exact eligible task",
+        )?;
+        Ok(invocation::Source {
+            preparation: self.prepared.evidence.clone(),
+            registration_identity: self.registration_id.clone(),
+            root_identity: self.root_identity.clone(),
+            begin: begin.evidence.clone(),
+            task: task.evidence.clone(),
+            registry: self.prepared.registry.clone(),
+        })
+    }
+    pub(crate) fn recheck_invocation(&self, source: &invocation::Source) -> Result<()> {
+        self.checked_live()?;
+        need(
+            self.state.get() == State::Open
+                && source.preparation == self.prepared.evidence
+                && source.registration_identity == self.registration_id
+                && source.root_identity == self.root_identity
+                && source.registry == self.prepared.registry
+                && self
+                    .begin
+                    .as_ref()
+                    .is_some_and(|b| b.bytes == source.begin.render()),
+            "INVOCATION_LIVE_BINDING",
+            "invocation does not match the current live occurrence cut",
+        )?;
+        let task_id = text(&source.task, "identity")?;
+        need(
+            self.prepared
+                .tasks
+                .iter()
+                .any(|t| t.identity == task_id && t.eligible && t.evidence == source.task),
+            "INVOCATION_TASK_BINDING",
+            "invocation does not match the registered eligible task",
+        )
     }
     fn directory(&self) -> &Directory {
         self.directories
@@ -1135,12 +1228,15 @@ impl OccurrenceStore {
     fn checked_live(&self) -> Result<()> {
         self.verify_live().map_err(|e| {
             self.state.set(State::Poisoned);
-            e.store(true)
+            if self.invocation_progress.issued() {
+                self.invocation_progress.hold(e.code);
+            }
+            self.bind_invocation_error(e.store(true))
         })
     }
     pub fn audit_json(&self) -> Result<String> {
         self.checked_live()?;
-        Ok(Json::object(vec![
+        let mut fields = vec![
             ("schema", Json::string("SimLang-Occurrence-LiveAudit-v1")),
             ("status", Json::string("VerifiedLiveCut")),
             ("registration_identity", Json::string(&self.registration_id)),
@@ -1170,12 +1266,19 @@ impl OccurrenceStore {
             ("dispatch_authorized", Json::Bool(false)),
             ("scientific_admission", Json::Bool(false)),
             ("scientific_units_committed", Json::number(0)),
-            ("primitive_words_consumed", Json::number(0)),
-        ])
-        .render())
+            (
+                "primitive_words_consumed",
+                self.invocation_progress.words_json(),
+            ),
+        ];
+        if self.invocation_progress.issued() {
+            fields.push(("invocation_progress", self.invocation_progress.json()));
+        }
+        Ok(Json::object(fields).render())
     }
     pub fn begin(&mut self, task_identity: &str) -> Result<DurableBegin> {
         self.begin_inner(task_identity, 0)
+            .map_err(|e| self.bind_invocation_error(e))
     }
     fn begin_inner(&mut self, task_identity: &str, fault_stage: u8) -> Result<DurableBegin> {
         self.checked_live()?;
@@ -1265,6 +1368,7 @@ impl OccurrenceStore {
             message: format!("BEGIN publication was not acknowledged: {error}"),
             store_accessed: true,
             begin_may_exist: true,
+            invocation_progress: None,
         })?;
         self.begin = Some(record);
         self.state.set(State::Open);
@@ -1277,7 +1381,8 @@ impl OccurrenceStore {
 }
 
 /// Acknowledged BEGIN evidence from the live writer. This is deliberately not
-/// Clone and has no invocation, conversion, deserialization or admission method.
+/// Clone and cannot be imported. A separate live-store gate consumes this handle
+/// to issue the bounded scoped invocation; the evidence alone grants no authority.
 #[derive(Debug)]
 pub struct DurableBegin {
     identity: String,
@@ -1693,6 +1798,7 @@ fn create_store_inner(
         registration_id,
         begin: None,
         state: Cell::new(State::Registered),
+        invocation_progress: invocation::Progress::default(),
     };
     store.checked_live()?;
     Ok(store)

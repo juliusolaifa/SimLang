@@ -1,0 +1,55 @@
+{
+  "schema": "SimLang-M1-GovernedInvocation-QualificationProfile-v1",
+  "purpose": "One source-bound generator invocation after durable BEGIN and separate candidate eligibility",
+  "native_version": "0.1.0-dev.5",
+  "target": "Linux x86_64 under the retained private local process-loss store profile",
+  "reference_commit": "ee38b7f630baa7f152c7fde92af88762432a3879",
+  "adopted_begin_candidate": "42648248e422778417b0c72f9a69568bdc12cf10",
+  "adopted_integration": "cf754925803c18b243a287ce5080426d387bcfb9",
+  "book_commit": "4bf25f870b01f627a5acda1436beddf816824083",
+  "primary_sources": [
+    "native/examples/SampleMeanDemo.sl",
+    "native/examples/NormalLocationAndVariance.sl"
+  ],
+  "required_invariants": [
+    "An opaque single-use invocation retains its owning live store through effects and submission.",
+    "Exact source, task/version, scenario/replicate, BEGIN, declaration inputs, grants and assignments match the live occurrence.",
+    "One invocation realizes only its registered generator task; no aggregate cohort or method realization is authorized.",
+    "The whole exact 2*n registered primitive packet is consumed before transformations, without replacement draws.",
+    "Independent primitive reconstruction verifies the exact address, seed, slot, start, end, offsets, numerators and uniform payloads.",
+    "Official example samples are compared with the retained unchanged frozen R source realization.",
+    "Post-effect errors retain actual progress and never relabel completed primitive work as untouched.",
+    "Live store records are checked before scientific effects and again at candidate submission.",
+    "Dropping or losing a token does not create another invocation or qualified recovery authority.",
+    "Candidate eligibility remains a historical scoped check and grants no admitted-parent, scientific commitment or public report authority.",
+    "Historical zero-at-BEGIN fields do not establish zero current work after process loss.",
+    "Serialized receipts and rehashed descriptors cannot construct runtime authority."
+  ],
+  "source_observation_comparison": {
+    "rule": "retained serial numerical normal gate",
+    "absolute": 1e-13,
+    "relative": 1e-13,
+    "additional_scale": "max(abs(mean),sqrt(variance))"
+  },
+  "resource_limits": {
+    "qualification_timeout_seconds": 180,
+    "child_timeout_seconds": 30,
+    "child_output_bytes": 33554432,
+    "retained_regular_file_bytes": 16777216,
+    "maximum_processes": 100
+  },
+  "fault_claim": {
+    "actual_child_process_exit_evidence": true,
+    "exit_snapshots_are_diagnostic_not_durable_receipts": true,
+    "earlier_partial_effect_failures": "separate native cfg(test) controls",
+    "host_power_loss_proven": false,
+    "general_restart_or_recovery_qualified": false
+  },
+  "excluded_effects": {
+    "method_invocations": 0,
+    "scientific_admissions": 0,
+    "scientific_commits": 0,
+    "reports": 0,
+    "recovered_executions": 0
+  }
+}

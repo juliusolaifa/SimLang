@@ -1,11 +1,11 @@
-# SimLang native engine — occurrence and numerical services
+# SimLang native engine — governed generator invocation
 
 This Rust workspace implements the adopted Phase 6 M1 foundations and the next
-checked plans, bounded numerical candidate realization, and the occurrence and
-durable-BEGIN component. It contains
+checked plans, bounded numerical candidate realization, occurrence registration,
+durable BEGIN, and governed generator invocation with candidate eligibility. It contains
 one engine library and a standalone CLI,
 with no third-party Rust dependencies. The native development version is
-`0.1.0-dev.4`; the frozen R reference remains `0.0.0.9214` at
+`0.1.0-dev.5`; the frozen R reference remains `0.0.0.9214` at
 `ee38b7f630baa7f152c7fde92af88762432a3879`.
 
 ## Build and check an example
@@ -23,7 +23,7 @@ cargo build --release --locked --offline
 
 The Linux qualification artifact contains `simlang` and a `simLang` alias for
 the same executable, both examples, the identity schema and separate numerical
-and BEGIN qualification drivers. The artifact is for
+BEGIN, and governed-invocation qualification drivers. The artifact is for
 Ubuntu 24.04 x86_64. R and Python serve as independent qualification tools; the
 native binary has no R or Python runtime dependency.
 
@@ -142,8 +142,12 @@ source or accessing a store.
   input/grant witnesses, explicit private-root store mapping, exclusive fresh
   ownership, immutable durable BEGIN and live-cut integrity checks. The owned
   handles supply no production invocation, admission or resume capability.
+- `invocation`: consuming store-borrowed authority for one exact begun generator,
+  its assigned complete primitive packet, typed candidate and separate live-cut
+  eligibility check. Historical eligibility evidence supplies no accepted parent,
+  scientific commitment or resumed-execution authority.
 
-Run `python3 tools/run_p6_m1_begin_qualification.py --help` from the repository
+Run `python3 tools/run_p6_m1_invocation_qualification.py --help` from the repository
 root. The Linux workflow preserves the complete frozen R package, replays the
 adopted frontend and primitive RNG comparisons, compares supported static
 projections with the actual R reference, independently reconstructs canonical
@@ -158,6 +162,13 @@ The BEGIN suite independently inspects persisted registration and task evidence,
 tests fresh-store and live-lock exclusion, source and grant mutations, open
 attempts, uncertain publication and actual child-process loss. Its operational
 store work is separate from the retained numerical/RNG regressions.
+
+The invocation suite checks the same live occurrence before effects and at
+candidate submission. It independently reconstructs the selected packet and
+compares source-matched samples with frozen R evidence. Process loss, abandoned
+handles, altered live records and rehashed semantic mutations retain their
+actual work and expected refusals. The new suite never treats historical
+zero-at-BEGIN counters as zero current consumption after effects.
 
 ## Numerical qualification driver
 
@@ -225,12 +236,46 @@ hardware power loss, hostile path replacement, remote stores and general
 recovery are outside this qualification. The driver consumes zero primitive
 words, realizes no candidate and admits or commits no scientific result.
 
-The controlling current scope is
+The BEGIN component's scope is
 [the BEGIN contract](../planning/phase6/m1-durable-begin/CONTRACT.md).
-Public `run FILE` remains unavailable. Governed per-task invocation, scientific
-admission/commitment, complete scientific evidence, recovery and reporting are
-subsequent M1 work. Initial M1 acceptance still requires the adopted A1-shaped
-source-to-report path; complete M1 retains the full mandatory capability matrix,
-including the bounded A3/A4 fitting and inference rows.
+
+## Governed generator invocation and candidate eligibility
+
+The next development driver executes one registered generator after its durable
+BEGIN, while retaining the owning store through candidate submission:
+
+```sh
+cd native
+cargo build --release --examples --locked --offline
+simlang_invocation_root="$(mktemp -d)"
+./target/release/examples/invocation_vectors eligible examples/SampleMeanDemo.sl "$simlang_invocation_root" invocation-example-1
+```
+
+The fresh-root rules above apply. The default selected task is the first eligible
+generator. Only its exact registered primitive packet and sample are realized;
+the other registered units and all methods remain uninvoked by this driver.
+The returned eligibility snapshot records a successful check at that live cut.
+It does not admit a sampled parent, commit a result, resolve the open attempt,
+authorize another task or create a scientific report.
+
+The opaque invocation and candidate each retain an exclusive borrow of the live
+store and consume their predecessor. Actual consumption survives in the live
+audit even if the candidate is abandoned or its eligibility is refused. A whole
+fixed-cost packet is drawn before transforms; a transform failure withholds the
+whole sample and retains its packet, with no replacement draws. Exported JSON
+cannot recreate these capabilities. Process loss retains the earlier unresolved
+BEGIN and supplies no qualified reopen or retry.
+
+The new scope is [the invocation contract](../planning/phase6/m1-governed-invocation/CONTRACT.md).
+Candidate eligibility uses trusted internal construction and a private expected
+identity together with live custody checks; independent qualification supplies
+the separate numerical/primitive comparisons. It is not general foreign-candidate
+validation or archive authentication.
+
+Public `run FILE` remains unavailable. Scientific admission/commitment, operational
+resolution, complete scientific evidence, recovery and reporting remain M1 work.
+Initial M1 acceptance still requires the adopted A1-shaped source-to-report and
+recovery path; complete M1 retains the full mandatory capability matrix, including
+the bounded A3/A4 fitting and inference rows.
 
 Unicode-derived data retain their existing notices under `profiles/unicode`.

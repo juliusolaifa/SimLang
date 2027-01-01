@@ -139,7 +139,8 @@ def scoped_nodes(scenario):
 
 
 class Inspector:
-    def __init__(self):
+    def __init__(self, expected_version="0.1.0-dev.4"):
+        self.expected_version = expected_version
         self.identities = 0
         self.task_rows = 0
         self.input_witnesses = 0
@@ -277,7 +278,7 @@ class Inspector:
             "runtime_ready": False, "dispatch_authorized": False, "scientific_admission": False,
             "scientific_units_committed": 0}
         self.same(p, expected_preparation, "complete occurrence preparation authority and scope")
-        require(p["engine_version"] == "0.1.0-dev.4", "native increment version")
+        require(p["engine_version"] == self.expected_version, "native increment version")
         return document, p
 
     def bundle(self, bundle, raw, locator, root, label, parameters=None):
@@ -345,11 +346,11 @@ class Inspector:
 
 
 class Harness:
-    def __init__(self, repo, binary, output):
+    def __init__(self, repo, binary, output, expected_version="0.1.0-dev.4"):
         self.repo, self.binary, self.output = repo, binary, output
         self.profile = loads((HERE / "qualification_profile.json").read_bytes())
         self.started = time.monotonic()
-        self.inspector = Inspector()
+        self.inspector = Inspector(expected_version)
         self.processes, self.cases, self.mutations = [], [], []
         self.accounted_roots = set()
         self.work = []
@@ -818,13 +819,14 @@ def main():
     parser.add_argument("--repo", required=True, type=Path)
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--evidence-dir", required=True, type=Path)
+    parser.add_argument("--native-version", default="0.1.0-dev.4")
     args = parser.parse_args()
     root, binary, output = args.repo.resolve(), args.binary.resolve(), args.evidence_dir.resolve()
     output.mkdir(parents=True, exist_ok=True)
     require(not any(output.iterdir()), "new empty evidence directory required; retain previous attempts")
     harness = None
     try:
-        harness = Harness(root, binary, output)
+        harness = Harness(root, binary, output, args.native_version)
         report = harness.execute()
     except Exception as error:
         report = {"schema": "SimLang-M1-DurableBegin-IndependentVerification-v1", "status": "FAIL",
