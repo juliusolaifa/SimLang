@@ -1,19 +1,22 @@
 args <- commandArgs(TRUE)
-stopifnot(length(args) %in% c(6L,7L))
+stopifnot(length(args) %in% c(6L,7L,8L))
 root <- normalizePath(args[[1L]])
 out <- normalizePath(args[[2L]])
 lib <- normalizePath(args[[3L]])
 executed <- normalizePath(args[[4L]])
 anchor_dir <- normalizePath(args[[5L]])
 here <- normalizePath(args[[6L]])
-second <- length(args)==7L
-parent_path <- if(second) normalizePath(args[[7L]]) else NULL
-slot_offset <- if(second)1000L else 0L
+third <- length(args)==8L
+if(third) stopifnot(identical(args[[8L]],"third"))
+continuation <- length(args)>=7L
+parent_path <- if(continuation) normalizePath(args[[7L]]) else NULL
+slot_offset <- if(third)2000L else if(continuation)1000L else 0L
 look_size <- slot_offset+1000L
-look_file <- if(second)"second-look.tsv"else"first-look.tsv"
-anchor_file <- if(second)"SECOND_LOOK_BOUNDARY.json"else"FIRST_LOOK_BOUNDARY.json"
-report_file <- if(second)"rp09-second-look-public.rds"else"rp09-first-look-public.rds"
-pass_message <- if(second)"RP09.2 ANCHORED RESTORE AND PUBLIC REPORT PASS"else"RP09 ANCHORED RESTORE AND PUBLIC REPORT PASS"
+look_file <- if(third)"third-look.tsv"else if(continuation)"second-look.tsv"else"first-look.tsv"
+anchor_file <- if(third)"THIRD_LOOK_BOUNDARY.json"else if(continuation)"SECOND_LOOK_BOUNDARY.json"else"FIRST_LOOK_BOUNDARY.json"
+report_file <- if(third)"rp09-third-look-public.rds"else if(continuation)"rp09-second-look-public.rds"else"rp09-first-look-public.rds"
+pass_message <- if(third)"RP09.3 ANCHORED RESTORE AND PUBLIC REPORT PASS"else
+    if(continuation)"RP09.2 ANCHORED RESTORE AND PUBLIC REPORT PASS"else"RP09 ANCHORED RESTORE AND PUBLIC REPORT PASS"
 library(SimLang,lib.loc=lib)
 source(file.path(here,"common.R"))
 
@@ -69,7 +72,7 @@ eq(z[["tip"]],look[["tip"]],"same independently immutable ledger tip")
 eq(z[["sequence"]],2L*look_size,"exact persisted event count")
 eq(z[["recorded"]],look_size,"complete cumulative original receipts")
 eq(z[["attempts"]],look_size,"no replay or retries")
-eq(z[["active"]],NULL,"closed first-look boundary")
+eq(z[["active"]],NULL,"closed registered look boundary")
 eq(z[["state"]][["orphans"]],character(),"no orphan files")
 eq(z[["state"]][["header"]],reading("original-header.rds",executed),"same original ledger header")
 eq(which(z[["state"]][["status"]]=="Recorded"),seq_len(look_size),"exact ordered authorized cohort")
@@ -78,16 +81,19 @@ eq(monitor,reading("original-monitor.rds",executed),"byte-equivalent restored or
 eq(monitor[["next_look"]],look_size+1000L,"restoration leaves following look pending")
 eq(monitor[["status"]],"AwaitingLook","nonterminal original disposition")
 retained_k <- 0L
-if(second){
+if(continuation){
     parent_monitor <- reading("original-monitor.rds",parent_path)
-    eq(head(monitor[["history"]],1L),parent_monitor[["history"]],"accepted first-look decision preserved")
-    parent_file <- file.path(executed,"predecessor","FIRST_LOOK_BOUNDARY.json")
-    eq(sha(parent_file),"a10b78405915fe78e0a9facf688b9be4a8b7ffa1770b459a6ebb8620b36b3d62","accepted external predecessor")
-    parent_rows <- read.delim(file.path(parent_path,"independent-unit-audit.tsv"),stringsAsFactors=FALSE,colClasses="character")
+    eq(head(monitor[["history"]],length(parent_monitor[["history"]])),parent_monitor[["history"]],"accepted prior decisions preserved")
+    parent_file <- file.path(executed,"predecessor",if(third)"SECOND_LOOK_BOUNDARY.json"else"FIRST_LOOK_BOUNDARY.json")
+    eq(sha(parent_file),if(third)"9f2c31b349a851280e236fe240d535d83ad4d75fdd738e6e9c9a8768ad8a4ef7"else
+        "a10b78405915fe78e0a9facf688b9be4a8b7ffa1770b459a6ebb8620b36b3d62","accepted external predecessor")
+    rows_path <- if(third)file.path(executed,"predecessor","cumulative-membership-rows.tsv")else
+        file.path(parent_path,"independent-unit-audit.tsv")
+    parent_rows <- read.delim(rows_path,stringsAsFactors=FALSE,colClasses="character")
     eq(nrow(parent_rows),slot_offset,"all accepted prefix receipts represented")
     parent_hashes <- vapply(z[["state"]][["terminal"]][seq_len(slot_offset)],`[[`,character(1),"sha256")
     eq(parent_hashes,parent_rows[["compact_sha256"]],"entire accepted compact receipt prefix after restore")
-    eq(sum(as.integer(parent_rows[["membership"]])),949L,"accepted original coverage count")
+    eq(sum(as.integer(parent_rows[["membership"]])),if(third)1897L else 949L,"accepted original coverage count")
     retained_k <- parent_monitor[["covered"]]
 }
 phase <- "archived_receipt_audit"
@@ -100,6 +106,17 @@ timed("check_each_original_issued_receipt",{
         eq(hash(full),compact[["record"]][["native_receipt_sha256"]],"authenticated full receipt by original compact version")
         eq(full[["slot"]],slot,"exact original native scientific unit")
         eq(full[["receipt"]][["sample"]][["cursor"]][["record"]][["slot"]],slot,"same registered randomization slot")
+        if(third){
+            sample <- full[["receipt"]][["sample"]]
+            observed <- vapply(sample[["payload"]][["items"]],function(x) num(x[["bits"]]),numeric(1L))
+            eq(length(observed),20L,"twenty issued observations")
+            center <- mean(observed)
+            bounds <- center+c(-1,1)*stats::qt(.975,19)*stats::sd(observed)/sqrt(20)
+            captured <- vapply(c("lower_bits","upper_bits"),function(name) num(per_unit[[name]][[j]]),numeric(1L))
+            near(bounds,captured,"independent Student arithmetic on retained observations")
+            eq(as.integer(bounds[[1L]]<=0&&0<=bounds[[2L]]),as.integer(per_unit[["membership"]][[j]]),
+                "independent inclusive coverage on retained observations")
+        }
     }
 })
 r <- grid(look_size,retained_k+sum(as.integer(per_unit[["membership"]])))

@@ -60,27 +60,27 @@ def prepare(first,anchor,final,executed):
     print(f"Accepted predecessor {PARENT_SHA}. All 2002 store files verified before restoration.")
 
 
-def journal(executed):
+def journal(executed, start=1000):
     data = rows(executed / "computation-journal.tsv")
-    slot = 999
+    slot = start - 1
     captured = Counter()
     aggregate = Counter()
     for row in data:
         slot_next = int(row["slot"])
         if slot_next > slot:
-            if slot_next != slot+1 or (slot >= 1000 and captured != COUNTERS):
+            if slot_next != slot+1 or (slot >= start and captured != COUNTERS):
                 raise ValueError("Unexpected slot transition in new operation journal")
             slot = slot_next
             captured.clear()
         key = row["counter"]
         count = int(row["increment"])
-        if slot_next != slot or slot >= 2000 or key not in COUNTERS or count != (20 if key == "observations" else 1):
+        if slot_next != slot or slot >= start+1000 or key not in COUNTERS or count != (20 if key == "observations" else 1):
             raise ValueError("Unauthorized operation in new journal")
         aggregate[key] += count
         captured[key] += count
         if int(row["cumulative"]) != aggregate[key] or captured[key] > COUNTERS[key]:
             raise ValueError("Operation count disagrees with cumulative journal")
-    if slot != 1999 or captured != COUNTERS or len(data) != 47000:
+    if slot != start+999 or captured != COUNTERS or len(data) != 47000:
         raise ValueError("Incomplete new unit operation accounting")
     accounting = single(executed / "computational-accounting.tsv")
     for key,count in COUNTERS.items():
