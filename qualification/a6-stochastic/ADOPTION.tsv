@@ -1,0 +1,5 @@
+scope	disposition	exact_evidence
+A6-R1 same-build compatible extension custody	Owner adopted within qualified scope	0.0.0.9214 production ee38b7f630baa7f152c7fde92af88762432a3879, package tree 66c0f8a02c523af97a73e98a0a19958871182e6b
+A6-R1 non-dispatch qualification	Accepted evidence	Commit d194269e9890cafa234aaed6025421ba514f46d7, Linux 53057979882, artifact 18369046459
+A6-R1 populated deterministic custody	Accepted evidence	Commit e8c22f74ee6df5ccd9f9d2bcb7141b384e1701b3, Linux 53061493611, artifact 18370420244
+Original frozen A6 stochastic experiment	Authorized 4 → 8 → 16 sequence	Frozen qualification/a6 sources, seed 20260606, namespace a6-compatible-extension, sixteen new stochastic units
