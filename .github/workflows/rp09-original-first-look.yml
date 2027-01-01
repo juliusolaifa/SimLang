@@ -1,0 +1,229 @@
+name: SimLang original RP09 first look
+on:
+  push:
+    branches: [acceptance/rp09-original-first-look]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+
+jobs:
+  original-first-look:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 42
+    outputs:
+      evidence_id: ${{ steps.execution_upload.outputs.artifact-id }}
+      evidence_digest: ${{ steps.execution_upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        timeout-minutes: 8
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Authenticate exact 0.0.0.9214 and preserved custody evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runner="$RUNNER_TEMP/rp09-first"
+          evidence="$runner/executed"
+          mkdir -p "$evidence/inherited" "$runner/library" "$runner/a6" "$runner/historic"
+          production=ee38b7f630baa7f152c7fde92af88762432a3879
+          tree=66c0f8a02c523af97a73e98a0a19958871182e6b
+          test "$(git rev-parse "$production:SimLang")" = "$tree"
+          test "$(git rev-parse HEAD:SimLang)" = "$tree"
+          git diff --exit-code "$production" HEAD -- SimLang qualification/wave4
+          printf 'production=%s\npackage_tree=%s\nharness=%s\nrun=%s\nattempt=%s\n' \
+            "$production" "$tree" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$evidence/source-identity.txt"
+          python3 tools/run_qualification.py --verify-only | tee "$evidence/source-verification.log"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/53063443751" > "$evidence/inherited/a6-run.json"
+          jq -e '.head_sha=="d6b9692b001e47e589a5386e188337dd43bf7b86" and .conclusion=="success"' "$evidence/inherited/a6-run.json"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18370477340/zip" > "$runner/a6.zip"
+          python3 qualification/rp09-first-look/custody.py extract "$runner/a6.zip" "$runner/a6" \
+            3dcbb15e5044befff12e0ce2379b1d5b13387ac38a266c3a00dfb3194f3f8a2e | tee "$evidence/inherited/a6-validation.log"
+          grep -Fx 'A6 ORIGINAL STOCHASTIC ACCEPTANCE PASS' "$runner/a6/ACCEPTANCE_PASS"
+          grep -Fx 'Status: OK' "$runner/a6/inherited/r-cmd-check-linux.log"
+          cp "$runner/a6/inherited/r-cmd-check-linux.log" "$evidence/inherited/"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52772036294" > "$evidence/inherited/historical-rp09-run.json"
+          jq -e '.head_sha=="f01a78934f4f10d395006298cf9a6d1b9cb17e30" and .conclusion=="success"' "$evidence/inherited/historical-rp09-run.json"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18251729139/zip" > "$evidence/inherited/historical-rp09.zip"
+          printf '%s  %s\n' 5e53c7c2c8d784310ec2e79d36a77367eaa0545f24bed8a44f8f59d6c778ba99 \
+            "$evidence/inherited/historical-rp09.zip" | sha256sum -c
+          unzip -q "$evidence/inherited/historical-rp09.zip" -d "$runner/historic"
+          historic="$(dirname "$(find "$runner/historic" -name c7-6d-looks.tsv -print -quit)")"
+          (cd "$historic"; cat <<'HASHES' | sha256sum -c
+          ae513ba9be2275c140a7fd2cdd3c7c4a76b14eec161849785bc549a303a1a736  c7-6d-looks.tsv
+          45f9b52090935acc7238f33ae6a6f80e9fe4a5de9836a9c00df2dfd8a6bfbf34  c7-6d-membership.tsv
+          e0f6d4755d94e4a98dfaf5be262947b028dbf2dcbc3b667e2b46bb9b88be18c2  c7-6d-receipts.rds
+          HASHES
+          ) | tee "$evidence/inherited/historical-byte-parity.log"
+          (cd qualification/rp09-first-look/prior; sha256sum -c MANIFEST.sha256)
+          cp -R qualification/rp09-first-look/prior "$evidence/inherited/structural-review"
+          python3 qualification/rp09-first-look/predispatch.py "$evidence/inherited/structural-review" | tee "$evidence/inherited/structural-review-result.log"
+          cp "$runner/a6/SimLang_0.0.0.9214.tar.gz" "$evidence/"
+          printf '%s  %s\n' 0e11c4ea64f8a42c19fbaf3e4c9d61028ed5ae6e8ccbf415b33870a5270f5058 "$evidence/SimLang_0.0.0.9214.tar.gz" | sha256sum -c
+          Rscript --vanilla tools/install_qualification_dependencies.R 2>&1 | tee "$evidence/dependencies.log"
+          diff -u <(cut -f1-4 "$RUNNER_TEMP/simlang-dependencies.tsv") <(cut -f1-4 "$runner/a6/simlang-dependencies.tsv")
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$evidence/"
+          R CMD INSTALL --library="$runner/library" "$evidence/SimLang_0.0.0.9214.tar.gz" 2>&1 | tee "$evidence/package-install-linux.log"
+      - name: Execute only the registered 1,000-unit first look
+        run: |
+          set -euo pipefail
+          runner="$RUNNER_TEMP/rp09-first"
+          evidence="$runner/executed"
+          df -Pk "$evidence" > "$evidence/filesystem-before.txt"
+          /usr/bin/time -v -o "$evidence/process-resources.txt" Rscript --vanilla qualification/rp09-first-look/execute.R \
+            "$PWD" "$evidence" "$runner/library" execute "$PWD/qualification/rp09-first-look" 2>&1 | tee "$evidence/original-rp09-linux.log"
+          grep -Fx 'RP09 FIRST LOOK NATIVE EXECUTION PASS' "$evidence/EXECUTION_PASS"
+          cat "$evidence/first-look.tsv" "$evidence/computational-accounting.tsv" "$evidence/phase-timing.tsv"
+      - name: Preserve original store and first-failure evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/rp09-first/executed"
+          mkdir -p "$evidence"
+          if [ -d "$evidence/live-store" ]; then
+            du -sb "$evidence/live-store" > "$evidence/store-apparent-bytes.txt"
+            du -sB1 "$evidence/live-store" > "$evidence/store-filesystem-bytes.txt"
+            df -Pk "$evidence" > "$evidence/filesystem-after.txt"
+          fi
+          git diff --exit-code -- SimLang qualification/wave4
+          cd "$evidence"
+          find . -type f ! -path './MANIFEST.sha256' -print0 | sort -z | xargs -0 -r sha256sum > MANIFEST.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: execution_upload
+        if: always()
+        with:
+          name: rp09-first-look-execution-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rp09-first/executed/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
+  anchor-original-store:
+    if: github.run_attempt == '1'
+    needs: original-first-look
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      anchor_id: ${{ steps.anchor_upload.outputs.artifact-id }}
+      anchor_digest: ${{ steps.anchor_upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Review immutable execution upload and register external first-look boundary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ needs.original-first-look.outputs.evidence_id }}
+          ARTIFACT_DIGEST: ${{ needs.original-first-look.outputs.evidence_digest }}
+        run: |
+          set -euo pipefail
+          ARTIFACT_DIGEST="${ARTIFACT_DIGEST#sha256:}"
+          runner="$RUNNER_TEMP/rp09-anchor"
+          mkdir -p "$runner/input" "$runner/anchored"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT" > "$runner/anchored/producer-artifact.json"
+          jq -e --arg run "$GITHUB_RUN_ID" --arg head "$GITHUB_SHA" --arg digest "sha256:$ARTIFACT_DIGEST" \
+            '(.workflow_run.id|tostring)==$run and .workflow_run.head_sha==$head and .digest==$digest and (.expired|not)' "$runner/anchored/producer-artifact.json"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > "$runner/input.zip"
+          python3 qualification/rp09-first-look/custody.py extract "$runner/input.zip" "$runner/input" "$ARTIFACT_DIGEST"
+          python3 qualification/rp09-first-look/streams.py "$runner/input" | tee "$runner/anchored/independent-mathematics.log"
+          python3 qualification/rp09-first-look/custody.py anchor "$runner/input" "$runner/anchored" \
+            "$GITHUB_RUN_ID" "$GITHUB_SHA" "$ARTIFACT" "$ARTIFACT_DIGEST" | tee "$runner/anchored/anchor-issuance.log"
+          cd "$runner/anchored"
+          find . -type f ! -path './MANIFEST.sha256' -print0 | sort -z | xargs -0 -r sha256sum > MANIFEST.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: anchor_upload
+        with:
+          name: rp09-first-look-anchor-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rp09-anchor/anchored/
+          if-no-files-found: error
+          retention-days: 30
+
+  verify-original-store:
+    if: github.run_attempt == '1'
+    needs: [original-first-look, anchor-original-store]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        timeout-minutes: 8
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Verify external boundary and run corruption and rollback controls
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ needs.original-first-look.outputs.evidence_id }}
+          ARTIFACT_DIGEST: ${{ needs.original-first-look.outputs.evidence_digest }}
+          ANCHOR: ${{ needs.anchor-original-store.outputs.anchor_id }}
+          ANCHOR_DIGEST: ${{ needs.anchor-original-store.outputs.anchor_digest }}
+        run: |
+          set -euo pipefail
+          ARTIFACT_DIGEST="${ARTIFACT_DIGEST#sha256:}"
+          ANCHOR_DIGEST="${ANCHOR_DIGEST#sha256:}"
+          runner="$RUNNER_TEMP/rp09-verify"
+          mkdir -p "$runner/input" "$runner/anchored" "$runner/verification" "$runner/library"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ANCHOR" > "$runner/verification/external-anchor-artifact.json"
+          jq -e --arg run "$GITHUB_RUN_ID" --arg head "$GITHUB_SHA" --arg digest "sha256:$ANCHOR_DIGEST" \
+            '(.workflow_run.id|tostring)==$run and .workflow_run.head_sha==$head and .digest==$digest and (.expired|not)' "$runner/verification/external-anchor-artifact.json"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/$ANCHOR/zip" > "$runner/anchor.zip"
+          python3 qualification/rp09-first-look/custody.py extract "$runner/anchor.zip" "$runner/anchored" "$ANCHOR_DIGEST"
+          jq -e --arg id "$ARTIFACT" --arg sha "$ARTIFACT_DIGEST" --arg head "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
+            '.execution_artifact==$id and .execution_artifact_digest==$sha and .execution_commit==$head and .execution_run==$run' \
+            "$runner/anchored/FIRST_LOOK_BOUNDARY.json"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > "$runner/input.zip"
+          python3 qualification/rp09-first-look/custody.py extract "$runner/input.zip" "$runner/input" "$ARTIFACT_DIGEST"
+          python3 qualification/rp09-first-look/custody.py refusal "$runner/input" "$runner/anchored/FIRST_LOOK_BOUNDARY.json" \
+            "$runner/verification/external-custody-verification.json"
+          sha256sum "$runner/anchored/FIRST_LOOK_BOUNDARY.json" | awk '{print $1}' > "$runner/verification/accepted-boundary.sha256"
+          cp "$runner/anchored/FIRST_LOOK_BOUNDARY.json" "$runner/verification/"
+          cat "$runner/verification/external-custody-verification.json"
+          chmod -R a-w "$runner/input"
+      - name: Restore original scientific prefix and verify the native public report without replay
+        run: |
+          set -euo pipefail
+          runner="$RUNNER_TEMP/rp09-verify"
+          evidence="$runner/verification"
+          Rscript --vanilla tools/install_qualification_dependencies.R 2>&1 | tee "$evidence/dependencies.log"
+          diff -u <(cut -f1-4 "$RUNNER_TEMP/simlang-dependencies.tsv") <(cut -f1-4 "$runner/input/simlang-dependencies.tsv")
+          printf '%s  %s\n' 0e11c4ea64f8a42c19fbaf3e4c9d61028ed5ae6e8ccbf415b33870a5270f5058 "$runner/input/SimLang_0.0.0.9214.tar.gz" | sha256sum -c
+          R CMD INSTALL --library="$runner/library" "$runner/input/SimLang_0.0.0.9214.tar.gz" 2>&1 | tee "$evidence/package-install-linux.log"
+          /usr/bin/time -v -o "$evidence/process-resources.txt" Rscript --vanilla qualification/rp09-first-look/verify.R \
+            "$PWD" "$evidence" "$runner/library" "$runner/input" "$runner/anchored" "$PWD/qualification/rp09-first-look" 2>&1 | tee "$evidence/anchored-rp09-linux.log"
+          grep -Fx 'RP09 ANCHORED RESTORE AND PUBLIC REPORT PASS' "$evidence/VERIFICATION_PASS"
+          python3 qualification/rp09-first-look/custody.py refusal "$runner/input" "$runner/anchored/FIRST_LOOK_BOUNDARY.json" \
+            "$evidence/post-verification-custody.json"
+          cmp "$evidence/post-verification-custody.json" "$evidence/external-custody-verification.json"
+          cat "$evidence/public-report-verification.tsv" "$evidence/verification-timing.tsv"
+      - name: Preserve final report and verification logs
+        if: always()
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/rp09-verify/verification"
+          mkdir -p "$evidence"
+          git diff --exit-code -- SimLang qualification/wave4
+          cd "$evidence"
+          find . -type f ! -path './MANIFEST.sha256' -print0 | sort -z | xargs -0 -r sha256sum > MANIFEST.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rp09-first-look-verified-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rp09-verify/verification/
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,21 @@
+SUPPLIED CUSTODY 1 fixture records 1000 events 2000 disposition AwaitingLook export verified
+SUPPLIED CUSTODY 2 fixture records 2000 events 4000 disposition AwaitingLook export verified
+SUPPLIED CUSTODY 3 fixture records 3000 events 6000 disposition PrecisionAchieved export verified
+                        schema
+1 rp09-structural-fixture-only
+                                                             build
+1 78d8190c4015164b357052a5e2cff0700b9baa082b3a4d2271d0855f38d20883
+                                                              plan
+1 27b50a4c802ae5d23861891c93a48f38956a5a13d65093e2f3e1a932e1bfecf7
+                                                           binding events
+1 b29e40f2d68ec81c98c3ce661c445e0327e283e77f6bf28ce2151c747a449fb1   6000
+                                                               tip
+1 5c90b3441665775b44ee8f10c85e6774aa29108d5efa2c558ad9688a72eb5751
+                                                          snapshot
+1 2be2fa65fbcd75df97b6c7e83ef8d88d08e5f1f48ed63be4e9010f28acbe0c00
+                                                            parent
+1 57516d9c7a4d1987974ef37a8077414f8d95d658ff206b0e3d9de6062bb84174
+                                                         inventory
+1 536bd5c44487e46c7ae86c9e406d64e34185dca3da89bc9a9fc4b491c85f9a7b
+STRUCTURAL CUSTODY PASS. 66 assertions. 3000 supplied schema controls in 6000 events, zero scientific units, no scientific receipt reuse.
+time: sysctl kern.clockrate: Operation not permitted

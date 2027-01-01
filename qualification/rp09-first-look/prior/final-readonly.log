@@ -1,0 +1,4 @@
+Read-only native public verify passed on the unchanged 6000-event supplied record archive. Zero scientific work.
+Exit code: 0
+Elapsed seconds: 45.217
+Child peak RSS from resource.getrusage (macOS bytes): 457572352

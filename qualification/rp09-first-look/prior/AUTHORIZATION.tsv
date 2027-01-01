@@ -1,0 +1,23 @@
+scope	counter	proposed_ceiling	unit	accounting
+fresh first scenario only	unique_scientific_units	1000	outer units	Original slots 0–999 in one unchanged six-scenario plan
+fresh first scenario only	scientific_attempts	1000	attempts	One initial attempt per slot only
+fresh first scenario only	stream_uses	1000	streams	One original immutable stream assignment per unit
+fresh first scenario only	normal_sample_blocks	1000	blocks	One Normal(0,4) sample of size 20 per unit
+fresh first scenario only	normal_observations	20000	values	40 primitives yield 20 observations per completed unit
+fresh first scenario only	primitive_rng_transitions	40000	transitions	Two primitive transitions per observation in the original Box–Muller implementation
+fresh first scenario only	student_method_evaluations	1000	method evaluations	One registered Student computation per unit
+fresh first scenario only	sample_mean_computations	1000	method-local evaluations	One per Student invocation, no separate shared producer
+fresh first scenario only	sample_standard_deviations	1000	method-local evaluations	One per Student invocation
+fresh first scenario only	student_quantile_evaluations	1000	method-local evaluations	One evaluation of the registered t19 critical value per invocation
+fresh first scenario only	point_output_evaluations	1000	outputs	One registered estimate projection per invocation
+fresh first scenario only	confidence_interval_evaluations	1000	outputs	One 95% Student confidence interval per invocation
+fresh first scenario only	aligned_truth_reference_realizations	1000	references	Exact generating mean 0 under evaluation-only authorization
+fresh first scenario only	candidate_coverage_memberships	1000	outer contributions	One inclusive membership per complete unit, no successful-subset denominator
+fresh first scenario only	completed_registered_looks	1	looks	N=1000 only, rechecking the same bounds is deterministic verification
+fresh first scenario only	stopped_fixed_sample_mcse	0	admitted calculations	U stays withheld
+fresh first scenario only	native_statistical_fits	0	fits	No estimator fitting routine
+fresh first scenario only	independent_optimizer_calls	0	calls	No optimizer
+fresh first scenario only	retries	0	attempts	Unexpected failure stops and preserves the partial ledger
+fresh first scenario only	replacement_datasets	0	datasets	Population and allocations remain immutable
+fresh first scenario only	scientific_replays	0	replays	No public audit action or independent regeneration at this look
+fresh first scenario only	new_ledger_events	2000	event files	One begin and one finish or interrupt per attempt plus existing store binding and header
