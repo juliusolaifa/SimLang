@@ -23,6 +23,8 @@ enum Phase {
     PacketComplete,
     CandidateReturned,
     Eligible,
+    CommitmentUnconfirmed,
+    Committed,
     Held,
 }
 impl Phase {
@@ -34,13 +36,16 @@ impl Phase {
             Self::PacketComplete => "PrimitivePacketComplete",
             Self::CandidateReturned => "CandidateReturned",
             Self::Eligible => "EligibilityChecked",
+            Self::CommitmentUnconfirmed => "CommitmentPublicationUnconfirmed",
+            Self::Committed => "GeneratorTaskCommitted",
             Self::Held => "HeldUnresolved",
         }
     }
 }
 
-/// Process-local progress never replaces durable attempt history. Loss of this
-/// progress leaves BEGIN unresolved and confers no resumed cursor authority.
+/// Process-local progress never replaces durable attempt history. Before atomic
+/// commitment, losing this progress leaves BEGIN unresolved. No progress snapshot
+/// confers resumed cursor authority.
 #[derive(Debug)]
 pub(crate) struct Progress {
     phase: Cell<Phase>,
@@ -48,6 +53,8 @@ pub(crate) struct Progress {
     invocations: Cell<usize>,
     transforms: Cell<usize>,
     candidates: Cell<usize>,
+    committed: Cell<bool>,
+    commitment_unconfirmed: Cell<bool>,
     invocation_identity: RefCell<Option<String>>,
     candidate_identity: RefCell<Option<String>>,
     packet: RefCell<Option<Json>>,
@@ -61,6 +68,8 @@ impl Default for Progress {
             invocations: Cell::new(0),
             transforms: Cell::new(0),
             candidates: Cell::new(0),
+            committed: Cell::new(false),
+            commitment_unconfirmed: Cell::new(false),
             invocation_identity: RefCell::new(None),
             candidate_identity: RefCell::new(None),
             packet: RefCell::new(None),
@@ -81,11 +90,38 @@ impl Progress {
             *self.reason.borrow_mut() = Some(reason.to_owned());
         }
     }
+    pub(crate) fn commitment_unconfirmed(&self) {
+        self.commitment_unconfirmed.set(true);
+        self.phase.set(Phase::CommitmentUnconfirmed);
+    }
+    pub(crate) fn commitment_recorded(&self) {
+        self.committed.set(true);
+        self.commitment_unconfirmed.set(false);
+        self.phase.set(Phase::Committed);
+    }
+    fn commitment_count(&self) -> Json {
+        if self.committed.get() {
+            Json::number(1)
+        } else if self.commitment_unconfirmed.get() {
+            Json::Null
+        } else {
+            Json::number(0)
+        }
+    }
     pub(crate) fn json(&self) -> Json {
         Json::object(vec![
             ("schema", Json::string("SimLang-Invocation-Progress-v1")),
-            ("phase", Json::string(self.phase.get().name())),
-            ("attempt_unresolved", Json::Bool(true)),
+            (
+                "phase",
+                Json::string(if self.phase.get() == Phase::Held && self.committed.get() {
+                    "CommittedHistoryCurrentAccessHeld"
+                } else if self.phase.get() == Phase::Held && self.commitment_unconfirmed.get() {
+                    "CommitmentUnconfirmedHeld"
+                } else {
+                    self.phase.get().name()
+                }),
+            ),
+            ("attempt_unresolved", Json::Bool(!self.committed.get())),
             ("progress_durable", Json::Bool(false)),
             (
                 "invocations_issued",
@@ -112,8 +148,8 @@ impl Progress {
             ("verification_primitive_steps", Json::number(0)),
             ("verification_transform_calls", Json::number(0)),
             ("method_invocations", Json::number(0)),
-            ("scientific_admissions", Json::number(0)),
-            ("scientific_commits", Json::number(0)),
+            ("scientific_admissions", self.commitment_count()),
+            ("scientific_commits", self.commitment_count()),
             ("reports", Json::number(0)),
             ("recovered_executions", Json::number(0)),
             (
@@ -157,6 +193,10 @@ impl InvocationError {
         self
     }
     pub fn to_json(&self) -> String {
+        let scientific_admission = match self.progress.get("scientific_admissions") {
+            Some(Json::Number(count)) => Json::Bool(*count > 0),
+            _ => Json::Null,
+        };
         Json::object(vec![
             (
                 "schema",
@@ -176,7 +216,7 @@ impl InvocationError {
                     .unwrap_or(Json::Null),
             ),
             ("invocation_progress", self.progress.clone()),
-            ("scientific_admission", Json::Bool(false)),
+            ("scientific_admission", scientific_admission),
             ("scientific_units_committed", Json::number(0)),
             ("production_dispatch_authorized", Json::Bool(false)),
             ("resume_authorized", Json::Bool(false)),
@@ -274,7 +314,7 @@ fn envelope(domain: &str, descriptor: Json, limit: usize) -> Result<Json> {
 }
 
 /// Constructed only by the live occurrence gate, never by an evidence importer.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Source {
     pub(crate) preparation: Json,
     pub(crate) registration_identity: String,
@@ -283,7 +323,7 @@ pub(crate) struct Source {
     pub(crate) task: Json,
     pub(crate) registry: rng::Registry,
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Context {
     source: Source,
     cursor: rng::Cursor,
@@ -543,7 +583,7 @@ fn packet(context: &Context, batch: &rng::PrimitiveBatch) -> Result<Json> {
         MAX_CANDIDATE_BYTES,
     )
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Payload {
     batch: rng::PrimitiveBatch,
     sample: std::result::Result<Vec<f64>, String>,
@@ -965,7 +1005,13 @@ impl GeneratorCandidate<'_> {
             let evidence = eligibility_evidence(context, self.evidence.clone())?;
             let identity = text(&evidence, "identity")?.to_owned();
             p.phase.set(Phase::Eligible);
-            Ok(EligibleGeneratorCandidate { identity, evidence })
+            Ok(EligibleGeneratorCandidate {
+                identity,
+                evidence,
+                context: context.clone(),
+                payload: self.payload.clone(),
+                candidate: self.evidence.clone(),
+            })
         })();
         let eligible = result.map_err(|e| guard.refuse(e))?;
         let _ = guard.release();
@@ -986,6 +1032,9 @@ impl Drop for GeneratorCandidate<'_> {
 pub struct EligibleGeneratorCandidate {
     identity: String,
     evidence: Json,
+    context: Context,
+    payload: Payload,
+    candidate: Json,
 }
 impl EligibleGeneratorCandidate {
     pub fn identity(&self) -> &str {
@@ -993,6 +1042,70 @@ impl EligibleGeneratorCandidate {
     }
     pub fn to_json(&self) -> String {
         self.evidence.render()
+    }
+    pub(crate) fn into_admission_witness(self) -> AdmissionWitness {
+        AdmissionWitness {
+            context: self.context,
+            payload: self.payload,
+            candidate: self.candidate,
+            eligibility: self.evidence,
+        }
+    }
+}
+
+/// Private typed construction retained across the historical eligibility boundary.
+/// Only the commitment service can use this witness, after a fresh live check.
+#[derive(Debug)]
+pub(crate) struct AdmissionWitness {
+    context: Context,
+    payload: Payload,
+    candidate: Json,
+    eligibility: Json,
+}
+impl AdmissionWitness {
+    pub(crate) fn candidate(&self) -> &Json {
+        &self.candidate
+    }
+    pub(crate) fn eligibility(&self) -> &Json {
+        &self.eligibility
+    }
+    pub(crate) fn source(&self) -> &Source {
+        &self.context.source
+    }
+    pub(crate) fn validate(&self, store: &OccurrenceStore, new_admission: bool) -> Result<()> {
+        let progress = &store.invocation_progress;
+        require(
+            (!new_admission || progress.phase.get() == Phase::Eligible)
+                && progress.invocation_identity.borrow().as_deref() == Some(&self.context.identity)
+                && progress.candidate_identity.borrow().as_deref()
+                    == Some(text(&self.candidate, "identity")?),
+            "COMMITMENT_CANDIDATE_SEAL",
+            "commitment must retain the exact private generator construction seal",
+        )?;
+        store.recheck_commitment_source(&self.context.source)?;
+        self.context.validate()?;
+        require(
+            make_candidate(&self.context, &self.payload)? == self.candidate
+                && eligibility_evidence(&self.context, self.candidate.clone())? == self.eligibility
+                && progress.words.get() == Some(2 * self.context.count)
+                && progress.invocations.get() == 1
+                && progress.candidates.get() == 1
+                && progress.packet.borrow().as_ref()
+                    == Some(field(
+                        field(&self.candidate, "descriptor")?,
+                        "primitive_packet",
+                    )?),
+            "COMMITMENT_CANDIDATE_CORRESPONDENCE",
+            "retained candidate, typed payload, packet or eligibility differs from trusted construction",
+        )?;
+        if let Err(reason) = &self.payload.sample {
+            require(
+                !reason.is_empty(),
+                "COMMITMENT_UNAVAILABLE_REASON",
+                "an admitted unavailable port requires its actual numerical reason",
+            )?;
+        }
+        Ok(())
     }
 }
 
@@ -1569,5 +1682,177 @@ mod tests {
         );
         drop(invocation);
         assert_held(&store, Some(0));
+    }
+
+    #[test]
+    fn completed_numerical_unavailability_is_admitted_with_its_full_packet() {
+        let (root, mut store, begin, _) = fresh(MEAN, false);
+        let candidate = store
+            .prepare_invocation(begin)
+            .unwrap()
+            .realize_inner(5)
+            .unwrap();
+        let original_candidate = candidate.evidence.render();
+        assert!(candidate.payload.sample.is_err());
+        let eligible = candidate.check_eligibility().unwrap();
+        let original_eligibility = eligible.to_json();
+        let before = inventory(&root.0);
+        let request = store.prepare_commitment(eligible).unwrap();
+        assert_eq!(inventory(&root.0), before);
+        let disposition = store.commit(&request).unwrap();
+        assert!(
+            disposition
+                .to_json()
+                .contains("\"port_status\":\"NumericalUnavailable\"")
+        );
+        assert!(
+            disposition
+                .to_json()
+                .contains("\"available_operand\":false")
+        );
+        assert!(
+            disposition
+                .to_json()
+                .contains("\"terminal_scientific_failure\":false")
+        );
+        assert_eq!(
+            fs::read_to_string(store.path().join(crate::commitment::CANDIDATE_FILE)).unwrap(),
+            original_candidate
+        );
+        assert!(original_eligibility.contains(&original_candidate));
+        let packet = store.invocation_progress.packet.borrow().clone().unwrap();
+        assert_eq!(
+            field(field(&packet, "descriptor").unwrap(), "steps").unwrap(),
+            &Json::number(8)
+        );
+        assert_eq!(store.invocation_progress.words.get(), Some(8));
+        assert_eq!(store.invocation_progress.transforms.get(), 1);
+        assert_eq!(store.invocation_progress.invocations.get(), 1);
+        let progress = store.commitment.json();
+        assert_eq!(
+            progress.get("available_ports_admitted"),
+            Some(&Json::number(0))
+        );
+        assert_eq!(
+            progress.get("unavailable_ports_admitted"),
+            Some(&Json::number(1))
+        );
+        assert_eq!(
+            progress.get("committed_task_versions"),
+            Some(&Json::number(1))
+        );
+        assert_eq!(
+            progress.get("scientific_units_completed"),
+            Some(&Json::number(0))
+        );
+        assert_eq!(progress.get("attempt_unresolved"), Some(&Json::Bool(false)));
+        assert_eq!(
+            store.resolve_commitment(&request).unwrap().to_json(),
+            disposition.to_json()
+        );
+        assert_eq!(store.invocation_progress.transforms.get(), 1);
+        assert_eq!(store.invocation_progress.words.get(), Some(8));
+    }
+
+    #[test]
+    fn interrupted_primitive_effects_cannot_form_a_terminal_commitment() {
+        let (root, mut store, begin, task) = fresh(MEAN, false);
+        let before = inventory(&root.0);
+        let invocation = store.prepare_invocation(begin).unwrap();
+        let interrupted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _ = invocation.realize_inner(2);
+        }));
+        assert!(interrupted.is_err());
+        assert_eq!(inventory(&root.0), before);
+        assert_eq!(store.invocation_progress.words.get(), None);
+        assert_eq!(store.invocation_progress.candidates.get(), 0);
+        assert!(!store.commitment.started());
+        assert!(
+            !store
+                .path()
+                .join(crate::commitment::CANDIDATE_FILE)
+                .exists()
+        );
+        assert!(!store.path().join(crate::commitment::COMMIT_FILE).exists());
+        let error = store.begin(&task).unwrap_err();
+        assert!(
+            error
+                .to_json()
+                .contains("\"primitive_words_consumed\":null")
+        );
+        assert!(error.to_json().contains("\"attempt_unresolved\":true"));
+        assert_eq!(
+            store.invocation_progress.json().get("scientific_commits"),
+            Some(&Json::number(0))
+        );
+    }
+
+    #[test]
+    fn admission_rechecks_typed_payload_and_historical_eligibility_without_new_work() {
+        for changed in ["sample", "packet", "eligibility", "source"] {
+            let (root, mut store, begin, _) = fresh(MEAN, false);
+            let mut eligible = store
+                .prepare_invocation(begin)
+                .unwrap()
+                .realize()
+                .unwrap()
+                .check_eligibility()
+                .unwrap();
+            let before = inventory(&root.0);
+            match changed {
+                "sample" => eligible.payload.sample.as_mut().unwrap()[0] += 1.0,
+                "packet" => eligible.payload.batch.numerators[0] += 1,
+                "eligibility" => set(
+                    get_mut(&mut eligible.evidence, "descriptor"),
+                    "historical_snapshot_only",
+                    Json::Bool(false),
+                ),
+                "source" => eligible.context.source.registration_identity = "0".repeat(64),
+                _ => unreachable!(),
+            }
+            let error = store.prepare_commitment(eligible).unwrap_err();
+            assert!(
+                [
+                    "COMMITMENT_CANDIDATE_CORRESPONDENCE",
+                    "INVOCATION_PACKET",
+                    "INVOCATION_LIVE_BINDING"
+                ]
+                .contains(&error.code),
+                "{changed}: {error}"
+            );
+            assert!(error.to_json().contains("\"retained_candidate\":{"));
+            assert_eq!(inventory(&root.0), before);
+            assert!(!store.commitment.started());
+            assert_eq!(store.invocation_progress.words.get(), Some(8));
+            assert_eq!(store.invocation_progress.transforms.get(), 4);
+            assert_eq!(store.invocation_progress.invocations.get(), 1);
+            assert_eq!(store.invocation_progress.candidates.get(), 1);
+        }
+    }
+
+    #[test]
+    fn invocation_diagnostics_retain_historical_admission_after_committed_access_loss() {
+        let (_root, mut store, begin, _) = fresh(MEAN, false);
+        let candidate = store
+            .prepare_invocation(begin)
+            .unwrap()
+            .realize()
+            .unwrap()
+            .check_eligibility()
+            .unwrap();
+        let request = store.prepare_commitment(candidate).unwrap();
+        store.commit(&request).unwrap();
+        let before = InvocationError::new("CONTROL", "retained progress").at(&store);
+        assert!(before.to_json().contains("\"scientific_admission\":true"));
+        fs::write(store.path().join("BEGIN.json"), b"changed").unwrap();
+        assert!(store.audit_json().is_err());
+        let after = InvocationError::new("CONTROL", "retained progress").at(&store);
+        assert!(after.to_json().contains("\"scientific_admission\":true"));
+        assert!(after.to_json().contains("\"attempt_unresolved\":false"));
+        assert!(
+            after
+                .to_json()
+                .contains("CommittedHistoryCurrentAccessHeld")
+        );
     }
 }
