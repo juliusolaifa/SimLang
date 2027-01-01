@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 base=$1
-source qualification/rp09-first-look/download-third-input.sh
-download_rp09_third_inputs "$base"
+source qualification/rp09-first-look/download-second-input.sh
+download_rp09_artifact 18373580325 ffd23e5b9ba8ef01f9a3c3217d7d8d85b32b861d40c982b77f99a41ff812c0a6   53068511055 a8948ad9f2dc57834e090060e386aabf5c816830 "$base/first"
 third_head=980ff9c03e882102d394672170bec547db3d4761
 third_run=53083526870
 third_digest=sha256:122c01a04bf406d313347dbb3f1767bde9484ecfc5c100cd3413c5f238dfbb84
@@ -21,8 +21,9 @@ install_rp09_build "$base/first" "$base/library" "$base/result"
 grep -Fx 'Status: OK' "$base/first/inherited/r-cmd-check-linux.log" | tee "$base/result/inherited-package-check.log"
 python3 qualification/rp09-first-look/custody.py refusal "$base/third" "$base/anchor/$anchor" "$base/result/external-custody-verification.json"
 sha256sum "$base/anchor/$anchor" | awk '{print $1}' > "$base/result/accepted-boundary.sha256"
-chmod -R a-w "$base/first" "$base/second" "$base/third" "$base/anchor"
-/usr/bin/time -v -o "$base/result/readonly-process.txt" Rscript --vanilla qualification/rp09-first-look/verify.R   "$PWD" "$base/result" "$base/library" "$base/third" "$base/anchor" "$PWD/qualification/rp09-first-look" "$base/second" third   2>&1 | tee "$base/result/native-third.log"
+grep -Fx 'RP09.3 ANCHORED RESTORE AND PUBLIC REPORT PASS' "$base/third-final/VERIFICATION_PASS"
+printf '%s  %s\n' 96bd45f3bd50489d69d81ffdbf9f39189d9baac462ddca7404609028d18eac15   "$base/third-final/rp09-third-look-public.rds" | sha256sum -c | tee "$base/result/inherited-native-report.log"
+chmod -R a-w "$base/first" "$base/third" "$base/anchor"
 python3 qualification/rp09-first-look/third.py verify "$base/third" "$base/anchor/$anchor" "$base/result/authenticated-third.json"
 cmp "$base/third-final/verified-prefix-after.json" "$base/result/authenticated-third.json"
 mkdir -p "$base/next"
@@ -34,3 +35,4 @@ test ! -e "$base/next/EXECUTION_PASS"
 cat "$base/next/computational-accounting.tsv" | tee "$base/result/prospective-accounting.tsv"
 cmp "$base/third/plan-identities.tsv" "$base/next/plan-identities.tsv"
 cp "$base/next/allocation.tsv" "$base/result/prospective-allocation.tsv"
+/usr/bin/time -v -o "$base/result/independent-native-resources.txt" Rscript --vanilla qualification/rp09-automated/native-audit.R   "$base/result" "$base/third" "$base/library" third 2>&1 | tee "$base/result/independent-native.log"

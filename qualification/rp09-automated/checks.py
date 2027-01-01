@@ -81,5 +81,28 @@ class Schedule(unittest.TestCase):
             replace(self.candidate, disposition="UncertaintyUnavailable", next_look=None).check(self.p)
 
 
+class OriginalAuthorization(unittest.TestCase):
+    def test_exact_original_scope_and_explicit_grant(self):
+        from original import BINDING, INITIAL_ANCHOR, PLAN, PRODUCTION, SCENARIO, policy
+        from original_run import check_grant
+        p = policy("original-1")
+        initial = Boundary(SCENARIO, PLAN, 3000, 2840, 9252, 9625,
+                           "AwaitingLook", 4000, 6000, INITIAL_ANCHOR)
+        state = start(p, initial)
+        source = "a"*40
+        fields = dict(repository="juliusolaifa/SimLang", scheme="RP09-A2", scenario=SCENARIO, source=source,
+                      plan=PLAN, binding=BINDING, production=PRODUCTION, first_slot=3000,
+                      maximum_new_attempts=97000, last_slot=99999, predecessor_anchor=INITIAL_ANCHOR,
+                      owner_authorization="deterministic fixture only")
+        with self.assertRaises(Refusal):
+            check_grant(state, source, p, fields["repository"])
+        for changed in ({"scenario": "another"}, {"source": "b"*40}, {"first_slot": 0},
+                        {"maximum_new_attempts": 100000}, {"last_slot": 100000},
+                        {"predecessor_anchor": "f"*64}, {"owner_authorization": ""}):
+            with self.subTest(changed=changed), self.assertRaises(Refusal):
+                check_grant(state | {"grant": fields | changed}, source, p, fields["repository"])
+        self.assertEqual(check_grant(state | {"grant": fields}, source, p, fields["repository"]), initial)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -59,6 +59,15 @@ class Register:
         print(f"REGISTER {self.branch} {commit['sha']} {state['phase']}", flush=True)
         return commit["sha"]
 
+    def fence(self, slot, executing):
+        require(isinstance(slot, int) and 0 <= slot and re.fullmatch(SHA, executing),
+                "Invalid dispatch fence")
+        # This is a create-only ref independent of the mutable register head. A
+        # replay of a stale register cannot reuse its previously fenced slot.
+        ref = f"refs/tags/rp09-automated/{self.campaign}/slot-{slot}"
+        self.api("git/refs", {"ref": ref, "sha": executing}, "POST")
+        print(f"DISPATCH FENCE {slot} {executing}", flush=True)
+
     def trigger(self, revision):
         require(os.environ["GITHUB_REF_NAME"] == "feature/rp09-automated-sequential",
                 "Unexpected dispatch ref")

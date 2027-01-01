@@ -273,25 +273,39 @@ run <- function(){
         parent_look <- if(campaign) "registered-parent.tsv" else if(third) "second-look.tsv" else "first-look.tsv"
         boundary <- read.delim(file.path(parent_path,parent_look),stringsAsFactors=FALSE,colClasses="character")
         eq(plan,reading("plan.rds",parent_path),"same authorized scientific plan and environment")
-        phase <<- "predispatch_parent_restore"
-        start_restore <- t_now()
-        z <- invoke(sl_execute,path=store_path,action="restore")
-        measured("predispatch:restore_accepted_prefix",start_restore)
-        eq(z[["tip"]],boundary[["tip"]],"accepted exact original event tip")
-        eq(z[["binding_id"]],boundary[["binding_id"]],"accepted exact original binding")
-        eq(z[["plan_id"]],boundary[["plan_id"]],"accepted plan identity")
-        eq(z[["state"]][["header"]],reading("original-header.rds",parent_path),"accepted original header")
-        monitor <- z[["state"]][["monitors"]][[1L]]
-        eq(monitor,reading("original-monitor.rds",parent_path),"accepted original monitor")
-        eq(monitor[["covered"]],if(campaign) as.integer(boundary[["K"]]) else if(third)1897L else 949L,"accepted actual cumulative coverage")
-        eq(monitor[["status"]],"AwaitingLook","accepted nonterminal status")
-        eq(which(z[["state"]][["status"]]=="Recorded"),seq_len(slot_offset),"exact immutable recorded prefix")
-        eq(z[["state"]][["attempts"]][seq_len(slot_offset)],rep(1L,slot_offset),"original one attempt per retained slot")
-        need(all(z[["state"]][["attempts"]][-seq_len(slot_offset)]==0L),"pending attempts are untouched")
-        eq(z[["active"]],NULL,"no previously active attempt")
-        eq(z[["state"]][["orphans"]],character(),"no original orphan events")
-        parent_history <- monitor[["history"]]
-        parent_receipts <- z[["state"]][["terminal"]][seq_len(slot_offset)]
+        if(identical(mode,"campaign")){
+            # The controller has already authenticated every parent byte by the independent
+            # anchor. The native run_look still restores and validates the entire prefix.
+            monitor <- reading("original-monitor.rds",parent_path)
+            eq(monitor[["covered"]],as.integer(boundary[["K"]]),"exact independently accepted coverage")
+            eq(monitor[["recorded"]],slot_offset,"exact independently accepted roster")
+            eq(monitor[["status"]],"AwaitingLook","accepted pending native disposition")
+            eq(boundary[["plan_id"]],plan[["plan_id"]],"exact independently accepted plan")
+            eq(as.integer(boundary[["sequence"]]),2L*slot_offset,"exact independently accepted event count")
+            z <- list(tip=boundary[["tip"]],binding_id=boundary[["binding_id"]],sequence=2L*slot_offset,
+                      attempts=slot_offset,recorded=slot_offset,state=list(monitors=list(monitor)))
+            parent_history <- monitor[["history"]]
+        }else{
+            phase <<- "predispatch_parent_restore"
+            start_restore <- t_now()
+            z <- invoke(sl_execute,path=store_path,action="restore")
+            measured("predispatch:restore_accepted_prefix",start_restore)
+            eq(z[["tip"]],boundary[["tip"]],"accepted exact original event tip")
+            eq(z[["binding_id"]],boundary[["binding_id"]],"accepted exact original binding")
+            eq(z[["plan_id"]],boundary[["plan_id"]],"accepted plan identity")
+            eq(z[["state"]][["header"]],reading("original-header.rds",parent_path),"accepted original header")
+            monitor <- z[["state"]][["monitors"]][[1L]]
+            eq(monitor,reading("original-monitor.rds",parent_path),"accepted original monitor")
+            eq(monitor[["covered"]],if(campaign) as.integer(boundary[["K"]]) else if(third)1897L else 949L,"accepted actual cumulative coverage")
+            eq(monitor[["status"]],"AwaitingLook","accepted nonterminal status")
+            eq(which(z[["state"]][["status"]]=="Recorded"),seq_len(slot_offset),"exact immutable recorded prefix")
+            eq(z[["state"]][["attempts"]][seq_len(slot_offset)],rep(1L,slot_offset),"original one attempt per retained slot")
+            need(all(z[["state"]][["attempts"]][-seq_len(slot_offset)]==0L),"pending attempts are untouched")
+            eq(z[["active"]],NULL,"no previously active attempt")
+            eq(z[["state"]][["orphans"]],character(),"no original orphan events")
+            parent_history <- monitor[["history"]]
+            parent_receipts <- z[["state"]][["terminal"]][seq_len(slot_offset)]
+        }
         parent_k <- monitor[["covered"]]
     }else{
         z <- invoke(sl_execute,path=store_path,action="start")
@@ -317,6 +331,10 @@ run <- function(){
     eq(after[["recorded"]],look_size,"exact cumulative completed units")
     eq(after[["attempts"]],look_size,"exact cumulative original attempts")
     eq(after[["sequence"]],2L*look_size,"complete cumulative event sequence")
+    if(campaign){
+        eq(after[["binding_id"]],boundary[["binding_id"]],"restored binding matches accepted controller boundary")
+        eq(after[["plan_id"]],boundary[["plan_id"]],"restored plan matches accepted controller boundary")
+    }
     eq(after[["active"]],NULL,"no active attempt")
     eq(after[["state"]][["orphans"]],character(),"no orphan event files")
     eq(length(Filter(Negate(is.null),rows)),1000L,"1000 independent contributions")
@@ -329,7 +347,8 @@ run <- function(){
     ref <- grid(look_size,K)
     if(continuation){
         eq(head(monitor[["history"]],length(parent_history)),parent_history,"accepted look history retained exactly")
-        eq(state[["terminal"]][seq_len(slot_offset)],parent_receipts,"all originally admitted compact receipts retained exactly")
+        if(!identical(mode,"campaign"))
+            eq(state[["terminal"]][seq_len(slot_offset)],parent_receipts,"all originally admitted compact receipts retained exactly")
     }
     eq(which(state[["status"]]=="Recorded"),seq_len(look_size),"original ordered cohort with only authorized suffix")
     z <- monitor[["last_qualified_look"]]

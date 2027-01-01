@@ -18,6 +18,20 @@ env:
   PYTHONDONTWRITEBYTECODE: '1'
 
 jobs:
+  request-scope:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions: {}
+    env:
+      RP09_CAMPAIGN: ${{ inputs.campaign }}
+      RP09_REVISION: ${{ inputs.revision }}
+    steps:
+      - name: Validate campaign routing
+        run: |
+          [[ "$RP09_CAMPAIGN" =~ ^(fixture|original)-[1-9][0-9]*$ ]]
+          [[ "$RP09_REVISION" =~ ^[0-9a-f]{40}$ ]]
+
   retained-native:
     if: inputs.campaign == '' && github.event_name == 'push'
     runs-on: ubuntu-24.04
@@ -111,3 +125,171 @@ jobs:
           path: ${{ runner.temp }}/rp09-a/result/
           if-no-files-found: error
           retention-days: 30
+
+  original-worker:
+    if: github.event_name == 'workflow_dispatch' && startsWith(inputs.campaign, 'original-') && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      revision: ${{ steps.work.outputs.revision }}
+      executed_run: ${{ steps.work.outputs.executed_run }}
+    env:
+      RP09_CAMPAIGN: ${{ inputs.campaign }}
+      RP09_REVISION: ${{ inputs.revision }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Run one scientifically authorized original look or recover its immutable evidence
+        id: work
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/rp09-original"
+          mkdir -p "$base/runtime"
+          source qualification/rp09-first-look/download-third-input.sh
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          git diff --exit-code ee38b7f630baa7f152c7fde92af88762432a3879 -- SimLang qualification/wave4
+          python3 tools/run_qualification.py --verify-only | tee "$base/runtime/source.log"
+          download_rp09_artifact 18373580325 ffd23e5b9ba8ef01f9a3c3217d7d8d85b32b861d40c982b77f99a41ff812c0a6 53068511055 a8948ad9f2dc57834e090060e386aabf5c816830 "$base/first"
+          install_rp09_build "$base/first" "$base/library" "$base/runtime"
+          /usr/bin/time -v -o "$base/runtime/resources.txt" python3 qualification/rp09-automated/original_run.py work             "$base" "$RP09_CAMPAIGN" "$RP09_REVISION" "$base/library" "$GITHUB_OUTPUT" 2>&1 | tee "$base/runtime/execution.log"
+      - name: Preserve complete or interrupted execution and accounting
+        if: always()
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/rp09-original"
+          source qualification/rp09-first-look/download-third-input.sh
+          if test -d "$base/execution"; then
+            mkdir -p "$base/execution/runtime"
+            cp -a "$base/runtime/." "$base/execution/runtime/"
+            if test -d "$base/execution/live-store"; then
+              du -sb "$base/execution/live-store" > "$base/execution/runtime/store-bytes.txt"
+            fi
+            manifest_rp09_result "$base/execution"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rp09-a-original-execution-${{ github.run_id }}
+          path: ${{ runner.temp }}/rp09-original/execution/
+          if-no-files-found: ignore
+          retention-days: 90
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rp09-a-original-runtime-${{ github.run_id }}
+          path: ${{ runner.temp }}/rp09-original/runtime/
+          if-no-files-found: warn
+          retention-days: 90
+
+  original-qualification:
+    needs: original-worker
+    if: needs.original-worker.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      revision: ${{ steps.audit.outputs.revision }}
+    env:
+      RP09_CAMPAIGN: ${{ inputs.campaign }}
+      RP09_REVISION: ${{ needs.original-worker.outputs.revision }}
+      RP09_EXECUTED_RUN: ${{ needs.original-worker.outputs.executed_run }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Verify science against independent references and publish an independent anchor
+        id: audit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/rp09-original-audit"
+          mkdir -p "$base"
+          source qualification/rp09-first-look/download-third-input.sh
+          /usr/bin/time -v -o "$base/independent-python-time.txt" python3 qualification/rp09-automated/original_run.py audit             "$base" "$RP09_CAMPAIGN" "$RP09_REVISION" "$RP09_EXECUTED_RUN" "$GITHUB_OUTPUT"
+          download_rp09_artifact 18373580325 ffd23e5b9ba8ef01f9a3c3217d7d8d85b32b861d40c982b77f99a41ff812c0a6 53068511055 a8948ad9f2dc57834e090060e386aabf5c816830 "$base/first"
+          install_rp09_build "$base/first" "$base/library" "$base/qualification"
+          chmod -R a-w "$base/executed-artifact"
+          /usr/bin/time -v -o "$base/qualification/native-audit-resources.txt" Rscript --vanilla qualification/rp09-automated/native-audit.R             "$base/qualification" "$base/executed-artifact" "$base/library" original 2>&1 | tee "$base/qualification/native-audit.log"
+          cp "$base/independent-python-time.txt" "$base/qualification"
+          manifest_rp09_result "$base/qualification"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success()
+        with:
+          name: rp09-a-original-anchor-${{ github.run_id }}
+          path: ${{ runner.temp }}/rp09-original-audit/qualification/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Record the qualification failure and leave the frontier blocked
+        if: failure() && steps.audit.outputs.revision != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED_REVISION: ${{ steps.audit.outputs.revision }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/rp09-original-audit"
+          if ! python3 qualification/rp09-automated/original_run.py abort             "$base" "$RP09_CAMPAIGN" "$FAILED_REVISION" "Independent qualification job failed"; then
+            echo "Register update refused. The preceding independent gate may have already committed failure." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: failure()
+        with:
+          name: rp09-a-original-qualification-failure-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/rp09-original-audit/qualification/
+            ${{ runner.temp }}/rp09-original-audit/independent-python-time.txt
+          if-no-files-found: warn
+          retention-days: 90
+
+  original-publication:
+    needs: original-qualification
+    if: needs.original-qualification.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: write
+    env:
+      RP09_CAMPAIGN: ${{ inputs.campaign }}
+      RP09_REVISION: ${{ needs.original-qualification.outputs.revision }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Commit the qualified look and automatically schedule only its registered successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/rp09-original-publication"
+          mkdir -p "$base"
+          python3 qualification/rp09-automated/original_run.py publish             "$base" "$RP09_CAMPAIGN" "$RP09_REVISION" 2>&1 | tee "$base/publication.log"
+          cat "$base/publication.log" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rp09-a-original-progress-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/rp09-original-publication/progress.json
+            ${{ runner.temp }}/rp09-original-publication/publication.log
+            ${{ runner.temp }}/rp09-original-publication/terminal-review/
+            ${{ runner.temp }}/rp09-original-publication/SIMLANG_RP09_AUTOMATED_TERMINAL_REVIEW.zip*
+          if-no-files-found: warn
+          retention-days: 90
