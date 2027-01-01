@@ -122,6 +122,16 @@ pub struct Inspection {
 }
 
 impl Inspection {
+    /// Located syntax for the in-process C02 checker. It carries no authority.
+    pub(crate) fn ast(&self) -> &Json {
+        &self.ast
+    }
+
+    /// Exact decoded UTF-8 text, including any original BOM or newline spelling.
+    pub(crate) fn raw_source(&self) -> &str {
+        &self.source
+    }
+
     pub fn to_json(&self) -> String {
         Json::object(vec![
             (

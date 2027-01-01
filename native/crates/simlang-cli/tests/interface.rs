@@ -60,7 +60,7 @@ fn standalone_discovery_keeps_execution_unavailable() {
     assert!(dir.run(&["--help"]).status.success());
     let version = dir.run(&["--version"]);
     assert!(version.status.success());
-    assert!(text(&version.stdout).contains("0.1.0-dev.1"));
+    assert!(text(&version.stdout).contains("0.1.0-dev.2"));
     assert!(dir.names().is_empty());
 }
 
@@ -80,7 +80,7 @@ fn check_is_explicit_and_read_only() {
         fs::read(dir.0.join("existing-evidence")).unwrap(),
         b"preserve me"
     );
-    assert_eq!(dir.run(&["check", "study.sl"]).status.code(), Some(2));
+    assert_eq!(dir.run(&["check", "study.sl"]).status.code(), Some(0));
     assert_eq!(
         dir.run(&["check", "--syntax-only", "--syntax-only", "study.sl"])
             .status
@@ -139,4 +139,63 @@ fn option_separator_supports_dash_prefixed_source_paths() {
     .unwrap();
     let out = dir.run(&["check", "--syntax-only", "--", "-study.sl"]);
     assert!(out.status.success(), "{}", text(&out.stderr));
+}
+
+#[test]
+fn scientific_checks_and_plans_preserve_stores_without_host_runtimes() {
+    let dir = Directory::new();
+    let source = include_bytes!("../../../examples/SampleMeanDemo.sl");
+    fs::write(dir.0.join("study.sl"), source).unwrap();
+    // The declared store's parent is a file. Static planning must not inspect or
+    // create it; actual store compatibility belongs to the future runtime gate.
+    fs::write(dir.0.join("results"), b"retained store sentinel").unwrap();
+    let names = dir.names();
+    for command in ["check", "plan"] {
+        let out = dir.run(&[command, "study.sl"]);
+        assert!(out.status.success(), "{}", text(&out.stderr));
+        assert!(out.stderr.is_empty());
+        assert!(text(&out.stdout).contains("\"scientific_typing\":true"));
+        assert!(text(&out.stdout).contains("\"plan_verified\":true"));
+        for flag in [
+            "runtime_ready",
+            "plan_ready",
+            "scientific_admission",
+            "dispatch_authorized",
+        ] {
+            assert!(text(&out.stdout).contains(&format!("\"{flag}\":false")));
+        }
+        assert_eq!(out.stdout, dir.run(&[command, "study.sl"]).stdout);
+    }
+    assert_eq!(dir.names(), names);
+    assert_eq!(fs::read(dir.0.join("study.sl")).unwrap(), source);
+    assert_eq!(
+        fs::read(dir.0.join("results")).unwrap(),
+        b"retained store sentinel"
+    );
+}
+
+#[test]
+fn explicit_study_selection_and_invalid_option_combinations_are_distinct() {
+    let dir = Directory::new();
+    fs::write(
+        dir.0.join("study.sl"),
+        include_bytes!("../../../examples/SampleMeanDemo.sl"),
+    )
+    .unwrap();
+    let selected = dir.run(&["plan", "study.sl", "--study", "SampleMeanDemo"]);
+    assert!(selected.status.success(), "{}", text(&selected.stderr));
+    assert_eq!(
+        dir.run(&["plan", "study.sl", "--study", "MissingStudy"])
+            .status
+            .code(),
+        Some(3)
+    );
+    for args in [
+        vec!["plan", "--syntax-only", "study.sl"],
+        vec!["plan", "study.sl", "--study"],
+        vec!["plan", "study.sl", "--study", "A", "--study", "B"],
+        vec!["check", "--syntax-only", "--study", "A", "study.sl"],
+    ] {
+        assert_eq!(dir.run(&args).status.code(), Some(2));
+    }
 }
