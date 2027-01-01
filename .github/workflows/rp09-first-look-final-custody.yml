@@ -1,0 +1,69 @@
+name: SimLang RP09 final read-only custody
+on:
+  push:
+    branches: [qualification/rp09-first-look-custody]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  final-read-only-check:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Authenticate prior execution, verification and external anchor artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runner="$RUNNER_TEMP/rp09-final-readonly"
+          results="$runner/results"
+          mkdir -p "$results"
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/164333880062/logs" \
+            > "$results/initial-verification-job.log"
+          grep -F 'RP09 ANCHORED RESTORE AND PUBLIC REPORT PASS. 4090 assertions. Zero scientific work.' "$results/initial-verification-job.log"
+          grep -F 'PermissionError: [Errno 13] Permission denied:' "$results/initial-verification-job.log"
+          get_original() {
+            local name="$1" id="$2" digest="$3"
+            mkdir -p "$runner/$name"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" > "$results/$name-artifact.json"
+            jq -e --arg digest "sha256:$digest" '.workflow_run.id==53068511055
+              and .workflow_run.head_sha=="a8948ad9f2dc57834e090060e386aabf5c816830"
+              and .digest==$digest and (.expired|not)' "$results/$name-artifact.json"
+            gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$runner/$name.zip"
+            python3 qualification/rp09-first-look/custody.py extract "$runner/$name.zip" "$runner/$name" "$digest"
+          }
+          get_original execution 18373580325 ffd23e5b9ba8ef01f9a3c3217d7d8d85b32b861d40c982b77f99a41ff812c0a6
+          get_original anchor 18373062657 dbd83317f0d003d46fcfd2135a1c415f5b3a25d1277109003bf852017d7c2d30
+          get_original verified 18373018890 f4aa21d5211c349d7bd7e2793b1961d948de529298508981d422c42fd548c3f5
+          chmod -R a-w "$runner/execution" "$runner/anchor" "$runner/verified"
+      - name: Close the archive check on byte-identical read-only native evidence
+        run: |
+          set -euo pipefail
+          runner="$RUNNER_TEMP/rp09-final-readonly"
+          results="$runner/results"
+          /usr/bin/time -v -o "$results/resources.txt" python3 qualification/rp09-first-look/final-custody.py \
+            "$runner/execution" "$runner/anchor" "$runner/verified" "$results" | tee "$results/final-verification.log"
+          cat "$results/POST_VERIFICATION_CUSTODY.json"
+      - name: Preserve qualification evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          results="$RUNNER_TEMP/rp09-final-readonly/results"
+          mkdir -p "$results"
+          git diff --exit-code -- SimLang qualification/wave4
+          cd "$results"
+          find . -type f ! -path './MANIFEST.sha256' -print0 | sort -z | xargs -0 -r sha256sum > MANIFEST.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rp09-first-look-finalcustody-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rp09-final-readonly/results/
+          if-no-files-found: error
+          retention-days: 30
