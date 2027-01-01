@@ -123,6 +123,13 @@ profile: write and synchronize the pending record, recheck exact custody and
 inventory, atomically rename to its final name, then synchronize the directory
 before returning a durable acknowledgement. Byte and inode integrity, regular
 single-link files, restrictive modes and exact expected inventory remain checked.
+Each immutable record retains its original file descriptor under the live owner,
+including across its authorized rename. Descriptor link count and metadata are
+checked against the pathname; this prevents an unlinked replacement from
+recycling an unpinned inode into apparent continuous custody. The number of
+retained descriptors is bounded by the task/record inventory. Allocation failure
+remains an operational resource error. The first Linux finding and correction
+are recorded in `CORRECTION_R1.md`.
 
 Prepublication failure, ambiguous rename and an unconfirmed final directory sync
 remain operational states. A known rename under the same live owner may be

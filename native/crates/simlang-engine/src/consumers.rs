@@ -812,9 +812,21 @@ struct Record {
     name: String,
     bytes: String,
     stamp: Stamp,
+    // One original handle per immutable record, including a renamed pending cut.
+    file: File,
 }
 impl Record {
+    fn verify_held(&self) -> Result<()> {
+        let held = self.file.metadata().map_err(io)?;
+        regular(&held)?;
+        require(
+            Stamp::from(&held) == self.stamp,
+            "CONSUMER_RECORD_INTEGRITY",
+            "held record identity, length, links or permissions changed",
+        )
+    }
     fn verify(&self, path: &Path) -> Result<()> {
+        self.verify_held()?;
         let p = path.join(&self.name);
         let meta = fs::symlink_metadata(&p).map_err(io)?;
         regular(&meta)?;
@@ -824,8 +836,10 @@ impl Record {
             "record identity or length changed",
         )?;
         let mut file = File::open(&p).map_err(io)?;
+        let opened = file.metadata().map_err(io)?;
+        regular(&opened)?;
         require(
-            Stamp::from(&file.metadata().map_err(io)?) == self.stamp,
+            Stamp::from(&opened) == self.stamp,
             "CONSUMER_RECORD_INTEGRITY",
             "record changed while opening",
         )?;
@@ -840,10 +854,12 @@ impl Record {
             "record differs from exact live intent",
         )?;
         let after = fs::symlink_metadata(p).map_err(io)?;
+        let opened_after = file.metadata().map_err(io)?;
         regular(&after)?;
+        regular(&opened_after)?;
+        self.verify_held()?;
         require(
-            Stamp::from(&after) == self.stamp
-                && Stamp::from(&file.metadata().map_err(io)?) == self.stamp,
+            Stamp::from(&after) == self.stamp && Stamp::from(&opened_after) == self.stamp,
             "CONSUMER_RECORD_INTEGRITY",
             "record changed during verification",
         )
@@ -1259,6 +1275,7 @@ fn write_record(
         name: name.clone(),
         bytes,
         stamp: Stamp::from(&meta),
+        file,
     };
     record.verify(store.path())?;
     store.consumers.records.insert(name, record);
@@ -1706,6 +1723,7 @@ mod tests {
     use crate::checked::check_and_plan;
     use crate::occurrence::{self, OccurrenceOptions};
     use std::fs::{DirBuilder, Permissions};
+    use std::os::fd::AsRawFd;
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt, symlink};
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -2202,6 +2220,16 @@ mod tests {
                     f.write_all(&bytes).unwrap();
                 }
             }
+            let held = store.consumers.records[&filename(1, "CANDIDATE")]
+                .file
+                .metadata()
+                .unwrap();
+            match mutation {
+                0 => assert_eq!(held.nlink(), 2),
+                1 | 3 => assert_eq!(held.nlink(), 0),
+                2 => assert_eq!(held.mode() & 0o777, 0o644),
+                _ => unreachable!(),
+            }
             assert!(store.resolve_consumer(&r).is_err());
             assert_eq!(store.consumers.accepted.len(), 1);
         }
@@ -2266,6 +2294,14 @@ mod tests {
         assert!(store.commit_consumer_inner(&r, 10).is_err());
         assert_eq!(store.consumers.accepted.len(), 0);
         assert!(store.consumers.active.as_ref().unwrap().rename_completed);
+        let transition = &store.consumers.records[&filename(1, "COMMIT")];
+        let held_fd = transition.file.as_raw_fd();
+        let held_stamp = transition.stamp;
+        assert_eq!(
+            Stamp::from(&transition.file.metadata().unwrap()),
+            held_stamp
+        );
+        assert!(!store.path().join(filename(1, "COMMIT.pending")).exists());
         let before = inventory(store.path());
         assert!(
             store
@@ -2278,6 +2314,13 @@ mod tests {
         assert_eq!(inventory(store.path()), before);
         assert_eq!(store.consumers.accepted.len(), 1);
         assert_eq!(store.consumers.invocations, 1);
+        let transition = &store.consumers.records[&filename(1, "COMMIT")];
+        assert_eq!(transition.file.as_raw_fd(), held_fd);
+        assert_eq!(
+            Stamp::from(&transition.file.metadata().unwrap()),
+            held_stamp
+        );
+        assert_eq!(transition.file.metadata().unwrap().nlink(), 1);
     }
     #[test]
     fn lost_ack_after_durable_cut_keeps_positive_history_and_exact_disposition() {
@@ -2374,6 +2417,65 @@ mod tests {
                 assert_eq!(store.consumers.accepted.len(), 0);
                 assert!(store.begin_consumer(&parent, &id).is_err());
             }
+        }
+    }
+    #[test]
+    fn retained_consumer_handles_reject_equal_byte_recreation_for_every_record_role() {
+        for suffix in ["BEGIN", "CANDIDATE", "COMMIT"] {
+            let (_root, mut store, parent) = fresh(MEAN, false, true);
+            let id = store.consumer_tasks(&parent).unwrap()[0]
+                .identity()
+                .to_owned();
+            let r = request(&mut store, &parent, &id);
+            let committed = store.commit_consumer(&r).unwrap().to_json();
+            let name = filename(1, suffix);
+            let path = store.path().join(&name);
+            let bytes = fs::read(&path).unwrap();
+            let record = &store.consumers.records[&name];
+            let original = record.stamp;
+            assert_eq!(Stamp::from(&record.file.metadata().unwrap()), original);
+            fs::remove_file(&path).unwrap();
+            assert_eq!(record.file.metadata().unwrap().nlink(), 0);
+            let mut replacement = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(&path)
+                .unwrap();
+            replacement.write_all(&bytes).unwrap();
+            replacement.sync_all().unwrap();
+            drop(replacement);
+            assert_eq!(fs::read(&path).unwrap(), bytes);
+            assert_eq!(fs::metadata(&path).unwrap().mode() & 0o777, 0o600);
+            assert_ne!(Stamp::from(&fs::metadata(&path).unwrap()), original);
+            assert_eq!(Stamp::from(&record.file.metadata().unwrap()), original);
+            assert_eq!(record.file.metadata().unwrap().nlink(), 0);
+            let before = inventory(store.path());
+            let error = store.resolve_consumer(&r).unwrap_err();
+            assert_eq!(error.code, "CONSUMER_RECORD_INTEGRITY");
+            assert_eq!(inventory(store.path()), before);
+            assert_eq!(store.consumers.accepted.len(), 1);
+            assert_eq!(store.consumers.invocations, 1);
+            assert!(store.consumers.active.is_none());
+            assert_eq!(
+                store.commitment.json().get("committed_task_versions"),
+                Some(&Json::number(1))
+            );
+            assert_eq!(store.invocation_progress.words_json(), Json::number(8));
+            assert_eq!(
+                store
+                    .consumers
+                    .accepted
+                    .values()
+                    .next()
+                    .unwrap()
+                    .plan
+                    .cut
+                    .render(),
+                committed
+            );
+            assert!(error.to_json().contains("\"committed_task_versions\":1"));
+            assert!(error.to_json().contains("\"attempt_unresolved\":false"));
         }
     }
 }

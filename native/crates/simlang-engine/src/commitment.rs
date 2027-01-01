@@ -493,12 +493,14 @@ struct StoredRecord {
     bytes: String,
     stamp: Stamp,
     limit: usize,
+    // Keep the original object pinned across pending-to-COMMIT publication.
+    file: File,
 }
 impl StoredRecord {
     fn capture(
         path: &Path,
         name: &'static str,
-        file: &File,
+        file: File,
         bytes: String,
         limit: usize,
     ) -> Result<Self> {
@@ -514,11 +516,22 @@ impl StoredRecord {
             bytes,
             stamp: Stamp::new(&meta),
             limit,
+            file,
         };
         record.verify(path)?;
         Ok(record)
     }
+    fn verify_held(&self) -> Result<()> {
+        let held = self.file.metadata().map_err(io)?;
+        regular(&held)?;
+        require(
+            Stamp::new(&held) == self.stamp,
+            "COMMITMENT_RECORD_INTEGRITY",
+            "held record identity, length, links or permissions changed",
+        )
+    }
     fn verify(&self, path: &Path) -> Result<()> {
+        self.verify_held()?;
         let file_path = path.join(self.name);
         let before = fs::symlink_metadata(&file_path).map_err(io)?;
         regular(&before)?;
@@ -529,6 +542,7 @@ impl StoredRecord {
         )?;
         let mut file = File::open(&file_path).map_err(io)?;
         let opened = file.metadata().map_err(io)?;
+        regular(&opened)?;
         require(
             Stamp::new(&opened) == self.stamp,
             "COMMITMENT_RECORD_INTEGRITY",
@@ -546,7 +560,9 @@ impl StoredRecord {
         )?;
         let after = file.metadata().map_err(io)?;
         let published = fs::symlink_metadata(&file_path).map_err(io)?;
+        regular(&after)?;
         regular(&published)?;
+        self.verify_held()?;
         require(
             Stamp::new(&after) == self.stamp && Stamp::new(&published) == self.stamp,
             "COMMITMENT_RECORD_INTEGRITY",
@@ -1029,7 +1045,7 @@ fn publish(
     store.commitment.payload = Some(StoredRecord::capture(
         store.path(),
         CANDIDATE_FILE,
-        &payload,
+        payload,
         request.plan.payload_bytes.clone(),
         MAX_PAYLOAD_BYTES,
     )?);
@@ -1050,7 +1066,7 @@ fn publish(
     store.commitment.transition = Some(StoredRecord::capture(
         store.path(),
         PENDING_FILE,
-        &pending,
+        pending,
         request.plan.cut_bytes.clone(),
         MAX_COMMIT_BYTES,
     )?);
@@ -1270,6 +1286,7 @@ mod tests {
     use crate::occurrence::{self, OccurrenceOptions};
     use std::collections::BTreeMap;
     use std::fs::{DirBuilder, Permissions};
+    use std::os::fd::AsRawFd;
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt, symlink};
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -1784,9 +1801,19 @@ mod tests {
         assert!(store.commitment.rename_completed);
         assert_eq!(store.commitment.rename_calls, 1);
         assert_eq!(store.commitment.directory_sync_calls, 2);
+        let transition = store.commitment.transition.as_ref().unwrap();
+        let held_fd = transition.file.as_raw_fd();
+        let held_stamp = transition.stamp;
+        assert_eq!(transition.name, COMMIT_FILE);
+        assert_eq!(Stamp::new(&transition.file.metadata().unwrap()), held_stamp);
+        assert!(!store.path().join(PENDING_FILE).exists());
         let before = inventory(&root.0);
         let resolved = store.resolve_commitment(&request).unwrap();
         assert_eq!(resolved.to_json(), request.plan.cut_bytes);
+        let transition = store.commitment.transition.as_ref().unwrap();
+        assert_eq!(transition.file.as_raw_fd(), held_fd);
+        assert_eq!(Stamp::new(&transition.file.metadata().unwrap()), held_stamp);
+        assert_eq!(transition.file.metadata().unwrap().nlink(), 1);
         assert_eq!(inventory(&root.0), before);
         assert_eq!(store.commitment.directory_sync_calls, 3);
         assert_eq!(store.commitment.rename_calls, 1);
@@ -2014,7 +2041,7 @@ mod tests {
         let record = StoredRecord::capture(
             &root.0,
             CANDIDATE_FILE,
-            &file,
+            file,
             bytes.clone(),
             MAX_PAYLOAD_BYTES,
         )
@@ -2024,7 +2051,7 @@ mod tests {
             StoredRecord::capture(
                 &root.0,
                 CANDIDATE_FILE,
-                &file,
+                record.file.try_clone().unwrap(),
                 bytes,
                 occurrence::MAX_REGISTRATION_BYTES,
             )
@@ -2132,5 +2159,42 @@ mod tests {
         let result = store.commit(&request).unwrap();
         assert_eq!(result.to_json(), request.plan.cut_bytes);
         assert_counts(&store, Some(1), 16);
+    }
+    #[test]
+    fn retained_generator_handles_reject_equal_byte_recreation_and_preserve_admission() {
+        for name in [CANDIDATE_FILE, COMMIT_FILE] {
+            let (root, mut store, request, _) = prepared(MEAN, false);
+            let accepted = store.commit(&request).unwrap().to_json();
+            let path = store.path().join(name);
+            let bytes = fs::read(&path).unwrap();
+            let record = if name == CANDIDATE_FILE {
+                store.commitment.payload.as_ref().unwrap()
+            } else {
+                store.commitment.transition.as_ref().unwrap()
+            };
+            let original = record.stamp;
+            assert_eq!(Stamp::new(&record.file.metadata().unwrap()), original);
+            fs::remove_file(&path).unwrap();
+            assert_eq!(record.file.metadata().unwrap().nlink(), 0);
+            let mut replacement = create(&path).unwrap();
+            replacement.write_all(&bytes).unwrap();
+            replacement.sync_all().unwrap();
+            drop(replacement);
+            assert_eq!(fs::read(&path).unwrap(), bytes);
+            assert_eq!(fs::metadata(&path).unwrap().mode() & 0o777, 0o600);
+            assert_ne!(Stamp::new(&fs::metadata(&path).unwrap()), original);
+            assert_eq!(Stamp::new(&record.file.metadata().unwrap()), original);
+            assert_eq!(record.file.metadata().unwrap().nlink(), 0);
+            let before = inventory(&root.0);
+            let error = store.resolve_commitment(&request).unwrap_err();
+            assert_eq!(error.code, "COMMITMENT_RECORD_INTEGRITY");
+            assert_eq!(inventory(&root.0), before);
+            assert_counts(&store, Some(1), 8);
+            assert_eq!(
+                store.commitment.intent.as_ref().unwrap().cut_bytes,
+                accepted
+            );
+            assert!(error.to_json().contains("\"attempt_unresolved\":false"));
+        }
     }
 }

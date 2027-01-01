@@ -251,7 +251,7 @@ def run(args: argparse.Namespace, evidence: Path, report: dict) -> None:
     runner.command("cargo-clippy", ["cargo", "clippy", "--workspace", "--all-targets", "--locked", "--offline", "--", "-D", "warnings"], cwd=native)
     tests = runner.command("cargo-tests", ["cargo", "test", "--workspace", "--all-targets", "--locked", "--offline"], cwd=native)
     counts = re.findall(rb"test result: ok\. (\d+) passed; 0 failed; (\d+) ignored", tests)
-    require(counts and sum(int(passed) for passed, _ in counts) >= 211
+    require(counts and sum(int(passed) for passed, _ in counts) >= 214
             and all(int(ignored) == 0 for _, ignored in counts), "Native regression counts or ignored controls differ")
     report["rust_test_functions_passed"] = sum(int(passed) for passed, _ in counts)
     runner.command("cargo-release", ["cargo", "build", "--workspace", "--release", "--bins", "--examples", "--locked", "--offline"], cwd=native)
