@@ -56,11 +56,13 @@ fn standalone_discovery_keeps_execution_unavailable() {
     assert!(out.stderr.is_empty());
     assert!(text(&out.stdout).contains("\"scientific_execution\":false"));
     assert!(text(&out.stdout).contains("\"dispatch_authorized\":false"));
+    assert!(text(&out.stdout).contains("\"numerical_candidate_library\":true"));
+    assert!(text(&out.stdout).contains("\"qualification_driver_only\":true"));
     assert!(text(&out.stdout).contains("\"unicode_profile\":\"15.1.0\""));
     assert!(dir.run(&["--help"]).status.success());
     let version = dir.run(&["--version"]);
     assert!(version.status.success());
-    assert!(text(&version.stdout).contains("0.1.0-dev.2"));
+    assert!(text(&version.stdout).contains(simlang_engine::VERSION));
     assert!(dir.names().is_empty());
 }
 

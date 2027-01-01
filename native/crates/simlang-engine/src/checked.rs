@@ -600,6 +600,12 @@ pub struct VerifiedDocument {
     counts: Json,
 }
 impl VerifiedDocument {
+    /// Immutable checked descriptor for in-process qualification lowering.
+    /// This accessor neither constructs authority nor grants production dispatch.
+    pub(crate) fn scientific_descriptor(&self) -> &Json {
+        &self.scientific
+    }
+
     pub fn plan(&self) -> &VerifiedPlan {
         &self.plan
     }
