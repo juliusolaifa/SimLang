@@ -1,0 +1,18 @@
+id	seed	slot	offset	count	purpose
+zero_empty	0	0	0	0	Empty output preserves the initialized state
+zero_prefix	0	0	0	8	Lowest seed and first stream
+one_offset	1	0	1	16	Single-transition offset
+sample_mean_prefix	2026	0	0	32	SampleMean seed first contiguous slice
+sample_mean_continuation	2026	0	32	32	Adjacent slice must begin at the previous end
+sample_mean_join	2026	0	64	0	Empty slice at the joined endpoint
+stream_one	2026	1	0	16	One full 2^127 stream jump
+stream_two	2026	2	0	16	Two full stream jumps
+offset_tail	2026	7	2147483600	47	Consumption ends at maximum allowed offset
+maximum_empty	2147483647	999999	2147483647	0	All integer bounds with zero consumption
+maximum_tail	2147483647	999999	2147483630	17	Largest seed and stream slot
+interior_jump	12345	123456	1234567890	31	Non-power-of-two stream and transition exponents
+registered_seed	2049	17	100000	23	Existing common-probability example seed
+initializer_rejection	2071	0	0	19	Fourth initializer word rejects candidate 4294947177
+zero_far	0	999999	2147483000	37	Largest stream slot from zero seed
+sparse_bits	2026	65535	65535	29	Dense low bits in both jump exponents
+last_transition	1	1	2147483646	1	One transition ending at maximum offset
