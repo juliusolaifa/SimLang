@@ -1,0 +1,96 @@
+{
+  "schema": "SimLangRReferenceFreeze/v1",
+  "disposition": "OWNER_ADOPTED_FINAL_SCOPED_R_REFERENCE",
+  "authorization_date": "2027-01-01",
+  "authorization_basis": "Owner delegated the previously specified final scoped freeze to ChatGPT after independent RP09-A4 review. Publication is subject to the static custody workflow and verified new annotated tag.",
+  "version": "0.0.0.9214",
+  "production_commit": "ee38b7f630baa7f152c7fde92af88762432a3879",
+  "package_tree": "66c0f8a02c523af97a73e98a0a19958871182e6b",
+  "controller_commit": "944094d22bca54be2396e07f15df01a55de37e7a",
+  "qualification_build_commit": "d194269e9890cafa234aaed6025421ba514f46d7",
+  "source_manifest_sha256": "78d8190c4015164b357052a5e2cff0700b9baa082b3a4d2271d0855f38d20883",
+  "linux_package_sha256": "0e11c4ea64f8a42c19fbaf3e4c9d61028ed5ae6e8ccbf415b33870a5270f5058",
+  "freeze_tag": "r-reference-v0.0.0.9214",
+  "records_branch": "freeze/r-reference-v0.0.0.9214",
+  "previous_main": "14cc8b8cefb5a4eca0948ed8a0c229f3ddb41ad8",
+  "main_publication_policy": "Fast-forward main to the verified adoption-record commit only after static custody and annotated-tag publication pass; require the observed previous main SHA and never force.",
+  "phase6_authorized": false,
+  "scientific_obligations_closed": [
+    "LC46",
+    "LC51",
+    "LC56",
+    "LC80",
+    "ST03",
+    "ST15",
+    "ST26",
+    "ST31",
+    "OP55",
+    "ST33",
+    "ST34",
+    "PM14",
+    "PM23",
+    "MC19"
+  ],
+  "unexecuted_scenarios": [
+    "RP09-S2",
+    "RP09-S3",
+    "RP09-S4",
+    "RP09-S5",
+    "RP09-S6"
+  ],
+  "phase6_boundaries": [
+    "LC19",
+    "LC20",
+    "LC22",
+    "LC102",
+    "LC103",
+    "LC104",
+    "LC105",
+    "LC115"
+  ],
+  "fcr_basis": "Owner-approved operative FCR8 reconstruction and retained stage authorizations; original individual FCR1-FCR7 and verbatim standalone FCR8 remain unavailable. Preserve limitations and require owner disposition for a materially different recovered original.",
+  "rp09": {
+    "units": 36000,
+    "covered": 34213,
+    "lower_tick": 9451,
+    "upper_tick": 9551,
+    "registered_looks": 36,
+    "autonomous_blocks": 33,
+    "disposition": "PrecisionAchieved",
+    "scenario": {
+      "n": 20,
+      "mu": 0,
+      "sigma": 2
+    },
+    "terminal_anchor": "05a3385b1c28c2559c6ff7c89f18daccdcacb420fdedfa95acab1cb5068066e4",
+    "terminal_archive_sha256": "fccabd210e14b908bfb4177a343bec0959e2cac1b84209ed5b6b14d3061852d6",
+    "report_sha256": "6d5f73301dbec2eba0b7b21926bbd1b29bfbdf7dcbedc27f5c4ba26227331f22"
+  },
+  "a4": {
+    "archive_sha256": "3f857ebae06a941ee06deb5e191f447474d4fb5a1a8f66c9678ad2ff7ad65391",
+    "independent_review_sha256": "9ba631b48705a5e8f7b1f6c76b11a9accdbaaa6d9dbcbe53e804d890982a51bb",
+    "original_file_hashes": {
+      "SIMLANG_PHASE6_HANDOFF_EVIDENCE.md": "1c127cab0fabfdc37f4816f33da32f1c202718f8ee641bc4047ff3e733210141",
+      "SIMLANG_RP09_AUTOMATED_LOOK_REGISTER.csv": "da444582616b09571cd6bb1cdcc3133d9dbf67882a7ea4c6eeaa39889923e32c",
+      "SIMLANG_RP09_FINAL_ADOPTION_REGISTER.tsv": "3168a7f427cee33d63262a2d0b21fe40b72181ea174594ce0b4676a7c6279fb7",
+      "SIMLANG_R_REFERENCE_FINAL_CLOSURE_REGISTER.tsv": "2f74d5ac0ebc11c467c600c3f95e9bfbc407dab327b400176819f753922249c9",
+      "SIMLANG_R_REFERENCE_FREEZE_READINESS.md": "34714a75fbbb9d538cdae3536e83cad8980cb49ae7611943d248be774e8e11ca"
+    }
+  },
+  "evidence_urls": {
+    "terminal_publication": "https://github.com/juliusolaifa/SimLang/actions/runs/53151714364/artifacts/18409022941",
+    "package_qualification": "https://github.com/juliusolaifa/SimLang/actions/runs/53057979882/job/164295751373",
+    "a6_original": "https://github.com/juliusolaifa/SimLang/actions/runs/53063443751/job/164313712349",
+    "finite_integration": "https://github.com/juliusolaifa/SimLang/actions/runs/52880145954/job/163706604694"
+  },
+  "publication_gate": {
+    "workflow": ".github/workflows/r-reference-freeze.yml",
+    "required_jobs": [
+      "freeze-custody",
+      "publish-frozen-tag"
+    ],
+    "scientific_dispatch": false,
+    "native_requalification": false,
+    "public_package_release": false
+  }
+}

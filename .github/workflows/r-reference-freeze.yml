@@ -1,0 +1,58 @@
+name: SimLang final R reference freeze
+
+on:
+  push:
+    branches:
+      - 'freeze/r-reference-v0.0.0.9214'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simlang-r-reference-freeze-v0.0.0.9214
+  cancel-in-progress: false
+
+jobs:
+  freeze-custody:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the unchanged qualified package
+        run: python3 tools/run_qualification.py --verify-only
+      - name: Verify scoped freeze custody and retained evidence
+        run: python3 -B planning/r-reference-freeze/v0.0.0.9214/verify_freeze.py --evidence-dir "$RUNNER_TEMP/r-reference-freeze-custody"
+      - name: Preserve static custody verification
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r-reference-freeze-custody-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/r-reference-freeze-custody/
+          if-no-files-found: warn
+          retention-days: 90
+
+  publish-frozen-tag:
+    needs: freeze-custody
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Publish and read back the exact annotated production tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B planning/r-reference-freeze/v0.0.0.9214/publish_tag.py --evidence-dir "$RUNNER_TEMP/r-reference-freeze-publication"
+      - name: Preserve the verified tag publication receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r-reference-freeze-publication-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/r-reference-freeze-publication/
+          if-no-files-found: error
+          retention-days: 90

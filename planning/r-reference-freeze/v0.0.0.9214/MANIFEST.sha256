@@ -1,0 +1,11 @@
+5b06202fa83a32d84597477a65a2739650cd8546e3724a80011345748773d2db  .github/workflows/r-reference-freeze.yml
+c347e4a4f3859b197ed5105e7d4c226e49bc75754f1e26564c623f47d9b33b39  planning/r-reference-freeze/v0.0.0.9214/FREEZE.md
+75a5273538b42808933d72909f27d86a270d18b5693deee4aa05356b664056d0  planning/r-reference-freeze/v0.0.0.9214/FREEZE_RECORD.json
+9ba631b48705a5e8f7b1f6c76b11a9accdbaaa6d9dbcbe53e804d890982a51bb  planning/r-reference-freeze/v0.0.0.9214/INDEPENDENT_REVIEW.md
+eb069b98a2fd14f98179dffc0adbe50f3427b99ce861593bdf67be3b05e9c9a9  planning/r-reference-freeze/v0.0.0.9214/publish_tag.py
+1c127cab0fabfdc37f4816f33da32f1c202718f8ee641bc4047ff3e733210141  planning/r-reference-freeze/v0.0.0.9214/review-inputs/SIMLANG_PHASE6_HANDOFF_EVIDENCE.md
+da444582616b09571cd6bb1cdcc3133d9dbf67882a7ea4c6eeaa39889923e32c  planning/r-reference-freeze/v0.0.0.9214/review-inputs/SIMLANG_RP09_AUTOMATED_LOOK_REGISTER.csv
+3168a7f427cee33d63262a2d0b21fe40b72181ea174594ce0b4676a7c6279fb7  planning/r-reference-freeze/v0.0.0.9214/review-inputs/SIMLANG_RP09_FINAL_ADOPTION_REGISTER.tsv
+2f74d5ac0ebc11c467c600c3f95e9bfbc407dab327b400176819f753922249c9  planning/r-reference-freeze/v0.0.0.9214/review-inputs/SIMLANG_R_REFERENCE_FINAL_CLOSURE_REGISTER.tsv
+34714a75fbbb9d538cdae3536e83cad8980cb49ae7611943d248be774e8e11ca  planning/r-reference-freeze/v0.0.0.9214/review-inputs/SIMLANG_R_REFERENCE_FREEZE_READINESS.md
+0535067aa458cf7e961363f30fbb31f7cb4344b8019188a8b178d7db13629fb5  planning/r-reference-freeze/v0.0.0.9214/verify_freeze.py
