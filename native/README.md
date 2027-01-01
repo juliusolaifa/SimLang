@@ -1,12 +1,13 @@
-# SimLang native engine — generator admission and commitment
+# SimLang native engine — governed observation and method consumers
 
 This Rust workspace implements the adopted Phase 6 M1 foundations and the next
 checked plans, bounded numerical candidate realization, occurrence registration,
 durable BEGIN, governed generator invocation, and one generator-task admission
-and durable commitment with exact-request resolution. It contains
+and durable commitment with exact-request resolution, followed by governed
+observation and declared-method tasks for that same selected unit. It contains
 one engine library and a standalone CLI,
 with no third-party Rust dependencies. The native development version is
-`0.1.0-dev.6`; the frozen R reference remains `0.0.0.9214` at
+`0.1.0-dev.7`; the frozen R reference remains `0.0.0.9214` at
 `ee38b7f630baa7f152c7fde92af88762432a3879`.
 
 ## Build and check an example
@@ -24,7 +25,7 @@ cargo build --release --locked --offline
 
 The Linux qualification artifact contains `simlang` and a `simLang` alias for
 the same executable, both examples, the identity schema and separate numerical,
-BEGIN, invocation and commitment qualification drivers. The artifact is for
+BEGIN, invocation, commitment and consumer qualification drivers. The artifact is for
 Ubuntu 24.04 x86_64. R and Python serve as independent qualification tools; the
 native binary has no R or Python runtime dependency.
 
@@ -152,8 +153,11 @@ source or accessing a store.
   durable publication of one generator task/version, original-attempt resolution,
   and exact-request redelivery/query under the same live owner. One accepted
   generator does not complete its whole unit or authorize a downstream consumer.
+- `consumers`: individually governed observation, method-input, expression and
+  output tasks from exact accepted same-unit producers. Each has its own durable
+  BEGIN, typed candidate, admission, commitment and exact-request resolution.
 
-Run `python3 tools/run_p6_m1_commitment_qualification.py --help` from the repository
+Run `python3 tools/run_p6_m1_consumer_qualification.py --help` from the repository
 root. The Linux workflow preserves the complete frozen R package, replays the
 adopted frontend and primitive RNG comparisons, compares supported static
 projections with the actual R reference, independently reconstructs canonical
@@ -279,7 +283,7 @@ validation or archive authentication.
 
 ## Generator admission, durable commitment and live resolution
 
-The new development driver completes one generator-task commitment under the
+The generator development driver completes one generator-task commitment under the
 same fresh live owner, then checks exact-request repetition and resolution:
 
 ```sh
@@ -319,8 +323,45 @@ mutations. It compares source-matched samples with the retained frozen R evidenc
 and keeps creation, invocation and commitment ledgers separate. The registered
 scope is [the commitment contract](../planning/phase6/m1-admission-commit/CONTRACT.md).
 
-Public `run FILE` remains unavailable. Observation and method execution, further
-scheduling, complete scientific evidence, recovery and reporting remain M1 work.
+## Governed observation and declared-method tasks
+
+The consumer driver first commits one selected generator unit, then follows its
+registered observation, method input, local expression and output tasks. Each
+node has its own durable BEGIN and commitment before any dependent node starts:
+
+```sh
+cd native
+cargo build --release --examples --locked --offline
+simlang_consumer_root="$(mktemp -d)"
+./target/release/examples/consumer_vectors consume examples/SampleMeanDemo.sl "$simlang_consumer_root" consumer-example-1
+```
+
+This is a bounded qualification driver, selecting one unit by default. Its
+optional selector and replicate arguments identify another registered unit in a
+fresh occurrence. It consumes the original committed sample and adds no random
+words or Normal transformations. Methods execute their declared expressions
+through the existing generic evaluator; `SampleMean` has no special dispatch.
+
+The library uses opaque original generator requests and consumer lifecycle
+handles. Exported JSON cannot supply authority. Each BEGIN, invocation and
+admission rechecks the exact producer version, port, permitted grant and current
+live store. Accepted numerical unavailability propagates to dependent values;
+independent sibling outputs retain their outcomes. A generic `ConfidenceSet`
+role remains separate from nominal-confidence or coverage-procedure acceptance;
+this source profile retains `nominal_level = null`. Current corruption withholds
+access without erasing established work.
+
+Exact consumer requests replay or resolve their original disposition after later
+consumers commit, as does the original generator request. Actual process exit
+ends this component's live authority. There is no generic reopen or recovery
+constructor. The independent qualification inspector checks all retained primary
+source units, generic method bodies, sibling outcomes, provenance, durable
+history, process exits and semantic corruption. See the
+[consumer contract](../planning/phase6/m1-governed-consumers/CONTRACT.md) and
+[M1 progress register](../planning/phase6/M1_PROGRESS.md).
+
+Public `run FILE` remains unavailable. Complete serial study scheduling,
+evaluation, scientific snapshots, recovery and reporting remain M1 work.
 Initial M1 acceptance still requires the adopted A1-shaped source-to-report and
 recovery path; complete M1 retains the full mandatory capability matrix, including
 the bounded A3/A4 fitting and inference rows.

@@ -1212,6 +1212,57 @@ fn fault(selected: u8, point: u8) -> Result<()> {
     Ok(())
 }
 
+/// Private exact parent proof for governed consumers. JSON remains historical only.
+#[derive(Debug, Clone)]
+pub(crate) struct ConsumerParent {
+    pub(crate) witness: AdmissionWitness,
+    pub(crate) request: Json,
+    pub(crate) cut: Json,
+}
+pub(crate) fn consumer_parent(
+    store: &OccurrenceStore,
+    request: &CommitRequest,
+) -> Result<ConsumerParent> {
+    store.checked_commitment_live()?;
+    require(
+        store.commitment.durable.get(),
+        "CONSUMER_PARENT_UNCOMMITTED",
+        "a durably committed original generator is required",
+    )?;
+    verify_request(store, request, false)?;
+    Ok(ConsumerParent {
+        witness: request.witness.clone(),
+        request: request.evidence.clone(),
+        cut: request.plan.cut.clone(),
+    })
+}
+pub(crate) fn recheck_consumer_parent(
+    store: &OccurrenceStore,
+    parent: &ConsumerParent,
+) -> Result<()> {
+    store.checked_commitment_live()?;
+    require(
+        store.commitment.durable.get() && !store.commitment.integrity_lost.get(),
+        "CONSUMER_PARENT_UNCOMMITTED",
+        "the exact generator must remain currently applicable",
+    )?;
+    let intent = store.commitment.intent.as_ref().ok_or_else(|| {
+        CommitmentError::new(
+            "CONSUMER_PARENT_UNCOMMITTED",
+            "private committed intent missing",
+        )
+    })?;
+    require(
+        intent.request == parent.request
+            && intent.cut == parent.cut
+            && intent.candidate == *parent.witness.candidate(),
+        "CONSUMER_PARENT_BINDING",
+        "consumer parent differs from original committed generator",
+    )?;
+    parent.witness.validate(store, false)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -311,6 +311,7 @@ pub struct PreparedOccurrence {
     evidence: Json,
     tasks: Vec<RegisteredTask>,
     registry: rng::Registry,
+    document: VerifiedDocument,
 }
 impl PreparedOccurrence {
     pub fn to_json(&self) -> String {
@@ -799,6 +800,7 @@ pub fn prepare_occurrence(
         evidence,
         tasks,
         registry,
+        document: document.clone(),
     })
 }
 
@@ -1115,8 +1117,19 @@ pub struct OccurrenceStore {
     state: Cell<State>,
     pub(crate) invocation_progress: invocation::Progress,
     pub(crate) commitment: commitment::State,
+    pub(crate) consumers: crate::consumers::State,
 }
 impl OccurrenceStore {
+    pub(crate) fn consumer_document(&self) -> &VerifiedDocument {
+        &self.prepared.document
+    }
+    pub(crate) fn consumer_task_evidence(&self, id: &str) -> Option<Json> {
+        self.prepared
+            .tasks
+            .iter()
+            .find(|task| task.identity == id)
+            .map(|task| task.evidence.clone())
+    }
     pub fn path(&self) -> &Path {
         &self
             .directories
@@ -1290,12 +1303,17 @@ impl OccurrenceStore {
             .verify_records(self.path())
             .map_err(|e| OccurrenceError::new(e.code, e.message))?;
         expected.extend(self.commitment.expected_names());
+        self.consumers
+            .verify_records(self.path())
+            .map_err(|e| OccurrenceError::new(e.code, e.message))?;
+        expected.extend(self.consumers.expected_names());
         check_inventory(self.directory(), &expected)
     }
     fn checked_live(&self) -> Result<()> {
         self.verify_live().map_err(|e| {
             self.state.set(State::Poisoned);
             self.commitment.hold_integrity(e.code);
+            self.consumers.hold(e.code);
             if self.invocation_progress.issued() {
                 self.invocation_progress.hold(e.code);
             }
@@ -1355,6 +1373,54 @@ impl OccurrenceStore {
             }
             fields.push(("commitment_progress", progress));
             fields.push(("scientific_units_completed", Json::number(0)));
+        }
+        if self.consumers.started() {
+            let consumers = self.consumers.json();
+            let count = consumers
+                .get("committed_task_versions")
+                .and_then(Json::as_number)
+                .unwrap_or(0);
+            let unconfirmed = consumers.get("publication_unconfirmed") == Some(&Json::Bool(true));
+            for (name, value) in &mut fields {
+                match *name {
+                    "scientific_admissions" | "scientific_commits" | "committed_task_versions" => {
+                        *value = if unconfirmed {
+                            Json::Null
+                        } else {
+                            Json::number(1 + count)
+                        };
+                    }
+                    "begin_records" => {
+                        *value = Json::number(
+                            1 + consumers
+                                .get("begin_records")
+                                .and_then(Json::as_number)
+                                .unwrap_or(0),
+                        );
+                    }
+                    "attempt_unresolved" => {
+                        *value = consumers
+                            .get("attempt_unresolved")
+                            .cloned()
+                            .unwrap_or(Json::Null);
+                    }
+                    "state" => {
+                        *value = Json::string(
+                            if consumers.get("attempt_unresolved") == Some(&Json::Bool(true)) {
+                                "ConsumerAttemptOpen"
+                            } else {
+                                "ConsumerTasksCommitted"
+                            },
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            fields.push((
+                "acknowledged_committed_task_versions",
+                Json::number(1 + count),
+            ));
+            fields.push(("consumer_progress", consumers));
         }
         Ok(Json::object(fields).render())
     }
@@ -1887,6 +1953,7 @@ fn create_store_inner(
         state: Cell::new(State::Registered),
         invocation_progress: invocation::Progress::default(),
         commitment: commitment::State::default(),
+        consumers: crate::consumers::State::default(),
     };
     store.checked_live()?;
     Ok(store)

@@ -1055,7 +1055,7 @@ impl EligibleGeneratorCandidate {
 
 /// Private typed construction retained across the historical eligibility boundary.
 /// Only the commitment service can use this witness, after a fresh live check.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct AdmissionWitness {
     context: Context,
     payload: Payload,
@@ -1063,6 +1063,9 @@ pub(crate) struct AdmissionWitness {
     eligibility: Json,
 }
 impl AdmissionWitness {
+    pub(crate) fn sample(&self) -> std::result::Result<Vec<f64>, String> {
+        self.payload.sample.clone()
+    }
     pub(crate) fn candidate(&self) -> &Json {
         &self.candidate
     }
@@ -1853,6 +1856,62 @@ mod tests {
             after
                 .to_json()
                 .contains("CommittedHistoryCurrentAccessHeld")
+        );
+    }
+    #[test]
+    fn admitted_unavailable_sample_propagates_through_consumers_without_redraw_and_keeps_constant_sibling()
+     {
+        let source = MEAN.replace(
+            "output estimate : Estimate(T) = m",
+            "output estimate : Estimate(T) = m\n    output constant : Estimate(T) = 0",
+        );
+        let (_root, mut store, begin, _) = fresh(&source, false);
+        let eligible = store
+            .prepare_invocation(begin)
+            .unwrap()
+            .realize_inner(5)
+            .unwrap()
+            .check_eligibility()
+            .unwrap();
+        let request = store.prepare_commitment(eligible).unwrap();
+        store.commit(&request).unwrap();
+        let original = store.invocation_progress.json();
+        let tasks = store.consumer_tasks(&request).unwrap();
+        let mut observation_unavailable = false;
+        let mut estimate_unavailable = false;
+        let mut constant_available = false;
+        for task in tasks {
+            let begin = store.begin_consumer(&request, task.identity()).unwrap();
+            let candidate = store
+                .prepare_consumer_invocation(begin)
+                .unwrap()
+                .realize()
+                .unwrap();
+            let evidence = candidate.to_json();
+            if task.operation() == "observe_projection" {
+                observation_unavailable = evidence.contains("TEST_ONLY_NUMERICAL_UNAVAILABILITY")
+                    && evidence.contains("\"status\":\"NumericalUnavailable\"");
+            }
+            if task.logical_node().ends_with("8:estimate") {
+                estimate_unavailable = evidence.contains("TEST_ONLY_NUMERICAL_UNAVAILABILITY")
+                    && evidence.contains("\"status\":\"NumericalUnavailable\"");
+            }
+            if task.logical_node().ends_with("8:constant") {
+                constant_available = evidence.contains("\"result\":{\"status\":\"Available\"");
+            }
+            let eligible = candidate.check_eligibility().unwrap();
+            let consumer = store.prepare_consumer_commitment(eligible).unwrap();
+            store.commit_consumer(&consumer).unwrap();
+        }
+        assert!(observation_unavailable && estimate_unavailable && constant_available);
+        assert_eq!(store.invocation_progress.json(), original);
+        assert_eq!(store.invocation_progress.words.get(), Some(8));
+        assert_eq!(store.invocation_progress.transforms.get(), 1);
+        assert!(
+            store
+                .consumer_audit_json()
+                .unwrap()
+                .contains("\"primitive_words_consumed\":0")
         );
     }
 }
