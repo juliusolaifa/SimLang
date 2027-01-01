@@ -85,7 +85,7 @@ def native_inventory() -> set[str]:
     return files
 
 
-def verify_custody() -> dict:
+def verify_custody(manifest: Path = MANIFEST, inventory_function=native_inventory) -> dict:
     require(git("rev-parse", "HEAD:SimLang") == REFERENCE_TREE, "Frozen R package tree differs")
     require(git("rev-parse", f"{FROZEN_ADOPTION}:SimLang") == REFERENCE_TREE,
             "Frozen adoption package tree differs")
@@ -107,8 +107,8 @@ def verify_custody() -> dict:
     require(digest(frozen_manifest) == REFERENCE_MANIFEST, "Frozen source manifest identity differs")
     frozen_entries = check_sha_manifest(frozen_manifest, package)
     require(len(frozen_entries) == 218, "Frozen source manifest count differs")
-    native_entries = check_sha_manifest(ROOT / MANIFEST, ROOT)
-    require(set(native_entries) == native_inventory(), "Native source manifest inventory differs")
+    native_entries = check_sha_manifest(ROOT / manifest, ROOT)
+    require(set(native_entries) == inventory_function(), "Native source manifest inventory differs")
     copied = []
     for name in ("compose.tsv", "nfd.tsv", "nfkd.tsv", "properties.tsv", "LICENSE.txt",
                  "NOTICE.txt", "SHA256SUMS"):
@@ -121,7 +121,7 @@ def verify_custody() -> dict:
             "package_blobs_verified": len(tracked), "frozen_source_hashes_verified": len(frozen_entries),
             "frozen_source_manifest_sha256": REFERENCE_MANIFEST,
             "native_source_files_verified": len(native_entries),
-            "native_source_manifest_sha256": digest(ROOT / MANIFEST), "unicode_copies": copied}
+            "native_source_manifest_sha256": digest(ROOT / manifest), "unicode_copies": copied}
 
 
 class Runner:

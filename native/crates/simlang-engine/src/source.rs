@@ -1,0 +1,3298 @@
+//! Source-derived, bounded scientific checking. No realization or store access.
+//!
+//! This module consumes the engine's located AST. Descriptors are constructed
+//! from that AST, never accepted as caller-supplied authorization metadata.
+
+use crate::exact::Exact;
+use crate::frontend::{Diagnostic, Json, Span};
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::checked::{
+    MAX_DESCRIPTOR_BYTES, MAX_DRAW_COUNT, MAX_EDGES, MAX_FACTORS, MAX_ID_BYTES, MAX_METHODS,
+    MAX_NODES, MAX_REPLICATES, MAX_SCENARIOS,
+};
+pub use crate::checked::{PlanDiagnostic, VerifiedDocument, check_and_plan};
+
+type Result<T> = std::result::Result<T, Diagnostic>;
+
+#[derive(Clone, Debug)]
+pub(crate) struct BindingResult {
+    pub scientific: Json,
+    pub execution: Json,
+    pub reporting: Json,
+    pub selected_study: String,
+    pub scenario_count: usize,
+    pub replicates: u64,
+    pub words_per_scenario: Vec<u64>,
+    pub method_count: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Type {
+    domain: String,
+    shape: Vec<usize>,
+}
+
+impl Type {
+    fn scalar(domain: &str) -> Self {
+        Self {
+            domain: domain.to_owned(),
+            shape: Vec::new(),
+        }
+    }
+    fn numeric(&self) -> bool {
+        matches!(
+            self.domain.as_str(),
+            "Real"
+                | "PositiveReal"
+                | "NonnegativeReal"
+                | "Integer"
+                | "Natural"
+                | "PositiveInteger"
+                | "Rational"
+                | "Probability"
+        )
+    }
+    fn scalar_numeric(&self) -> bool {
+        self.shape.is_empty() && self.numeric()
+    }
+    fn carrier(&self) -> &'static str {
+        match self.domain.as_str() {
+            "Integer" | "Natural" | "PositiveInteger" => "exact_integer",
+            "Boolean" => "boolean",
+            "StudentT" | "Normal" => "law",
+            "Interval" => "interval",
+            _ => "real",
+        }
+    }
+    fn json(&self) -> Json {
+        Json::object(vec![
+            (
+                "kind",
+                Json::string(if self.shape.is_empty() {
+                    "scalar"
+                } else {
+                    "array"
+                }),
+            ),
+            ("domain", Json::string(&self.domain)),
+            (
+                "shape",
+                Json::Array(self.shape.iter().map(|n| Json::number(*n)).collect()),
+            ),
+        ])
+    }
+    fn graph(&self, kind: &str, target: Option<&str>) -> Json {
+        Json::object(vec![
+            ("kind", Json::string(kind)),
+            ("carrier", Json::string(self.carrier())),
+            ("domain", Json::string(&self.domain)),
+            ("target", target.map(Json::string).unwrap_or(Json::Null)),
+            (
+                "shape",
+                Json::Array(self.shape.iter().map(|n| Json::number(*n)).collect()),
+            ),
+        ])
+    }
+}
+
+#[derive(Clone, Debug)]
+struct Port {
+    producer: String,
+    name: String,
+    ty: Json,
+}
+
+#[derive(Clone, Debug)]
+struct Value {
+    ty: Type,
+    exact: Option<Exact>,
+    boolean: Option<bool>,
+    dependencies: BTreeMap<String, Port>,
+}
+
+impl Value {
+    fn typed(ty: Type) -> Self {
+        Self {
+            ty,
+            exact: None,
+            boolean: None,
+            dependencies: BTreeMap::new(),
+        }
+    }
+    fn with_port(mut self, name: &str, port: Port) -> Self {
+        self.dependencies = BTreeMap::from([(name.to_owned(), port)]);
+        self
+    }
+    fn value_json(&self) -> Json {
+        if let Some(value) = &self.exact {
+            Json::string(value.canonical())
+        } else if let Some(value) = self.boolean {
+            Json::Bool(value)
+        } else {
+            Json::Null
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct Factor {
+    name: String,
+    ty: Type,
+    values: Vec<Value>,
+    public: bool,
+}
+
+#[derive(Clone)]
+struct Target {
+    name: String,
+    identity: String,
+    ty: Type,
+    port: Port,
+}
+
+#[derive(Default)]
+struct Builder {
+    nodes: Vec<Json>,
+    grants: Vec<Json>,
+    obligations: Vec<Json>,
+    construction_bytes: usize,
+}
+
+impl Builder {
+    fn reserve(&mut self, bytes: usize) -> Result<()> {
+        let total = self.construction_bytes.saturating_add(bytes);
+        need(
+            total <= MAX_DESCRIPTOR_BYTES,
+            &Json::Null,
+            "DESCRIPTOR_LIMIT",
+            "checked descriptor construction exceeds the cumulative 32 MiB budget",
+        )?;
+        self.construction_bytes = total;
+        Ok(())
+    }
+    fn node(
+        &mut self,
+        id: &str,
+        operation: &str,
+        output: &str,
+        ty: Json,
+        inputs: Vec<(String, Port, &'static str)>,
+    ) -> Result<Port> {
+        need(
+            self.nodes.len() < MAX_NODES,
+            &Json::Null,
+            "PLAN_NODE_LIMIT",
+            "checked graph exceeds the 16384-node construction budget",
+        )?;
+        need(
+            self.grants.len().saturating_add(inputs.len()) <= MAX_EDGES,
+            &Json::Null,
+            "PLAN_EDGE_LIMIT",
+            "checked graph exceeds the 65536-edge construction budget",
+        )?;
+        need(
+            id.len() <= MAX_ID_BYTES,
+            &Json::Null,
+            "PLAN_IDENTIFIER_LIMIT",
+            "expanded graph identity exceeds the 8192-byte profile",
+        )?;
+        let mut bytes = json_size_bound(&ty)
+            .saturating_add(256)
+            .saturating_add(string_size_bound(id))
+            .saturating_add(string_size_bound(operation))
+            .saturating_add(string_size_bound(output));
+        for (name, source, kind) in &inputs {
+            // Both the exact grant record and its input occurrence retain these
+            // identities. Reserve an upper bound before allocating either.
+            let repeated = source
+                .producer
+                .len()
+                .saturating_add(source.name.len())
+                .saturating_add(id.len())
+                .saturating_add(name.len());
+            bytes = bytes
+                .saturating_add(repeated.saturating_mul(24))
+                .saturating_add(string_size_bound(kind).saturating_mul(2))
+                .saturating_add(json_size_bound(&source.ty))
+                .saturating_add(1536);
+        }
+        self.reserve(bytes)?;
+        let mut bound = Vec::new();
+        for (name, source, kind) in inputs {
+            let grant = key("grant", &[&source.producer, &source.name, id, &name]);
+            need(
+                grant.len() <= MAX_ID_BYTES,
+                &Json::Null,
+                "PLAN_IDENTIFIER_LIMIT",
+                "expanded grant identity exceeds the 8192-byte profile",
+            )?;
+            self.grants.push(Json::object(vec![
+                ("id", Json::string(&grant)),
+                ("producer", Json::string(&source.producer)),
+                ("port", Json::string(&source.name)),
+                ("consumer", Json::string(id)),
+                ("kind", Json::string(kind)),
+            ]));
+            bound.push(Json::object(vec![
+                ("name", Json::string(name)),
+                ("producer", Json::string(source.producer)),
+                ("port", Json::string(source.name)),
+                ("type", source.ty),
+                ("grant", Json::string(grant)),
+                ("required_grant", Json::string(kind)),
+            ]));
+        }
+        self.nodes.push(Json::object(vec![
+            ("id", Json::string(id)),
+            ("operation", Json::string(operation)),
+            ("revision", Json::string("r1")),
+            (
+                "outputs",
+                Json::Array(vec![Json::object(vec![
+                    ("name", Json::string(output)),
+                    ("type", ty.clone()),
+                ])]),
+            ),
+            ("inputs", Json::Array(bound)),
+            ("realized", Json::Bool(false)),
+        ]));
+        Ok(Port {
+            producer: id.to_owned(),
+            name: output.to_owned(),
+            ty,
+        })
+    }
+    fn obligation(
+        &mut self,
+        scope: &str,
+        code: &str,
+        status: &str,
+        expression: &Json,
+    ) -> Result<()> {
+        self.reserve(
+            json_size_bound(expression)
+                .saturating_add(string_size_bound(scope))
+                .saturating_add(string_size_bound(code))
+                .saturating_add(string_size_bound(status))
+                .saturating_add(256),
+        )?;
+        self.obligations.push(Json::object(vec![
+            ("scope", Json::string(scope)),
+            ("code", Json::string(code)),
+            ("status", Json::string(status)),
+            ("expression", payload(expression)),
+        ]));
+        Ok(())
+    }
+}
+
+// JSON control-character escaping expands each input byte at most sixfold.
+// Saturation makes an overflow a profile refusal instead of an allocation.
+fn string_size_bound(value: &str) -> usize {
+    value.len().saturating_mul(6).saturating_add(2)
+}
+fn json_size_bound(value: &Json) -> usize {
+    match value {
+        Json::Null | Json::Bool(_) => 5,
+        Json::Number(_) => 20,
+        Json::String(value) => string_size_bound(value),
+        Json::Array(values) => values.iter().fold(2usize, |n, value| {
+            n.saturating_add(json_size_bound(value)).saturating_add(1)
+        }),
+        Json::Object(fields) | Json::Node { fields, .. } => fields
+            .iter()
+            .filter(|(name, _)| name != "span")
+            .fold(2usize, |n, (name, value)| {
+                n.saturating_add(string_size_bound(name))
+                    .saturating_add(json_size_bound(value))
+                    .saturating_add(2)
+            }),
+    }
+}
+
+fn key(kind: &str, parts: &[&str]) -> String {
+    let mut value = format!("{}:{kind}", kind.len());
+    for part in parts {
+        value.push_str(&format!("|{}:{part}", part.len()));
+    }
+    value
+}
+fn tag(node: &Json) -> &str {
+    node.get("tag").and_then(Json::as_str).unwrap_or("")
+}
+fn text<'a>(node: &'a Json, field: &str) -> &'a str {
+    node.get(field).and_then(Json::as_str).unwrap_or("")
+}
+fn array<'a>(node: &'a Json, field: &str) -> &'a [Json] {
+    node.get(field).and_then(Json::as_array).unwrap_or(&[])
+}
+fn child<'a>(node: &'a Json, field: &str) -> &'a Json {
+    node.get(field).unwrap_or(&Json::Null)
+}
+fn ungroup(mut node: &Json) -> &Json {
+    while tag(node) == "group" {
+        node = child(node, "expression");
+    }
+    node
+}
+fn span(node: &Json) -> Span {
+    let at = child(node, "span");
+    Span {
+        byte_start: at.get("byte_start").and_then(Json::as_number).unwrap_or(0),
+        byte_end: at.get("byte_end").and_then(Json::as_number).unwrap_or(0),
+        line: at.get("line").and_then(Json::as_number).unwrap_or(1),
+        column: at.get("column").and_then(Json::as_number).unwrap_or(1),
+    }
+}
+fn error(node: &Json, code: &'static str, message: impl Into<String>) -> Diagnostic {
+    let capability = matches!(
+        code,
+        "SOURCE_PROFILE"
+            | "STUDY_PROFILE"
+            | "DESIGN_PROFILE"
+            | "DESIGN_LIMIT"
+            | "SCENARIO_LIMIT"
+            | "METHOD_LIMIT"
+            | "GENERATOR_PROFILE"
+            | "SAMPLER_PROFILE"
+            | "METHOD_BODY_PROFILE"
+            | "TYPE_PROFILE"
+            | "OUTPUT_ROLE_PROFILE"
+            | "OPERATION_PROFILE"
+            | "EXPRESSION_PROFILE"
+            | "EVALUATION_PROFILE"
+            | "UNCERTAINTY_PROFILE"
+            | "BACKEND_PROFILE"
+            | "REPORT_PROFILE"
+            | "POWER_PROFILE"
+            | "EXACT_VALUE_PROFILE"
+            | "DIMENSION_LIMIT"
+            | "DRAW_COUNT_LIMIT"
+            | "REPLICATION_LIMIT"
+            | "SEED_PROFILE"
+            | "LOCAL_PROFILE"
+            | "TARGET_VALUE_PROFILE"
+            | "DESCRIPTOR_LIMIT"
+            | "PLAN_NODE_LIMIT"
+            | "PLAN_EDGE_LIMIT"
+            | "PLAN_IDENTIFIER_LIMIT"
+    );
+    Diagnostic::new(
+        if capability {
+            "capability"
+        } else {
+            "scientific_check"
+        },
+        code,
+        message,
+        span(node),
+    )
+}
+fn need(ok: bool, node: &Json, code: &'static str, message: impl Into<String>) -> Result<()> {
+    if ok {
+        Ok(())
+    } else {
+        Err(error(node, code, message))
+    }
+}
+
+/// Source locations and decimal spelling belong to source custody, not to the
+/// normalized scientific expression. Ordering of named declarations is retained.
+fn payload(node: &Json) -> Json {
+    match node {
+        Json::Node { fields, .. } | Json::Object(fields) => {
+            let numeric = tag(node) == "number";
+            Json::Object(
+                fields
+                    .iter()
+                    .filter(|(name, _)| name != "span")
+                    .map(|(name, value)| {
+                        let value = if numeric && name == "value" {
+                            value
+                                .as_str()
+                                .and_then(|s| Exact::parse(s).ok())
+                                .map(|n| Json::string(n.canonical()))
+                                .unwrap_or_else(|| payload(value))
+                        } else {
+                            payload(value)
+                        };
+                        (name.clone(), value)
+                    })
+                    .collect(),
+            )
+        }
+        Json::Array(values) => Json::Array(values.iter().map(payload).collect()),
+        _ => node.clone(),
+    }
+}
+
+fn domain_implies(actual: &str, expected: &str) -> bool {
+    actual == expected
+        || match actual {
+            "PositiveInteger" => matches!(
+                expected,
+                "Natural" | "Integer" | "PositiveReal" | "NonnegativeReal" | "Rational" | "Real"
+            ),
+            "Natural" => matches!(
+                expected,
+                "Integer" | "NonnegativeReal" | "Rational" | "Real"
+            ),
+            "Integer" => matches!(expected, "Rational" | "Real"),
+            "PositiveReal" => matches!(expected, "NonnegativeReal" | "Real"),
+            "NonnegativeReal" | "Rational" => expected == "Real",
+            "Probability" => matches!(expected, "NonnegativeReal" | "Real"),
+            _ => false,
+        }
+}
+
+fn membership(domain: &str, value: &Value) -> bool {
+    if domain == "Boolean" {
+        return value.boolean.is_some();
+    }
+    let Some(n) = &value.exact else {
+        return false;
+    };
+    match domain {
+        "Real" | "Rational" => true,
+        "PositiveReal" => n.is_positive(),
+        "NonnegativeReal" => n.is_nonnegative(),
+        "Integer" => n.is_integer(),
+        "Natural" => n.is_integer() && n.is_nonnegative(),
+        "PositiveInteger" => n.is_integer() && n.is_positive(),
+        "Probability" => {
+            n.is_nonnegative()
+                && Exact::parse("1")
+                    .and_then(|one| one.checked_sub(n))
+                    .is_ok_and(|x| x.is_nonnegative())
+        }
+        _ => false,
+    }
+}
+
+fn exact(node: &Json, literal: &str) -> Result<Exact> {
+    Exact::parse(literal).map_err(|e| error(node, "EXACT_VALUE_PROFILE", e.to_string()))
+}
+fn literal(node: &Json) -> Result<Value> {
+    let node = ungroup(node);
+    if tag(node) == "boolean" {
+        return Ok(Value {
+            ty: Type::scalar("Boolean"),
+            exact: None,
+            boolean: match child(node, "value") {
+                Json::Bool(value) => Some(*value),
+                _ => None,
+            },
+            dependencies: BTreeMap::new(),
+        });
+    }
+    let number = if tag(node) == "number" {
+        exact(node, text(node, "value"))?
+    } else if tag(node) == "unary"
+        && matches!(text(node, "operator"), "+" | "-")
+        && tag(child(node, "operand")) == "number"
+    {
+        let n = exact(node, text(child(node, "operand"), "value"))?;
+        if text(node, "operator") == "-" {
+            exact(node, "0")?
+                .checked_sub(&n)
+                .map_err(|e| error(node, "EXACT_VALUE_PROFILE", e.to_string()))?
+        } else {
+            n
+        }
+    } else {
+        return Err(error(
+            node,
+            "SCALAR_LITERAL_PROFILE",
+            "an exact scalar number or Boolean literal is required",
+        ));
+    };
+    let domain = if tag(node) == "unary" && text(node, "operator") == "-" {
+        // The frozen expression rule gives unary negation a Real carrier;
+        // exact membership may still establish a narrower formal input type.
+        "Real"
+    } else if number.is_integer() {
+        if number.is_positive() {
+            "PositiveInteger"
+        } else if number.is_nonnegative() {
+            "Natural"
+        } else {
+            "Integer"
+        }
+    } else if number.is_positive() {
+        "PositiveReal"
+    } else {
+        "Rational"
+    };
+    Ok(Value {
+        ty: Type::scalar(domain),
+        exact: Some(number),
+        boolean: None,
+        dependencies: BTreeMap::new(),
+    })
+}
+
+fn arguments<'a>(call: &'a Json, parameters: &[&str]) -> Result<Vec<&'a Json>> {
+    need(
+        tag(call) == "call",
+        call,
+        "CALL_PROFILE",
+        "a direct registered call is required",
+    )?;
+    let mut bound = vec![None; parameters.len()];
+    let mut position = 0;
+    for arg in array(call, "arguments") {
+        let name = child(arg, "name").as_str();
+        let index = if let Some(name) = name {
+            parameters
+                .iter()
+                .position(|p| *p == name)
+                .ok_or_else(|| error(arg, "ARGUMENT", format!("unknown argument {name}")))?
+        } else {
+            let index = position;
+            position += 1;
+            index
+        };
+        need(index < bound.len(), arg, "ARITY", "too many arguments")?;
+        need(
+            bound[index].is_none(),
+            arg,
+            "ARGUMENT",
+            "duplicate argument binding",
+        )?;
+        bound[index] = Some(child(arg, "expression"));
+    }
+    need(
+        bound.iter().all(Option::is_some),
+        call,
+        "ARITY",
+        "missing required argument",
+    )?;
+    Ok(bound.into_iter().map(Option::unwrap).collect())
+}
+
+fn combine(left: &Value, right: &Value) -> BTreeMap<String, Port> {
+    let mut deps = left.dependencies.clone();
+    deps.extend(right.dependencies.clone());
+    deps
+}
+
+fn requirement(
+    builder: &mut Builder,
+    scope: &str,
+    code: &str,
+    domain: &str,
+    value: &Value,
+    at: &Json,
+) -> Result<()> {
+    need(
+        value.ty.scalar_numeric(),
+        at,
+        "NUMERIC_TYPE",
+        "a numeric scalar is required",
+    )?;
+    let satisfied = if value.exact.is_some() {
+        membership(domain, value)
+    } else {
+        domain_implies(&value.ty.domain, domain)
+    };
+    if value.exact.is_some() && !satisfied {
+        return Err(error(
+            at,
+            "DOMAIN_VIOLATION",
+            format!("{code}: operand violates {domain}"),
+        ));
+    }
+    builder.obligation(
+        scope,
+        code,
+        if satisfied {
+            "satisfied"
+        } else {
+            "pending_realization"
+        },
+        at,
+    )?;
+    Ok(())
+}
+
+fn infer(
+    node: &Json,
+    env: &BTreeMap<String, Value>,
+    builder: &mut Builder,
+    scope: &str,
+) -> Result<Value> {
+    let node = ungroup(node);
+    match tag(node) {
+        "number" | "boolean" => literal(node),
+        "name" => env.get(text(node, "name")).cloned().ok_or_else(|| {
+            error(
+                node,
+                "UNBOUND_NAME",
+                format!(
+                    "undeclared or unauthorized mathematical name {}",
+                    text(node, "name")
+                ),
+            )
+        }),
+        "target_identity" => Err(error(
+            node,
+            "TARGET_VALUE",
+            "target identities are descriptive bindings and cannot be mathematical values",
+        )),
+        "field" => Err(error(
+            node,
+            "AMBIENT_SOURCE",
+            "method expressions may read only their explicitly bound inputs and prior locals",
+        )),
+        "unary" => {
+            let op = text(node, "operator");
+            need(
+                matches!(op, "+" | "-"),
+                node,
+                "OPERATION_PROFILE",
+                "only numeric signs are supported by this checked expression profile",
+            )?;
+            let mut value = infer(child(node, "operand"), env, builder, scope)?;
+            need(
+                value.ty.scalar_numeric(),
+                node,
+                "NUMERIC_TYPE",
+                "numeric scalar sign operand required",
+            )?;
+            if op == "-" {
+                value.exact = value
+                    .exact
+                    .as_ref()
+                    .map(|x| {
+                        exact(node, "0")?
+                            .checked_sub(x)
+                            .map_err(|e| error(node, "EXACT_VALUE_PROFILE", e.to_string()))
+                    })
+                    .transpose()?;
+                value.ty = Type::scalar("Real");
+            }
+            Ok(value)
+        }
+        "binary" | "superscript_power" => {
+            let superscript = tag(node) == "superscript_power";
+            let op = if superscript {
+                "^"
+            } else {
+                text(node, "operator")
+            };
+            need(
+                matches!(op, "+" | "-" | "*" | "/" | "^"),
+                node,
+                "OPERATION_PROFILE",
+                format!("operation {op} is outside the scalar arithmetic profile"),
+            )?;
+            let left = infer(
+                child(node, if superscript { "base" } else { "left" }),
+                env,
+                builder,
+                scope,
+            )?;
+            let right = if superscript {
+                let x = exact(node, text(node, "exponent"))?;
+                Value {
+                    ty: Type::scalar("Integer"),
+                    exact: Some(x),
+                    boolean: None,
+                    dependencies: BTreeMap::new(),
+                }
+            } else {
+                infer(child(node, "right"), env, builder, scope)?
+            };
+            need(
+                left.ty.scalar_numeric() && right.ty.scalar_numeric(),
+                node,
+                "NUMERIC_TYPE",
+                "this expression profile requires numeric scalar arithmetic operands",
+            )?;
+            let mut domain = "Real";
+            if matches!(op, "+" | "*")
+                && domain_implies(&left.ty.domain, "NonnegativeReal")
+                && domain_implies(&right.ty.domain, "NonnegativeReal")
+            {
+                domain = if domain_implies(&left.ty.domain, "PositiveReal")
+                    && domain_implies(&right.ty.domain, "PositiveReal")
+                {
+                    "PositiveReal"
+                } else {
+                    "NonnegativeReal"
+                };
+            }
+            if op == "/" {
+                let nonzero = right
+                    .exact
+                    .as_ref()
+                    .map(|x| x.is_positive() || !x.is_nonnegative());
+                need(
+                    nonzero != Some(false),
+                    node,
+                    "DOMAIN_VIOLATION",
+                    "division by exact zero is forbidden",
+                )?;
+                builder.obligation(
+                    scope,
+                    "NONZERO",
+                    if nonzero == Some(true) || domain_implies(&right.ty.domain, "PositiveReal") {
+                        "satisfied"
+                    } else {
+                        "pending_realization"
+                    },
+                    node,
+                )?;
+            }
+            let exponent = if op == "^" {
+                let r = right.exact.as_ref().ok_or_else(|| {
+                    error(
+                        node,
+                        "POWER_PROFILE",
+                        "the bounded power profile requires an exact integer exponent",
+                    )
+                })?;
+                need(
+                    r.is_integer(),
+                    node,
+                    "POWER_PROFILE",
+                    "the bounded power profile requires an exact integer exponent",
+                )?;
+                let signed = r
+                    .canonical()
+                    .split('/')
+                    .next()
+                    .unwrap_or("")
+                    .parse::<i32>()
+                    .map_err(|_| {
+                        error(
+                            node,
+                            "POWER_PROFILE",
+                            "power exponent exceeds the bounded exact integer profile",
+                        )
+                    })?;
+                need(
+                    (-32..=32).contains(&signed),
+                    node,
+                    "POWER_PROFILE",
+                    "power exponent must lie from -32 through 32",
+                )?;
+                let positive = left.exact.as_ref().is_some_and(Exact::is_positive)
+                    || domain_implies(&left.ty.domain, "PositiveReal");
+                let known_zero = left
+                    .exact
+                    .as_ref()
+                    .is_some_and(|x| x.is_nonnegative() && !x.is_positive());
+                need(
+                    !(known_zero && signed <= 0),
+                    node,
+                    "DOMAIN_VIOLATION",
+                    "zero to a nonpositive exponent is not a real value",
+                )?;
+                builder.obligation(
+                    scope,
+                    "REAL_POWER_DOMAIN",
+                    if positive || signed > 0 {
+                        "satisfied"
+                    } else {
+                        "pending_realization"
+                    },
+                    node,
+                )?;
+                domain = if positive {
+                    "PositiveReal"
+                } else if signed % 2 == 0 {
+                    "NonnegativeReal"
+                } else {
+                    "Real"
+                };
+                Some(signed)
+            } else {
+                None
+            };
+            let value = if let (Some(a), Some(b)) = (&left.exact, &right.exact) {
+                Some(
+                    match op {
+                        "+" => a.checked_add(b),
+                        "-" => a.checked_sub(b),
+                        "*" => a.checked_mul(b),
+                        "/" => a.checked_div(b),
+                        "^" => a.powi(exponent.unwrap()),
+                        _ => unreachable!(),
+                    }
+                    .map_err(|e| error(node, "EXACT_VALUE_PROFILE", e.to_string()))?,
+                )
+            } else {
+                None
+            };
+            Ok(Value {
+                ty: Type::scalar(domain),
+                exact: value,
+                boolean: None,
+                dependencies: combine(&left, &right),
+            })
+        }
+        "call" => {
+            let callee = ungroup(child(node, "callee"));
+            need(
+                tag(callee) == "name",
+                node,
+                "OPERATION_PROFILE",
+                "qualified or external calls are outside this checked profile",
+            )?;
+            let op = text(callee, "name");
+            need(
+                !env.contains_key(op),
+                callee,
+                "SHADOWED_OPERATION",
+                "a scoped mathematical binding shadows this registered operation; scalar values are not callable",
+            )?;
+            match op {
+                "mean" | "sd" => {
+                    let args = arguments(node, &["x"])?;
+                    let input = infer(args[0], env, builder, scope)?;
+                    need(
+                        input.ty.numeric() && input.ty.shape.len() == 1,
+                        node,
+                        "REDUCTION_TYPE",
+                        "a numeric vector is required",
+                    )?;
+                    let minimum = if op == "sd" { 2 } else { 1 };
+                    need(
+                        input.ty.shape[0] >= minimum,
+                        node,
+                        "COLLECTION_SIZE",
+                        format!("{op} requires at least {minimum} observations"),
+                    )?;
+                    builder.obligation(
+                        scope,
+                        if op == "sd" {
+                            "SD_MINIMUM_COUNT"
+                        } else {
+                            "NONEMPTY"
+                        },
+                        "satisfied",
+                        node,
+                    )?;
+                    Ok(Value {
+                        ty: Type::scalar(if op == "sd" {
+                            "NonnegativeReal"
+                        } else {
+                            "Real"
+                        }),
+                        exact: None,
+                        boolean: None,
+                        dependencies: input.dependencies,
+                    })
+                }
+                "sqrt" => {
+                    let args = arguments(node, &["x"])?;
+                    let input = infer(args[0], env, builder, scope)?;
+                    requirement(
+                        builder,
+                        scope,
+                        "DOMAIN_NonnegativeReal",
+                        "NonnegativeReal",
+                        &input,
+                        node,
+                    )?;
+                    Ok(Value {
+                        ty: Type::scalar("NonnegativeReal"),
+                        exact: None,
+                        boolean: None,
+                        dependencies: input.dependencies,
+                    })
+                }
+                "StudentT" => {
+                    let args = arguments(node, &["df"])?;
+                    let input = infer(args[0], env, builder, scope)?;
+                    requirement(
+                        builder,
+                        scope,
+                        "DOMAIN_PositiveReal",
+                        "PositiveReal",
+                        &input,
+                        node,
+                    )?;
+                    Ok(Value {
+                        ty: Type::scalar("StudentT"),
+                        exact: None,
+                        boolean: None,
+                        dependencies: input.dependencies,
+                    })
+                }
+                "Normal" => {
+                    let args = arguments(node, &["mean", "variance"])?;
+                    let mean = infer(args[0], env, builder, scope)?;
+                    let variance = infer(args[1], env, builder, scope)?;
+                    requirement(builder, scope, "DOMAIN_Real", "Real", &mean, node)?;
+                    requirement(
+                        builder,
+                        scope,
+                        "DOMAIN_PositiveReal",
+                        "PositiveReal",
+                        &variance,
+                        node,
+                    )?;
+                    Ok(Value {
+                        ty: Type::scalar("Normal"),
+                        exact: None,
+                        boolean: None,
+                        dependencies: combine(&mean, &variance),
+                    })
+                }
+                "quantile" => {
+                    let args = arguments(node, &["D", "p"])?;
+                    let distribution = infer(args[0], env, builder, scope)?;
+                    need(
+                        matches!(distribution.ty.domain.as_str(), "StudentT" | "Normal"),
+                        node,
+                        "QUANTILE_LAW",
+                        "a scoped scalar Normal or StudentT descriptor is required",
+                    )?;
+                    let probability = infer(args[1], env, builder, scope)?;
+                    requirement(
+                        builder,
+                        scope,
+                        "DOMAIN_Probability",
+                        "Probability",
+                        &probability,
+                        node,
+                    )?;
+                    let p = probability.exact.as_ref().ok_or_else(|| {
+                        error(
+                            node,
+                            "QUANTILE_PROFILE",
+                            "a resolved exact interior probability is required",
+                        )
+                    })?;
+                    let one_minus = exact(node, "1")?
+                        .checked_sub(p)
+                        .map_err(|e| error(node, "EXACT_VALUE_PROFILE", e.to_string()))?;
+                    need(
+                        p.is_positive() && one_minus.is_positive(),
+                        node,
+                        "QUANTILE_PROFILE",
+                        "quantile probability must be strictly between zero and one",
+                    )?;
+                    builder.obligation(
+                        scope,
+                        "QUANTILE_INTERIOR_PROBABILITY",
+                        "satisfied",
+                        node,
+                    )?;
+                    Ok(Value {
+                        ty: Type::scalar("Real"),
+                        exact: None,
+                        boolean: None,
+                        dependencies: combine(&distribution, &probability),
+                    })
+                }
+                "interval" => {
+                    let args = arguments(node, &["a", "b"])?;
+                    let lower = infer(args[0], env, builder, scope)?;
+                    let upper = infer(args[1], env, builder, scope)?;
+                    need(
+                        lower.ty.scalar_numeric() && upper.ty.scalar_numeric(),
+                        node,
+                        "INTERVAL_TYPE",
+                        "closed interval endpoints must be numeric scalars",
+                    )?;
+                    let known_order = if let (Some(a), Some(b)) = (&lower.exact, &upper.exact) {
+                        Some(
+                            b.checked_sub(a)
+                                .map_err(|e| error(node, "EXACT_VALUE_PROFILE", e.to_string()))?
+                                .is_nonnegative(),
+                        )
+                    } else {
+                        None
+                    };
+                    need(
+                        known_order != Some(false),
+                        node,
+                        "INTERVAL_ORDER",
+                        "closed interval endpoints are reversed",
+                    )?;
+                    builder.obligation(
+                        scope,
+                        "INTERVAL_ORDER",
+                        if known_order == Some(true) {
+                            "satisfied"
+                        } else {
+                            "pending_realization"
+                        },
+                        node,
+                    )?;
+                    Ok(Value {
+                        ty: Type::scalar("Interval"),
+                        exact: None,
+                        boolean: None,
+                        dependencies: combine(&lower, &upper),
+                    })
+                }
+                _ => Err(error(
+                    node,
+                    "OPERATION_PROFILE",
+                    format!("{op} is not in the registered native checked expression profile"),
+                )),
+            }
+        }
+        _ => Err(error(
+            node,
+            "EXPRESSION_PROFILE",
+            format!(
+                "expression form {} is outside the native checked profile",
+                tag(node)
+            ),
+        )),
+    }
+}
+
+fn parse_type(
+    node: &Json,
+    dimensions: &BTreeMap<String, Value>,
+    builder: &mut Builder,
+    scope: &str,
+) -> Result<Type> {
+    let node = ungroup(node);
+    let (domain, args) = if tag(node) == "domain" {
+        (text(node, "value"), &[][..])
+    } else if tag(node) == "call" && tag(child(node, "callee")) == "domain" {
+        (
+            text(child(node, "callee"), "value"),
+            array(node, "arguments"),
+        )
+    } else {
+        return Err(error(
+            node,
+            "TYPE_PROFILE",
+            "a scalar domain or one-dimensional ordinary numeric array is required",
+        ));
+    };
+    need(
+        matches!(
+            domain,
+            "Real"
+                | "PositiveReal"
+                | "NonnegativeReal"
+                | "Integer"
+                | "Natural"
+                | "PositiveInteger"
+                | "Rational"
+                | "Probability"
+                | "Boolean"
+        ),
+        node,
+        "TYPE_PROFILE",
+        "unsupported mathematical domain",
+    )?;
+    need(
+        args.len() <= 1 && (args.is_empty() || domain != "Boolean" && domain != "Probability"),
+        node,
+        "TYPE_PROFILE",
+        "only ordinary numeric vectors are supported in this increment",
+    )?;
+    let mut shape = Vec::new();
+    for arg in args {
+        need(
+            matches!(child(arg, "name"), Json::Null),
+            arg,
+            "TYPE_ARGUMENT",
+            "dependent dimensions must be positional",
+        )?;
+        let dimension = infer(child(arg, "expression"), dimensions, builder, scope)?;
+        let n = dimension.exact.as_ref().and_then(Exact::to_u64).ok_or_else(|| error(arg, "DIMENSION_SOURCE", "dependent extent requires a resolved exact nonnegative integer from explicit scalar inputs"))?;
+        need(
+            n <= MAX_DRAW_COUNT,
+            arg,
+            "DIMENSION_LIMIT",
+            "vector extent exceeds the bounded 4096-element profile",
+        )?;
+        shape.push(n as usize);
+    }
+    Ok(Type {
+        domain: domain.to_owned(),
+        shape,
+    })
+}
+
+fn match_type(actual: &Value, expected: &Type, at: &Json) -> Result<()> {
+    need(
+        actual.ty.shape == expected.shape,
+        at,
+        "INPUT_SHAPE",
+        "actual and declared dimensions differ",
+    )?;
+    need(
+        (actual.ty.domain == "Boolean") == (expected.domain == "Boolean"),
+        at,
+        "INPUT_TYPE",
+        "Boolean and numeric carriers cannot be interchanged",
+    )?;
+    let proved = if actual.exact.is_some() || actual.boolean.is_some() {
+        membership(&expected.domain, actual)
+    } else {
+        domain_implies(&actual.ty.domain, &expected.domain)
+    };
+    need(
+        proved,
+        at,
+        "INPUT_DOMAIN",
+        "the actual input does not establish its declared domain",
+    )
+}
+
+fn dependencies(value: &Value, kind: &'static str) -> Vec<(String, Port, &'static str)> {
+    value
+        .dependencies
+        .iter()
+        .map(|(name, source)| (name.clone(), source.clone(), kind))
+        .collect()
+}
+
+fn design(node: &Json, builder: &mut Builder) -> Result<Vec<Factor>> {
+    let mut factors = Vec::new();
+    let mut names = BTreeSet::new();
+    let mut public = BTreeSet::new();
+    for entry in array(node, "body") {
+        match tag(entry) {
+            "binding" => {
+                let name = text(entry, "name");
+                need(
+                    names.insert(name.to_owned()),
+                    entry,
+                    "DUPLICATE_FACTOR",
+                    "design factors must have unique names",
+                )?;
+                let ty = parse_type(child(entry, "type"), &BTreeMap::new(), builder, "design")?;
+                need(
+                    ty.shape.is_empty(),
+                    entry,
+                    "DESIGN_PROFILE",
+                    "the checked design profile has scalar factors",
+                )?;
+                let expression = ungroup(child(entry, "expression"));
+                let expressions = if tag(expression) == "sequence" {
+                    array(expression, "items").iter().collect::<Vec<_>>()
+                } else {
+                    vec![expression]
+                };
+                need(
+                    !expressions.is_empty(),
+                    expression,
+                    "EMPTY_DESIGN",
+                    "empty factor collections do not establish a checked scientific design",
+                )?;
+                let mut values = Vec::new();
+                let mut exact_values = BTreeSet::new();
+                for expression in expressions {
+                    let mut value = literal(expression)?;
+                    match_type(&value, &ty, expression)?;
+                    need(
+                        exact_values.insert(value.value_json().render()),
+                        expression,
+                        "DUPLICATE_FACTOR_VALUE",
+                        "duplicate factor values are outside the bounded design profile",
+                    )?;
+                    value.ty = ty.clone();
+                    values.push(value);
+                }
+                factors.push(Factor {
+                    name: name.to_owned(),
+                    ty,
+                    values,
+                    public: false,
+                });
+            }
+            "public" => {
+                for name in array(entry, "names") {
+                    let name = name.as_str().unwrap_or("");
+                    need(
+                        public.insert(name.to_owned()),
+                        entry,
+                        "DUPLICATE_PUBLIC",
+                        "duplicate public design projection",
+                    )?;
+                }
+            }
+            _ => {
+                return Err(error(
+                    entry,
+                    "DESIGN_PROFILE",
+                    "the checked design profile supports typed literal factors, finite grids and explicit public projections",
+                ));
+            }
+        }
+    }
+    need(
+        !factors.is_empty() && factors.len() <= MAX_FACTORS,
+        node,
+        "DESIGN_LIMIT",
+        "one through sixteen typed design factors are required",
+    )?;
+    need(
+        public.iter().all(|name| names.contains(name)),
+        node,
+        "PUBLIC_SOURCE",
+        "public(...) must name a declared design factor",
+    )?;
+    for factor in &mut factors {
+        factor.public = public.contains(&factor.name);
+    }
+    let scenarios = factors
+        .iter()
+        .try_fold(1usize, |n, f| n.checked_mul(f.values.len()))
+        .ok_or_else(|| error(node, "SCENARIO_LIMIT", "design grid size overflow"))?;
+    need(
+        scenarios <= MAX_SCENARIOS,
+        node,
+        "SCENARIO_LIMIT",
+        "the checked design profile permits at most 256 scenarios",
+    )?;
+    Ok(factors)
+}
+
+fn design_rows(factors: &[Factor]) -> Vec<BTreeMap<String, Value>> {
+    let mut rows = vec![BTreeMap::new()];
+    // The first declared factor varies fastest, matching the finite R design.
+    for factor in factors {
+        let mut next = Vec::new();
+        for value in &factor.values {
+            for row in &rows {
+                let mut row = row.clone();
+                row.insert(factor.name.clone(), value.clone());
+                next.push(row);
+            }
+        }
+        rows = next;
+    }
+    rows
+}
+
+fn expression_names(node: &Json, names: &mut BTreeSet<String>) {
+    let node = ungroup(node);
+    if tag(node) == "name" {
+        names.insert(text(node, "name").to_owned());
+        return;
+    }
+    match node {
+        Json::Node { fields, .. } | Json::Object(fields) => {
+            for (name, value) in fields {
+                if name != "span" && name != "callee" {
+                    expression_names(value, names);
+                }
+            }
+        }
+        Json::Array(values) => {
+            for value in values {
+                expression_names(value, names);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn target_truth_sources(targets: &Json) -> BTreeSet<String> {
+    let mut sources = BTreeSet::new();
+    for target in array(targets, "body") {
+        expression_names(child(target, "expression"), &mut sources);
+    }
+    sources
+}
+
+fn reject_target_values(node: &Json, targets: &BTreeSet<String>) -> Result<()> {
+    let mut names = BTreeSet::new();
+    expression_names(node, &mut names);
+    need(
+        names.is_disjoint(targets),
+        node,
+        "TARGET_VALUE",
+        "a formal target is a descriptive identity and cannot be read as a mathematical value",
+    )
+}
+
+fn requests(
+    declarations: &[Json],
+    study_names: &BTreeSet<String>,
+    selected: &str,
+    evaluation_names: &BTreeSet<String>,
+) -> Result<(Json, Json)> {
+    let mut seen = BTreeSet::new();
+    let mut execution = Json::Null;
+    let mut reporting = Json::Null;
+    let mut execute_store = None;
+    let mut report_store = None;
+    for declaration in declarations {
+        let kind = tag(declaration);
+        if !matches!(kind, "execute_declaration" | "report_declaration") {
+            continue;
+        }
+        let name = text(declaration, "name");
+        need(
+            study_names.contains(name),
+            declaration,
+            "REQUEST_STUDY",
+            "execute/report requests must name a study in this source module",
+        )?;
+        need(
+            seen.insert((kind.to_owned(), name.to_owned())),
+            declaration,
+            "DUPLICATE_REQUEST",
+            "at most one execute and one report request may bind each study",
+        )?;
+        if name != selected {
+            continue;
+        }
+        let mut fields = BTreeMap::new();
+        let mut tables = Vec::new();
+        for entry in array(declaration, "body") {
+            if tag(entry) == "binding" {
+                let field = text(entry, "name");
+                need(
+                    fields
+                        .insert(field.to_owned(), child(entry, "expression"))
+                        .is_none(),
+                    entry,
+                    "DUPLICATE_REQUEST_FIELD",
+                    "request fields are immutable and unique",
+                )?;
+                need(
+                    matches!(child(entry, "type"), Json::Null),
+                    entry,
+                    "REQUEST_PROFILE",
+                    "request fields cannot carry mathematical annotations",
+                )?;
+            } else if kind == "report_declaration" && tag(entry) == "report_expression" {
+                let call = ungroup(child(entry, "expression"));
+                need(
+                    tag(call) == "call"
+                        && tag(child(call, "callee")) == "name"
+                        && text(child(call, "callee"), "name") == "table",
+                    entry,
+                    "REPORT_PROFILE",
+                    "the checked report profile supports explicit table(evaluation, ...) requests",
+                )?;
+                let mut columns = Vec::new();
+                let mut unique = BTreeSet::new();
+                for argument in array(call, "arguments") {
+                    let expression = ungroup(child(argument, "expression"));
+                    let column = text(expression, "name");
+                    need(
+                        matches!(child(argument, "name"), Json::Null)
+                            && tag(expression) == "name"
+                            && evaluation_names.contains(column),
+                        argument,
+                        "REPORT_EVALUATION",
+                        "a report table must name checked evaluations of the selected study",
+                    )?;
+                    need(
+                        unique.insert(column.to_owned()),
+                        argument,
+                        "REPORT_EVALUATION",
+                        "report table columns must be unique",
+                    )?;
+                    columns.push(Json::string(column));
+                }
+                need(
+                    !columns.is_empty(),
+                    call,
+                    "REPORT_PROFILE",
+                    "an explicit nonempty table is required",
+                )?;
+                tables.push(Json::Array(columns));
+            } else {
+                return Err(error(
+                    entry,
+                    "REQUEST_PROFILE",
+                    "unsupported execution or report request entry",
+                ));
+            }
+        }
+        let field_string = |name: &str| -> Result<String> {
+            let value = fields.get(name).copied().ok_or_else(|| {
+                error(
+                    declaration,
+                    "REQUEST_FIELD",
+                    format!("missing request field {name}"),
+                )
+            })?;
+            let value = ungroup(value);
+            need(
+                tag(value) == "string" && !text(value, "value").is_empty(),
+                value,
+                "REQUEST_FIELD",
+                format!("{name} requires a nonempty literal string"),
+            )?;
+            Ok(text(value, "value").to_owned())
+        };
+        let store = field_string("store")?;
+        if kind == "execute_declaration" {
+            need(
+                fields.len() == 2 && fields.contains_key("backend"),
+                declaration,
+                "EXECUTION_PROFILE",
+                "execution binding requires exactly backend and store",
+            )?;
+            let backend = ungroup(fields["backend"]);
+            need(
+                tag(backend) == "name" && text(backend, "name") == "serial",
+                backend,
+                "BACKEND_PROFILE",
+                "only the prospective serial execution binding is checked in this increment",
+            )?;
+            execute_store = Some(store.clone());
+            execution = Json::object(vec![
+                ("study", Json::string(selected)),
+                ("backend", Json::string("serial")),
+                ("store", Json::string(store)),
+                (
+                    "binding_status",
+                    Json::string("source_bound_prospective_request"),
+                ),
+                ("store_opened", Json::Bool(false)),
+                ("dispatch_authorized", Json::Bool(false)),
+            ]);
+        } else {
+            need(
+                fields.len() == 2 && fields.contains_key("snapshot"),
+                declaration,
+                "REPORT_PROFILE",
+                "report binding requires exactly store, snapshot, and explicit tables",
+            )?;
+            need(
+                !tables.is_empty(),
+                declaration,
+                "REPORT_PROFILE",
+                "a report request must contain a table",
+            )?;
+            let snapshot = field_string("snapshot")?;
+            report_store = Some(store.clone());
+            reporting = Json::object(vec![
+                ("study", Json::string(selected)),
+                ("store", Json::string(store)),
+                ("snapshot", Json::string(snapshot)),
+                ("tables", Json::Array(tables)),
+                (
+                    "binding_status",
+                    Json::string("source_bound_prospective_request"),
+                ),
+                ("snapshot_materialized", Json::Bool(false)),
+            ]);
+        }
+    }
+    if let (Some(execute), Some(report)) = (execute_store, report_store) {
+        need(
+            execute == report,
+            &Json::Null,
+            "REQUEST_STORE_MISMATCH",
+            "paired execute/report requests name different stores",
+        )?;
+    }
+    Ok((execution, reporting))
+}
+
+fn replication(node: &Json) -> Result<(u64, u64, Json)> {
+    let mut fields = BTreeMap::new();
+    for binding in array(node, "body") {
+        need(
+            tag(binding) == "binding" && matches!(child(binding, "type"), Json::Null),
+            binding,
+            "REPLICATION_PROFILE",
+            "fixed replication requires unannotated seed and replicates bindings",
+        )?;
+        need(
+            fields
+                .insert(text(binding, "name"), child(binding, "expression"))
+                .is_none(),
+            binding,
+            "REPLICATION_PROFILE",
+            "replication fields must be unique",
+        )?;
+    }
+    need(
+        fields.len() == 2 && fields.contains_key("seed") && fields.contains_key("replicates"),
+        node,
+        "REPLICATION_PROFILE",
+        "the checked profile requires exactly seed and replicates",
+    )?;
+    let seed_value = literal(fields["seed"])?;
+    let replicate_value = literal(fields["replicates"])?;
+    let seed = seed_value
+        .exact
+        .as_ref()
+        .and_then(Exact::to_u64)
+        .ok_or_else(|| {
+            error(
+                fields["seed"],
+                "SEED_PROFILE",
+                "seed must be an exact integer in the adopted reference RNG profile",
+            )
+        })?;
+    need(
+        seed <= u64::from(crate::rng::MAX_SEED),
+        fields["seed"],
+        "SEED_PROFILE",
+        "seed exceeds the adopted MRG32k3a reference range 0 through 2147483647",
+    )?;
+    let replicates = replicate_value
+        .exact
+        .as_ref()
+        .and_then(Exact::to_u64)
+        .ok_or_else(|| {
+            error(
+                fields["replicates"],
+                "REPLICATION_PROFILE",
+                "replicates must be a resolved exact positive integer",
+            )
+        })?;
+    need(
+        (1..=MAX_REPLICATES).contains(&replicates),
+        fields["replicates"],
+        "REPLICATION_LIMIT",
+        "fixed replication permits one through 1000000 declared units per scenario",
+    )?;
+    Ok((
+        seed,
+        replicates,
+        Json::object(vec![
+            ("policy", Json::string("fixed")),
+            ("seed", seed_value.value_json()),
+            ("replicates", replicate_value.value_json()),
+            (
+                "population",
+                Json::string("complete_declared_eligible_cohort"),
+            ),
+            ("unit_realization", Json::string("pending")),
+        ]),
+    ))
+}
+
+struct MethodResult {
+    descriptor: Json,
+    ports: BTreeMap<String, (Port, String, String)>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn method(
+    definition: &Json,
+    invocation: &Json,
+    scope: &str,
+    factors: &[Factor],
+    values: &BTreeMap<String, Value>,
+    observed: &BTreeMap<String, Value>,
+    targets: &BTreeMap<String, Target>,
+    truth_sources: &BTreeSet<String>,
+    builder: &mut Builder,
+) -> Result<MethodResult> {
+    let call = ungroup(child(invocation, "expression"));
+    let mut slots = BTreeMap::new();
+    let mut ordered_slots = Vec::new();
+    for declaration in array(definition, "body") {
+        if matches!(tag(declaration), "input_slot" | "target_slot") {
+            let name = text(declaration, "name");
+            need(
+                slots.insert(name.to_owned(), declaration).is_none(),
+                declaration,
+                "DUPLICATE_FORMAL",
+                "method formal inputs and targets must have distinct names",
+            )?;
+            ordered_slots.push(name.to_owned());
+        }
+    }
+    let mut args = BTreeMap::new();
+    for arg in array(call, "arguments") {
+        let name = child(arg, "name").as_str().ok_or_else(|| {
+            error(
+                arg,
+                "METHOD_ARGUMENT",
+                "all method actuals must be explicitly named",
+            )
+        })?;
+        need(
+            args.insert(name.to_owned(), child(arg, "expression"))
+                .is_none(),
+            arg,
+            "METHOD_ARGUMENT",
+            "each formal requires exactly one actual",
+        )?;
+    }
+    need(
+        args.len() == slots.len() && args.keys().eq(slots.keys()),
+        call,
+        "METHOD_ARGUMENT",
+        "method invocation requires exactly the declared named formal inputs and targets",
+    )?;
+    let public: BTreeSet<_> = factors
+        .iter()
+        .filter(|f| f.public)
+        .map(|f| f.name.as_str())
+        .collect();
+    let mut actuals = BTreeMap::new();
+    let mut origins = BTreeMap::new();
+    let mut target_formals = BTreeMap::new();
+    let mut dimensions = BTreeMap::new();
+    for name in &ordered_slots {
+        let formal = slots[name];
+        let actual = ungroup(args[name]);
+        if tag(formal) == "target_slot" {
+            need(
+                tag(actual) == "target_identity",
+                actual,
+                "TARGET_BINDING",
+                "a target formal requires an explicit targets.name identity",
+            )?;
+            let target = targets.get(text(actual, "name")).ok_or_else(|| {
+                error(
+                    actual,
+                    "TARGET_BINDING",
+                    "target does not belong to the selected study",
+                )
+            })?;
+            let formal_type = parse_type(child(formal, "type"), &BTreeMap::new(), builder, scope)?;
+            need(
+                formal_type == target.ty && formal_type.scalar_numeric(),
+                formal,
+                "TARGET_CARRIER",
+                "formal and actual target carriers must agree exactly",
+            )?;
+            target_formals.insert(name.clone(), target.clone());
+            continue;
+        }
+        let (value, origin, grant) = if tag(actual) == "field"
+            && tag(child(actual, "object")) == "name"
+        {
+            let space = text(child(actual, "object"), "name");
+            let actual_name = text(actual, "name");
+            match space {
+                "context" => {
+                    need(
+                        public.contains(actual_name),
+                        actual,
+                        "PRIVATE_CONTEXT",
+                        "a method context actual requires an explicit public(...) projection",
+                    )?;
+                    need(
+                        !truth_sources.contains(actual_name),
+                        actual,
+                        "TRUTH_ACCESS",
+                        "public(...) does not authorize method access to a truth-bearing design factor",
+                    )?;
+                    let value = values
+                        .get(actual_name)
+                        .ok_or_else(|| error(actual, "SOURCE_BINDING", "unknown design factor"))?
+                        .clone();
+                    (
+                        value,
+                        Json::object(vec![
+                            ("form", Json::string("context")),
+                            ("name", Json::string(actual_name)),
+                        ]),
+                        "public",
+                    )
+                }
+                "observed" => {
+                    let value = observed
+                        .get(actual_name)
+                        .ok_or_else(|| {
+                            error(
+                                actual,
+                                "UNOBSERVED_SOURCE",
+                                "observed actual must name an explicit observe(...) projection",
+                            )
+                        })?
+                        .clone();
+                    (
+                        value,
+                        Json::object(vec![
+                            ("form", Json::string("observed")),
+                            ("name", Json::string(actual_name)),
+                        ]),
+                        "observed",
+                    )
+                }
+                _ => {
+                    return Err(error(
+                        actual,
+                        "SOURCE_PROFILE",
+                        "method actuals require explicit context or observed projections",
+                    ));
+                }
+            }
+        } else {
+            need(
+                tag(actual) != "target_identity",
+                actual,
+                "TARGET_VALUE",
+                "a target identity cannot satisfy an ordinary input",
+            )?;
+            let value = literal(actual)?;
+            (
+                value,
+                Json::object(vec![
+                    ("form", Json::string("literal")),
+                    ("value", payload(actual)),
+                ]),
+                "internal",
+            )
+        };
+        if value.ty.shape.is_empty() {
+            dimensions.insert(name.clone(), value.clone());
+        }
+        actuals.insert(name.clone(), value);
+        origins.insert(name.clone(), (origin, grant));
+    }
+    let mut env = BTreeMap::new();
+    let mut input_descriptors = Vec::new();
+    for name in &ordered_slots {
+        let formal = slots[name];
+        if tag(formal) == "target_slot" {
+            continue;
+        }
+        let actual = &actuals[name];
+        let expected = parse_type(child(formal, "type"), &dimensions, builder, scope)?;
+        match_type(actual, &expected, formal)?;
+        let (origin, grant) = &origins[name];
+        let actual_port = if actual.dependencies.is_empty() {
+            builder.node(
+                &key("literal", &[scope, name]),
+                "exact_literal",
+                "value",
+                actual.ty.graph("ordinary", None),
+                vec![],
+            )?
+        } else {
+            need(
+                actual.dependencies.len() == 1,
+                formal,
+                "SOURCE_BINDING",
+                "one exact source projection must supply each formal input",
+            )?;
+            actual.dependencies.values().next().unwrap().clone()
+        };
+        let source_identity = Json::object(vec![
+            ("producer", Json::string(&actual_port.producer)),
+            ("port", Json::string(&actual_port.name)),
+        ]);
+        let port = builder.node(
+            &key("input", &[scope, name]),
+            "bind_input",
+            "value",
+            expected.graph("ordinary", None),
+            vec![(name.clone(), actual_port, grant)],
+        )?;
+        let mut bound = actual.clone();
+        bound.ty = expected.clone();
+        env.insert(name.clone(), bound.with_port(name, port));
+        input_descriptors.push(Json::object(vec![
+            ("name", Json::string(name)),
+            ("expected", expected.json()),
+            ("actual_type", actual.ty.json()),
+            ("actual_value", actual.value_json()),
+            ("source", origin.clone()),
+            ("source_identity", source_identity),
+            ("status", Json::string("satisfied")),
+            ("access", Json::string("authorized_static_projection")),
+            ("realized_observation", Json::Bool(false)),
+        ]));
+    }
+    let target_names: BTreeSet<_> = target_formals.keys().cloned().collect();
+    let mut local_names: BTreeSet<_> = slots.keys().cloned().collect();
+    let mut locals = Vec::new();
+    let mut port_descriptors = Vec::new();
+    let mut ports: BTreeMap<String, (Port, String, String)> = BTreeMap::new();
+    let mut estimate_ports: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut estimate_totals: BTreeMap<String, usize> = BTreeMap::new();
+    for entry in array(definition, "body") {
+        let ty = ungroup(child(entry, "type"));
+        if tag(entry) == "output"
+            && tag(ty) == "call"
+            && text(child(ty, "callee"), "name") == "Estimate"
+            && let Ok(args) = arguments(ty, &["target"])
+            && tag(ungroup(args[0])) == "name"
+        {
+            *estimate_totals
+                .entry(text(ungroup(args[0]), "name").to_owned())
+                .or_default() += 1;
+        }
+    }
+    for entry in array(definition, "body") {
+        if matches!(tag(entry), "input_slot" | "target_slot") {
+            continue;
+        }
+        need(
+            matches!(tag(entry), "binding" | "output"),
+            entry,
+            "METHOD_BODY_PROFILE",
+            "method bodies support immutable scalar locals and explicitly targeted scientific outputs",
+        )?;
+        let name = text(entry, "name");
+        if tag(entry) == "binding" {
+            need(
+                local_names.insert(name.to_owned()),
+                entry,
+                "DUPLICATE_BINDING",
+                "method formal and local names are immutable and distinct",
+            )?;
+        } else {
+            need(
+                !ports.contains_key(name),
+                entry,
+                "DUPLICATE_OUTPUT",
+                "scientific output ports must have unique names",
+            )?;
+        }
+        let expression = child(entry, "expression");
+        reject_target_values(expression, &target_names)?;
+        let value = infer(expression, &env, builder, scope)?;
+        if tag(entry) == "binding" {
+            need(
+                value.ty.scalar_numeric() || value.ty.domain == "Boolean",
+                entry,
+                "LOCAL_PROFILE",
+                "the checked method profile permits ordinary scalar locals",
+            )?;
+            if !matches!(child(entry, "type"), Json::Null) {
+                let annotation = parse_type(child(entry, "type"), &dimensions, builder, scope)?;
+                need(
+                    annotation == value.ty,
+                    entry,
+                    "LOCAL_ANNOTATION",
+                    "an explicit local annotation must equal the inferred type",
+                )?;
+            }
+            let port = builder.node(
+                &key("local", &[scope, name]),
+                "typed_expression",
+                "value",
+                value.ty.graph("ordinary", None),
+                dependencies(&value, "internal"),
+            )?;
+            locals.push(Json::object(vec![
+                ("name", Json::string(name)),
+                ("type", value.ty.json()),
+                ("expression", payload(expression)),
+                ("value", Json::Null),
+            ]));
+            env.insert(name.to_owned(), value.with_port(name, port));
+            continue;
+        }
+        let role = ungroup(child(entry, "type"));
+        need(
+            tag(role) == "call" && tag(child(role, "callee")) == "name",
+            role,
+            "OUTPUT_ROLE",
+            "scientific outputs require an explicit role bound to a formal target",
+        )?;
+        let role_name = text(child(role, "callee"), "name");
+        need(
+            matches!(role_name, "Estimate" | "StandardError" | "ConfidenceSet"),
+            role,
+            "OUTPUT_ROLE_PROFILE",
+            "only Estimate, StandardError and ConfidenceSet candidates are checked in this increment",
+        )?;
+        let role_args = arguments(role, &["target"])?;
+        need(
+            array(role, "arguments")
+                .iter()
+                .all(|arg| matches!(child(arg, "name"), Json::Null)),
+            role,
+            "OUTPUT_ROLE",
+            "role target arguments must be positional",
+        )?;
+        let target_name = text(ungroup(role_args[0]), "name");
+        need(
+            tag(ungroup(role_args[0])) == "name",
+            role_args[0],
+            "OUTPUT_TARGET",
+            "a scientific output role must reference a declared formal target name, not a projection or target actual",
+        )?;
+        let target = target_formals.get(target_name).ok_or_else(|| {
+            error(
+                role,
+                "OUTPUT_TARGET",
+                "scientific output must bind an exact declared formal target",
+            )
+        })?;
+        let mut association = Json::Null;
+        let mut associated_estimate = None;
+        let kind = match role_name {
+            "Estimate" => {
+                need(
+                    value.ty.scalar_numeric(),
+                    entry,
+                    "ESTIMATE_CARRIER",
+                    "a scalar numeric estimate expression is required",
+                )?;
+                estimate_ports
+                    .entry(target_name.to_owned())
+                    .or_default()
+                    .push(name.to_owned());
+                "estimate"
+            }
+            "StandardError" => {
+                need(
+                    value.ty.scalar_numeric()
+                        && domain_implies(&value.ty.domain, "NonnegativeReal"),
+                    entry,
+                    "SE_CARRIER",
+                    "a standard-error expression must have a statically nonnegative scalar carrier",
+                )?;
+                let prior = estimate_ports.get(target_name);
+                need(
+                    prior.is_some_and(|v| v.len() == 1)
+                        && estimate_totals.get(target_name) == Some(&1),
+                    entry,
+                    "SE_ASSOCIATION",
+                    "a standard error requires one unique preceding estimate for the same formal target",
+                )?;
+                let estimated = &prior.unwrap()[0];
+                let estimated_port = &ports[estimated].0;
+                association = Json::object(vec![
+                    ("producer", Json::string(&estimated_port.producer)),
+                    ("port", Json::string(&estimated_port.name)),
+                ]);
+                associated_estimate = Some(estimated_port.clone());
+                "standard_error"
+            }
+            "ConfidenceSet" => {
+                need(
+                    value.ty.domain == "Interval"
+                        && target.ty.domain == "Real"
+                        && tag(ungroup(expression)) == "call"
+                        && text(child(ungroup(expression), "callee"), "name") == "interval",
+                    entry,
+                    "CONFIDENCE_CARRIER",
+                    "a scalar Real target and direct closed interval constructor are required",
+                )?;
+                builder.obligation(
+                    scope,
+                    "CONFIDENCE_PROCEDURE_AND_NOMINAL_LEVEL",
+                    "pending_qualification",
+                    entry,
+                )?;
+                "confidence_set"
+            }
+            _ => unreachable!(),
+        };
+        let mut inputs = dependencies(&value, "internal");
+        if let Some(estimate) = associated_estimate {
+            inputs.push(("@estimated_output".to_owned(), estimate, "internal"));
+        }
+        inputs.push((
+            "@target_identity".to_owned(),
+            target.port.clone(),
+            "reference",
+        ));
+        let port = builder.node(
+            &key("output", &[scope, name]),
+            &format!("role.{role_name}"),
+            name,
+            value.ty.graph(kind, Some(&target.identity)),
+            inputs,
+        )?;
+        ports.insert(
+            name.to_owned(),
+            (port, role_name.to_owned(), target.identity.clone()),
+        );
+        port_descriptors.push(Json::object(vec![
+            ("name", Json::string(name)),
+            ("role", Json::string(role_name)),
+            ("type", value.ty.json()),
+            ("target", Json::string(&target.identity)),
+            ("target_name", Json::string(&target.name)),
+            ("formal_target", Json::string(target_name)),
+            ("expression", payload(expression)),
+            ("standard_error_for", association),
+            ("nominal_level", Json::Null),
+            (
+                "qualification",
+                Json::string("pending_scientific_role_qualification"),
+            ),
+            ("admitted", Json::Bool(false)),
+            ("value", Json::Null),
+        ]));
+    }
+    need(
+        !ports.is_empty(),
+        definition,
+        "METHOD_OUTPUT",
+        "a checked scientific method requires at least one supported output",
+    )?;
+    Ok(MethodResult {
+        descriptor: Json::object(vec![
+            ("name", Json::string(text(invocation, "name"))),
+            ("owner", Json::string(scope)),
+            ("definition", Json::string(text(definition, "name"))),
+            ("inputs", Json::Array(input_descriptors)),
+            (
+                "targets",
+                Json::Array(
+                    target_formals
+                        .iter()
+                        .map(|(formal, target)| {
+                            Json::object(vec![
+                                ("formal", Json::string(formal)),
+                                ("name", Json::string(&target.name)),
+                                ("identity", Json::string(&target.identity)),
+                                ("carrier", target.ty.json()),
+                                ("use", Json::string("descriptive_only")),
+                            ])
+                        })
+                        .collect(),
+                ),
+            ),
+            ("locals", Json::Array(locals)),
+            ("ports", Json::Array(port_descriptors)),
+            (
+                "effect",
+                Json::string("pure_expression_over_explicit_public_and_observed_inputs"),
+            ),
+            ("scientific_admission", Json::Bool(false)),
+            ("dispatch_authorized", Json::Bool(false)),
+        ]),
+        ports,
+    })
+}
+
+// A method shell accepts exactly the same identifier grammar without requiring
+// the six study responsibility sections. The pinned lexer performs NFC.
+fn normalized_selector(selector: &str) -> Result<String> {
+    let source = format!("method {selector} {{}}\n");
+    let inspection = crate::frontend::inspect(source.as_bytes()).map_err(|_| {
+        error(
+            &Json::Null,
+            "STUDY_SELECTION",
+            "--study must contain one SimLang identifier",
+        )
+    })?;
+    let token = inspection.tokens.get(1).ok_or_else(|| {
+        error(
+            &Json::Null,
+            "STUDY_SELECTION",
+            "--study must contain one SimLang identifier",
+        )
+    })?;
+    need(
+        token.kind == "NAME"
+            && token.span.byte_start == 7
+            && token.span.byte_end == 7 + selector.len(),
+        &Json::Null,
+        "STUDY_SELECTION",
+        "--study must contain one contiguous SimLang identifier",
+    )?;
+    Ok(token.value.clone())
+}
+
+/// Check one selected study and bind only source-authored requests for that
+/// study. This result is a construction input to the independent plan verifier.
+pub(crate) fn bind(
+    ast: &Json,
+    namespace: &str,
+    revision: &str,
+    selected: Option<&str>,
+) -> Result<BindingResult> {
+    let root = child(ast, "tree");
+    need(
+        tag(root) == "module",
+        root,
+        "SOURCE_MODULE",
+        "one parsed source module is required",
+    )?;
+    let declarations = array(root, "declarations");
+    let mut methods = BTreeMap::new();
+    let mut studies = BTreeMap::new();
+    for declaration in declarations {
+        let name = text(declaration, "name");
+        match tag(declaration) {
+            "method_declaration" => need(
+                methods.insert(name.to_owned(), declaration).is_none(),
+                declaration,
+                "DUPLICATE_METHOD",
+                "module method definitions must have unique names",
+            )?,
+            "study_declaration" => need(
+                studies.insert(name.to_owned(), declaration).is_none(),
+                declaration,
+                "DUPLICATE_STUDY",
+                "module studies must have unique names",
+            )?,
+            "execute_declaration" | "report_declaration" => {}
+            _ => {
+                return Err(error(
+                    declaration,
+                    "SOURCE_PROFILE",
+                    "this increment checks a single module containing method, study, execute and report declarations; imported modules and reusable generator declarations are deferred",
+                ));
+            }
+        }
+    }
+    let selector = selected.map(normalized_selector).transpose()?;
+    let study = if let Some(name) = selector.as_deref() {
+        studies.get(name).copied().ok_or_else(|| {
+            error(
+                root,
+                "STUDY_SELECTION",
+                "the requested study is absent from this source module",
+            )
+        })?
+    } else {
+        need(
+            studies.len() == 1,
+            root,
+            "STUDY_SELECTION",
+            "exactly one study or an explicit --study selection is required",
+        )?;
+        *studies.values().next().unwrap()
+    };
+    let study_name = text(study, "name");
+    let study_id = key("study", &[namespace, revision, study_name]);
+    let mut sections = BTreeMap::new();
+    let mut invocations = Vec::new();
+    let mut invocation_names = BTreeSet::new();
+    for entry in array(study, "body") {
+        match tag(entry) {
+            "aims" | "design" | "generate" | "targets" | "evaluate" | "replication" => {
+                need(
+                    sections.insert(tag(entry), entry).is_none(),
+                    entry,
+                    "DUPLICATE_RESPONSIBILITY",
+                    "the selected study requires one block per supported scientific responsibility",
+                )?;
+            }
+            "method_reference" => {
+                need(
+                    invocation_names.insert(text(entry, "name").to_owned()),
+                    entry,
+                    "DUPLICATE_INVOCATION",
+                    "method invocation names must be unique within the selected study",
+                )?;
+                invocations.push(entry);
+            }
+            _ => {
+                return Err(error(
+                    entry,
+                    "STUDY_PROFILE",
+                    "unsupported scientific responsibility in the selected study; no source section is silently ignored",
+                ));
+            }
+        }
+    }
+    need(
+        sections.len() == 6
+            && [
+                "aims",
+                "design",
+                "generate",
+                "targets",
+                "evaluate",
+                "replication",
+            ]
+            .iter()
+            .all(|name| sections.contains_key(name)),
+        study,
+        "STUDY_RESPONSIBILITIES",
+        "a checked study requires A, D, G, T, M, E and R responsibilities",
+    )?;
+    need(
+        !invocations.is_empty() && invocations.len() <= MAX_METHODS,
+        study,
+        "METHOD_LIMIT",
+        "one through sixteen method invocations are supported",
+    )?;
+    let aims = sections["aims"];
+    need(
+        !array(aims, "body").is_empty() && array(aims, "body").iter().all(|x| tag(x) == "aim"),
+        aims,
+        "AIMS_PROFILE",
+        "at least one explicit scientific aim is required",
+    )?;
+    let mut builder = Builder::default();
+    builder.reserve(json_size_bound(root).saturating_mul(2))?;
+    let factors = design(sections["design"], &mut builder)?;
+    let rows = design_rows(&factors);
+    let (_, replicates, replication_descriptor) = replication(sections["replication"])?;
+
+    let generator = sections["generate"];
+    let mut draws = Vec::new();
+    let mut observations = BTreeSet::new();
+    for entry in array(generator, "body") {
+        match tag(entry) {
+            "draw" => draws.push(entry),
+            "observe" => {
+                for name in array(entry, "names") {
+                    need(
+                        observations.insert(name.as_str().unwrap_or("").to_owned()),
+                        entry,
+                        "DUPLICATE_OBSERVATION",
+                        "observed projection names must be unique",
+                    )?;
+                }
+            }
+            _ => {
+                return Err(error(
+                    entry,
+                    "GENERATOR_PROFILE",
+                    "the checked generator profile supports one direct Normal draw and explicit observe projections",
+                ));
+            }
+        }
+    }
+    need(
+        draws.len() == 1,
+        generator,
+        "GENERATOR_PROFILE",
+        "one direct shared Normal draw is required by this bounded planning profile",
+    )?;
+    let draw = draws[0];
+    let draw_name = text(draw, "name");
+    need(
+        matches!(child(draw, "parents"), Json::Null),
+        draw,
+        "GENERATOR_PROFILE",
+        "explicit dependent draw parents are outside the shared Normal profile",
+    )?;
+    need(
+        observations.iter().all(|name| name == draw_name),
+        generator,
+        "OBSERVATION_SOURCE",
+        "observe(...) must name the declared draw",
+    )?;
+    let law = ungroup(child(draw, "law"));
+    need(
+        tag(law) == "call"
+            && tag(child(law, "callee")) == "name"
+            && text(child(law, "callee"), "name") == "Normal",
+        law,
+        "SAMPLER_PROFILE",
+        "only source-declared scalar Normal sampling is planned in this increment",
+    )?;
+    let law_args = arguments(law, &["mean", "variance"])?;
+    need(
+        !factors.iter().any(|factor| factor.name == "Normal"),
+        law,
+        "SHADOWED_OPERATION",
+        "a design factor shadows the registered Normal law constructor",
+    )?;
+
+    let target_block = sections["targets"];
+    let mut target_names = BTreeSet::new();
+    need(
+        !array(target_block, "body").is_empty(),
+        target_block,
+        "TARGET_PROFILE",
+        "at least one explicit scalar target is required",
+    )?;
+    for target in array(target_block, "body") {
+        need(
+            tag(target) == "target",
+            target,
+            "TARGET_PROFILE",
+            "only explicit scalar target declarations are supported",
+        )?;
+        need(
+            target_names.insert(text(target, "name").to_owned()),
+            target,
+            "DUPLICATE_TARGET",
+            "target names must be unique",
+        )?;
+    }
+    let truth_sources = target_truth_sources(target_block);
+    let evaluation_block = sections["evaluate"];
+    let mut evaluation_names = BTreeSet::new();
+    need(
+        !array(evaluation_block, "body").is_empty(),
+        evaluation_block,
+        "EVALUATION_PROFILE",
+        "at least one explicit evaluation is required",
+    )?;
+    for evaluation in array(evaluation_block, "body") {
+        need(
+            tag(evaluation) == "evaluation",
+            evaluation,
+            "EVALUATION_PROFILE",
+            "only explicit scoped metric evaluations are supported",
+        )?;
+        need(
+            evaluation_names.insert(text(evaluation, "name").to_owned()),
+            evaluation,
+            "DUPLICATE_EVALUATION",
+            "evaluation names must be unique",
+        )?;
+    }
+
+    let mut used_definitions = BTreeSet::new();
+    let mut definitions = Vec::new();
+    for invocation in &invocations {
+        let call = ungroup(child(invocation, "expression"));
+        let callee = if tag(call) == "name" {
+            call
+        } else {
+            ungroup(child(call, "callee"))
+        };
+        need(
+            (tag(call) == "call" || tag(call) == "name") && tag(callee) == "name",
+            invocation,
+            "METHOD_REFERENCE",
+            "a direct source-authored method definition is required",
+        )?;
+        let name = text(callee, "name");
+        let definition = methods.get(name).ok_or_else(|| {
+            error(
+                invocation,
+                "METHOD_REFERENCE",
+                format!("unknown source-declared method {name}"),
+            )
+        })?;
+        if used_definitions.insert(name.to_owned()) {
+            definitions.push(Json::object(vec![
+                ("name", Json::string(name)),
+                (
+                    "identity",
+                    Json::string(key("method_definition", &[namespace, revision, name])),
+                ),
+                (
+                    "body",
+                    Json::Array(array(definition, "body").iter().map(payload).collect()),
+                ),
+            ]));
+        }
+    }
+    // Reserve source-derived descriptor copies before expansion. The graph and
+    // obligation builders charge their additional payload independently.
+    let mut scenario_descriptor_bytes = json_size_bound(study).saturating_mul(2);
+    for invocation in &invocations {
+        let call = ungroup(child(invocation, "expression"));
+        let callee = if tag(call) == "name" {
+            call
+        } else {
+            ungroup(child(call, "callee"))
+        };
+        scenario_descriptor_bytes = scenario_descriptor_bytes
+            .saturating_add(json_size_bound(methods[text(callee, "name")]).saturating_mul(3));
+    }
+    let mut scenarios = Vec::new();
+    let mut words_per_scenario = Vec::new();
+    for (scenario_index, mut row) in rows.into_iter().enumerate() {
+        builder.reserve(scenario_descriptor_bytes)?;
+        let scenario_label = format!("scenario-{:06}", scenario_index + 1);
+        let scenario_id = key("scenario", &[&study_id, &scenario_label]);
+        let mut factor_descriptors = Vec::new();
+        for factor in &factors {
+            let value = row.get(&factor.name).unwrap().clone();
+            let port = builder.node(
+                &key("factor", &[&scenario_id, &factor.name]),
+                "design_literal",
+                "value",
+                factor.ty.graph("ordinary", None),
+                vec![],
+            )?;
+            factor_descriptors.push(Json::object(vec![
+                ("name", Json::string(&factor.name)),
+                ("type", factor.ty.json()),
+                ("value", value.value_json()),
+                ("public", Json::Bool(factor.public)),
+                (
+                    "truth_bearing",
+                    Json::Bool(truth_sources.contains(&factor.name)),
+                ),
+            ]));
+            row.insert(factor.name.clone(), value.with_port(&factor.name, port));
+        }
+        let mean = infer(law_args[0], &row, &mut builder, &scenario_id)?;
+        let variance = infer(law_args[1], &row, &mut builder, &scenario_id)?;
+        requirement(
+            &mut builder,
+            &scenario_id,
+            "NORMAL_MEAN",
+            "Real",
+            &mean,
+            law,
+        )?;
+        requirement(
+            &mut builder,
+            &scenario_id,
+            "NORMAL_VARIANCE",
+            "PositiveReal",
+            &variance,
+            law,
+        )?;
+        need(
+            mean.exact.is_some() && variance.exact.is_some(),
+            law,
+            "GENERATOR_PREMISE",
+            "Normal parameters require resolved exact deterministic design premises",
+        )?;
+        let mut generator_inputs = combine(&mean, &variance);
+        let explicit_count = !matches!(child(draw, "count"), Json::Null);
+        let count = if explicit_count {
+            let value = infer(child(draw, "count"), &row, &mut builder, &scenario_id)?;
+            let count = value
+                .exact
+                .as_ref()
+                .and_then(Exact::to_u64)
+                .ok_or_else(|| {
+                    error(
+                        child(draw, "count"),
+                        "DRAW_COUNT",
+                        "draw count must be a resolved exact nonnegative integer",
+                    )
+                })?;
+            generator_inputs.extend(value.dependencies);
+            count
+        } else {
+            1
+        };
+        need(
+            count <= MAX_DRAW_COUNT,
+            draw,
+            "DRAW_COUNT_LIMIT",
+            "Normal draw count exceeds 4096",
+        )?;
+        let draw_type = Type {
+            domain: "Real".to_owned(),
+            shape: if explicit_count {
+                vec![count as usize]
+            } else {
+                vec![]
+            },
+        };
+        let draw_id = key("draw", &[&scenario_id, draw_name]);
+        let raw_port = builder.node(
+            &draw_id,
+            "Normal.sample",
+            draw_name,
+            draw_type.graph("ordinary", None),
+            generator_inputs
+                .iter()
+                .map(|(name, port)| (name.clone(), port.clone(), "internal"))
+                .collect(),
+        )?;
+        builder.obligation(
+            &scenario_id,
+            "NORMAL_NUMERICAL_SAMPLER",
+            "pending_native_realization_qualification",
+            law,
+        )?;
+        let mut observed = BTreeMap::new();
+        let mut observed_descriptors = Vec::new();
+        if observations.contains(draw_name) {
+            let projection = builder.node(
+                &key("observed", &[&scenario_id, draw_name]),
+                "observe_projection",
+                draw_name,
+                draw_type.graph("ordinary", None),
+                vec![("draw".to_owned(), raw_port.clone(), "internal")],
+            )?;
+            observed_descriptors.push(Json::object(vec![
+                ("name", Json::string(draw_name)),
+                ("type", draw_type.json()),
+                ("producer", Json::string(&raw_port.producer)),
+                ("projection", Json::string(&projection.producer)),
+                ("raw_parameter_access", Json::Bool(false)),
+                ("realized", Json::Bool(false)),
+            ]));
+            observed.insert(
+                draw_name.to_owned(),
+                Value::typed(draw_type.clone()).with_port(draw_name, projection),
+            );
+        }
+        let mut targets = BTreeMap::new();
+        let mut target_descriptors = Vec::new();
+        for declaration in array(target_block, "body") {
+            let name = text(declaration, "name");
+            let ty = parse_type(
+                child(declaration, "type"),
+                &BTreeMap::new(),
+                &mut builder,
+                &scenario_id,
+            )?;
+            need(
+                ty.scalar_numeric(),
+                declaration,
+                "TARGET_PROFILE",
+                "the checked target profile supports scalar numeric carriers",
+            )?;
+            let value = infer(
+                child(declaration, "expression"),
+                &row,
+                &mut builder,
+                &scenario_id,
+            )?;
+            need(
+                value.exact.is_some(),
+                declaration,
+                "TARGET_VALUE_PROFILE",
+                "target definition requires a resolved exact deterministic scalar premise",
+            )?;
+            match_type(&value, &ty, declaration)?;
+            let identity = key(
+                "target",
+                &[namespace, revision, study_name, name, &scenario_id],
+            );
+            let port = builder.node(
+                &key("target", &[&scenario_id, name]),
+                "target_definition",
+                "identity",
+                ty.graph("target", Some(&identity)),
+                dependencies(&value, "reference"),
+            )?;
+            target_descriptors.push(Json::object(vec![
+                ("name", Json::string(name)),
+                ("identity", Json::string(&identity)),
+                ("type", ty.json()),
+                ("definition", payload(child(declaration, "expression"))),
+                ("definition_value", value.value_json()),
+                (
+                    "context",
+                    Json::Array(value.dependencies.keys().map(Json::string).collect()),
+                ),
+                ("truth_realized", Json::Bool(false)),
+            ]));
+            targets.insert(
+                name.to_owned(),
+                Target {
+                    name: name.to_owned(),
+                    identity,
+                    ty,
+                    port,
+                },
+            );
+        }
+        let mut method_results = BTreeMap::new();
+        let mut method_descriptors = Vec::new();
+        for invocation in &invocations {
+            let call = ungroup(child(invocation, "expression"));
+            let callee = if tag(call) == "name" {
+                call
+            } else {
+                ungroup(child(call, "callee"))
+            };
+            let definition = methods[text(callee, "name")];
+            let invocation_name = text(invocation, "name");
+            let method_scope = key("method", &[&scenario_id, invocation_name]);
+            let result = method(
+                definition,
+                invocation,
+                &method_scope,
+                &factors,
+                &row,
+                &observed,
+                &targets,
+                &truth_sources,
+                &mut builder,
+            )?;
+            method_descriptors.push(result.descriptor.clone());
+            method_results.insert(invocation_name.to_owned(), result);
+        }
+        let mut evaluations = Vec::new();
+        for declaration in array(evaluation_block, "body") {
+            let name = text(declaration, "name");
+            let call = ungroup(child(declaration, "expression"));
+            need(
+                tag(call) == "call" && tag(child(call, "callee")) == "name",
+                call,
+                "EVALUATION_PROFILE",
+                "an explicit scoped metric call is required",
+            )?;
+            let operation = text(child(call, "callee"), "name");
+            need(
+                matches!(operation, "bias" | "rmse" | "coverage"),
+                call,
+                "EVALUATION_PROFILE",
+                "this increment checks bias, rmse and coverage metric requests",
+            )?;
+            let args = array(call, "arguments");
+            need(
+                args.len() == 2
+                    && matches!(child(&args[0], "name"), Json::Null)
+                    && text(&args[1], "name") == "uncertainty",
+                call,
+                "EVALUATION_ARGUMENT",
+                "a metric requires one explicit port and uncertainty = none",
+            )?;
+            let uncertainty = ungroup(child(&args[1], "expression"));
+            need(
+                tag(uncertainty) == "name" && text(uncertainty, "name") == "none",
+                uncertainty,
+                "UNCERTAINTY_PROFILE",
+                "Monte Carlo uncertainty is outside this checked metric profile",
+            )?;
+            let field = ungroup(child(&args[0], "expression"));
+            need(
+                tag(field) == "field" && tag(child(field, "object")) == "name",
+                field,
+                "EVALUATION_PORT",
+                "a metric operand must name an exact method invocation and output",
+            )?;
+            let producer_name = text(child(field, "object"), "name");
+            let output_name = text(field, "name");
+            let result = method_results.get(producer_name).ok_or_else(|| {
+                error(
+                    field,
+                    "EVALUATION_PORT",
+                    "unknown method invocation in evaluation",
+                )
+            })?;
+            let (port, role, target_id) = result.ports.get(output_name).ok_or_else(|| {
+                error(
+                    field,
+                    "EVALUATION_PORT",
+                    "unknown method output in evaluation",
+                )
+            })?;
+            need(
+                if operation == "coverage" {
+                    role == "ConfidenceSet"
+                } else {
+                    role == "Estimate"
+                },
+                field,
+                "EVALUATION_ROLE",
+                "the metric operand has the wrong scientific role",
+            )?;
+            let target = targets.values().find(|t| &t.identity == target_id).unwrap();
+            let domain = match operation {
+                "rmse" => "NonnegativeReal",
+                "coverage" => "Probability",
+                _ => "Real",
+            };
+            let _ = builder.node(
+                &key("evaluation", &[&scenario_id, name]),
+                &format!("metric.{operation}"),
+                name,
+                Type::scalar(domain).graph("metric", Some(target_id)),
+                vec![
+                    ("operand".to_owned(), port.clone(), "internal"),
+                    ("reference".to_owned(), target.port.clone(), "reference"),
+                ],
+            )?;
+            builder.obligation(
+                &scenario_id,
+                "METRIC_ADMITTED_COMPLETE_COHORT",
+                "pending_realization_and_admission",
+                call,
+            )?;
+            evaluations.push(Json::object(vec![
+                ("name", Json::string(name)),
+                ("operation", Json::string(operation)),
+                ("producer", Json::string(producer_name)),
+                ("output", Json::string(output_name)),
+                ("producer_identity", Json::string(&port.producer)),
+                ("target", Json::string(target_id)),
+                ("target_name", Json::string(&target.name)),
+                ("uncertainty", Json::string("none")),
+                ("population", Json::string("eligible")),
+                (
+                    "denominator_policy",
+                    Json::string("complete_declared_eligible_cohort"),
+                ),
+                ("missing_operands", Json::string("withhold_point_estimate")),
+                ("value", Json::Null),
+                ("scientific_admission", Json::Bool(false)),
+            ]));
+        }
+        let words = count.checked_mul(2).ok_or_else(|| {
+            error(
+                draw,
+                "RNG_BUDGET",
+                "Normal primitive-word obligation overflow",
+            )
+        })?;
+        words_per_scenario.push(words);
+        scenarios.push(Json::object(vec![
+            ("name", Json::string(scenario_label)),
+            ("identity", Json::string(scenario_id)),
+            ("factors", Json::Array(factor_descriptors)),
+            (
+                "generator",
+                Json::object(vec![
+                    ("name", Json::string(draw_name)),
+                    ("producer", Json::string(draw_id)),
+                    ("law", Json::string("Normal")),
+                    ("law_revision", Json::string("r1")),
+                    ("mean", mean.value_json()),
+                    ("variance", variance.value_json()),
+                    ("count", Json::number(count as usize)),
+                    ("type", draw_type.json()),
+                    ("words_per_unit", Json::string(words.to_string())),
+                    ("words_consumed", Json::number(0)),
+                    ("realization", Json::string("pending")),
+                ]),
+            ),
+            ("observed", Json::Array(observed_descriptors)),
+            ("targets", Json::Array(target_descriptors)),
+            ("methods", Json::Array(method_descriptors)),
+            ("evaluations", Json::Array(evaluations)),
+        ]));
+    }
+    let study_names = studies.keys().cloned().collect();
+    let (execution, reporting) =
+        requests(declarations, &study_names, study_name, &evaluation_names)?;
+    let scenario_count = scenarios.len();
+    let roles = Json::object(vec![
+        (
+            "A",
+            Json::Array(array(aims, "body").iter().map(payload).collect()),
+        ),
+        ("D", Json::Array(vec![payload(sections["design"])])),
+        ("G", Json::Array(vec![payload(generator)])),
+        (
+            "T",
+            Json::Array(array(target_block, "body").iter().map(payload).collect()),
+        ),
+        (
+            "M",
+            Json::Array(invocations.iter().map(|x| payload(x)).collect()),
+        ),
+        (
+            "E",
+            Json::Array(
+                array(evaluation_block, "body")
+                    .iter()
+                    .map(payload)
+                    .collect(),
+            ),
+        ),
+        ("R", Json::Array(vec![replication_descriptor.clone()])),
+    ]);
+    Ok(BindingResult {
+        scientific: Json::object(vec![
+            ("schema", Json::string("SimLang-Native-CheckedStudy-v0.1")),
+            (
+                "profile",
+                Json::string("M1-scalar-shared-Normal-prospective-v1"),
+            ),
+            ("namespace", Json::string(namespace)),
+            ("revision", Json::string(revision)),
+            ("study", Json::string(study_name)),
+            ("study_identity", Json::string(study_id)),
+            ("roles", roles),
+            ("definitions", Json::Array(definitions)),
+            ("replication", replication_descriptor),
+            ("scenarios", Json::Array(scenarios)),
+            (
+                "graph",
+                Json::object(vec![
+                    ("scope", Json::string("per_scenario_task_templates")),
+                    ("replicate_index_first", Json::string("1")),
+                    ("replicate_index_last", Json::string(replicates.to_string())),
+                    (
+                        "task_identity_components",
+                        Json::Array(
+                            [
+                                "scientific_plan_id",
+                                "scenario",
+                                "replicate",
+                                "logical_node",
+                            ]
+                            .iter()
+                            .map(Json::string)
+                            .collect(),
+                        ),
+                    ),
+                    ("runtime_tasks_instantiated", Json::Bool(false)),
+                    ("nodes", Json::Array(builder.nodes)),
+                    ("grants", Json::Array(builder.grants)),
+                ]),
+            ),
+            ("obligations", Json::Array(builder.obligations)),
+            (
+                "type_scope",
+                Json::string("selected_source_study_and_its_referenced_definitions"),
+            ),
+            (
+                "scientific_role_status",
+                Json::string("typed_candidates_pending_qualification_and_admission"),
+            ),
+            ("scientific_admission", Json::Bool(false)),
+            ("runtime_ready", Json::Bool(false)),
+            ("dispatch_authorized", Json::Bool(false)),
+            ("values_realized", Json::Bool(false)),
+        ]),
+        execution,
+        reporting,
+        selected_study: study_name.to_owned(),
+        scenario_count,
+        replicates,
+        words_per_scenario,
+        method_count: invocations.len(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SAMPLE: &str = include_str!("../../../examples/SampleMeanDemo.sl");
+    const NORMAL: &str =
+        include_str!("../../../../SimLang/inst/examples/m1/NormalLocationAndVariance.siml");
+
+    fn checked(source: &str) -> Result<BindingResult> {
+        let inspection = crate::frontend::inspect(source.as_bytes())?;
+        bind(inspection.ast(), "qualification", "r1", None)
+    }
+
+    fn refuses(source: String, code: &str) {
+        let diagnostic = checked(&source).expect_err("mutated scientific source must be refused");
+        assert_eq!(diagnostic.code, code, "{diagnostic}");
+    }
+
+    #[test]
+    fn source_authored_sample_plan_preserves_typed_bindings_without_values() {
+        let document = checked(SAMPLE).unwrap();
+        assert_eq!(document.scenario_count, 1);
+        assert_eq!(document.method_count, 1);
+        assert_eq!(document.replicates, 4);
+        assert_eq!(document.words_per_scenario, vec![8]);
+        let scenario = &array(&document.scientific, "scenarios")[0];
+        let method = &array(scenario, "methods")[0];
+        assert_eq!(text(method, "definition"), "SampleMean");
+        let x = array(method, "inputs")
+            .iter()
+            .find(|x| text(x, "name") == "X")
+            .unwrap();
+        assert_eq!(text(child(x, "source"), "form"), "observed");
+        assert_eq!(array(child(x, "expected"), "shape"), &[Json::number(4)]);
+        let output = &array(method, "ports")[0];
+        assert_eq!(text(output, "role"), "Estimate");
+        assert_eq!(child(output, "admitted"), &Json::Bool(false));
+        assert_eq!(child(output, "value"), &Json::Null);
+        assert_eq!(
+            child(&document.scientific, "dispatch_authorized"),
+            &Json::Bool(false)
+        );
+        assert_eq!(
+            child(&document.execution, "store_opened"),
+            &Json::Bool(false)
+        );
+    }
+
+    #[test]
+    fn frozen_normal_fixture_checks_shared_producer_and_pending_procedure() {
+        let document = checked(NORMAL).unwrap();
+        assert_eq!((document.scenario_count, document.method_count), (2, 2));
+        assert_eq!(document.words_per_scenario, vec![8, 16]);
+        let graph = child(&document.scientific, "graph");
+        assert_eq!(text(graph, "scope"), "per_scenario_task_templates");
+        assert_eq!(text(graph, "replicate_index_last"), "4");
+        assert_eq!(
+            child(graph, "runtime_tasks_instantiated"),
+            &Json::Bool(false)
+        );
+        for scenario in array(&document.scientific, "scenarios") {
+            let methods = array(scenario, "methods");
+            let sources: Vec<_> = methods
+                .iter()
+                .map(|method| {
+                    let x = array(method, "inputs")
+                        .iter()
+                        .find(|x| text(x, "name") == "X")
+                        .unwrap();
+                    child(x, "source_identity")
+                })
+                .collect();
+            assert_eq!(
+                sources[0], sources[1],
+                "both methods must retain the one authorized observed producer"
+            );
+            let interval = array(&methods[0], "ports")
+                .iter()
+                .find(|x| text(x, "role") == "ConfidenceSet")
+                .unwrap();
+            assert_eq!(child(interval, "nominal_level"), &Json::Null);
+            assert_eq!(child(interval, "admitted"), &Json::Bool(false));
+            for method in methods {
+                for port in array(method, "ports")
+                    .iter()
+                    .filter(|p| text(p, "role") == "StandardError")
+                {
+                    let association = child(port, "standard_error_for");
+                    let producer = array(graph, "nodes")
+                        .iter()
+                        .find(|node| text(node, "id") == text(association, "producer"))
+                        .unwrap();
+                    assert_eq!(text(producer, "operation"), "role.Estimate");
+                    assert!(
+                        array(producer, "outputs")
+                            .iter()
+                            .any(|output| text(output, "name") == text(association, "port"))
+                    );
+                    let se_id = key("output", &[text(method, "owner"), text(port, "name")]);
+                    let se = array(graph, "nodes")
+                        .iter()
+                        .find(|node| text(node, "id") == se_id)
+                        .unwrap();
+                    assert!(array(se, "inputs").iter().any(|input| text(input, "name")
+                        == "@estimated_output"
+                        && text(input, "producer") == text(association, "producer")
+                        && text(input, "port") == text(association, "port")
+                        && text(input, "required_grant") == "internal"));
+                }
+            }
+        }
+        assert!(
+            array(&document.scientific, "obligations")
+                .iter()
+                .any(
+                    |x| text(x, "code") == "CONFIDENCE_PROCEDURE_AND_NOMINAL_LEVEL"
+                        && text(x, "status") == "pending_qualification"
+                )
+        );
+    }
+
+    #[test]
+    fn generic_definition_formal_local_port_and_target_names_are_checked() {
+        let renamed = SAMPLE
+            .replace("SampleMean", "IndependentAverage")
+            .replace("input n :", "input count :")
+            .replace("ℝ(n)", "ℝ(count)")
+            .replace("n = context.n", "count = context.n")
+            .replace("m = mean(X)", "centre_value = mean(X)")
+            .replace("= m\n", "= centre_value\n")
+            .replace("estimate", "centre")
+            .replace("location", "position")
+            .replace("target T :", "target Parameter :")
+            .replace("Estimate(T)", "Estimate(Parameter)")
+            .replace("T = targets", "Parameter = targets");
+        let document = checked(&renamed).unwrap();
+        assert_eq!(document.selected_study, "IndependentAverageDemo");
+        let method = &array(&array(&document.scientific, "scenarios")[0], "methods")[0];
+        assert_eq!(text(method, "definition"), "IndependentAverage");
+        assert_eq!(text(&array(method, "ports")[0], "name"), "centre");
+        checked(
+            &SAMPLE
+                .replace("output estimate :", "output m :")
+                .replace("Average.estimate", "Average.m"),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn context_and_observed_information_boundaries_are_enforced() {
+        refuses(SAMPLE.replace("public(n)", ""), "PRIVATE_CONTEXT");
+        refuses(
+            SAMPLE.replace("observed.X", "observed.Unknown"),
+            "UNOBSERVED_SOURCE",
+        );
+        refuses(SAMPLE.replace("observe(X)", ""), "UNOBSERVED_SOURCE");
+        refuses(
+            SAMPLE
+                .replace("public(n)", "public(n, mu)")
+                .replace("X = observed.X", "X = context.mu"),
+            "TRUTH_ACCESS",
+        );
+        refuses(
+            SAMPLE.replace("mean(X)", "mean(observed.X)"),
+            "AMBIENT_SOURCE",
+        );
+    }
+
+    #[test]
+    fn dependent_shapes_and_nominal_targets_are_checked() {
+        refuses(SAMPLE.replace("ℝ(n)", "ℝ(n + 1)"), "INPUT_SHAPE");
+        refuses(SAMPLE.replace("ℝ(n)", "ℝ(ambient)"), "UNBOUND_NAME");
+        refuses(SAMPLE.replace("mean(X)", "mean(X) + T"), "TARGET_VALUE");
+        refuses(
+            SAMPLE.replace("targets.location", "targets.missing"),
+            "TARGET_BINDING",
+        );
+        refuses(
+            SAMPLE.replace("X = observed.X", "X = targets.location"),
+            "TARGET_VALUE",
+        );
+        for invalid in ["unknown.T", "targets.T"] {
+            refuses(
+                SAMPLE.replace("Estimate(T)", &format!("Estimate({invalid})")),
+                "OUTPUT_TARGET",
+            );
+            refuses(
+                NORMAL.replace("StandardError(T)", &format!("StandardError({invalid})")),
+                "OUTPUT_TARGET",
+            );
+            refuses(
+                NORMAL.replace("ConfidenceSet(T)", &format!("ConfidenceSet({invalid})")),
+                "OUTPUT_TARGET",
+            );
+        }
+        checked(&SAMPLE.replace("Estimate(T)", "Estimate((T))")).unwrap();
+    }
+
+    #[test]
+    fn equal_target_values_do_not_merge_target_identities() {
+        let source = SAMPLE.replace("location : ℝ = mu", "location : ℝ = mu\n        elsewhere : ℝ = mu")
+            .replace("    evaluate {", "    method Second = SampleMean(n = context.n, X = observed.X, T = targets.elsewhere)\n\n    evaluate {");
+        let document = checked(&source).unwrap();
+        let methods = array(&array(&document.scientific, "scenarios")[0], "methods");
+        let first = text(&array(&methods[0], "ports")[0], "target");
+        let second = text(&array(&methods[1], "ports")[0], "target");
+        assert_ne!(first, second);
+        let sources: Vec<_> = methods
+            .iter()
+            .map(|method| {
+                child(
+                    array(method, "inputs")
+                        .iter()
+                        .find(|x| text(x, "name") == "X")
+                        .unwrap(),
+                    "source_identity",
+                )
+            })
+            .collect();
+        assert_eq!(sources[0], sources[1]);
+    }
+
+    #[test]
+    fn scientific_role_and_operation_refusals_are_explicit() {
+        refuses(
+            SAMPLE.replace("bias(Average.estimate", "coverage(Average.estimate"),
+            "EVALUATION_ROLE",
+        );
+        refuses(SAMPLE.replace("mean(X)", "median(X)"), "OPERATION_PROFILE");
+        refuses(
+            SAMPLE.replace("Normal(mu, v)", "Uniform(mu, v)"),
+            "SAMPLER_PROFILE",
+        );
+        refuses(
+            SAMPLE.replace("uncertainty = none", "uncertainty = normal"),
+            "UNCERTAINTY_PROFILE",
+        );
+        refuses(SAMPLE.replace("v : ℝ₊ = 1", "v : ℝ₊ = 0"), "INPUT_DOMAIN");
+        refuses(SAMPLE.replace("n : ℕ₊ = 4", "n : ℕ₊ = 0"), "INPUT_DOMAIN");
+    }
+
+    #[test]
+    fn scoped_values_shadow_registered_calls_without_reserving_their_names() {
+        refuses(
+            SAMPLE.replace("m = mean(X)", "mean = 3\n    m = mean(X)"),
+            "SHADOWED_OPERATION",
+        );
+        let formal = SAMPLE
+            .replace("target T : ℝ", "input mean : ℝ\n    target T : ℝ")
+            .replace(
+                "T = targets.location",
+                "mean = 3,\n        T = targets.location",
+            );
+        refuses(formal.clone(), "SHADOWED_OPERATION");
+        refuses(
+            SAMPLE.replace("public(n)", "Normal : ℝ = 3\n        public(n)"),
+            "SHADOWED_OPERATION",
+        );
+        checked(&SAMPLE.replace("m = mean(X)", "mean = 3\n    m = mean + 1")).unwrap();
+        checked(&formal.replace("m = mean(X)", "m = mean + 1")).unwrap();
+        // A design name is not a method-local mathematical binding unless the
+        // invocation explicitly supplies it through an ordinary formal slot.
+        checked(&SAMPLE.replace("public(n)", "mean : ℝ = 3\n        public(n)")).unwrap();
+    }
+
+    #[test]
+    fn source_authored_standard_error_association_is_unique() {
+        refuses(NORMAL.replace("output estimate : Estimate(T) = m\n    output standard_error : StandardError(T) = se", "output standard_error : StandardError(T) = se\n    output estimate : Estimate(T) = m"), "SE_ASSOCIATION");
+        refuses(
+            NORMAL.replace(
+                "output standard_error : StandardError(T) = se",
+                "output standard_error : StandardError(T) = -1",
+            ),
+            "SE_CARRIER",
+        );
+    }
+
+    #[test]
+    fn exact_large_integer_premises_never_round_through_binary64() {
+        let document = checked(&SAMPLE.replace("mu : ℝ = 0", "mu : ℝ = 9007199254740993")).unwrap();
+        let scenario = &array(&document.scientific, "scenarios")[0];
+        assert_eq!(
+            text(child(scenario, "generator"), "mean"),
+            "9007199254740993/1"
+        );
+        assert_eq!(
+            text(&array(scenario, "targets")[0], "definition_value"),
+            "9007199254740993/1"
+        );
+    }
+
+    #[test]
+    fn adopted_seed_profile_is_checked_without_randomization() {
+        for seed in ["0", "2147483647"] {
+            let document =
+                checked(&SAMPLE.replace("seed = 2026", &format!("seed = {seed}"))).unwrap();
+            assert_eq!(
+                text(child(&document.scientific, "replication"), "seed"),
+                format!("{seed}/1")
+            );
+            assert!(
+                array(&document.scientific, "scenarios")
+                    .iter()
+                    .all(
+                        |scenario| child(child(scenario, "generator"), "words_consumed")
+                            == &Json::number(0)
+                    )
+            );
+        }
+        for seed in ["2147483648", "1.5", "-1"] {
+            let error =
+                checked(&SAMPLE.replace("seed = 2026", &format!("seed = {seed}"))).unwrap_err();
+            assert_eq!((error.stage, error.code), ("capability", "SEED_PROFILE"));
+        }
+    }
+
+    #[test]
+    fn signed_literal_actual_retains_frozen_unary_carrier_and_exact_value() {
+        let source = SAMPLE
+            .replace("target T : ℝ", "input offset : ℝ\n    target T : ℝ")
+            .replace("m = mean(X)", "m = mean(X) + offset")
+            .replace(
+                "T = targets.location",
+                "offset = -2,\n        T = targets.location",
+            );
+        let document = checked(&source).unwrap();
+        let method = &array(&array(&document.scientific, "scenarios")[0], "methods")[0];
+        let offset = array(method, "inputs")
+            .iter()
+            .find(|x| text(x, "name") == "offset")
+            .unwrap();
+        assert_eq!(text(child(offset, "actual_type"), "domain"), "Real");
+        assert_eq!(text(offset, "actual_value"), "-2/1");
+    }
+
+    #[test]
+    fn explicit_study_and_request_binding_do_not_guess() {
+        let source = format!(
+            "{SAMPLE}\n{}",
+            SAMPLE
+                .replace("SampleMeanDemo", "SecondStudy")
+                .replace("method SampleMean {", "method OtherDefinition {")
+        );
+        let inspection = crate::frontend::inspect(source.as_bytes()).unwrap();
+        assert_eq!(
+            bind(inspection.ast(), "qualification", "r1", None)
+                .unwrap_err()
+                .code,
+            "STUDY_SELECTION"
+        );
+        let selected = bind(inspection.ast(), "qualification", "r1", Some("SecondStudy")).unwrap();
+        assert_eq!(text(&selected.execution, "study"), "SecondStudy");
+        assert_eq!(text(&selected.reporting, "study"), "SecondStudy");
+        refuses(
+            SAMPLE.replace("report SampleMeanDemo", "report MissingStudy"),
+            "REQUEST_STUDY",
+        );
+        refuses(
+            SAMPLE.replacen(
+                "store = \"results/sample-mean-demo\"",
+                "store = \"results/different\"",
+                1,
+            ),
+            "REQUEST_STORE_MISMATCH",
+        );
+        refuses(
+            SAMPLE.replace("backend = serial", "backend = parallel"),
+            "BACKEND_PROFILE",
+        );
+    }
+
+    #[test]
+    fn study_selector_uses_the_pinned_frontend_normalization() {
+        let source = SAMPLE.replace("SampleMeanDemo", "Café");
+        let inspection = crate::frontend::inspect(source.as_bytes()).unwrap();
+        let result = bind(
+            inspection.ast(),
+            "qualification",
+            "r1",
+            Some("Cafe\u{0301}"),
+        )
+        .unwrap();
+        assert_eq!(result.selected_study, "Café");
+        assert_eq!(
+            bind(
+                inspection.ast(),
+                "qualification",
+                "r1",
+                Some("Café {} study Injected")
+            )
+            .unwrap_err()
+            .code,
+            "STUDY_SELECTION"
+        );
+        assert_eq!(
+            bind(inspection.ast(), "qualification", "r1", Some(" Café"))
+                .unwrap_err()
+                .code,
+            "STUDY_SELECTION"
+        );
+    }
+
+    #[test]
+    fn graph_and_descriptor_limits_stop_construction_before_growth() {
+        let mut nodes = Builder {
+            nodes: vec![Json::Null; MAX_NODES],
+            ..Builder::default()
+        };
+        let error = nodes
+            .node(
+                "extra",
+                "pure",
+                "out",
+                Type::scalar("Real").graph("ordinary", None),
+                vec![],
+            )
+            .unwrap_err();
+        assert_eq!((error.stage, error.code), ("capability", "PLAN_NODE_LIMIT"));
+        assert_eq!(nodes.nodes.len(), MAX_NODES);
+
+        let mut edges = Builder {
+            grants: vec![Json::Null; MAX_EDGES],
+            ..Builder::default()
+        };
+        let producer = Port {
+            producer: "producer".into(),
+            name: "out".into(),
+            ty: Type::scalar("Real").graph("ordinary", None),
+        };
+        let error = edges
+            .node(
+                "consumer",
+                "pure",
+                "out",
+                producer.ty.clone(),
+                vec![("in".into(), producer, "internal")],
+            )
+            .unwrap_err();
+        assert_eq!((error.stage, error.code), ("capability", "PLAN_EDGE_LIMIT"));
+        assert!(edges.nodes.is_empty());
+        assert_eq!(edges.grants.len(), MAX_EDGES);
+
+        let mut bytes = Builder {
+            construction_bytes: MAX_DESCRIPTOR_BYTES - 1,
+            ..Builder::default()
+        };
+        let error = bytes
+            .node(
+                "node",
+                "pure",
+                "out",
+                Type::scalar("Real").graph("ordinary", None),
+                vec![],
+            )
+            .unwrap_err();
+        assert_eq!(
+            (error.stage, error.code),
+            ("capability", "DESCRIPTOR_LIMIT")
+        );
+        assert!(bytes.nodes.is_empty() && bytes.grants.is_empty());
+    }
+
+    #[test]
+    fn unsupported_scope_is_distinct_from_invalid_scientific_binding() {
+        let unsupported = checked(&SAMPLE.replace("Normal(mu, v)", "Uniform(mu, v)")).unwrap_err();
+        assert_eq!(
+            (unsupported.stage, unsupported.code),
+            ("capability", "SAMPLER_PROFILE")
+        );
+        let invalid = checked(&SAMPLE.replace("public(n)", "")).unwrap_err();
+        assert_eq!(
+            (invalid.stage, invalid.code),
+            ("scientific_check", "PRIVATE_CONTEXT")
+        );
+    }
+}
