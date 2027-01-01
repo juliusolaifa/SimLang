@@ -606,6 +606,11 @@ impl VerifiedDocument {
         &self.scientific
     }
 
+    /// Source-bound request only; a separate occurrence gate owns store effects.
+    pub(crate) fn execution_descriptor(&self) -> &Json {
+        &self.execution_request
+    }
+
     pub fn plan(&self) -> &VerifiedPlan {
         &self.plan
     }

@@ -1159,6 +1159,12 @@ fn method_receipt(
     )
 }
 
+/// Reuse the complete numerical capability/resource/source-edge preflight
+/// without creating a registry, generating words, or evaluating candidates.
+pub(crate) fn preflight_candidate_profile(document: &VerifiedDocument) -> Result<()> {
+    lower(document).map(|_| ())
+}
+
 /// Realize the complete bounded roster as qualification candidates. The complete
 /// capability/resource/source-edge preflight occurs before creating a registry.
 /// All packets are generated internally; caller-constructed packets are unused.

@@ -1,0 +1,48 @@
+{
+  "schema": "SimLang-M1-DurableBegin-QualificationProfile-v1",
+  "purpose": "Bounded occurrence registration and durable BEGIN component conformance",
+  "target": "Linux x86_64 with private local directories and the recorded Rust standard-library filesystem profile",
+  "reference_commit": "ee38b7f630baa7f152c7fde92af88762432a3879",
+  "adopted_numerical_candidate": "96a373e27b239959f104268cc6f1d1cb9b90e1a9",
+  "adopted_integration": "e421e09967383c76df9d10dad3e2291c4e8df3cd",
+  "book_commit": "4bf25f870b01f627a5acda1436beddf816824083",
+  "primary_sources": [
+    "native/examples/SampleMeanDemo.sl",
+    "native/examples/NormalLocationAndVariance.sl"
+  ],
+  "required_invariants": [
+    "Source and scientific, execution-request, and inspection-binding identities remain exact and separate from the occurrence binding.",
+    "Only registered generator tasks with exact declaration inputs and matching information grants can reach the BEGIN gate.",
+    "Exact task scope, unit, version, producer, allocation and initial cursor are retained before any primitive draw.",
+    "Fresh store creation and exclusive ownership cannot overwrite an existing, partial, symlinked or unrelated store.",
+    "One fresh private qualification root is atomically reserved for one occurrence; nested store/root overlap cannot alter another live occurrence.",
+    "Only synchronized durable BEGIN publication can produce the opaque begin handle.",
+    "A recorded active attempt prevents another BEGIN and grants no scientific admission or commitment.",
+    "Serialized records cannot be imported as runtime authority or a resume permission.",
+    "Read-only retained-evidence checks independently verify semantic dependencies as well as fingerprints.",
+    "Process interruption is distinguished from a scientific terminal failure.",
+    "Public source-requested owner store sentinels outside the explicitly created qualification stores remain unchanged."
+  ],
+  "scientific_work": {
+    "primitive_words_consumed": 0,
+    "numeric_candidates": 0,
+    "method_invocations": 0,
+    "scientific_admissions": 0,
+    "scientific_commits": 0,
+    "reports": 0
+  },
+  "resource_limits": {
+    "qualification_timeout_seconds": 180,
+    "child_timeout_seconds": 30,
+    "child_output_bytes": 33554432,
+    "retained_regular_file_bytes": 16777216,
+    "maximum_processes": 100
+  },
+  "fault_claim": {
+    "actual_child_process_exit_evidence": true,
+    "native_publication_fault_controls_required": true,
+    "host_power_loss_proven": false,
+    "arbitrary_filesystem_or_network_store_qualified": false,
+    "general_restart_or_recovery_qualified": false
+  }
+}

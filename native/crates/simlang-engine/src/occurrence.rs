@@ -1,0 +1,2335 @@
+//! Fresh, source-bound occurrence registration and durable qualification BEGIN.
+//!
+//! This component does not supply a production executor or a recovered writer.
+//! Only an in-process verified source document can enter the preparation gate.
+//! Evidence JSON is descriptive and cannot be imported as authority. A BEGIN
+//! remains open, holds one local attempt, and grants no invocation or admission.
+//!
+//! Store profile: Linux x86_64, a fresh empty private qualification root on a
+//! trusted local filesystem, cooperating processes, no hostile concurrent path
+//! replacement, and ordinary file/directory synchronization semantics. Process
+//! loss is qualified; power-loss, remote filesystems, restart, rollback recovery,
+//! external path races and production custody are not supplied by this profile.
+
+use crate::checked::VerifiedDocument;
+use crate::exact::Exact;
+use crate::frontend::Json;
+use crate::identity::{self, CanonicalValue};
+use crate::{BOOK_COMMIT, BUILD_COMMIT, REFERENCE_COMMIT, VERSION, realization, rng};
+use std::cell::Cell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::{self, DirBuilder, File, Metadata, OpenOptions};
+use std::io::{Read, Write};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
+use std::path::{Component, Path, PathBuf};
+
+pub const PROFILE_ID: &str = "source-bound-generator-begin-qualification-v1";
+pub const STORE_PROFILE: &str = "trusted-linux-local-process-loss-v1";
+pub const STORE_MAPPING: &str = "qualification-relative-store-v1";
+pub const ROOT_FILE: &str = "ROOT.json";
+pub const OWNER_FILE: &str = "OWNER.json";
+pub const REGISTRATION_FILE: &str = "REGISTRATION.json";
+pub const BEGIN_FILE: &str = "BEGIN.json";
+pub const MAX_TASKS: usize = 4096;
+pub const MAX_REGISTRATION_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_BEGIN_BYTES: usize = 1024 * 1024;
+pub const MAX_PATH_BYTES: usize = 4096;
+pub const MAX_STORE_COMPONENTS: usize = 32;
+pub const MAX_OCCURRENCE_ID_BYTES: usize = 128;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OccurrenceError {
+    pub code: &'static str,
+    pub message: String,
+    pub store_accessed: bool,
+    pub begin_may_exist: bool,
+}
+impl OccurrenceError {
+    fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+            store_accessed: false,
+            begin_may_exist: false,
+        }
+    }
+    fn store(mut self, begin_may_exist: bool) -> Self {
+        self.store_accessed = true;
+        self.begin_may_exist = begin_may_exist;
+        self
+    }
+    pub fn to_json(&self) -> String {
+        Json::object(vec![
+            (
+                "schema",
+                Json::string("SimLang-Native-OccurrenceDiagnostic-v1"),
+            ),
+            ("status", Json::string("Refused")),
+            ("stage", Json::string("occurrence_begin")),
+            ("code", Json::string(self.code)),
+            ("message", Json::string(&self.message)),
+            ("store_accessed", Json::Bool(self.store_accessed)),
+            ("begin_may_exist", Json::Bool(self.begin_may_exist)),
+            ("runtime_ready", Json::Bool(false)),
+            ("dispatch_authorized", Json::Bool(false)),
+            ("scientific_admission", Json::Bool(false)),
+            ("scientific_units_committed", Json::number(0)),
+            ("primitive_words_consumed", Json::number(0)),
+        ])
+        .render()
+    }
+}
+impl std::fmt::Display for OccurrenceError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.code, self.message)
+    }
+}
+impl std::error::Error for OccurrenceError {}
+type Result<T> = std::result::Result<T, OccurrenceError>;
+fn need(ok: bool, code: &'static str, message: &str) -> Result<()> {
+    if ok {
+        Ok(())
+    } else {
+        Err(OccurrenceError::new(code, message))
+    }
+}
+fn io_error(error: std::io::Error) -> OccurrenceError {
+    OccurrenceError::new("OCCURRENCE_STORE_IO", error.to_string())
+}
+fn field<'a>(value: &'a Json, name: &str) -> Result<&'a Json> {
+    value.get(name).ok_or_else(|| {
+        OccurrenceError::new(
+            "OCCURRENCE_SOURCE_BINDING",
+            format!("missing checked field {name}"),
+        )
+    })
+}
+fn text<'a>(value: &'a Json, name: &str) -> Result<&'a str> {
+    field(value, name)?.as_str().ok_or_else(|| {
+        OccurrenceError::new(
+            "OCCURRENCE_SOURCE_BINDING",
+            format!("expected checked text {name}"),
+        )
+    })
+}
+fn list<'a>(value: &'a Json, name: &str) -> Result<&'a [Json]> {
+    field(value, name)?.as_array().ok_or_else(|| {
+        OccurrenceError::new(
+            "OCCURRENCE_SOURCE_BINDING",
+            format!("expected checked list {name}"),
+        )
+    })
+}
+fn number(value: &Json, name: &str) -> Result<usize> {
+    field(value, name)?.as_number().ok_or_else(|| {
+        OccurrenceError::new(
+            "OCCURRENCE_SOURCE_BINDING",
+            format!("expected checked count {name}"),
+        )
+    })
+}
+fn canonical(value: &Json) -> CanonicalValue {
+    match value {
+        Json::Null => CanonicalValue::Null,
+        Json::Bool(v) => CanonicalValue::Boolean(*v),
+        Json::Number(v) => CanonicalValue::Integer(*v as i128),
+        Json::String(v) => CanonicalValue::Text(v.clone()),
+        Json::Array(v) => CanonicalValue::List(v.iter().map(canonical).collect()),
+        Json::Object(v) | Json::Node { fields: v, .. } => {
+            CanonicalValue::Record(v.iter().map(|(k, v)| (k.clone(), canonical(v))).collect())
+        }
+    }
+}
+fn identify(domain: &str, descriptor: &Json) -> Result<String> {
+    identity::identify(domain, &canonical(descriptor))
+        .map(|v| v.sha256)
+        .map_err(|e| OccurrenceError::new(e.code, e.message))
+}
+fn envelope(domain: &str, descriptor: Json) -> Result<Json> {
+    Ok(Json::object(vec![
+        ("identity", Json::string(identify(domain, &descriptor)?)),
+        ("descriptor", descriptor),
+    ]))
+}
+fn key(role: &str, parts: &[&str]) -> String {
+    std::iter::once(role)
+        .chain(parts.iter().copied())
+        .map(|s| format!("{}:{s}", s.len()))
+        .collect::<Vec<_>>()
+        .join("|")
+}
+fn bounded_json(value: &Json, limit: usize) -> Result<String> {
+    let bytes = value.render();
+    need(
+        bytes.len() <= limit,
+        "OCCURRENCE_RESOURCE_LIMIT",
+        "occurrence evidence exceeds its byte limit",
+    )?;
+    Ok(bytes)
+}
+fn validate_store_request(value: &str) -> Result<()> {
+    need(
+        !value.is_empty() && value.len() <= MAX_PATH_BYTES && !value.contains('\0'),
+        "OCCURRENCE_STORE_PATH",
+        "store request must be bounded nonempty relative text",
+    )?;
+    need(
+        !Path::new(value).is_absolute()
+            && value.split('/').count() <= MAX_STORE_COMPONENTS
+            && value
+                .split('/')
+                .all(|p| !p.is_empty() && p != "." && p != ".." && p != ROOT_FILE)
+            && Path::new(value)
+                .components()
+                .all(|p| matches!(p, Component::Normal(_))),
+        "OCCURRENCE_STORE_PATH",
+        "only exact relative normal components are supported; ROOT.json is reserved",
+    )
+}
+
+/// Operational identifiers do not themselves confer authority. These options
+/// select the single qualified fresh-occurrence profile, checked on preparation.
+#[derive(Debug, Clone)]
+pub struct OccurrenceOptions {
+    pub occurrence_id: String,
+    pub backend: String,
+    pub workers: u32,
+    pub epoch: u64,
+    pub generation: u64,
+}
+impl OccurrenceOptions {
+    pub fn new(occurrence_id: &str) -> Self {
+        Self {
+            occurrence_id: occurrence_id.to_owned(),
+            backend: "serial".to_owned(),
+            workers: 1,
+            epoch: 1,
+            generation: 1,
+        }
+    }
+    fn validate(&self) -> Result<()> {
+        need(
+            cfg!(all(target_os = "linux", target_arch = "x86_64")),
+            "OCCURRENCE_PLATFORM",
+            "this store profile is qualified only on Linux x86_64",
+        )?;
+        need(
+            !self.occurrence_id.is_empty()
+                && self.occurrence_id.len() <= MAX_OCCURRENCE_ID_BYTES
+                && !self.occurrence_id.contains('\0'),
+            "OCCURRENCE_OPTIONS",
+            "occurrence label is empty or outside the bounded identity profile",
+        )?;
+        need(
+            self.backend == "serial"
+                && self.workers == 1
+                && self.epoch == 1
+                && self.generation == 1,
+            "OCCURRENCE_OPTIONS",
+            "only serial, one worker, initial epoch and initial generation are qualified",
+        )
+    }
+}
+
+#[derive(Debug)]
+pub struct RegisteredTask {
+    identity: String,
+    logical_node: String,
+    operation: String,
+    scenario: String,
+    replicate: u32,
+    eligible: bool,
+    evidence: Json,
+}
+impl RegisteredTask {
+    pub fn identity(&self) -> &str {
+        &self.identity
+    }
+    pub fn logical_node(&self) -> &str {
+        &self.logical_node
+    }
+    pub fn operation(&self) -> &str {
+        &self.operation
+    }
+    pub fn scenario(&self) -> &str {
+        &self.scenario
+    }
+    pub fn replicate(&self) -> u32 {
+        self.replicate
+    }
+    pub fn begin_eligible(&self) -> bool {
+        self.eligible
+    }
+    pub fn to_json(&self) -> String {
+        self.evidence.render()
+    }
+}
+
+/// Opaque preparation. It cannot be deserialized and confers no filesystem or
+/// invocation authority until fresh store registration succeeds.
+#[derive(Debug)]
+pub struct PreparedOccurrence {
+    options: OccurrenceOptions,
+    source_store: String,
+    identity: String,
+    evidence: Json,
+    tasks: Vec<RegisteredTask>,
+}
+impl PreparedOccurrence {
+    pub fn to_json(&self) -> String {
+        self.evidence.render()
+    }
+    pub fn tasks(&self) -> &[RegisteredTask] {
+        &self.tasks
+    }
+    pub fn identity(&self) -> &str {
+        &self.identity
+    }
+    pub fn source_store(&self) -> &str {
+        &self.source_store
+    }
+
+    /// Creates the exact relative source store under an explicit fresh empty
+    /// private root, atomically reserved for one occurrence before child writes.
+    /// The caller selects the qualification root and the declared trusted-local
+    /// process-loss profile; this is not a production store or resume API.
+    pub fn create_under_root(self, root: &Path) -> Result<OccurrenceStore> {
+        create_store(self, root)
+    }
+}
+
+fn scenario_nodes(scenario: &Json) -> Result<BTreeSet<String>> {
+    let sid = text(scenario, "identity")?;
+    let mut ids = BTreeSet::new();
+    for factor in list(scenario, "factors")? {
+        ids.insert(key("factor", &[sid, text(factor, "name")?]));
+    }
+    let generator = field(scenario, "generator")?;
+    let draw = key("draw", &[sid, text(generator, "name")?]);
+    need(
+        text(generator, "producer")? == draw,
+        "OCCURRENCE_SOURCE_BINDING",
+        "generator producer differs from the source-derived node",
+    )?;
+    ids.insert(draw);
+    for observation in list(scenario, "observed")? {
+        ids.insert(text(observation, "projection")?.to_owned());
+    }
+    for target in list(scenario, "targets")? {
+        ids.insert(key("target", &[sid, text(target, "name")?]));
+    }
+    for method in list(scenario, "methods")? {
+        let owner = text(method, "owner")?;
+        need(
+            owner == key("method", &[sid, text(method, "name")?]),
+            "OCCURRENCE_SOURCE_BINDING",
+            "method owner differs from source scope",
+        )?;
+        for input in list(method, "inputs")? {
+            ids.insert(key("input", &[owner, text(input, "name")?]));
+            if text(field(input, "source")?, "form")? == "literal" {
+                ids.insert(key("literal", &[owner, text(input, "name")?]));
+            }
+        }
+        for local in list(method, "locals")? {
+            ids.insert(key("local", &[owner, text(local, "name")?]));
+        }
+        for port in list(method, "ports")? {
+            ids.insert(key("output", &[owner, text(port, "name")?]));
+        }
+    }
+    for evaluation in list(scenario, "evaluations")? {
+        ids.insert(key("evaluation", &[sid, text(evaluation, "name")?]));
+    }
+    Ok(ids)
+}
+fn declaration_witnesses(
+    document: &VerifiedDocument,
+    scenario: &Json,
+    replicate: u32,
+    task_id: &str,
+    node: &Json,
+    nodes: &BTreeMap<String, &Json>,
+    grants: &BTreeMap<String, &Json>,
+) -> Result<Vec<Json>> {
+    let sid = text(scenario, "identity")?;
+    let factors = list(scenario, "factors")?;
+    let mut witnesses = Vec::new();
+    for input in list(node, "inputs")? {
+        let producer = text(input, "producer")?;
+        let source = nodes.get(producer).ok_or_else(|| {
+            OccurrenceError::new("OCCURRENCE_DECLARATION_INPUT", "missing declaration source")
+        })?;
+        need(
+            text(source, "operation")? == "design_literal" && list(source, "inputs")?.is_empty(),
+            "OCCURRENCE_DECLARATION_INPUT",
+            "generator input requires an exact dependency-free declaration source",
+        )?;
+        let factor = factors
+            .iter()
+            .find(|f| {
+                f.get("name")
+                    .and_then(Json::as_str)
+                    .is_some_and(|name| key("factor", &[sid, name]) == producer)
+            })
+            .ok_or_else(|| {
+                OccurrenceError::new(
+                    "OCCURRENCE_DECLARATION_INPUT",
+                    "producer is not a factor of the exact scenario",
+                )
+            })?;
+        let outputs = list(source, "outputs")?;
+        need(
+            outputs.len() == 1
+                && text(&outputs[0], "name")? == text(input, "port")?
+                && field(&outputs[0], "type")? == field(input, "type")?,
+            "OCCURRENCE_DECLARATION_INPUT",
+            "declaration port or type differs",
+        )?;
+        match field(factor, "value")? {
+            Json::String(value) => {
+                Exact::parse(value).map_err(|e| OccurrenceError::new(e.code, e.message))?;
+            }
+            Json::Bool(_) => {}
+            _ => {
+                return Err(OccurrenceError::new(
+                    "OCCURRENCE_DECLARATION_INPUT",
+                    "declaration requires an exact scalar or Boolean witness",
+                ));
+            }
+        }
+        let grant = grants.get(text(input, "grant")?).ok_or_else(|| {
+            OccurrenceError::new("OCCURRENCE_DECLARATION_GRANT", "matched grant missing")
+        })?;
+        need(
+            text(grant, "producer")? == producer
+                && text(grant, "port")? == text(input, "port")?
+                && text(grant, "consumer")? == text(node, "id")?
+                && text(grant, "kind")? == "internal"
+                && text(input, "required_grant")? == "internal",
+            "OCCURRENCE_DECLARATION_GRANT",
+            "grant does not match the exact input edge and purpose",
+        )?;
+        witnesses.push(envelope(
+            "simlang/occurrence/declaration-input/v1",
+            Json::object(vec![
+                (
+                    "schema",
+                    Json::string("SimLang-Occurrence-DeclarationInput-v1"),
+                ),
+                ("source", Json::string(document.source_identity())),
+                (
+                    "scientific_plan",
+                    Json::string(document.plan().scientific_identity()),
+                ),
+                ("scenario", Json::string(sid)),
+                ("replicate", Json::number(replicate as usize)),
+                ("consumer_task", Json::string(task_id)),
+                ("edge", input.clone()),
+                ("producer_node", (*source).clone()),
+                ("factor", factor.clone()),
+                ("exact_value", field(factor, "value")?.clone()),
+                ("grant", (*grant).clone()),
+                ("purpose", Json::string("generator_internal_parameter")),
+                ("origin", Json::string("verified_source_declaration")),
+                ("scientific_result_admission", Json::Bool(false)),
+                ("public_release_authorized", Json::Bool(false)),
+            ]),
+        )?);
+    }
+    Ok(witnesses)
+}
+
+/// Complete bounded registration preflight. This creates allocation/cursor
+/// descriptors but consumes zero primitive words and invokes no scientific task.
+pub fn prepare_occurrence(
+    document: &VerifiedDocument,
+    options: OccurrenceOptions,
+) -> Result<PreparedOccurrence> {
+    options.validate()?;
+    realization::preflight_candidate_profile(document)
+        .map_err(|e| OccurrenceError::new(e.code, e.message))?;
+    let request = field(document.execution_descriptor(), "request")?;
+    need(
+        text(request, "backend")? == "serial",
+        "OCCURRENCE_OPTIONS",
+        "source backend is not the qualified serial backend",
+    )?;
+    let source_store = text(request, "store")?.to_owned();
+    validate_store_request(&source_store)?;
+    let checked_json = document.to_json();
+    need(
+        checked_json.len() < MAX_REGISTRATION_BYTES / 2,
+        "OCCURRENCE_RESOURCE_LIMIT",
+        "checked source exceeds the registration envelope",
+    )?;
+    let descriptor = field(document.scientific_descriptor(), "descriptor")?;
+    let replication = field(descriptor, "replication")?;
+    let exact_count = |name| -> Result<u64> {
+        Exact::parse(text(replication, name)?)
+            .map_err(|e| OccurrenceError::new(e.code, e.message))?
+            .to_u64()
+            .ok_or_else(|| {
+                OccurrenceError::new(
+                    "OCCURRENCE_SOURCE_BINDING",
+                    "bounded exact integer required",
+                )
+            })
+    };
+    let replicates = exact_count("replicates")? as u32;
+    let seed = exact_count("seed")? as u32;
+    let namespace = text(descriptor, "namespace")?;
+    let mut scenarios: Vec<_> = list(descriptor, "scenarios")?.iter().collect();
+    scenarios.sort_by_key(|s| s.get("identity").and_then(Json::as_str));
+    let nodes = list(field(descriptor, "graph")?, "nodes")?
+        .iter()
+        .map(|n| Ok((text(n, "id")?.to_owned(), n)))
+        .collect::<Result<BTreeMap<_, _>>>()?;
+    let grants = list(field(descriptor, "graph")?, "grants")?
+        .iter()
+        .map(|g| Ok((text(g, "id")?.to_owned(), g)))
+        .collect::<Result<BTreeMap<_, _>>>()?;
+    need(
+        nodes
+            .len()
+            .checked_mul(replicates as usize)
+            .is_some_and(|n| n <= MAX_TASKS),
+        "OCCURRENCE_RESOURCE_LIMIT",
+        "complete task roster exceeds 4096; no subset is selected",
+    )?;
+    let mut covered = BTreeSet::new();
+    let mut scoped = Vec::new();
+    let mut requests = Vec::new();
+    for scenario in &scenarios {
+        let ids = scenario_nodes(scenario)?;
+        for id in &ids {
+            need(
+                nodes.contains_key(id) && covered.insert(id.clone()),
+                "OCCURRENCE_SOURCE_BINDING",
+                "task scope is missing, duplicated or ambiguous",
+            )?;
+        }
+        scoped.push(ids);
+        let generator = field(scenario, "generator")?;
+        let component = key(
+            "local",
+            &[text(generator, "producer")?, text(generator, "name")?],
+        );
+        for replicate in 1..=replicates {
+            let address = rng::Address::new(
+                namespace,
+                text(scenario, "name")?,
+                replicate,
+                "data",
+                &component,
+                vec![],
+            )
+            .map_err(|e| OccurrenceError::new(e.code, e.message))?;
+            requests.push(
+                rng::Request::new(
+                    address,
+                    "normal-cosine-two-word-candidate-v1",
+                    (2 * number(generator, "count")?) as u32,
+                )
+                .map_err(|e| OccurrenceError::new(e.code, e.message))?,
+            );
+        }
+    }
+    need(
+        covered.len() == nodes.len(),
+        "OCCURRENCE_SOURCE_BINDING",
+        "complete graph contains an unbound task template",
+    )?;
+    let registry = rng::Registry::new(
+        rng::Config::new(namespace, seed, requests.len() as u32)
+            .map_err(|e| OccurrenceError::new(e.code, e.message))?,
+    )
+    .and_then(|r| r.register(&requests))
+    .map_err(|e| OccurrenceError::new(e.code, e.message))?
+    .registry;
+    let mut tasks = Vec::new();
+    let mut serialized_budget = checked_json.len() + 32768;
+    for (scenario_index, scenario) in scenarios.iter().enumerate() {
+        let generator = field(scenario, "generator")?;
+        for replicate in 1..=replicates {
+            let slot = scenario_index * replicates as usize + (replicate - 1) as usize;
+            let request = &requests[slot];
+            let cursor = rng::open(&registry, &request.address, &request.contract)
+                .map_err(|e| OccurrenceError::new(e.code, e.message))?;
+            let effect = envelope(
+                "simlang/occurrence/effect-assignment/v1",
+                Json::object(vec![
+                    (
+                        "schema",
+                        Json::string("SimLang-Occurrence-EffectAssignment-v1"),
+                    ),
+                    ("namespace", Json::string(namespace)),
+                    ("seed", Json::number(seed as usize)),
+                    ("capacity", Json::number(registry.config.capacity as usize)),
+                    (
+                        "scientific_plan",
+                        Json::string(document.plan().scientific_identity()),
+                    ),
+                    ("scenario", Json::string(text(scenario, "identity")?)),
+                    ("scenario_name", Json::string(text(scenario, "name")?)),
+                    ("replicate", Json::number(replicate as usize)),
+                    ("role", Json::string("data")),
+                    ("component", Json::string(&request.address.component)),
+                    ("path", Json::Array(vec![])),
+                    (
+                        "address_token",
+                        Json::string(
+                            request
+                                .address
+                                .token()
+                                .map_err(|e| OccurrenceError::new(e.code, e.message))?,
+                        ),
+                    ),
+                    ("slot", Json::number(slot)),
+                    ("budget", Json::number(request.budget as usize)),
+                    ("contract", Json::string(&request.contract)),
+                    ("allocator", Json::string(rng::REFERENCE_ALLOCATOR)),
+                    ("backend", Json::string(rng::REFERENCE_BACKEND)),
+                    ("cursor_used", Json::number(0)),
+                    (
+                        "cursor_start",
+                        Json::Array(
+                            cursor
+                                .state
+                                .words
+                                .iter()
+                                .map(|v| Json::number(*v as usize))
+                                .collect(),
+                        ),
+                    ),
+                    ("primitive_words_consumed", Json::number(0)),
+                    ("production_cursor_ownership", Json::Bool(false)),
+                ]),
+            )?;
+            for id in &scoped[scenario_index] {
+                let node = nodes[id];
+                let operation = text(node, "operation")?;
+                let task_descriptor = Json::object(vec![
+                    ("schema", Json::string("SimLang-Occurrence-Task-v1")),
+                    (
+                        "scientific_plan",
+                        Json::string(document.plan().scientific_identity()),
+                    ),
+                    ("scenario", Json::string(text(scenario, "identity")?)),
+                    ("replicate", Json::number(replicate as usize)),
+                    ("logical_node", Json::string(id)),
+                    ("revision", field(node, "revision")?.clone()),
+                    ("operation", Json::string(operation)),
+                    ("node", node.clone()),
+                ]);
+                let task_id = identify("simlang/occurrence/task/v1", &task_descriptor)?;
+                let eligible = id == text(generator, "producer")? && operation == "Normal.sample";
+                let witnesses = if eligible {
+                    declaration_witnesses(
+                        document, scenario, replicate, &task_id, node, &nodes, &grants,
+                    )?
+                } else {
+                    vec![]
+                };
+                let evidence = Json::object(vec![
+                    ("identity", Json::string(&task_id)),
+                    ("descriptor", task_descriptor),
+                    ("begin_eligible", Json::Bool(eligible)),
+                    (
+                        "readiness",
+                        Json::string(if eligible {
+                            "ExactDeclarationInputsMatched"
+                        } else {
+                            "OutsideInitialGeneratorBeginScope"
+                        }),
+                    ),
+                    ("input_witnesses", Json::Array(witnesses)),
+                    (
+                        "generator_parameters",
+                        if eligible {
+                            generator.clone()
+                        } else {
+                            Json::Null
+                        },
+                    ),
+                    ("effect", if eligible { effect.clone() } else { Json::Null }),
+                    ("runtime_ready", Json::Bool(false)),
+                    ("dispatch_authorized", Json::Bool(false)),
+                ]);
+                let evidence_bytes = evidence.render().len();
+                if eligible {
+                    need(
+                        evidence_bytes
+                            .checked_add(16_384)
+                            .is_some_and(|n| n <= MAX_BEGIN_BYTES),
+                        "OCCURRENCE_RESOURCE_LIMIT",
+                        "a complete generator BEGIN exceeds its pre-store serialization envelope",
+                    )?;
+                }
+                serialized_budget =
+                    serialized_budget
+                        .checked_add(evidence_bytes)
+                        .ok_or_else(|| {
+                            OccurrenceError::new(
+                                "OCCURRENCE_RESOURCE_LIMIT",
+                                "registration byte accounting overflow",
+                            )
+                        })?;
+                need(
+                    serialized_budget <= MAX_REGISTRATION_BYTES - 32768,
+                    "OCCURRENCE_RESOURCE_LIMIT",
+                    "complete registration evidence exceeds the byte envelope",
+                )?;
+                tasks.push(RegisteredTask {
+                    identity: task_id,
+                    logical_node: id.clone(),
+                    operation: operation.to_owned(),
+                    scenario: text(scenario, "identity")?.to_owned(),
+                    replicate,
+                    eligible,
+                    evidence,
+                });
+            }
+        }
+    }
+    let preparation = Json::object(vec![
+        ("schema", Json::string("SimLang-Occurrence-Preparation-v1")),
+        ("profile", Json::string(PROFILE_ID)),
+        ("occurrence_label", Json::string(&options.occurrence_id)),
+        ("epoch", Json::number(1)),
+        ("generation", Json::number(1)),
+        ("source", Json::string(document.source_identity())),
+        (
+            "scientific_plan",
+            Json::string(document.plan().scientific_identity()),
+        ),
+        (
+            "execution_request",
+            Json::string(document.execution_request_identity()),
+        ),
+        (
+            "report_request",
+            Json::string(document.report_request_identity()),
+        ),
+        (
+            "source_inspection_binding",
+            Json::string(document.binding_identity()),
+        ),
+        (
+            "source_inspection_binding_verified_for_runtime",
+            Json::Bool(false),
+        ),
+        ("backend", Json::string(&options.backend)),
+        ("workers", Json::number(1)),
+        ("source_store_request", Json::string(&source_store)),
+        ("store_mapping", Json::string(STORE_MAPPING)),
+        ("store_profile", Json::string(STORE_PROFILE)),
+        ("engine_version", Json::string(VERSION)),
+        ("engine_build", Json::string(BUILD_COMMIT)),
+        ("reference_commit", Json::string(REFERENCE_COMMIT)),
+        ("book_commit", Json::string(BOOK_COMMIT)),
+        ("numerical_profile", Json::string(realization::PROFILE_ID)),
+        (
+            "conversion_profile",
+            Json::string(realization::CONVERSION_PROFILE),
+        ),
+        ("checked_document_json", Json::string(checked_json)),
+        ("unit_count", Json::number(requests.len())),
+        ("registered_assignment_count", Json::number(requests.len())),
+        ("task_count", Json::number(tasks.len())),
+        (
+            "tasks",
+            Json::Array(tasks.iter().map(|t| t.evidence.clone()).collect()),
+        ),
+        ("primitive_words_consumed", Json::number(0)),
+        ("numeric_candidates", Json::number(0)),
+        ("store_accessed", Json::Bool(false)),
+        ("runtime_ready", Json::Bool(false)),
+        ("dispatch_authorized", Json::Bool(false)),
+        ("scientific_admission", Json::Bool(false)),
+        ("scientific_units_committed", Json::number(0)),
+    ]);
+    bounded_json(&preparation, MAX_REGISTRATION_BYTES - 65536)?;
+    let identity = identify("simlang/occurrence/preparation/v1", &preparation)?;
+    let evidence = Json::object(vec![
+        ("identity", Json::string(&identity)),
+        ("descriptor", preparation),
+    ]);
+    Ok(PreparedOccurrence {
+        options,
+        source_store,
+        identity,
+        evidence,
+        tasks,
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Stamp {
+    device: u64,
+    inode: u64,
+    bytes: u64,
+}
+impl Stamp {
+    fn from(meta: &Metadata) -> Self {
+        Self {
+            device: meta.dev(),
+            inode: meta.ino(),
+            bytes: meta.len(),
+        }
+    }
+    fn json(self) -> Json {
+        Json::object(vec![
+            ("device", Json::string(self.device.to_string())),
+            ("inode", Json::string(self.inode.to_string())),
+        ])
+    }
+}
+#[derive(Debug)]
+struct Directory {
+    path: PathBuf,
+    file: File,
+    stamp: Stamp,
+}
+fn checked_directory(path: &Path, private: bool) -> Result<Directory> {
+    let meta = fs::symlink_metadata(path).map_err(io_error)?;
+    need(
+        meta.is_dir()
+            && !meta.file_type().is_symlink()
+            && (!private || meta.mode() & 0o777 == 0o700),
+        "OCCURRENCE_STORE_DIRECTORY",
+        "a regular private directory with mode 0700 is required",
+    )?;
+    let file = File::open(path).map_err(io_error)?;
+    let opened = file.metadata().map_err(io_error)?;
+    need(
+        meta.dev() == opened.dev() && meta.ino() == opened.ino(),
+        "OCCURRENCE_STORE_INTEGRITY",
+        "directory changed while opening",
+    )?;
+    Ok(Directory {
+        path: path.to_owned(),
+        file,
+        stamp: Stamp::from(&opened),
+    })
+}
+impl Directory {
+    fn verify(&self) -> Result<()> {
+        let meta = fs::symlink_metadata(&self.path).map_err(io_error)?;
+        let held = self.file.metadata().map_err(io_error)?;
+        need(
+            meta.is_dir()
+                && !meta.file_type().is_symlink()
+                && meta.mode() & 0o777 == 0o700
+                && meta.dev() == self.stamp.device
+                && meta.ino() == self.stamp.inode
+                && held.dev() == self.stamp.device
+                && held.ino() == self.stamp.inode,
+            "OCCURRENCE_STORE_INTEGRITY",
+            "private directory identity or permissions changed",
+        )
+    }
+    fn sync(&self) -> Result<()> {
+        self.file.sync_all().map_err(io_error)
+    }
+}
+#[derive(Debug)]
+struct Record {
+    name: &'static str,
+    bytes: String,
+    stamp: Stamp,
+}
+fn check_regular(meta: &Metadata) -> Result<()> {
+    need(
+        meta.is_file()
+            && !meta.file_type().is_symlink()
+            && meta.nlink() == 1
+            && meta.mode() & 0o777 == 0o600,
+        "OCCURRENCE_STORE_INTEGRITY",
+        "record must be a single-link regular file with mode 0600",
+    )
+}
+fn create_file(path: &Path) -> Result<File> {
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
+        .map_err(io_error)
+}
+fn write_record(directory: &Directory, name: &'static str, bytes: String) -> Result<Record> {
+    let path = directory.path.join(name);
+    let mut file = create_file(&path)?;
+    file.write_all(bytes.as_bytes()).map_err(io_error)?;
+    file.sync_all().map_err(io_error)?;
+    directory.sync()?;
+    let meta = file.metadata().map_err(io_error)?;
+    check_regular(&meta)?;
+    let record = Record {
+        name,
+        bytes,
+        stamp: Stamp::from(&meta),
+    };
+    check_record(directory, &record)?;
+    Ok(record)
+}
+fn check_record(directory: &Directory, record: &Record) -> Result<()> {
+    let path = directory.path.join(record.name);
+    let before = fs::symlink_metadata(&path).map_err(io_error)?;
+    check_regular(&before)?;
+    need(
+        Stamp::from(&before) == record.stamp && before.len() <= MAX_REGISTRATION_BYTES as u64,
+        "OCCURRENCE_STORE_INTEGRITY",
+        "record inode, length or bound changed",
+    )?;
+    let mut file = File::open(&path).map_err(io_error)?;
+    let opened = file.metadata().map_err(io_error)?;
+    need(
+        Stamp::from(&opened) == record.stamp,
+        "OCCURRENCE_STORE_INTEGRITY",
+        "record changed while opening",
+    )?;
+    let mut actual = Vec::new();
+    Read::by_ref(&mut file)
+        .take(record.stamp.bytes + 1)
+        .read_to_end(&mut actual)
+        .map_err(io_error)?;
+    need(
+        actual == record.bytes.as_bytes(),
+        "OCCURRENCE_STORE_INTEGRITY",
+        "record bytes differ from live trusted registration",
+    )?;
+    let after = file.metadata().map_err(io_error)?;
+    let published_after = fs::symlink_metadata(&path).map_err(io_error)?;
+    check_regular(&published_after)?;
+    need(
+        Stamp::from(&after) == record.stamp && Stamp::from(&published_after) == record.stamp,
+        "OCCURRENCE_STORE_INTEGRITY",
+        "record changed during bounded inspection",
+    )
+}
+
+fn check_inventory(directory: &Directory, expected: &BTreeSet<String>) -> Result<()> {
+    let mut actual = BTreeSet::new();
+    for entry in fs::read_dir(&directory.path).map_err(io_error)? {
+        need(
+            actual.len() <= expected.len(),
+            "OCCURRENCE_STORE_INTEGRITY",
+            "directory inventory exceeds the declared bounded role",
+        )?;
+        let entry = entry.map_err(io_error)?;
+        let name = entry.file_name().into_string().map_err(|_| {
+            OccurrenceError::new("OCCURRENCE_STORE_INTEGRITY", "nontext directory entry")
+        })?;
+        actual.insert(name);
+    }
+    need(
+        actual == *expected,
+        "OCCURRENCE_STORE_INTEGRITY",
+        "directory inventory differs from its reserved occurrence role",
+    )
+}
+
+/// Presence is sufficient to refuse an ancestor reservation. No external
+/// marker is parsed or imported as authority, and stale markers are not cleared.
+fn check_ancestor_roles(root: &Path, allow_current_root: bool) -> Result<()> {
+    let mut ancestor = PathBuf::new();
+    for part in root.components() {
+        ancestor.push(part);
+        if allow_current_root && ancestor.as_os_str() == root.as_os_str() {
+            continue;
+        }
+        match fs::symlink_metadata(ancestor.join(ROOT_FILE)) {
+            Ok(_) => {
+                return Err(OccurrenceError::new(
+                    "OCCURRENCE_ROOT_OVERLAP",
+                    "qualification root overlaps an existing or partial occurrence reservation",
+                ));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(io_error(error)),
+        }
+    }
+    Ok(())
+}
+
+fn container_entries(directories: &[Directory], index: usize) -> BTreeSet<String> {
+    let next = directories[index + 1]
+        .path
+        .file_name()
+        .expect("source store components were validated")
+        .to_str()
+        .expect("source store is UTF-8")
+        .to_owned();
+    if index == 0 {
+        BTreeSet::from([ROOT_FILE.to_owned(), next])
+    } else {
+        BTreeSet::from([next])
+    }
+}
+
+fn container_item(
+    index: usize,
+    component: Option<&str>,
+    stamp: Stamp,
+    entries: &BTreeSet<String>,
+) -> Json {
+    Json::object(vec![
+        ("ordinal", Json::number(index)),
+        (
+            "relative_component",
+            component.map_or(Json::Null, Json::string),
+        ),
+        ("identity", stamp.json()),
+        (
+            "role",
+            Json::string(if index == 0 {
+                "qualification_root"
+            } else {
+                "source_store_container"
+            }),
+        ),
+        (
+            "entries",
+            Json::Array(entries.iter().map(Json::string).collect()),
+        ),
+    ])
+}
+
+fn container_evidence(directories: &[Directory]) -> Json {
+    Json::Array(
+        (0..directories.len() - 1)
+            .map(|index| {
+                container_item(
+                    index,
+                    if index == 0 {
+                        None
+                    } else {
+                        Some(
+                            directories[index]
+                                .path
+                                .file_name()
+                                .expect("validated component")
+                                .to_str()
+                                .expect("UTF-8 component"),
+                        )
+                    },
+                    directories[index].stamp,
+                    &container_entries(directories, index),
+                )
+            })
+            .collect(),
+    )
+}
+
+fn bounded_container_template(source_store: &str, root_stamp: Stamp, maximum_stamp: Stamp) -> Json {
+    let components: Vec<_> = source_store.split('/').collect();
+    Json::Array(
+        (0..components.len())
+            .map(|index| {
+                let entries = if index == 0 {
+                    BTreeSet::from([ROOT_FILE.to_owned(), components[index].to_owned()])
+                } else {
+                    BTreeSet::from([components[index].to_owned()])
+                };
+                container_item(
+                    index,
+                    if index == 0 {
+                        None
+                    } else {
+                        Some(components[index - 1])
+                    },
+                    if index == 0 {
+                        root_stamp
+                    } else {
+                        maximum_stamp
+                    },
+                    &entries,
+                )
+            })
+            .collect(),
+    )
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum State {
+    Registered,
+    Open,
+    Poisoned,
+}
+
+/// Exclusive fresh writer. It is not Clone, has no importer and has no reopen or
+/// recovery constructor. Dropping it closes the lock but never deletes records.
+#[derive(Debug)]
+pub struct OccurrenceStore {
+    prepared: PreparedOccurrence,
+    directories: Vec<Directory>,
+    root_file: File,
+    root_record: Record,
+    root_identity: String,
+    owner_file: File,
+    owner: Record,
+    registration: Record,
+    registration_id: String,
+    begin: Option<Record>,
+    state: Cell<State>,
+}
+impl OccurrenceStore {
+    pub fn path(&self) -> &Path {
+        &self
+            .directories
+            .last()
+            .expect("store construction retains its directory")
+            .path
+    }
+    pub fn registration_json(&self) -> String {
+        self.registration.bytes.clone()
+    }
+    pub fn tasks(&self) -> &[RegisteredTask] {
+        self.prepared.tasks()
+    }
+    fn directory(&self) -> &Directory {
+        self.directories
+            .last()
+            .expect("store construction retains its directory")
+    }
+    fn verify_live(&self) -> Result<()> {
+        need(
+            self.state.get() != State::Poisoned,
+            "OCCURRENCE_STORE_POISONED",
+            "an uncertain or inconsistent store cannot authorize another operation",
+        )?;
+        for directory in &self.directories {
+            directory.verify()?;
+        }
+        check_ancestor_roles(&self.directories[0].path, true)?;
+        let root_held = self.root_file.metadata().map_err(io_error)?;
+        need(
+            Stamp::from(&root_held) == self.root_record.stamp,
+            "OCCURRENCE_STORE_INTEGRITY",
+            "held qualification-root reservation no longer matches",
+        )?;
+        check_record(&self.directories[0], &self.root_record)?;
+        for index in 0..self.directories.len() - 1 {
+            check_inventory(
+                &self.directories[index],
+                &container_entries(&self.directories, index),
+            )?;
+        }
+        let held = self.owner_file.metadata().map_err(io_error)?;
+        need(
+            Stamp::from(&held) == self.owner.stamp,
+            "OCCURRENCE_STORE_INTEGRITY",
+            "held ownership file no longer matches",
+        )?;
+        check_record(self.directory(), &self.owner)?;
+        check_record(self.directory(), &self.registration)?;
+        let mut expected = BTreeSet::from([OWNER_FILE.to_owned(), REGISTRATION_FILE.to_owned()]);
+        if let Some(begin) = &self.begin {
+            check_record(self.directory(), begin)?;
+            expected.insert(BEGIN_FILE.to_owned());
+        }
+        check_inventory(self.directory(), &expected)
+    }
+    fn checked_live(&self) -> Result<()> {
+        self.verify_live().map_err(|e| {
+            self.state.set(State::Poisoned);
+            e.store(true)
+        })
+    }
+    pub fn audit_json(&self) -> Result<String> {
+        self.checked_live()?;
+        Ok(Json::object(vec![
+            ("schema", Json::string("SimLang-Occurrence-LiveAudit-v1")),
+            ("status", Json::string("VerifiedLiveCut")),
+            ("registration_identity", Json::string(&self.registration_id)),
+            (
+                "root_reservation_identity",
+                Json::string(&self.root_identity),
+            ),
+            (
+                "container_inventories",
+                container_evidence(&self.directories),
+            ),
+            (
+                "state",
+                Json::string(if self.state.get() == State::Open {
+                    "OpenAttempt"
+                } else {
+                    "Registered"
+                }),
+            ),
+            (
+                "begin_records",
+                Json::number(usize::from(self.begin.is_some())),
+            ),
+            ("store_accessed", Json::Bool(true)),
+            ("resume_authorized", Json::Bool(false)),
+            ("runtime_ready", Json::Bool(false)),
+            ("dispatch_authorized", Json::Bool(false)),
+            ("scientific_admission", Json::Bool(false)),
+            ("scientific_units_committed", Json::number(0)),
+            ("primitive_words_consumed", Json::number(0)),
+        ])
+        .render())
+    }
+    pub fn begin(&mut self, task_identity: &str) -> Result<DurableBegin> {
+        self.begin_inner(task_identity, 0)
+    }
+    fn begin_inner(&mut self, task_identity: &str, fault_stage: u8) -> Result<DurableBegin> {
+        self.checked_live()?;
+        need(
+            self.state.get() == State::Registered,
+            "OCCURRENCE_OPEN_ATTEMPT",
+            "the existing BEGIN remains open; retry or a second active attempt is not qualified",
+        )
+        .map_err(|e| e.store(true))?;
+        let task = self
+            .prepared
+            .tasks
+            .iter()
+            .find(|task| task.identity == task_identity)
+            .ok_or_else(|| {
+                OccurrenceError::new(
+                    "OCCURRENCE_TASK_UNKNOWN",
+                    "exact task identity is not in this occurrence",
+                )
+                .store(false)
+            })?;
+        need(task.eligible,"OCCURRENCE_TASK_DEPENDENCY","only registered generator tasks with exact declaration inputs are eligible; admitted parents for other tasks are unavailable").map_err(|e|e.store(false))?;
+        let descriptor = Json::object(vec![
+            ("schema", Json::string("SimLang-Occurrence-BEGIN-v1")),
+            ("event", Json::string("BEGIN")),
+            ("profile", Json::string(PROFILE_ID)),
+            ("registration_identity", Json::string(&self.registration_id)),
+            (
+                "preparation_identity",
+                Json::string(&self.prepared.identity),
+            ),
+            (
+                "occurrence_label",
+                Json::string(&self.prepared.options.occurrence_id),
+            ),
+            ("generation", Json::number(1)),
+            ("epoch", Json::number(1)),
+            ("event_ordinal", Json::number(1)),
+            ("attempt", Json::number(1)),
+            ("task_identity", Json::string(&task.identity)),
+            ("task", task.evidence.clone()),
+            ("status", Json::string("Open")),
+            ("durability_profile", Json::string(STORE_PROFILE)),
+            (
+                "acknowledgement_contract",
+                Json::string("complete_file_sync_then_directory_sync_then_live_handle"),
+            ),
+            ("runtime_ready", Json::Bool(false)),
+            ("dispatch_authorized", Json::Bool(false)),
+            ("invocation_authorized", Json::Bool(false)),
+            ("scientific_admission", Json::Bool(false)),
+            ("scientific_units_committed", Json::number(0)),
+            ("primitive_words_consumed", Json::number(0)),
+            ("numeric_candidates", Json::number(0)),
+            ("public_release_authorized", Json::Bool(false)),
+        ]);
+        let event = envelope("simlang/occurrence/begin/v1", descriptor)?;
+        let bytes = bounded_json(&event, MAX_BEGIN_BYTES)?;
+        let event_identity = text(&event, "identity")?.to_owned();
+        // Once file creation is attempted, every error is conservatively held
+        // as indeterminate. Neither the lock nor partial bytes are removed.
+        self.state.set(State::Poisoned);
+        let result = (|| -> Result<Record> {
+            let mut file = create_file(&self.path().join(BEGIN_FILE))?;
+            fault(fault_stage, 1)?;
+            file.write_all(bytes.as_bytes()).map_err(io_error)?;
+            fault(fault_stage, 2)?;
+            file.sync_all().map_err(io_error)?;
+            fault(fault_stage, 3)?;
+            self.directory().sync()?;
+            fault(fault_stage, 4)?;
+            let meta = file.metadata().map_err(io_error)?;
+            check_regular(&meta)?;
+            let record = Record {
+                name: BEGIN_FILE,
+                bytes: bytes.clone(),
+                stamp: Stamp::from(&meta),
+            };
+            for directory in &self.directories {
+                directory.verify()?;
+            }
+            check_record(self.directory(), &record)?;
+            Ok(record)
+        })();
+        let record = result.map_err(|error| OccurrenceError {
+            code: "OCCURRENCE_BEGIN_INDETERMINATE",
+            message: format!("BEGIN publication was not acknowledged: {error}"),
+            store_accessed: true,
+            begin_may_exist: true,
+        })?;
+        self.begin = Some(record);
+        self.state.set(State::Open);
+        Ok(DurableBegin {
+            identity: event_identity,
+            evidence: event,
+            registration: self.registration_id.clone(),
+        })
+    }
+}
+
+/// Acknowledged BEGIN evidence from the live writer. This is deliberately not
+/// Clone and has no invocation, conversion, deserialization or admission method.
+#[derive(Debug)]
+pub struct DurableBegin {
+    identity: String,
+    evidence: Json,
+    registration: String,
+}
+impl DurableBegin {
+    pub fn identity(&self) -> &str {
+        &self.identity
+    }
+    pub fn registration_identity(&self) -> &str {
+        &self.registration
+    }
+    pub fn to_json(&self) -> String {
+        self.evidence.render()
+    }
+}
+fn fault(selected: u8, point: u8) -> Result<()> {
+    #[cfg(test)]
+    if selected == point {
+        return Err(OccurrenceError::new(
+            "QUALIFICATION_FAULT",
+            "test-only interruption of BEGIN publication",
+        ));
+    }
+    #[cfg(not(test))]
+    let _ = (selected, point);
+    Ok(())
+}
+fn root_owner_descriptor(prepared: &PreparedOccurrence, root: &Directory) -> Result<Json> {
+    Ok(Json::object(vec![
+        ("schema", Json::string("SimLang-Occurrence-RootOwner-v1")),
+        ("preparation_identity", Json::string(&prepared.identity)),
+        (
+            "source_execution_request",
+            field(
+                field(&prepared.evidence, "descriptor")?,
+                "execution_request",
+            )?
+            .clone(),
+        ),
+        ("source_store_request", Json::string(&prepared.source_store)),
+        (
+            "qualification_root",
+            Json::string(root.path.to_str().expect("validated UTF-8 root")),
+        ),
+        ("root_identity", root.stamp.json()),
+        ("mapping", Json::string(STORE_MAPPING)),
+        ("profile", Json::string(STORE_PROFILE)),
+        (
+            "ownership_scope",
+            Json::string("one_occurrence_per_fresh_qualification_root"),
+        ),
+        (
+            "ownership",
+            Json::string("create_new_root_reservation_and_kernel_lock"),
+        ),
+        ("record_state", Json::string("ReservedForFreshOccurrence")),
+        ("generation", Json::number(1)),
+        ("existing_root_must_be_empty", Json::Bool(true)),
+        ("stale_marker_reuse", Json::Bool(false)),
+        ("resume_authorized", Json::Bool(false)),
+        ("production_dispatch_authorized", Json::Bool(false)),
+    ]))
+}
+
+fn store_scope_descriptor(
+    prepared: &PreparedOccurrence,
+    root: &Directory,
+    store_stamp: Stamp,
+    root_reservation_identity: &str,
+    root_file_stamp: Stamp,
+    containers: Json,
+) -> Json {
+    let target = root.path.join(&prepared.source_store);
+    Json::object(vec![
+        ("mapping", Json::string(STORE_MAPPING)),
+        ("purpose", Json::string("qualification_only")),
+        (
+            "qualification_root",
+            Json::string(root.path.to_str().expect("validated UTF-8 root")),
+        ),
+        ("source_store_request", Json::string(&prepared.source_store)),
+        (
+            "resolved_store",
+            Json::string(target.to_str().expect("validated UTF-8 target")),
+        ),
+        ("root_identity", root.stamp.json()),
+        (
+            "root_reservation_identity",
+            Json::string(root_reservation_identity),
+        ),
+        ("root_reservation_file_identity", root_file_stamp.json()),
+        ("container_chain", containers),
+        ("store_identity", store_stamp.json()),
+        ("profile", Json::string(STORE_PROFILE)),
+        ("hostile_path_races_supported", Json::Bool(false)),
+        ("power_loss_qualified", Json::Bool(false)),
+        ("resume_authorized", Json::Bool(false)),
+    ])
+}
+
+fn owner_descriptor(prepared: &PreparedOccurrence, store_scope: &Json) -> Json {
+    Json::object(vec![
+        ("schema", Json::string("SimLang-Occurrence-Owner-v1")),
+        ("preparation_identity", Json::string(&prepared.identity)),
+        ("store", store_scope.clone()),
+        ("generation", Json::number(1)),
+        (
+            "ownership",
+            Json::string("fresh_directory_exclusive_live_handle_and_kernel_lock"),
+        ),
+    ])
+}
+
+fn registration_descriptor(
+    prepared: &PreparedOccurrence,
+    store_scope: Json,
+    root_reservation: Json,
+    owner_identity: &str,
+    owner_stamp: Stamp,
+) -> Json {
+    Json::object(vec![
+        ("schema", Json::string("SimLang-Occurrence-Registration-v1")),
+        ("profile", Json::string(PROFILE_ID)),
+        ("preparation", prepared.evidence.clone()),
+        ("store", store_scope),
+        ("root_reservation", root_reservation),
+        ("owner_identity", Json::string(owner_identity)),
+        ("owner_file_identity", owner_stamp.json()),
+        ("epoch", Json::number(1)),
+        ("generation", Json::number(1)),
+        ("event_ordinal", Json::number(0)),
+        ("status", Json::string("RegisteredNoAttempt")),
+        ("begin_binding_verified", Json::Bool(true)),
+        ("runtime_binding_verified", Json::Bool(false)),
+        ("runtime_ready", Json::Bool(false)),
+        ("dispatch_authorized", Json::Bool(false)),
+        ("invocation_authorized", Json::Bool(false)),
+        ("scientific_admission", Json::Bool(false)),
+        ("scientific_units_committed", Json::number(0)),
+        ("store_accessed", Json::Bool(true)),
+        ("primitive_words_consumed", Json::number(0)),
+        ("numeric_candidates", Json::number(0)),
+        ("public_release_authorized", Json::Bool(false)),
+    ])
+}
+
+/// Size-only envelope. Maximum-width future inode/device strings and a fixed-
+/// width identity are used internally; this value is never evidence or authority.
+fn size_envelope(domain: &str, descriptor: Json) -> Result<Json> {
+    identity::canonical_bytes(domain, &canonical(&descriptor))
+        .map_err(|e| OccurrenceError::new(e.code, e.message))?;
+    Ok(Json::object(vec![
+        ("identity", Json::string("0".repeat(64))),
+        ("descriptor", descriptor),
+    ]))
+}
+
+fn create_store(prepared: PreparedOccurrence, root: &Path) -> Result<OccurrenceStore> {
+    create_store_inner(prepared, root, 0)
+}
+
+fn root_fault(selected: u8, point: u8) -> Result<()> {
+    #[cfg(test)]
+    if selected == point {
+        return Err(OccurrenceError::new(
+            "OCCURRENCE_ROOT_INDETERMINATE",
+            "test-only interruption after the root reservation was created; retained state cannot reopen",
+        ).store(false));
+    }
+    #[cfg(not(test))]
+    let _ = (selected, point);
+    Ok(())
+}
+
+fn create_store_inner(
+    prepared: PreparedOccurrence,
+    root: &Path,
+    fault_stage: u8,
+) -> Result<OccurrenceStore> {
+    need(
+        root.is_absolute()
+            && root.to_str().is_some_and(|s| s.len() <= MAX_PATH_BYTES)
+            && root
+                .components()
+                .all(|c| matches!(c, Component::RootDir | Component::Normal(_))),
+        "OCCURRENCE_STORE_ROOT",
+        "an absolute normal-component qualification root is required",
+    )?;
+    let mut ancestor = PathBuf::new();
+    for part in root.components() {
+        ancestor.push(part);
+        let meta = fs::symlink_metadata(&ancestor).map_err(io_error)?;
+        need(
+            meta.is_dir() && !meta.file_type().is_symlink(),
+            "OCCURRENCE_STORE_ROOT",
+            "qualification root ancestry must contain no symlink",
+        )?;
+    }
+    need(
+        root.as_os_str() == fs::canonicalize(root).map_err(io_error)?.as_os_str(),
+        "OCCURRENCE_STORE_ROOT",
+        "qualification root must use its exact canonical pathname without aliases",
+    )?;
+    let root_directory = checked_directory(root, true)?;
+    let target = root.join(&prepared.source_store);
+    need(
+        target.to_str().is_some_and(|s| s.len() <= MAX_PATH_BYTES),
+        "OCCURRENCE_STORE_PATH",
+        "resolved store path exceeds its byte limit",
+    )?;
+
+    // An existing exact source store keeps its historical refusal. No record is
+    // opened for authority and no root reservation is created on this path.
+    match fs::symlink_metadata(&target) {
+        Ok(_) => {
+            return Err(OccurrenceError::new(
+                "OCCURRENCE_STORE_EXISTS",
+                "the exact source store already exists; reopen and resume are not qualified",
+            )
+            .store(false));
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(io_error(e).store(false)),
+    }
+    check_ancestor_roles(root, false).map_err(|e| e.store(false))?;
+    let mut root_entries = fs::read_dir(root).map_err(|e| io_error(e).store(false))?;
+    need(
+        root_entries
+            .next()
+            .transpose()
+            .map_err(|e| io_error(e).store(false))?
+            .is_none(),
+        "OCCURRENCE_ROOT_NOT_EMPTY",
+        "one occurrence requires a fresh empty qualification root",
+    )
+    .map_err(|e| e.store(false))?;
+    root_directory.verify().map_err(|e| e.store(false))?;
+
+    // Every published record is bounded before the first filesystem mutation.
+    // The same descriptor builders are used below with actual inode identities.
+    let root_json = envelope(
+        "simlang/occurrence/root-owner/v1",
+        root_owner_descriptor(&prepared, &root_directory)?,
+    )?;
+    let root_identity = text(&root_json, "identity")?.to_owned();
+    let root_bytes = bounded_json(&root_json, 16_384)?;
+    let maximum_stamp = Stamp {
+        device: u64::MAX,
+        inode: u64::MAX,
+        bytes: MAX_REGISTRATION_BYTES as u64,
+    };
+    let scope_bound = store_scope_descriptor(
+        &prepared,
+        &root_directory,
+        maximum_stamp,
+        &root_identity,
+        maximum_stamp,
+        bounded_container_template(&prepared.source_store, root_directory.stamp, maximum_stamp),
+    );
+    let owner_bound = size_envelope(
+        "simlang/occurrence/owner/v1",
+        owner_descriptor(&prepared, &scope_bound),
+    )?;
+    bounded_json(&owner_bound, 16_384)?;
+    let registration_bound = size_envelope(
+        "simlang/occurrence/registration/v1",
+        registration_descriptor(
+            &prepared,
+            scope_bound,
+            root_json.clone(),
+            &"0".repeat(64),
+            maximum_stamp,
+        ),
+    )?;
+    bounded_json(&registration_bound, MAX_REGISTRATION_BYTES)?;
+
+    // create_new is the single root claim even if two cooperating processes both
+    // observed an empty root. The loser cannot create any source-store directory.
+    let mut root_file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(root.join(ROOT_FILE))
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::AlreadyExists {
+                OccurrenceError::new(
+                    "OCCURRENCE_ROOT_OWNERSHIP",
+                    "qualification root was concurrently reserved",
+                )
+                .store(false)
+            } else {
+                io_error(e).store(false)
+            }
+        })?;
+    root_fault(fault_stage, 1)?;
+    root_file.try_lock().map_err(|e| {
+        OccurrenceError::new("OCCURRENCE_ROOT_OWNERSHIP", e.to_string()).store(false)
+    })?;
+    root_file
+        .write_all(root_bytes.as_bytes())
+        .map_err(|e| io_error(e).store(false))?;
+    root_file.sync_all().map_err(|e| io_error(e).store(false))?;
+    root_directory.sync().map_err(|e| e.store(false))?;
+    root_fault(fault_stage, 2)?;
+    let root_stamp = Stamp::from(&root_file.metadata().map_err(|e| io_error(e).store(false))?);
+    let root_record = Record {
+        name: ROOT_FILE,
+        bytes: root_bytes,
+        stamp: root_stamp,
+    };
+    check_record(&root_directory, &root_record).map_err(|e| e.store(false))?;
+    root_directory.verify().map_err(|e| e.store(false))?;
+    check_ancestor_roles(root, true).map_err(|e| e.store(false))?;
+    check_inventory(&root_directory, &BTreeSet::from([ROOT_FILE.to_owned()]))
+        .map_err(|e| e.store(false))?;
+
+    let mut directories = vec![root_directory];
+    let mut path = root.to_owned();
+    for part in Path::new(&prepared.source_store).components() {
+        path.push(part);
+        DirBuilder::new().mode(0o700).create(&path).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::AlreadyExists {
+                OccurrenceError::new(
+                    "OCCURRENCE_STORE_EXISTS",
+                    "every source-store component must be newly created by the reserved owner",
+                )
+                .store(false)
+            } else {
+                io_error(e).store(false)
+            }
+        })?;
+        let directory = checked_directory(&path, true).map_err(|e| e.store(false))?;
+        directory.sync().map_err(|e| e.store(false))?;
+        directories
+            .last()
+            .expect("root retained")
+            .sync()
+            .map_err(|e| e.store(false))?;
+        directories.push(directory);
+    }
+    root_fault(fault_stage, 3)?;
+    let directory = directories.last().expect("store component required");
+    for item in &directories {
+        item.verify().map_err(|e| e.store(false))?;
+    }
+    check_ancestor_roles(root, true).map_err(|e| e.store(false))?;
+    for index in 0..directories.len() - 1 {
+        check_inventory(&directories[index], &container_entries(&directories, index))
+            .map_err(|e| e.store(false))?;
+    }
+    let store_scope = store_scope_descriptor(
+        &prepared,
+        &directories[0],
+        directory.stamp,
+        &root_identity,
+        root_stamp,
+        container_evidence(&directories),
+    );
+    let owner_json = envelope(
+        "simlang/occurrence/owner/v1",
+        owner_descriptor(&prepared, &store_scope),
+    )
+    .map_err(|e| e.store(false))?;
+    let owner_bytes = bounded_json(&owner_json, 16_384).map_err(|e| e.store(false))?;
+    let mut owner_file = create_file(&target.join(OWNER_FILE)).map_err(|e| e.store(false))?;
+    owner_file.try_lock().map_err(|e| {
+        OccurrenceError::new("OCCURRENCE_STORE_OWNERSHIP", e.to_string()).store(false)
+    })?;
+    owner_file
+        .write_all(owner_bytes.as_bytes())
+        .map_err(|e| io_error(e).store(false))?;
+    owner_file
+        .sync_all()
+        .map_err(|e| io_error(e).store(false))?;
+    directory.sync().map_err(|e| e.store(false))?;
+    let owner_stamp = Stamp::from(
+        &owner_file
+            .metadata()
+            .map_err(|e| io_error(e).store(false))?,
+    );
+    let owner = Record {
+        name: OWNER_FILE,
+        bytes: owner_bytes,
+        stamp: owner_stamp,
+    };
+    check_record(directory, &owner).map_err(|e| e.store(false))?;
+    let descriptor = registration_descriptor(
+        &prepared,
+        store_scope,
+        root_json,
+        text(&owner_json, "identity")?,
+        owner_stamp,
+    );
+    let registration_json =
+        envelope("simlang/occurrence/registration/v1", descriptor).map_err(|e| e.store(false))?;
+    let registration_id = text(&registration_json, "identity")?.to_owned();
+    let registration_bytes =
+        bounded_json(&registration_json, MAX_REGISTRATION_BYTES).map_err(|e| e.store(false))?;
+    let registration = write_record(directory, REGISTRATION_FILE, registration_bytes)
+        .map_err(|e| e.store(false))?;
+    let store = OccurrenceStore {
+        prepared,
+        directories,
+        root_file,
+        root_record,
+        root_identity,
+        owner_file,
+        owner,
+        registration,
+        registration_id,
+        begin: None,
+        state: Cell::new(State::Registered),
+    };
+    store.checked_live()?;
+    Ok(store)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::checked::check_and_plan;
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    const MEAN: &str = include_str!("../../../examples/SampleMeanDemo.sl");
+    const BOTH: &str = include_str!("../../../examples/NormalLocationAndVariance.sl");
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    struct PrivateRoot(PathBuf);
+    impl PrivateRoot {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "simlang-begin-{}-{}",
+                std::process::id(),
+                COUNTER.fetch_add(1, Ordering::Relaxed)
+            ));
+            DirBuilder::new().mode(0o700).create(&path).unwrap();
+            Self(path)
+        }
+    }
+    impl Drop for PrivateRoot {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+    fn prepare(source: &str) -> PreparedOccurrence {
+        prepare_occurrence(
+            &check_and_plan(source.as_bytes(), "fixture.sl", None).unwrap(),
+            OccurrenceOptions::new("native-qualification"),
+        )
+        .unwrap()
+    }
+    fn generator(prepared: &PreparedOccurrence) -> String {
+        prepared
+            .tasks()
+            .iter()
+            .find(|t| t.begin_eligible())
+            .unwrap()
+            .identity()
+            .to_owned()
+    }
+    fn store(root: &PrivateRoot) -> (OccurrenceStore, String) {
+        let prepared = prepare(MEAN);
+        let id = generator(&prepared);
+        (prepared.create_under_root(&root.0).unwrap(), id)
+    }
+    fn retained_tree(root: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
+        fn visit(root: &Path, current: &Path, records: &mut BTreeMap<PathBuf, Option<Vec<u8>>>) {
+            for entry in fs::read_dir(current).unwrap() {
+                let path = entry.unwrap().path();
+                let meta = fs::symlink_metadata(&path).unwrap();
+                let relative = path.strip_prefix(root).unwrap().to_owned();
+                if meta.is_dir() {
+                    records.insert(relative, None);
+                    visit(root, &path, records);
+                } else {
+                    assert!(meta.is_file());
+                    records.insert(relative, Some(fs::read(path).unwrap()));
+                }
+            }
+        }
+        let mut records = BTreeMap::new();
+        visit(root, root, &mut records);
+        records
+    }
+    #[test]
+    fn preparation_binds_complete_roster_without_draws_or_store() {
+        for (source, units) in [(MEAN, 4), (BOTH, 8)] {
+            let prepared = prepare(source);
+            let descriptor = field(&prepared.evidence, "descriptor").unwrap();
+            assert_eq!(number(descriptor, "unit_count").unwrap(), units);
+            assert_eq!(
+                number(descriptor, "registered_assignment_count").unwrap(),
+                units
+            );
+            assert_eq!(
+                prepared
+                    .tasks()
+                    .iter()
+                    .filter(|t| t.begin_eligible())
+                    .count(),
+                units
+            );
+            assert_eq!(
+                field(descriptor, "store_accessed").unwrap(),
+                &Json::Bool(false)
+            );
+            assert_eq!(
+                field(descriptor, "dispatch_authorized").unwrap(),
+                &Json::Bool(false)
+            );
+            assert_eq!(number(descriptor, "primitive_words_consumed").unwrap(), 0);
+            let identities: BTreeSet<_> = prepared
+                .tasks()
+                .iter()
+                .map(RegisteredTask::identity)
+                .collect();
+            assert_eq!(identities.len(), prepared.tasks().len());
+        }
+    }
+    #[test]
+    fn source_declarations_and_grants_are_exact_readiness_witnesses() {
+        let prepared = prepare(MEAN);
+        let task = prepared
+            .tasks()
+            .iter()
+            .find(|t| t.begin_eligible())
+            .unwrap();
+        let inputs = list(&task.evidence, "input_witnesses").unwrap();
+        assert_eq!(inputs.len(), 3);
+        let mut values = BTreeMap::new();
+        for input in inputs {
+            let descriptor = field(input, "descriptor").unwrap();
+            let factor = field(descriptor, "factor").unwrap();
+            assert_eq!(text(descriptor, "consumer_task").unwrap(), task.identity());
+            assert_eq!(
+                field(descriptor, "exact_value").unwrap(),
+                field(factor, "value").unwrap()
+            );
+            assert_eq!(
+                text(field(descriptor, "grant").unwrap(), "kind").unwrap(),
+                "internal"
+            );
+            values.insert(
+                text(factor, "name").unwrap(),
+                text(factor, "value").unwrap(),
+            );
+        }
+        assert_eq!(
+            values,
+            BTreeMap::from([("mu", "0/1"), ("n", "4/1"), ("v", "1/1")])
+        );
+    }
+    #[test]
+    fn literal_and_composite_generator_parameters_do_not_invent_dependencies() {
+        let literal = prepare(&MEAN.replace("Normal(mu, v)", "Normal(0, 1)"));
+        let task = literal.tasks().iter().find(|t| t.begin_eligible()).unwrap();
+        assert_eq!(list(&task.evidence, "input_witnesses").unwrap().len(), 1);
+        let composite = prepare(&MEAN.replace("Normal(mu, v)", "Normal(mu + 1, v * 2)"));
+        let task = composite
+            .tasks()
+            .iter()
+            .find(|t| t.begin_eligible())
+            .unwrap();
+        assert_eq!(list(&task.evidence, "input_witnesses").unwrap().len(), 3);
+        let parameters = field(&task.evidence, "generator_parameters").unwrap();
+        assert_eq!(text(parameters, "mean").unwrap(), "1/1");
+        assert_eq!(text(parameters, "variance").unwrap(), "2/1");
+    }
+    #[test]
+    fn unsupported_options_and_complete_population_refuse_before_store() {
+        let document = check_and_plan(MEAN.as_bytes(), "fixture.sl", None).unwrap();
+        for options in [
+            OccurrenceOptions {
+                workers: 2,
+                ..OccurrenceOptions::new("x")
+            },
+            OccurrenceOptions {
+                backend: "parallel".to_owned(),
+                ..OccurrenceOptions::new("x")
+            },
+            OccurrenceOptions {
+                epoch: 2,
+                ..OccurrenceOptions::new("x")
+            },
+            OccurrenceOptions {
+                generation: 2,
+                ..OccurrenceOptions::new("x")
+            },
+            OccurrenceOptions::new(""),
+            OccurrenceOptions::new(&"a".repeat(129)),
+        ] {
+            let error = prepare_occurrence(&document, options).unwrap_err();
+            assert_eq!(error.code, "OCCURRENCE_OPTIONS");
+            assert!(!error.store_accessed);
+        }
+        let source = MEAN.replace("replicates = 4", "replicates = 65");
+        let document = check_and_plan(source.as_bytes(), "large.sl", None).unwrap();
+        assert_eq!(
+            prepare_occurrence(&document, OccurrenceOptions::new("large"))
+                .unwrap_err()
+                .code,
+            "REALIZATION_RESOURCE_LIMIT"
+        );
+    }
+    #[test]
+    fn requested_store_paths_cannot_escape_or_alias_the_root() {
+        for path in [
+            "/absolute",
+            "../escape",
+            "a/../b",
+            "a/./b",
+            "a//b",
+            ".",
+            "a/",
+        ] {
+            let source = MEAN.replace("results/sample-mean-demo", path);
+            let document = check_and_plan(source.as_bytes(), "path.sl", None).unwrap();
+            let error = prepare_occurrence(&document, OccurrenceOptions::new("path")).unwrap_err();
+            assert_eq!(error.code, "OCCURRENCE_STORE_PATH", "{path}");
+            assert!(!error.store_accessed);
+        }
+    }
+    #[test]
+    fn source_change_changes_task_identity_and_wrong_task_is_refused() {
+        let root = PrivateRoot::new();
+        let changed = prepare(&MEAN.replace("v : ℝ₊ = 1", "v : ℝ₊ = 2"));
+        let foreign = generator(&changed);
+        let (mut occurrence, own) = store(&root);
+        assert_ne!(own, foreign);
+        assert_eq!(
+            occurrence.begin(&foreign).unwrap_err().code,
+            "OCCURRENCE_TASK_UNKNOWN"
+        );
+        assert!(!occurrence.path().join(BEGIN_FILE).exists());
+        occurrence.begin(&own).unwrap();
+    }
+    #[test]
+    fn fresh_store_resolves_exact_source_path_and_records_real_ownership() {
+        let root = PrivateRoot::new();
+        let (occurrence, _) = store(&root);
+        assert_eq!(occurrence.path(), root.0.join("results/sample-mean-demo"));
+        assert_eq!(
+            fs::read_to_string(occurrence.path().join(REGISTRATION_FILE)).unwrap(),
+            occurrence.registration_json()
+        );
+        assert_eq!(
+            fs::symlink_metadata(occurrence.path()).unwrap().mode() & 0o777,
+            0o700
+        );
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(occurrence.path().join(OWNER_FILE))
+            .unwrap();
+        assert!(file.try_lock().is_err());
+        let root_file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(root.0.join(ROOT_FILE))
+            .unwrap();
+        assert!(root_file.try_lock().is_err());
+        assert!(
+            occurrence
+                .audit_json()
+                .unwrap()
+                .contains("\"state\":\"Registered\"")
+        );
+    }
+    #[test]
+    fn begin_acknowledges_synced_exact_task_and_holds_open_attempt() {
+        let root = PrivateRoot::new();
+        let (mut occurrence, id) = store(&root);
+        let begun = occurrence.begin(&id).unwrap();
+        assert_eq!(
+            fs::read_to_string(occurrence.path().join(BEGIN_FILE)).unwrap(),
+            begun.to_json()
+        );
+        assert_eq!(begun.registration_identity(), occurrence.registration_id);
+        assert!(begun.to_json().contains("\"invocation_authorized\":false"));
+        assert!(begun.to_json().contains("\"primitive_words_consumed\":0"));
+        drop(begun);
+        let again = occurrence.begin(&id).unwrap_err();
+        assert_eq!(again.code, "OCCURRENCE_OPEN_ATTEMPT");
+        assert!(again.begin_may_exist);
+        assert!(
+            occurrence
+                .audit_json()
+                .unwrap()
+                .contains("\"state\":\"OpenAttempt\"")
+        );
+    }
+    #[test]
+    fn another_generator_cannot_bypass_the_single_open_attempt() {
+        let root = PrivateRoot::new();
+        let prepared = prepare(MEAN);
+        let ids: Vec<_> = prepared
+            .tasks()
+            .iter()
+            .filter(|t| t.begin_eligible())
+            .map(|t| t.identity().to_owned())
+            .collect();
+        let mut occurrence = prepared.create_under_root(&root.0).unwrap();
+        occurrence.begin(&ids[0]).unwrap();
+        assert_eq!(
+            occurrence.begin(&ids[1]).unwrap_err().code,
+            "OCCURRENCE_OPEN_ATTEMPT"
+        );
+    }
+    #[test]
+    fn dependent_projection_method_and_metric_tasks_refuse_without_writes() {
+        let root = PrivateRoot::new();
+        let prepared = prepare(MEAN);
+        let blocked: Vec<_> = prepared
+            .tasks()
+            .iter()
+            .filter(|t| !t.begin_eligible())
+            .map(|t| t.identity().to_owned())
+            .collect();
+        let mut occurrence = prepared.create_under_root(&root.0).unwrap();
+        let registration = occurrence.registration_json();
+        for task in blocked {
+            assert_eq!(
+                occurrence.begin(&task).unwrap_err().code,
+                "OCCURRENCE_TASK_DEPENDENCY"
+            );
+            assert!(!occurrence.path().join(BEGIN_FILE).exists());
+        }
+        assert_eq!(occurrence.registration_json(), registration);
+        occurrence.audit_json().unwrap();
+    }
+    #[test]
+    fn drop_and_existing_partial_stores_never_reopen_or_overwrite() {
+        let root = PrivateRoot::new();
+        let (mut occurrence, id) = store(&root);
+        occurrence.begin(&id).unwrap();
+        let path = occurrence.path().to_owned();
+        let before = fs::read(path.join(BEGIN_FILE)).unwrap();
+        drop(occurrence);
+        assert_eq!(
+            prepare(MEAN).create_under_root(&root.0).unwrap_err().code,
+            "OCCURRENCE_STORE_EXISTS"
+        );
+        assert_eq!(fs::read(path.join(BEGIN_FILE)).unwrap(), before);
+        let root = PrivateRoot::new();
+        DirBuilder::new()
+            .mode(0o700)
+            .create(root.0.join("results"))
+            .unwrap();
+        DirBuilder::new()
+            .mode(0o700)
+            .create(root.0.join("results/sample-mean-demo"))
+            .unwrap();
+        fs::write(root.0.join("results/sample-mean-demo/partial"), b"retained").unwrap();
+        assert_eq!(
+            prepare(MEAN).create_under_root(&root.0).unwrap_err().code,
+            "OCCURRENCE_STORE_EXISTS"
+        );
+        assert_eq!(
+            fs::read(root.0.join("results/sample-mean-demo/partial")).unwrap(),
+            b"retained"
+        );
+    }
+    #[test]
+    fn every_begin_publication_fault_preserves_uncertainty_and_poison() {
+        for point in 1..=4 {
+            let root = PrivateRoot::new();
+            let (mut occurrence, id) = store(&root);
+            let error = occurrence.begin_inner(&id, point).unwrap_err();
+            assert_eq!(error.code, "OCCURRENCE_BEGIN_INDETERMINATE");
+            assert!(error.begin_may_exist);
+            let path = occurrence.path().join(BEGIN_FILE);
+            assert!(path.exists());
+            let bytes = fs::read(&path).unwrap();
+            if point == 1 {
+                assert!(bytes.is_empty());
+            } else {
+                assert!(!bytes.is_empty());
+            }
+            let next = occurrence.begin(&id).unwrap_err();
+            assert_eq!(next.code, "OCCURRENCE_STORE_POISONED");
+            assert!(next.begin_may_exist);
+            let audit = occurrence.audit_json().unwrap_err();
+            assert!(audit.begin_may_exist);
+            assert_eq!(fs::read(&path).unwrap(), bytes);
+        }
+    }
+    #[test]
+    fn modified_registration_poison_cannot_be_cleared_by_restoring_bytes() {
+        let root = PrivateRoot::new();
+        let (mut occurrence, id) = store(&root);
+        let path = occurrence.path().join(REGISTRATION_FILE);
+        let bytes = fs::read(&path).unwrap();
+        let mut altered = bytes.clone();
+        altered[0] = b'[';
+        fs::write(&path, altered).unwrap();
+        assert_eq!(
+            occurrence.audit_json().unwrap_err().code,
+            "OCCURRENCE_STORE_INTEGRITY"
+        );
+        fs::write(&path, bytes).unwrap();
+        assert_eq!(
+            occurrence.begin(&id).unwrap_err().code,
+            "OCCURRENCE_STORE_POISONED"
+        );
+        assert!(!occurrence.path().join(BEGIN_FILE).exists());
+    }
+    #[test]
+    fn symlinks_hardlinks_and_directory_replacement_are_refused() {
+        let root = PrivateRoot::new();
+        let outside = PrivateRoot::new();
+        symlink(&outside.0, root.0.join("results")).unwrap();
+        assert_eq!(
+            prepare(MEAN).create_under_root(&root.0).unwrap_err().code,
+            "OCCURRENCE_ROOT_NOT_EMPTY"
+        );
+        let root = PrivateRoot::new();
+        let (occurrence, _) = store(&root);
+        fs::hard_link(
+            occurrence.path().join(REGISTRATION_FILE),
+            root.0.join("extra-link"),
+        )
+        .unwrap();
+        assert_eq!(
+            occurrence.audit_json().unwrap_err().code,
+            "OCCURRENCE_STORE_INTEGRITY"
+        );
+        let root = PrivateRoot::new();
+        let (occurrence, _) = store(&root);
+        let replacement = root.0.join("moved");
+        fs::rename(occurrence.path(), &replacement).unwrap();
+        DirBuilder::new()
+            .mode(0o700)
+            .create(occurrence.path())
+            .unwrap();
+        assert_eq!(
+            occurrence.audit_json().unwrap_err().code,
+            "OCCURRENCE_STORE_INTEGRITY"
+        );
+    }
+    #[test]
+    fn nonprivate_root_and_extra_store_inventory_cannot_authorize_begin() {
+        let root = PrivateRoot::new();
+        fs::set_permissions(&root.0, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(
+            prepare(MEAN).create_under_root(&root.0).unwrap_err().code,
+            "OCCURRENCE_STORE_DIRECTORY"
+        );
+        assert!(!root.0.join("results").exists());
+        let root = PrivateRoot::new();
+        let (mut occurrence, id) = store(&root);
+        fs::write(occurrence.path().join("unexpected"), b"x").unwrap();
+        let error = occurrence.begin(&id).unwrap_err();
+        assert_eq!(error.code, "OCCURRENCE_STORE_INTEGRITY");
+        assert!(error.begin_may_exist);
+        assert!(!occurrence.path().join(BEGIN_FILE).exists());
+    }
+    #[test]
+    fn raw_root_aliases_are_refused_before_creating_the_source_store() {
+        let root = PrivateRoot::new();
+        let raw = root.0.to_str().unwrap();
+        for alias in [
+            format!("{raw}/."),
+            format!("{raw}/"),
+            format!(
+                "{}//{}",
+                root.0.parent().unwrap().display(),
+                root.0.file_name().unwrap().to_str().unwrap()
+            ),
+        ] {
+            assert_ne!(Path::new(&alias).as_os_str(), root.0.as_os_str());
+            let error = prepare(MEAN)
+                .create_under_root(Path::new(&alias))
+                .unwrap_err();
+            assert_eq!(error.code, "OCCURRENCE_STORE_ROOT");
+            assert!(!root.0.join("results").exists());
+        }
+    }
+    #[test]
+    fn last_replicate_begin_uses_registered_slot_and_unconsumed_cursor() {
+        let root = PrivateRoot::new();
+        let prepared = prepare(MEAN);
+        let task = prepared
+            .tasks()
+            .iter()
+            .find(|t| t.begin_eligible() && t.replicate() == 4)
+            .unwrap();
+        let effect = field(field(&task.evidence, "effect").unwrap(), "descriptor").unwrap();
+        assert_eq!(number(effect, "slot").unwrap(), 3);
+        assert_eq!(number(effect, "cursor_used").unwrap(), 0);
+        assert_eq!(number(effect, "budget").unwrap(), 8);
+        assert_eq!(list(effect, "cursor_start").unwrap().len(), 6);
+        let id = task.identity().to_owned();
+        let mut occurrence = prepared.create_under_root(&root.0).unwrap();
+        let begin = occurrence.begin(&id).unwrap();
+        assert!(begin.to_json().contains("\"replicate\":4"));
+    }
+
+    #[test]
+    fn nested_and_parent_store_requests_cannot_mutate_a_live_occurrence() {
+        let root = PrivateRoot::new();
+        let parent_source = MEAN.replace("results/sample-mean-demo", "results");
+        let child_source = MEAN.replace("results/sample-mean-demo", "results/child");
+        let parent = prepare(&parent_source);
+        let id = generator(&parent);
+        let mut occurrence = parent.create_under_root(&root.0).unwrap();
+        occurrence.begin(&id).unwrap();
+        let before = retained_tree(&root.0);
+        for proposed_root in [&root.0, &occurrence.path().to_owned()] {
+            let error = prepare(&child_source)
+                .create_under_root(proposed_root)
+                .unwrap_err();
+            assert_eq!(error.code, "OCCURRENCE_ROOT_OVERLAP");
+            assert_eq!(retained_tree(&root.0), before);
+            occurrence.audit_json().unwrap();
+        }
+        let root = PrivateRoot::new();
+        let child = prepare(&child_source).create_under_root(&root.0).unwrap();
+        let before = retained_tree(&root.0);
+        assert_eq!(
+            prepare(&parent_source)
+                .create_under_root(&root.0)
+                .unwrap_err()
+                .code,
+            "OCCURRENCE_STORE_EXISTS"
+        );
+        assert_eq!(retained_tree(&root.0), before);
+        child.audit_json().unwrap();
+    }
+
+    #[test]
+    fn concurrent_distinct_creators_have_one_root_owner() {
+        let root = PrivateRoot::new();
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let mut workers = Vec::new();
+        for name in ["first", "second"] {
+            let candidate = prepare(&MEAN.replace("results/sample-mean-demo", name));
+            let path = root.0.clone();
+            let barrier = barrier.clone();
+            workers.push(std::thread::spawn(move || {
+                barrier.wait();
+                candidate.create_under_root(&path)
+            }));
+        }
+        let mut accepted = Vec::new();
+        let mut refused = Vec::new();
+        for worker in workers {
+            match worker.join().unwrap() {
+                Ok(store) => accepted.push(store),
+                Err(error) => refused.push(error),
+            }
+        }
+        assert_eq!(accepted.len(), 1);
+        assert_eq!(refused.len(), 1);
+        assert!(matches!(
+            refused[0].code,
+            "OCCURRENCE_ROOT_OVERLAP" | "OCCURRENCE_ROOT_NOT_EMPTY" | "OCCURRENCE_ROOT_OWNERSHIP"
+        ));
+        accepted[0].audit_json().unwrap();
+        assert_eq!(fs::read_dir(&root.0).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn failed_root_publication_preserves_reservation_and_refuses_reopen() {
+        for point in 1..=3 {
+            let root = PrivateRoot::new();
+            let error = create_store_inner(prepare(MEAN), &root.0, point).unwrap_err();
+            assert_eq!(error.code, "OCCURRENCE_ROOT_INDETERMINATE");
+            assert!(error.store_accessed);
+            assert!(!error.begin_may_exist);
+            let retained = fs::read(root.0.join(ROOT_FILE)).unwrap();
+            if point == 1 {
+                assert!(retained.is_empty());
+            } else {
+                assert!(!retained.is_empty());
+            }
+            let before = retained_tree(&root.0);
+            let retry = prepare(MEAN).create_under_root(&root.0).unwrap_err();
+            assert!(matches!(
+                retry.code,
+                "OCCURRENCE_ROOT_OVERLAP" | "OCCURRENCE_STORE_EXISTS"
+            ));
+            assert_eq!(retained_tree(&root.0), before);
+            let lock = OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(root.0.join(ROOT_FILE))
+                .unwrap();
+            lock.try_lock().unwrap();
+        }
+    }
+
+    #[test]
+    fn root_and_container_inventories_are_part_of_the_live_cut() {
+        for relative in ["extra", "results/extra"] {
+            let root = PrivateRoot::new();
+            let (mut occurrence, id) = store(&root);
+            fs::write(root.0.join(relative), b"unexpected").unwrap();
+            assert_eq!(
+                occurrence.audit_json().unwrap_err().code,
+                "OCCURRENCE_STORE_INTEGRITY"
+            );
+            fs::remove_file(root.0.join(relative)).unwrap();
+            assert_eq!(
+                occurrence.begin(&id).unwrap_err().code,
+                "OCCURRENCE_STORE_POISONED"
+            );
+            assert!(!occurrence.path().join(BEGIN_FILE).exists());
+        }
+    }
+
+    #[test]
+    fn reserved_root_marker_and_excessive_depth_refuse_before_store() {
+        for relative in [
+            ROOT_FILE.to_owned(),
+            format!("{ROOT_FILE}/child"),
+            format!("container/{ROOT_FILE}"),
+            vec!["part"; 33].join("/"),
+        ] {
+            let source = MEAN.replace("results/sample-mean-demo", &relative);
+            let checked = check_and_plan(source.as_bytes(), "reserved.sl", None).unwrap();
+            let error =
+                prepare_occurrence(&checked, OccurrenceOptions::new("reserved")).unwrap_err();
+            assert_eq!(error.code, "OCCURRENCE_STORE_PATH");
+            assert!(!error.store_accessed);
+        }
+    }
+
+    #[test]
+    fn complete_mapping_record_bounds_are_checked_before_root_claim() {
+        let root = PrivateRoot::new();
+        let relative = vec!["a".repeat(90); 32].join("/");
+        let source = MEAN.replace("results/sample-mean-demo", &relative);
+        let prepared = prepare(&source);
+        let error = prepared.create_under_root(&root.0).unwrap_err();
+        assert_eq!(error.code, "OCCURRENCE_RESOURCE_LIMIT");
+        assert!(!root.0.join(ROOT_FILE).exists());
+        assert_eq!(fs::read_dir(&root.0).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn nonempty_qualification_root_refuses_without_reservation_or_mutation() {
+        let root = PrivateRoot::new();
+        fs::write(root.0.join("sentinel"), b"preserve").unwrap();
+        let before = retained_tree(&root.0);
+        assert_eq!(
+            prepare(MEAN).create_under_root(&root.0).unwrap_err().code,
+            "OCCURRENCE_ROOT_NOT_EMPTY"
+        );
+        assert_eq!(retained_tree(&root.0), before);
+        assert!(!root.0.join(ROOT_FILE).exists());
+    }
+}
