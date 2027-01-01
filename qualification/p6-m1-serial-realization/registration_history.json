@@ -1,0 +1,43 @@
+{
+  "schema": "SimLang-P6-M1-NumericalRegistrationHistory-v1",
+  "initial_case_sha256": "d5e3fddcde175e77d32a0c12a0bd42b627600e5bafb9e7eec48a7655bcd3894b",
+  "initial_profile_sha256": "565dc6e337d06e3e28db603230bf206b7e56cd630e6d85a3a0153ccd2f810c8a",
+  "amendments": [
+    {
+      "sequence": 1,
+      "stage": "frozen R reference export, before any native comparison",
+      "reason": "The initial expected status for sd([0,minimum-subnormal]) was incorrect: sqrt(1/2)*minimum-subnormal rounds to minimum-subnormal. Retain it as an available subnormal case and add sd([0,minimum-subnormal,0,0]), whose half-subnormal result rounds to zero, as the underflow case.",
+      "tolerances_changed": false,
+      "candidate_outputs_observed": false,
+      "failed_export_primary_work": {"qualification_units": 12, "normal_scalars": 64, "primitive_words": 128, "method_invocations": 20, "raw_role_candidates": 44},
+      "failure_message": "Error: Preregistered frozen numeric status differs: sd_subnormal_underflow"
+    },
+    {
+      "sequence": 2,
+      "stage": "independent analytic profile review, before any native comparison",
+      "reason": "Strengthen SD scaling to the finite shifted deviations, falling back to the raw magnitude only if subtraction overflows. The initial raw-input scale could conceal a poor SD on a large common offset. Record exact candidate profile IDs in the same registration.",
+      "threshold_constants_changed": false,
+      "scope_strengthened": true,
+      "candidate_outputs_observed": false,
+      "retained_previous_profile": "numerical_profile.initial.json"
+    },
+    {
+      "sequence": 3,
+      "stage": "after retained first candidate comparison and independent reference-accuracy adjudication",
+      "reason": "Default R stats::qt(p,df) at df=0.25 and upper extreme probabilities disagrees with its direct lower-tail symmetry counterpart. Independent 100-digit incomplete-beta inversion and a separate leading-tail formula place the native failed case within 2 ULPs and identify the default R discrepancy. Use the direct small-tail quantile with exact sign symmetry only for numerical boundary comparison; retain every default R output and report its discrepancy separately. The actual frozen source-method oracle remains unchanged.",
+      "failed_profile_sha256": "0c54c6b7687756eb3eb3ca875010dbc2c0f7372afca951c2bf9514fe79eec11a",
+      "case_sha256": "05d23b4d68f35362e7d2ab9dc1423a2590a08c85774450f4405b874b713c5f8c",
+      "failed_case": "student_00_11",
+      "candidate_outputs_observed": true,
+      "failed_native_binary_sha256": "a72ba4befcf4760a8b2a5a62986c028dd831fb38b4439266d14a40f0b8a4abbf",
+      "failed_comparison_archive": "development/native-verification-01/verification.json",
+      "independent_diagnosis": "independent_reference_correction.md",
+      "independent_witness_sha256": "9395f6b143e7bff444774655d58ba46377336dcef87b57815b46514f151cf15c",
+      "threshold_constants_changed": false,
+      "native_numerics_changed": false,
+      "frozen_R_package_changed": false,
+      "default_R_all_cases_pass_claim": false,
+      "retained_previous_profile": "numerical_profile.pre_reference_correction.json"
+    }
+  ]
+}

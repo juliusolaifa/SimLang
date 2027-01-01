@@ -1,0 +1,48 @@
+{
+  "schema": "SimLang-P6-M1-SerialNumericalComparison-v1",
+  "registration": "Initial comparison thresholds and inputs were registered before candidate comparison. The final Student reference formulation incorporates the separately recorded post-comparison correction in registration_history.json; no numerical threshold was loosened.",
+  "claim": "Bounded deterministic conformance to unchanged frozen R 0.0.0.9214 source-method realizations and the explicitly named numerical reference formulations, with independent analytic identities; not a general accuracy certificate or scientific admission. Default upper-probability stats::qt has a demonstrated comparator limitation in the small-df extreme tails and is retained separately, not asserted to pass the numeric gate everywhere.",
+  "candidate_profiles": {
+    "realization": "source-bound-normal-candidate-qualification-v1",
+    "numerical": "rust-bounded-scalar-candidate-v0.1",
+    "mean": "ordered-binary64-sum-divide-candidate-v0.1",
+    "sd": "shifted-scaled-two-pass-compensated-sd-candidate-v0.1",
+    "normal": "normal-cosine-two-uniform-candidate-v0.1",
+    "student": "student-inverse-beta-bisection-candidate-v0.1",
+    "conversion": "i128-rational-binary64-nearest-even-v1",
+    "arithmetic": "exact-or-ordered-binary64-scalar-v1"
+  },
+  "exact": ["source bytes", "mapped factors", "replicate and slot", "primitive seed/start/end/numerators/uniform bits/consumption", "status and failure category", "shape", "output role/producer/target", "shared observation association", "ordered mean on identical binary64 inputs", "rational nearest-even conversion"],
+  "operations": {
+    "normal": {"absolute": 1e-13, "relative": 1e-13, "additional_scale": "max(abs(mean),sqrt(variance))", "domain": "finite |mean|<=1e6, 2^-30<=variance<=1e6, both represented uniforms strictly in (0,1)"},
+    "mean": {"identical_input_bits": "exact output bits and status", "source_pipeline_absolute": 2e-12, "source_pipeline_relative": 2e-12, "domain": "1..4096 finite binary64 inputs in declared left-to-right order"},
+    "sd": {"absolute": 1e-13, "relative": 1e-13, "additional_scale": "max(abs(x-x[0])) when all deviations are finite; otherwise max(abs(x))", "domain": "2..4096 finite binary64 inputs, explicit rounded-observation flag"},
+    "student-t": {"absolute": 2e-12, "relative": 2e-10, "domain": "0.25<=df<=10000; 2^-32<=p<=1-2^-32", "reference": "stats::qt(p,df) for p<=0.5; -stats::qt(1-p,df) for p>0.5. The upper-tail subtraction is exact for these binary64 inputs. Preserve stats::qt(p,df) separately as the default R diagnostic. No change to actual frozen source-method calls.", "consequential_checks": "finite output, exact median zero, nonmedian sign/nonzero, monotonicity, symmetry on exact-complement inputs"},
+    "source_scalar_output": {"absolute": 1e-10, "relative": 5e-10, "domain": "unchanged SampleMeanDemo and NormalLocationAndVariance fixture outputs only"},
+    "source_interval_endpoint": {"absolute": 1e-10, "relative": 5e-10, "domain": "unchanged NormalLocationAndVariance fixture endpoints only"}
+  },
+  "independent_references": {
+    "student_df1": "For p<=0.5, -cot(pi*p); for p>0.5, cot(pi*(1-p)), using the small tail directly.",
+    "student_df2": "(2*p-1)/sqrt(2*p*(1-p)); centered evaluation retained separately for near-median sign.",
+    "student_symmetry": "Q(df,1-p)=-Q(df,p), only when the supplied two binary64 probabilities are exact rational complements.",
+    "student_monotonicity": "For fixed df, strictly increasing finite quantiles at distinct increasing represented probabilities.",
+    "exact_conversion": "Python Fraction parsed from normalized rational source; Python float nearest-even conversion, represented bits compared exactly."
+  },
+  "resource_limits": {
+    "primary_units_per_backend": 12,
+    "primary_normal_scalars_per_backend": 64,
+    "primary_primitive_words_per_backend": 128,
+    "primary_method_invocations_per_backend": 20,
+    "primary_raw_role_candidates_per_backend": 44,
+    "scientific_admissions": 0,
+    "scientific_commits": 0,
+    "numeric_cases_max": 350,
+    "numeric_input_elements_per_case_max": 4097,
+    "source_bytes_max": 1048576,
+    "reference_output_bytes_max": 33554432,
+    "candidate_output_bytes_max": 33554432,
+    "one_driver_timeout_seconds": 60,
+    "qualification_timeout_seconds": 600,
+    "peak_rss_kib_ceiling": 1048576
+  }
+}

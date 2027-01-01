@@ -1,6 +1,6 @@
 [package]
 name = "simlang-engine"
-description = "Native SimLang source and random-stream foundations"
+description = "Native SimLang checked plans and bounded numerical candidate services"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,9 +1,10 @@
-# SimLang native engine — checked scientific plans
+# SimLang native engine — numerical candidate services
 
 This Rust workspace implements the adopted Phase 6 M1 foundations and the next
-checked-plan increment. It contains one engine library and a standalone CLI,
+checked plans, followed by bounded numerical candidate realization. It contains
+one engine library and a standalone CLI,
 with no third-party Rust dependencies. The native development version is
-`0.1.0-dev.2`; the frozen R reference remains `0.0.0.9214` at
+`0.1.0-dev.3`; the frozen R reference remains `0.0.0.9214` at
 `ee38b7f630baa7f152c7fde92af88762432a3879`.
 
 ## Build and check an example
@@ -20,7 +21,8 @@ cargo build --release --locked --offline
 ```
 
 The Linux qualification artifact contains `simlang` and a `simLang` alias for
-the same executable, both examples and the identity schema. The artifact is for
+the same executable, both examples, the identity schema and a separate numerical
+qualification driver. The artifact is for
 Ubuntu 24.04 x86_64. R and Python serve as independent qualification tools; the
 native binary has no R or Python runtime dependency.
 
@@ -129,18 +131,60 @@ source or accessing a store.
 - `rng`: the adopted reference-compatible primitive/stream service. Planning
   does not call it. Primitive conformance supplies no Normal-transform or
   scientific independence qualification.
+- `numerics`: bounded finite scalar kernels, ordered mean, shifted/scaled sample
+  SD, cosine Box-Muller Normal transformation and a bounded Student quantile.
+- `realization`: source-driven numerical qualification, internally constructed
+  random packets, exact-to-represented conversion witnesses, typed per-port
+  candidates and immutable source-bound receipts. This service accepts an
+  opaque checked document; caller JSON supplies no authority.
 
-Run `python3 tools/run_p6_m1_checked_qualification.py --help` from the repository
+Run `python3 tools/run_p6_m1_realization_qualification.py --help` from the repository
 root. The Linux workflow preserves the complete frozen R package, replays the
 adopted frontend and primitive RNG comparisons, compares supported static
 projections with the actual R reference, independently reconstructs canonical
-identities and checks refusals, scopes and absence of store effects. It retains
-native/reference logs, exact source identities and published artifact hashes.
+identities and checks refusals, scopes and absence of store effects. It also
+compares actual source-driven Normal samples and both generic methods with the
+frozen R numerical realization boundary. Numerical boundary vectors and analytic
+identities use a preregistered operation-specific comparison profile. The workflow
+retains native/reference logs, exact source identities, separate primary and
+auxiliary work counts and published artifact hashes.
+
+## Numerical qualification driver
+
+The development driver realizes bounded numerical candidates in memory:
+
+```sh
+cd native
+cargo build --release --examples --locked --offline
+./target/release/examples/realization_vectors examples/SampleMeanDemo.sl
+./target/release/examples/realization_vectors examples/NormalLocationAndVariance.sl
+```
+
+The binary archive places it under `qualification/realization_vectors`. It reads
+the supplied source and emits a numerical qualification receipt. The source's
+execute/report store is not opened. This is a development interface, not the
+production study executor. `run FILE` remains unavailable because governed
+dispatch also requires occurrence authority, durable begin, scientific
+admission, commitment and evidence services.
+
+The source examples have 12 primary qualification units, 64 sampled scalars,
+128 primitive words, 20 method invocations and 44 raw role candidates per
+backend. Both mean and variance methods use the same observation producer within
+each unit. Available values remain candidates; they are never admitted or
+committed scientific contributions. Replay and other fixture work is counted
+separately. Typed numerical failures can withhold dependent ports while leaving
+independent candidates available.
+
+The numerical profile is bounded: Normal location and variance, vector extents,
+Student degrees of freedom and tail probability all have explicit envelopes.
+Its comparison corpus establishes deterministic conformance, not a general
+numerical error certificate or a distributional/scientific acceptance result.
+See the contract and qualification profile for exact bounds and comparisons.
 
 The controlling scope is
-[the increment contract](../planning/phase6/m1-checked-plans/CONTRACT.md).
-Scientific realization, admission, durable evidence, recovery and reporting are
-subsequent M1 work. Initial M1 acceptance still requires the adopted A1-shaped
+[the increment contract](../planning/phase6/m1-serial-realization/CONTRACT.md).
+Governed dispatch, scientific admission, durable evidence, recovery and reporting
+are subsequent M1 work. Initial M1 acceptance still requires the adopted A1-shaped
 source-to-report path; complete M1 retains the full mandatory capability matrix,
 including the bounded A3/A4 fitting and inference rows.
 
