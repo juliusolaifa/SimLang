@@ -5,16 +5,36 @@ on:
     branches:
       - 'feature/**'
   workflow_dispatch:
+    inputs:
+      sequential_campaign:
+        description: Existing RP09 campaign register
+        type: string
+        required: false
+      sequential_revision:
+        description: Expected RP09 campaign register commit
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: simlang-native-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.ref_name == 'feature/rp09-automated-sequential' && format('rp09-serial-{0}', inputs.sequential_campaign || format('fixture-{0}', github.run_id)) || format('simlang-native-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.ref_name != 'feature/rp09-automated-sequential' }}
 
 jobs:
+  rp09-automated:
+    if: github.ref_name == 'feature/rp09-automated-sequential'
+    uses: ./.github/workflows/rp09-automated.yml
+    permissions:
+      actions: write
+      contents: write
+    with:
+      campaign: ${{ inputs.sequential_campaign || '' }}
+      revision: ${{ inputs.sequential_revision || '' }}
+
   focused-native:
+    if: github.ref_name != 'feature/rp09-automated-sequential'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:

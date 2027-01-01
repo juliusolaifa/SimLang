@@ -1,0 +1,113 @@
+name: RP09-A sequential controller
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      revision:
+        type: string
+        required: true
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  retained-native:
+    if: inputs.campaign == '' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 26
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Authenticate the completed third-look boundary without dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/rp09-a-readonly"
+          mkdir -p "$base/result" "$base/anchor"
+          source qualification/rp09-first-look/download-third-input.sh
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          git diff --exit-code ee38b7f630baa7f152c7fde92af88762432a3879 -- SimLang qualification/wave4
+          python3 tools/run_qualification.py --verify-only | tee "$base/result/source.log"
+          bash qualification/rp09-automated/retained.sh "$base"
+      - name: Manifest retained native qualification
+        if: always()
+        run: |
+          source qualification/rp09-first-look/download-third-input.sh
+          manifest_rp09_result "$RUNNER_TEMP/rp09-a-readonly/result"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rp09-a-retained-${{ github.run_id }}
+          path: ${{ runner.temp }}/rp09-a-readonly/result/
+          if-no-files-found: error
+          retention-days: 30
+
+  fixture-controller:
+    if: always() && (needs.retained-native.result == 'success' || (needs.retained-native.result == 'skipped' && startsWith(inputs.campaign, 'fixture-') && github.event_name == 'workflow_dispatch')) && github.run_attempt == '1'
+    needs: retained-native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: write
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Check scheduler controls and exact package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/rp09-a"
+          mkdir -p "$base/result"
+          source qualification/rp09-first-look/download-third-input.sh
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          git diff --exit-code ee38b7f630baa7f152c7fde92af88762432a3879 -- SimLang qualification/wave4
+          python3 tools/run_qualification.py --verify-only | tee "$base/result/source.log"
+          python3 qualification/rp09-automated/checks.py -v 2>&1 | tee "$base/result/controls.log"
+          download_rp09_artifact 18373580325 ffd23e5b9ba8ef01f9a3c3217d7d8d85b32b861d40c982b77f99a41ff812c0a6 53068511055 a8948ad9f2dc57834e090060e386aabf5c816830 "$base/first"
+          install_rp09_build "$base/first" "$base/library" "$base/result"
+      - name: Dispatch only the native supplied-count fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RP09_CAMPAIGN: ${{ inputs.campaign }}
+          RP09_REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/rp09-a"
+          /usr/bin/time -v -o "$base/result/process-resources.txt"             python3 qualification/rp09-automated/fixture.py "$base/result" "$RP09_CAMPAIGN" "$RP09_REVISION"             2>&1 | tee "$base/result/controller.log"
+      - name: Manifest fixture qualification
+        if: always()
+        run: |
+          source qualification/rp09-first-look/download-third-input.sh
+          manifest_rp09_result "$RUNNER_TEMP/rp09-a/result"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rp09-a-fixture-${{ github.run_id }}
+          path: ${{ runner.temp }}/rp09-a/result/
+          if-no-files-found: error
+          retention-days: 30
