@@ -48,7 +48,7 @@ def assemble(root, state, register, fetch, third, report):
     export = "SIMLANG_RP09_TERMINAL_PUBLIC_REPORT.rds"
     shutil.copyfile(report / export, chosen / export)
     for name in ("native-audit.log", "native-audit-timing.tsv", "terminal-timing.tsv",
-                 "terminal-public-report-anchor.rds", "native-audit-resources.txt"):
+                 "terminal-public-report-anchor.rds", "native-audit-resources.txt", "terminal-postcheck.log"):
         shutil.copyfile(report / name, chosen / name)
     (chosen / "CAMPAIGN_PROGRESS.json").write_text(json.dumps(state, indent=2) + "\n")
     repository = f"https://github.com/{register.repo}/actions/runs"

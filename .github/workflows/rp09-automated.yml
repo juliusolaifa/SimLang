@@ -228,6 +228,9 @@ jobs:
           install_rp09_build "$base/first" "$base/library" "$base/qualification"
           chmod -R a-w "$base/executed-artifact"
           /usr/bin/time -v -o "$base/qualification/native-audit-resources.txt" Rscript --vanilla qualification/rp09-automated/native-audit.R             "$base/qualification" "$base/executed-artifact" "$base/library" original 2>&1 | tee "$base/qualification/native-audit.log"
+          if test -f "$base/qualification/TERMINAL_PASS"; then
+            python3 qualification/rp09-automated/original_run.py postcheck "$base/executed-artifact"               "$base/qualification/CAMPAIGN_BOUNDARY.json" | tee "$base/qualification/terminal-postcheck.log"
+          fi
           cp "$base/independent-python-time.txt" "$base/qualification"
           manifest_rp09_result "$base/qualification"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -11,7 +11,7 @@ import sys
 from controller import accept, begin, claim, current, encode, fail, recover, require, retain
 from github import Register
 from original import (BINDING, CAP, INITIAL, INITIAL_ANCHOR, PLAN, PRODUCTION, SCENARIO,
-                      bound, check_source, policy, prepare, qualify, sha)
+                      bound, check_source, policy, prepare, qualify, sha, verify_boundary)
 from custody import check_zip, load_json, single
 from terminal import assemble
 
@@ -171,6 +171,8 @@ def publish(register, state, rev, selected, root):
              "artifact": verified, "run": run,
              "resources": load_json(destination / "execution-resource-measurements.json")}
     accepted = accept(selected, state, successor, record["predecessor_anchor_sha256"], proof)
+    if successor.disposition != "AwaitingLook":
+        assemble(root, accepted, register, fetch, THIRD_BOUNDARY, destination)
     revision = register.commit(accepted, parent=rev)
     (root / "progress.json").write_bytes(encode(accepted))
     print(json.dumps({"N": successor.units, "K": successor.covered, "lower": successor.lower,
@@ -179,8 +181,6 @@ def publish(register, state, rev, selected, root):
                       "revision": revision}), flush=True)
     if successor.disposition == "AwaitingLook":
         register.trigger(revision)
-    else:
-        assemble(root, accepted, register, fetch, THIRD_BOUNDARY, destination)
 
 
 def main(activity, root_name, campaign, expected, *args):
@@ -207,4 +207,9 @@ def main(activity, root_name, campaign, expected, *args):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    if sys.argv[1] == "postcheck":
+        execution, anchor = map(Path, sys.argv[2:])
+        files = verify_boundary(execution, load_json(anchor))
+        print(f"Terminal store unchanged after native report qualification. {len(files)} entries.")
+    else:
+        main(*sys.argv[1:])
