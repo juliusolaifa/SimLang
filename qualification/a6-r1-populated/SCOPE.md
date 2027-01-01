@@ -1,0 +1,9 @@
+# A6-R1 populated deterministic qualification
+
+Use the exact previously qualified SimLang 0.0.0.9214 Linux package and the three unchanged PointMass fixture sources proposed in the non-dispatch review. The generating clauses specify PointMass(2.0) with ten observations per unit and the fixed target 1. The original fixture aim string was carried forward verbatim from the Normal study. Keep the seed 20260606 and namespace `a6-r1-deterministic-custody` with three reserved positions.
+
+Execute one slot per stage. Stage 1 uses the ordinary public execute and seal interfaces. Stages 2 and 3 use `sl_extend(action = "extend_and_seal")` with the previous authenticated seal, independent producer anchor and the sole appended slot. At each stage establish independent receipt and event parity, combined-cohort science, withholding and both live and anchored public custody before allowing the next stage. If anything unexpected occurs, stop the runner and retain the work already recorded. There is no automatic continuation, retry, replacement or duplicate scientific execution in this workflow.
+
+The actual work meter guards event append, unit dispatch, zero-primitive sampling, the shared producer and the two methods. It records attempted work and checks all delivery and finish counters independently against receipts. RNG transitions, fitting, optimizer calls and scientific replay have zero budgets. Base R computes the mean, shrinkage, bias, MSE, RMSE and within-unit contrast from the retained represented observations. These are independent arithmetic checks, with no simulated reference observations. The member-level custody checks use exact field lookup and original event and seal byte digests.
+
+The 251 native non-dispatch assertions, 259 affected historical assertions and the `Status: OK` package check are inherited from the exact qualified candidate. The original A6 Normal sequence with 4, 8 and 16 units remains separate and undispatched.

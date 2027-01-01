@@ -1,0 +1,95 @@
+name: SimLang A6-R1 populated deterministic custody
+on:
+  push:
+    branches: [acceptance/a6-r1-populated-deterministic]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+
+jobs:
+  populated-custody:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        timeout-minutes: 8
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Authenticate the qualified candidate and inherited Linux results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a6-r1-populated"
+          evidence="$base/evidence"
+          mkdir -p "$evidence" "$base/library" "$base/qualified"
+          production=ee38b7f630baa7f152c7fde92af88762432a3879
+          qualified=d194269e9890cafa234aaed6025421ba514f46d7
+          tree=66c0f8a02c523af97a73e98a0a19958871182e6b
+          test "$(git rev-parse "$production:SimLang")" = "$tree"
+          test "$(git rev-parse HEAD:SimLang)" = "$tree"
+          git merge-base --is-ancestor "$qualified" HEAD
+          git diff --exit-code "$qualified" HEAD -- SimLang qualification/a6 qualification/a6-r1
+          printf 'production=%s\npackage_tree=%s\nqualified=%s\nharness=%s\n' \
+            "$production" "$tree" "$qualified" "$GITHUB_SHA" | tee "$evidence/source-identity.txt"
+          python3 tools/run_qualification.py --verify-only | tee "$evidence/source-verification.log"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/53057979882" > "$evidence/inherited-run.json"
+          jq -e --arg qualified "$qualified" '.head_sha==$qualified and .conclusion=="success"' "$evidence/inherited-run.json"
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/artifacts/18369046459/zip" > "$base/qualified.zip"
+          printf 'd2466e051ae68668d5ff3e051c1083850ff0a13bb6d2f0214b14dfeff74b9bac  %s\n' "$base/qualified.zip" | sha256sum -c | tee "$evidence/inherited-artifact.log"
+          unzip -q "$base/qualified.zip" -d "$base/qualified"
+          (cd "$base/qualified"; sha256sum -c MANIFEST.sha256) | tee -a "$evidence/inherited-artifact.log"
+          awk -F '\t' 'NR>1{s+=$2} END{print "Inherited non-dispatch assertions:",s; exit(s!=251)}' "$base/qualified/assertions.tsv"
+          awk '/ PREFLIGHT PASS; /{s+=$5} END{print "Inherited RC4 assertions:",s; exit(s!=45)}' "$base/qualified/rc4-preflight-linux.log"
+          grep -Fx 'C6.6 HISTORICAL SOURCE-PAIR REQUEST SLICE PASS. 4 assertions.' "$base/qualified/historical-linux.log"
+          grep -Fx 'C6.7 HISTORICAL REPORT AND EMPTY EXPORT SLICE PASS. 210 assertions across four non-RP09 profiles.' "$base/qualified/historical-linux.log"
+          grep -Fx 'Status: OK' "$base/qualified/r-cmd-check-linux.log"
+          grep -F 'A6-R1 NONDISPATCH QUALIFICATION PASS.' "$base/qualified/a6-r1-linux.log"
+          tar="$base/qualified/SimLang_0.0.0.9214.tar.gz"
+          printf '0e11c4ea64f8a42c19fbaf3e4c9d61028ed5ae6e8ccbf415b33870a5270f5058  %s\n' "$tar" | sha256sum -c | tee "$evidence/package-verification.log"
+          mkdir -p "$evidence/inherited"
+          cp "$base/qualified/"{assertions.tsv,rc4-preflight-linux.log,historical-linux.log,r-cmd-check-linux.log,source-identity.txt,a6-r1-linux.log} "$evidence/inherited/"
+          cp "$tar" "$base/qualified/package.sha256" "$evidence/"
+          Rscript --vanilla tools/install_qualification_dependencies.R 2>&1 | tee "$evidence/dependencies.log"
+          diff -u <(cut -f1-4 "$RUNNER_TEMP/simlang-dependencies.tsv") <(cut -f1-4 "$base/qualified/simlang-dependencies.tsv")
+          cp "$RUNNER_TEMP/simlang-dependencies.tsv" "$evidence/"
+          R CMD INSTALL --library="$base/library" "$tar" 2>&1 | tee "$evidence/package-install-linux.log"
+      - name: Execute and verify the one-two-three PointMass custody chain
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/a6-r1-populated"
+          /usr/bin/time -v -o "$base/evidence/process-resources.txt" Rscript --vanilla \
+            qualification/a6-r1-populated/run.R qualification/a6-r1-populated "$base/evidence" "$base/library" execute 2>&1 \
+            | tee "$base/evidence/populated-linux.log"
+          grep -Fx 'A6-R1 POPULATED DETERMINISTIC CUSTODY PASS' "$base/evidence/QUALIFICATION_PASS"
+          cat "$base/evidence/assertions.tsv" "$base/evidence/computational-accounting.tsv"
+      - name: Preserve complete or first-failure scientific evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/a6-r1-populated/evidence"
+          mkdir -p "$evidence"
+          git diff --exit-code -- SimLang qualification/a6 qualification/a6-r1
+          cd "$evidence"
+          find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 -r sha256sum > MANIFEST.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: simlang-a6-r1-populated-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/a6-r1-populated/evidence/
+          if-no-files-found: error
+          retention-days: 30
