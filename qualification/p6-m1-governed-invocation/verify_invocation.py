@@ -50,7 +50,7 @@ def factor_key(values):
 
 
 class Harness:
-    def __init__(self, repo, binary, reference, output):
+    def __init__(self, repo, binary, reference, output, expected_version=NATIVE_VERSION):
         self.repo, self.binary, self.reference_path, self.output = repo, binary, reference, output
         self.profile = loads((HERE / "qualification_profile.json").read_bytes())
         self.reference = loads(reference.read_bytes())
@@ -63,7 +63,7 @@ class Harness:
         for key in ("absolute", "relative", "additional_scale"):
             require(self.profile["source_observation_comparison"][key] == self.normal_rule[key],
                     "unchanged adopted Normal comparison gate")
-        self.begin_inspector = BeginInspector(NATIVE_VERSION)
+        self.begin_inspector = BeginInspector(expected_version)
         self.started = time.monotonic()
         self.processes, self.cases, self.mutations = [], [], []
         self.store_work, self.invocation_work = [], []
@@ -686,6 +686,7 @@ def main():
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--r-reference", type=Path, required=True)
     parser.add_argument("--evidence-dir", type=Path, required=True)
+    parser.add_argument("--native-version", default=NATIVE_VERSION)
     args = parser.parse_args()
     repo, binary, reference, output = (value.resolve() for value in
                                       (args.repo, args.binary, args.r_reference, args.evidence_dir))
@@ -694,7 +695,7 @@ def main():
     require(not any(output.iterdir()), "fresh empty evidence directory; retain previous attempts")
     harness = None
     try:
-        harness = Harness(repo, binary, reference, output)
+        harness = Harness(repo, binary, reference, output, args.native_version)
         report = harness.execute()
     except Exception as error:
         report = {"schema": "SimLang-M1-GovernedInvocation-IndependentVerification-v1", "status": "FAIL",

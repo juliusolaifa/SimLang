@@ -1,11 +1,12 @@
-# SimLang native engine — governed generator invocation
+# SimLang native engine — generator admission and commitment
 
 This Rust workspace implements the adopted Phase 6 M1 foundations and the next
 checked plans, bounded numerical candidate realization, occurrence registration,
-durable BEGIN, and governed generator invocation with candidate eligibility. It contains
+durable BEGIN, governed generator invocation, and one generator-task admission
+and durable commitment with exact-request resolution. It contains
 one engine library and a standalone CLI,
 with no third-party Rust dependencies. The native development version is
-`0.1.0-dev.5`; the frozen R reference remains `0.0.0.9214` at
+`0.1.0-dev.6`; the frozen R reference remains `0.0.0.9214` at
 `ee38b7f630baa7f152c7fde92af88762432a3879`.
 
 ## Build and check an example
@@ -22,8 +23,8 @@ cargo build --release --locked --offline
 ```
 
 The Linux qualification artifact contains `simlang` and a `simLang` alias for
-the same executable, both examples, the identity schema and separate numerical
-BEGIN, and governed-invocation qualification drivers. The artifact is for
+the same executable, both examples, the identity schema and separate numerical,
+BEGIN, invocation and commitment qualification drivers. The artifact is for
 Ubuntu 24.04 x86_64. R and Python serve as independent qualification tools; the
 native binary has no R or Python runtime dependency.
 
@@ -141,13 +142,18 @@ source or accessing a store.
 - `occurrence`: complete bounded task/assignment registration, exact declaration
   input/grant witnesses, explicit private-root store mapping, exclusive fresh
   ownership, immutable durable BEGIN and live-cut integrity checks. The owned
-  handles supply no production invocation, admission or resume capability.
+  BEGIN handles supply only their scoped handoff; admission and commitment
+  require the separately checked candidate and the same live writer.
 - `invocation`: consuming store-borrowed authority for one exact begun generator,
   its assigned complete primitive packet, typed candidate and separate live-cut
   eligibility check. Historical eligibility evidence supplies no accepted parent,
   scientific commitment or resumed-execution authority.
+- `commitment`: exact opaque request preparation, current scientific admission,
+  durable publication of one generator task/version, original-attempt resolution,
+  and exact-request redelivery/query under the same live owner. One accepted
+  generator does not complete its whole unit or authorize a downstream consumer.
 
-Run `python3 tools/run_p6_m1_invocation_qualification.py --help` from the repository
+Run `python3 tools/run_p6_m1_commitment_qualification.py --help` from the repository
 root. The Linux workflow preserves the complete frozen R package, replays the
 adopted frontend and primitive RNG comparisons, compares supported static
 projections with the actual R reference, independently reconstructs canonical
@@ -184,9 +190,8 @@ cargo build --release --examples --locked --offline
 The binary archive places it under `qualification/realization_vectors`. It reads
 the supplied source and emits a numerical qualification receipt. The source's
 execute/report store is not opened. This is a development interface, not the
-production study executor. `run FILE` remains unavailable because governed
-dispatch also requires occurrence authority, durable begin, scientific
-admission, commitment and evidence services.
+production study executor. Public `run FILE` remains unavailable while downstream
+task execution, evidence selection, reporting and recovery are completed.
 
 The source examples have 12 primary qualification units, 64 sampled scalars,
 128 primitive words, 20 method invocations and 44 raw role candidates per
@@ -272,8 +277,50 @@ identity together with live custody checks; independent qualification supplies
 the separate numerical/primitive comparisons. It is not general foreign-candidate
 validation or archive authentication.
 
-Public `run FILE` remains unavailable. Scientific admission/commitment, operational
-resolution, complete scientific evidence, recovery and reporting remain M1 work.
+## Generator admission, durable commitment and live resolution
+
+The new development driver completes one generator-task commitment under the
+same fresh live owner, then checks exact-request repetition and resolution:
+
+```sh
+cd native
+cargo build --release --examples --locked --offline
+simlang_commitment_root="$(mktemp -d)"
+./target/release/examples/commitment_vectors commit examples/SampleMeanDemo.sl "$simlang_commitment_root" commitment-example-1
+```
+
+The library API prepares an opaque exact request from the internally produced
+eligible candidate. `commit` rechecks current admission before it publishes;
+the old eligibility snapshot alone supplies no permanent authority. The candidate
+payload is synchronized first. One complete commit record publishes its exact
+request/disposition, admitted receipt reference, event boundary, accepted and
+applicable task indices, and resolved original attempt. The returned
+acknowledgement follows directory synchronization.
+
+Repeating the same request returns the original recorded disposition without
+another event, acceptance, draw or transformation. An exact-request query can
+resolve a lost acknowledgement under the still-live owner. The controlled profile
+preserves incomplete or uncertain staging and refuses general reopen, recovery,
+replacement generation and another BEGIN. Actual process exits end live authority;
+retained bytes alone cannot reconstruct it.
+
+A completed available generator port and numerical unavailability retain their
+own types and evidence. Native injected-fault tests exercise unavailable and
+interrupted cases; source-driver sample cases realize actual available outputs.
+Commitment adds positive task-level admission and commitment counts. Whole-unit
+completion, method invocations, scientific reports and recovered executions stay
+zero in this bounded component. Historical precommit snapshots remain separate
+from current progress, and later custody corruption cannot erase established work.
+
+The independent commitment suite checks the new publication relationships,
+exact request/receipt/index identities, repeated requests and live resolution,
+real completed-boundary exits, source/store corruption, and rehashed semantic
+mutations. It compares source-matched samples with the retained frozen R evidence
+and keeps creation, invocation and commitment ledgers separate. The registered
+scope is [the commitment contract](../planning/phase6/m1-admission-commit/CONTRACT.md).
+
+Public `run FILE` remains unavailable. Observation and method execution, further
+scheduling, complete scientific evidence, recovery and reporting remain M1 work.
 Initial M1 acceptance still requires the adopted A1-shaped source-to-report and
 recovery path; complete M1 retains the full mandatory capability matrix, including
 the bounded A3/A4 fitting and inference rows.

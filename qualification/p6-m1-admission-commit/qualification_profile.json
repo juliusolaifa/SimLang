@@ -1,0 +1,68 @@
+{
+  "schema": "SimLang-M1-GeneratorCommitment-QualificationProfile-v1",
+  "purpose": "One governed generator task admitted and committed under the same live owner, with exact-request redelivery and resolution",
+  "native_version": "0.1.0-dev.6",
+  "target": "Linux x86_64 under the retained trusted local process-loss store profile",
+  "reference_commit": "ee38b7f630baa7f152c7fde92af88762432a3879",
+  "adopted_invocation_candidate": "d73010206669e74dd6151dd790a7ec0c821e6219",
+  "adopted_integration": "1288154a6330efe91f7062ea508a6ba6e58021ed",
+  "book_commit": "4bf25f870b01f627a5acda1436beddf816824083",
+  "primary_sources": [
+    "native/examples/SampleMeanDemo.sl",
+    "native/examples/NormalLocationAndVariance.sl"
+  ],
+  "required_invariants": [
+    "Preparation of an opaque exact request is not scientific admission or durable commitment.",
+    "Admission is rechecked under the same live source, registration, BEGIN, task, inputs, grants, packet, payload and current cut.",
+    "Required immutable candidate bytes precede publication of the authoritative committed event.",
+    "One committed event binds exact request identity and disposition, ordinal and predecessor, admitted receipt, accepted/applicability indices and original-attempt completion.",
+    "Exact-request redelivery and resolution return the recorded disposition with no second event, accepted task version, primitive draw or numerical transform.",
+    "A generator task version is distinct from a whole completed scientific unit and from a report contribution.",
+    "Available and completed NumericalUnavailable ports retain their typed disposition; interrupted effects remain operationally unresolved.",
+    "Live store corruption refuses current commitment or resolution while preserving established historical work.",
+    "No serialized receipt imports authority and no process restart, second BEGIN, downstream method or report is enabled.",
+    "A historical invocation snapshot retains its original zero-at-precommit fields separately from positive later commitment work."
+  ],
+  "source_observation_comparison": {
+    "rule": "retained serial numerical normal gate",
+    "absolute": 1e-13,
+    "relative": 1e-13,
+    "additional_scale": "max(abs(mean),sqrt(variance))"
+  },
+  "resource_limits": {
+    "qualification_timeout_seconds": 240,
+    "child_timeout_seconds": 30,
+    "child_output_bytes": 33554432,
+    "retained_regular_file_bytes": 16777216,
+    "maximum_processes": 120
+  },
+  "fault_claim": {
+    "actual_child_process_exit_evidence": true,
+    "actual_process_exit_cuts": [
+      "after_completed_request_preparation_before_commit",
+      "after_completed_commit_before_exact_resolution"
+    ],
+    "discarded_returned_acknowledgement_control": true,
+    "internal_publication_and_lost_acknowledgement_faults": "separate native cfg(test) controls",
+    "numerical_unavailable_commitment": "separate native cfg(test) completed-transformation fault control",
+    "external_partial_write_or_partial_packet_kill_qualified": false,
+    "host_power_loss_proven": false,
+    "reopen_or_recovery_qualified": false
+  },
+  "excluded_effects": {
+    "downstream_method_invocations": 0,
+    "whole_scientific_units_completed": 0,
+    "reports": 0,
+    "recovered_executions": 0,
+    "commitment_primitive_steps": 0,
+    "commitment_transform_calls": 0
+  },
+  "record_limits": {
+    "candidate_payload_bytes": 4194304,
+    "request_bytes": 65536,
+    "admitted_receipt_bytes": 524288,
+    "commit_event_bytes": 65536,
+    "commit_cut_bytes": 2097152,
+    "diagnostic_bytes": 12582912
+  }
+}

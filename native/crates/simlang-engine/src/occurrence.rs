@@ -2,8 +2,9 @@
 //!
 //! This component does not supply a production executor or a recovered writer.
 //! Only an in-process verified source document can enter the preparation gate.
-//! Evidence JSON is descriptive and cannot be imported as authority. A BEGIN
-//! remains open, holds one local attempt, and grants no invocation or admission.
+//! Evidence JSON is descriptive and cannot be imported as authority. BEGIN
+//! holds one local attempt; only the separately qualified commitment transition
+//! can resolve that attempt. A BEGIN itself grants no invocation or admission.
 //!
 //! Store profile: Linux x86_64, a fresh empty private qualification root on a
 //! trusted local filesystem, cooperating processes, no hostile concurrent path
@@ -15,7 +16,9 @@ use crate::checked::VerifiedDocument;
 use crate::exact::Exact;
 use crate::frontend::Json;
 use crate::identity::{self, CanonicalValue};
-use crate::{BOOK_COMMIT, BUILD_COMMIT, REFERENCE_COMMIT, VERSION, invocation, realization, rng};
+use crate::{
+    BOOK_COMMIT, BUILD_COMMIT, REFERENCE_COMMIT, VERSION, commitment, invocation, realization, rng,
+};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, DirBuilder, File, Metadata, OpenOptions};
@@ -44,6 +47,7 @@ pub struct OccurrenceError {
     pub store_accessed: bool,
     pub begin_may_exist: bool,
     invocation_progress: Option<Json>,
+    commitment_progress: Option<Json>,
 }
 impl OccurrenceError {
     fn new(code: &'static str, message: impl Into<String>) -> Self {
@@ -53,6 +57,7 @@ impl OccurrenceError {
             store_accessed: false,
             begin_may_exist: false,
             invocation_progress: None,
+            commitment_progress: None,
         }
     }
     fn store(mut self, begin_may_exist: bool) -> Self {
@@ -74,7 +79,14 @@ impl OccurrenceError {
             ("begin_may_exist", Json::Bool(self.begin_may_exist)),
             ("runtime_ready", Json::Bool(false)),
             ("dispatch_authorized", Json::Bool(false)),
-            ("scientific_admission", Json::Bool(false)),
+            (
+                "scientific_admission",
+                self.commitment_progress
+                    .as_ref()
+                    .and_then(|p| p.get("scientific_admission"))
+                    .cloned()
+                    .unwrap_or(Json::Bool(false)),
+            ),
             ("scientific_units_committed", Json::number(0)),
             (
                 "primitive_words_consumed",
@@ -87,6 +99,18 @@ impl OccurrenceError {
         ];
         if let Some(progress) = &self.invocation_progress {
             fields.push(("invocation_progress", progress.clone()));
+        }
+        if let Some(progress) = &self.commitment_progress {
+            fields.push(("commitment_progress", progress.clone()));
+            fields.push(("current_access_authorized", Json::Bool(false)));
+            for key in [
+                "scientific_admissions",
+                "scientific_commits",
+                "committed_task_versions",
+                "attempt_unresolved",
+            ] {
+                fields.push((key, progress.get(key).cloned().unwrap_or(Json::Null)));
+            }
         }
         Json::object(fields).render()
     }
@@ -1070,6 +1094,7 @@ fn bounded_container_template(source_store: &str, root_stamp: Stamp, maximum_sta
 enum State {
     Registered,
     Open,
+    Committed,
     Poisoned,
 }
 
@@ -1089,6 +1114,7 @@ pub struct OccurrenceStore {
     begin: Option<Record>,
     state: Cell<State>,
     pub(crate) invocation_progress: invocation::Progress,
+    pub(crate) commitment: commitment::State,
 }
 impl OccurrenceStore {
     pub fn path(&self) -> &Path {
@@ -1112,11 +1138,42 @@ impl OccurrenceStore {
     ) -> invocation::Result<invocation::ScopedInvocation<'_>> {
         invocation::prepare(self, begin)
     }
+    pub fn prepare_commitment(
+        &mut self,
+        candidate: invocation::EligibleGeneratorCandidate,
+    ) -> commitment::Result<commitment::CommitRequest> {
+        commitment::prepare(self, candidate)
+    }
+    pub fn commit(
+        &mut self,
+        request: &commitment::CommitRequest,
+    ) -> commitment::Result<commitment::CommitDisposition> {
+        commitment::commit(self, request)
+    }
+    pub fn resolve_commitment(
+        &mut self,
+        request: &commitment::CommitRequest,
+    ) -> commitment::Result<commitment::CommitDisposition> {
+        commitment::resolve(self, request)
+    }
     fn bind_invocation_error(&self, mut error: OccurrenceError) -> OccurrenceError {
         if self.invocation_progress.issued() {
             error.invocation_progress = Some(self.invocation_progress.json());
         }
+        if self.commitment.started() {
+            error.commitment_progress = Some(self.commitment.json());
+        }
         error
+    }
+    pub(crate) fn checked_commitment_live(&self) -> Result<()> {
+        self.checked_live()
+    }
+    pub(crate) fn sync_commitment_directory(&self) -> Result<()> {
+        self.directory().sync()
+    }
+    pub(crate) fn record_generator_commitment(&self) {
+        self.state.set(State::Committed);
+        self.invocation_progress.commitment_recorded();
     }
     pub(crate) fn invocation_source(&self, begin: &DurableBegin) -> Result<invocation::Source> {
         self.checked_live()?;
@@ -1158,9 +1215,15 @@ impl OccurrenceStore {
         })
     }
     pub(crate) fn recheck_invocation(&self, source: &invocation::Source) -> Result<()> {
+        self.recheck_source(source, false)
+    }
+    pub(crate) fn recheck_commitment_source(&self, source: &invocation::Source) -> Result<()> {
+        self.recheck_source(source, true)
+    }
+    fn recheck_source(&self, source: &invocation::Source, accepted: bool) -> Result<()> {
         self.checked_live()?;
         need(
-            self.state.get() == State::Open
+            (self.state.get() == State::Open || (accepted && self.state.get() == State::Committed))
                 && source.preparation == self.prepared.evidence
                 && source.registration_identity == self.registration_id
                 && source.root_identity == self.root_identity
@@ -1223,11 +1286,16 @@ impl OccurrenceStore {
             check_record(self.directory(), begin)?;
             expected.insert(BEGIN_FILE.to_owned());
         }
+        self.commitment
+            .verify_records(self.path())
+            .map_err(|e| OccurrenceError::new(e.code, e.message))?;
+        expected.extend(self.commitment.expected_names());
         check_inventory(self.directory(), &expected)
     }
     fn checked_live(&self) -> Result<()> {
         self.verify_live().map_err(|e| {
             self.state.set(State::Poisoned);
+            self.commitment.hold_integrity(e.code);
             if self.invocation_progress.issued() {
                 self.invocation_progress.hold(e.code);
             }
@@ -1250,10 +1318,11 @@ impl OccurrenceStore {
             ),
             (
                 "state",
-                Json::string(if self.state.get() == State::Open {
-                    "OpenAttempt"
-                } else {
-                    "Registered"
+                Json::string(match self.state.get() {
+                    State::Open => "OpenAttempt",
+                    State::Committed => "GeneratorTaskCommitted",
+                    State::Registered => "Registered",
+                    State::Poisoned => unreachable!("checked_live refuses a held store"),
                 }),
             ),
             (
@@ -1264,7 +1333,7 @@ impl OccurrenceStore {
             ("resume_authorized", Json::Bool(false)),
             ("runtime_ready", Json::Bool(false)),
             ("dispatch_authorized", Json::Bool(false)),
-            ("scientific_admission", Json::Bool(false)),
+            ("scientific_admission", self.commitment.admission_json()),
             ("scientific_units_committed", Json::number(0)),
             (
                 "primitive_words_consumed",
@@ -1274,6 +1343,19 @@ impl OccurrenceStore {
         if self.invocation_progress.issued() {
             fields.push(("invocation_progress", self.invocation_progress.json()));
         }
+        if self.commitment.started() {
+            let progress = self.commitment.json();
+            for key in [
+                "scientific_admissions",
+                "scientific_commits",
+                "committed_task_versions",
+                "attempt_unresolved",
+            ] {
+                fields.push((key, progress.get(key).cloned().unwrap_or(Json::Null)));
+            }
+            fields.push(("commitment_progress", progress));
+            fields.push(("scientific_units_completed", Json::number(0)));
+        }
         Ok(Json::object(fields).render())
     }
     pub fn begin(&mut self, task_identity: &str) -> Result<DurableBegin> {
@@ -1282,6 +1364,10 @@ impl OccurrenceStore {
     }
     fn begin_inner(&mut self, task_identity: &str, fault_stage: u8) -> Result<DurableBegin> {
         self.checked_live()?;
+        need(self.state.get() != State::Committed,
+             "OCCURRENCE_FURTHER_DISPATCH_UNAVAILABLE",
+             "the generator task is committed; further task dispatch is outside this bounded component")
+            .map_err(|e| e.store(true))?;
         need(
             self.state.get() == State::Registered,
             "OCCURRENCE_OPEN_ATTEMPT",
@@ -1369,6 +1455,7 @@ impl OccurrenceStore {
             store_accessed: true,
             begin_may_exist: true,
             invocation_progress: None,
+            commitment_progress: None,
         })?;
         self.begin = Some(record);
         self.state.set(State::Open);
@@ -1799,6 +1886,7 @@ fn create_store_inner(
         begin: None,
         state: Cell::new(State::Registered),
         invocation_progress: invocation::Progress::default(),
+        commitment: commitment::State::default(),
     };
     store.checked_live()?;
     Ok(store)
