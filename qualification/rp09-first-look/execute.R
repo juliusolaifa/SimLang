@@ -1,22 +1,26 @@
 args <- commandArgs(TRUE)
-stopifnot(length(args) %in% c(5L,6L))
+stopifnot(length(args) %in% c(5L,6L,8L))
 root <- normalizePath(args[[1L]])
 out <- normalizePath(args[[2L]])
 lib <- normalizePath(args[[3L]])
 mode <- args[[4L]]
 here <- normalizePath(args[[5L]])
-stopifnot(mode %in% c("execute","static","second","second-static","third","third-static"))
+
+campaign <- mode %in% c("campaign","campaign-static")
+stopifnot(mode %in% c("execute","static","second","second-static","third","third-static")||campaign)
 third <- mode %in% c("third","third-static")
-continuation <- mode %in% c("second","second-static","third","third-static")
-stopifnot(length(args)==if(continuation) 6L else 5L)
+continuation <- campaign||mode %in% c("second","second-static","third","third-static")
+stopifnot(length(args)==if(campaign) 8L else if(continuation) 6L else 5L)
 parent_path <- if(continuation) normalizePath(args[[6L]]) else NULL
-slot_offset <- if(third) 2000L else if(continuation) 1000L else 0L
+slot_offset <- if(campaign) as.integer(args[[7L]]) else if(third) 2000L else if(continuation) 1000L else 0L
+if(campaign) stopifnot(!is.na(slot_offset),slot_offset>=3000L,slot_offset<=99000L,slot_offset%%1000L==0L,
+                     grepl("^[a-f0-9]{64}$",args[[8L]]))
 block_size <- 1000L
 last_slot <- slot_offset+block_size-1L
 look_size <- last_slot+1L
 plan_slots <- seq.int(slot_offset,last_slot)
-look_file <- if(third) "third-look.tsv" else if(continuation) "second-look.tsv" else "first-look.tsv"
-look_label <- if(third) "THIRD LOOK" else if(continuation) "SECOND LOOK" else "FIRST LOOK"
+look_file <- if(campaign) "campaign-look.tsv" else if(third) "third-look.tsv" else if(continuation) "second-look.tsv" else "first-look.tsv"
+look_label <- if(campaign) "CAMPAIGN LOOK" else if(third) "THIRD LOOK" else if(continuation) "SECOND LOOK" else "FIRST LOOK"
 library(SimLang,lib.loc=lib)
 source(file.path(here,"common.R"))
 dir.create(file.path(out,"unit-evidence"))
@@ -236,6 +240,9 @@ run <- function(){
     plan_source <- source_contract()
     plan <<- plan_source
     h <- plan[["identity"]]
+    if(campaign) eq(h[["scenario_order"]][[1L]],
+        "8:scenario1:n15:PositiveInteger1:11:21:12:μ4:Real1:01:01:02:σ12:PositiveReal1:11:21:0",
+        "exact original selected campaign scenario")
     meter[["plan"]] <- plan[["plan_id"]]
     meter[["audit"]] <- audit_receipt
     seed <- get0(".Random.seed",.GlobalEnv,inherits=FALSE)
@@ -258,12 +265,12 @@ run <- function(){
     parent_history <- list()
     parent_receipts <- list()
     if(continuation){
-        anchor_name <- if(third) "SECOND_LOOK_BOUNDARY.json" else "FIRST_LOOK_BOUNDARY.json"
-        anchor_hash <- if(third) "9f2c31b349a851280e236fe240d535d83ad4d75fdd738e6e9c9a8768ad8a4ef7" else
+        anchor_name <- if(campaign) "ACCEPTED_BOUNDARY.json" else if(third) "SECOND_LOOK_BOUNDARY.json" else "FIRST_LOOK_BOUNDARY.json"
+        anchor_hash <- if(campaign) args[[8L]] else if(third) "9f2c31b349a851280e236fe240d535d83ad4d75fdd738e6e9c9a8768ad8a4ef7" else
             "a10b78405915fe78e0a9facf688b9be4a8b7ffa1770b459a6ebb8620b36b3d62"
         anchor_file <- file.path(out,"predecessor",anchor_name)
         eq(sha(anchor_file),anchor_hash,"accepted independently issued predecessor boundary")
-        parent_look <- if(third) "second-look.tsv" else "first-look.tsv"
+        parent_look <- if(campaign) "registered-parent.tsv" else if(third) "second-look.tsv" else "first-look.tsv"
         boundary <- read.delim(file.path(parent_path,parent_look),stringsAsFactors=FALSE,colClasses="character")
         eq(plan,reading("plan.rds",parent_path),"same authorized scientific plan and environment")
         phase <<- "predispatch_parent_restore"
@@ -276,7 +283,7 @@ run <- function(){
         eq(z[["state"]][["header"]],reading("original-header.rds",parent_path),"accepted original header")
         monitor <- z[["state"]][["monitors"]][[1L]]
         eq(monitor,reading("original-monitor.rds",parent_path),"accepted original monitor")
-        eq(monitor[["covered"]],if(third)1897L else 949L,"accepted actual cumulative coverage")
+        eq(monitor[["covered"]],if(campaign) as.integer(boundary[["K"]]) else if(third)1897L else 949L,"accepted actual cumulative coverage")
         eq(monitor[["status"]],"AwaitingLook","accepted nonterminal status")
         eq(which(z[["state"]][["status"]]=="Recorded"),seq_len(slot_offset),"exact immutable recorded prefix")
         eq(z[["state"]][["attempts"]][seq_len(slot_offset)],rep(1L,slot_offset),"original one attempt per retained slot")
@@ -298,7 +305,7 @@ run <- function(){
         source=source_hashes[[1L]],namespace=h[["namespace"]],revision=h[["revision"]],seed=h[["config"]][["seed"]]),"plan-identities.tsv")
     eq(get0(".Random.seed",.GlobalEnv,inherits=FALSE),seed,"predispatch host RNG state unchanged")
     cat(sprintf("RP09 PREDISPATCH PASS. %d assertions. Zero scientific work.\n",checks))
-    if(mode %in% c("static","second-static","third-static"))return(invisible())
+    if(mode %in% c("static","second-static","third-static","campaign-static"))return(invisible())
     phase <<- "dispatch"
     meter[["enabled"]] <- TRUE
     t0 <- t_now()
@@ -331,11 +338,15 @@ run <- function(){
     eq(z[["lower_tick"]],ref[["lower"]],"exact independent confidence-sequence lower tick")
     eq(z[["upper_tick"]],ref[["upper"]],"exact independent confidence-sequence upper tick")
     eq(z[["width_ticks"]],ref[["width"]],"exact independent confidence-sequence width")
-    eq(monitor[["status"]],"AwaitingLook","registered look is nonterminal")
-    eq(monitor[["next_look"]],look_size+block_size,"following look stays pending")
+    expected_status <- if(!campaign) "AwaitingLook" else if(ref[["width"]]<=100L)
+        "PrecisionAchieved" else if(look_size==100000L) "BudgetExhausted" else "AwaitingLook"
+    pending <- identical(expected_status,"AwaitingLook")
+    next_look <- if(pending) look_size+block_size else NULL
+    eq(monitor[["status"]],expected_status,"exact registered look disposition")
+    eq(monitor[["next_look"]],next_look,"exact next registered look or terminal refusal")
     eq(length(monitor[["history"]]),as.integer(look_size/block_size),"exactly one newly registered look")
     result <- data.frame(N=look_size,K=K,lower_tick=ref[["lower"]],upper_tick=ref[["upper"]],
-        width_ticks=ref[["width"]],status=monitor[["status"]],next_look=look_size+block_size,adaptive_terminal=FALSE,
+        width_ticks=ref[["width"]],status=monitor[["status"]],next_look=if(pending)next_look else NA_integer_,adaptive_terminal=!pending,
         binding_id=after[["binding_id"]],plan_id=after[["plan_id"]],sequence=after[["sequence"]],tip=after[["tip"]])
     if(continuation){
         result[["retained_N"]] <- slot_offset
@@ -348,7 +359,7 @@ run <- function(){
     put(monitor,"original-monitor.rds")
     put(after[["state"]][["header"]],"original-header.rds")
     writeLines(paste("RP09",look_label,"NATIVE EXECUTION PASS"),file.path(out,"EXECUTION_PASS"))
-    cat(sprintf("RP09 %s NATIVE EXECUTION PASS. %d assertions, K = %d, ticks %d to %d, width %d. AwaitingLook.\n",
-                look_label,checks,K,ref[["lower"]],ref[["upper"]],ref[["width"]]))
+    cat(sprintf("RP09 %s NATIVE EXECUTION PASS. %d assertions, K = %d, ticks %d to %d, width %d. %s.\n",
+                look_label,checks,K,ref[["lower"]],ref[["upper"]],ref[["width"]],expected_status))
 }
 run()
