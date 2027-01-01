@@ -1,11 +1,21 @@
 args <- commandArgs(TRUE)
-stopifnot(length(args)==5L)
+stopifnot(length(args) %in% c(5L,6L))
 root <- normalizePath(args[[1L]])
 out <- normalizePath(args[[2L]])
 lib <- normalizePath(args[[3L]])
 mode <- args[[4L]]
 here <- normalizePath(args[[5L]])
-stopifnot(mode %in% c("execute","static"))
+stopifnot(mode %in% c("execute","static","second","second-static"))
+second <- mode %in% c("second","second-static")
+stopifnot(length(args)==if(second) 6L else 5L)
+parent_path <- if(second) normalizePath(args[[6L]]) else NULL
+slot_offset <- if(second) 1000L else 0L
+block_size <- 1000L
+last_slot <- slot_offset+block_size-1L
+look_size <- last_slot+1L
+plan_slots <- seq.int(slot_offset,last_slot)
+look_file <- if(second) "second-look.tsv" else "first-look.tsv"
+look_label <- if(second) "SECOND LOOK" else "FIRST LOOK"
 library(SimLang,lib.loc=lib)
 source(file.path(here,"common.R"))
 dir.create(file.path(out,"unit-evidence"))
@@ -23,7 +33,7 @@ phase <- "predispatch"
 journal <- file(file.path(out,"computation-journal.tsv"),"wt")
 writeLines("slot\tcounter\tincrement\tcumulative",journal)
 timing <- list()
-rows <- vector("list",1000L)
+rows <- vector("list",block_size)
 t_now <- function() proc.time()[["elapsed"]]
 account <- function(){
     write_table(as.data.frame(c(as.list(used),list(fits=0L,retries=0L,replacements=0L,
@@ -110,7 +120,7 @@ trace_here("sl_c5_event_append_local",quote({
     if(!isTRUE(meter[["enabled"]])||!identical(plan[["plan_id"]],meter[["plan"]])||!identical(attempt,1L))
         block("event admission")
     if(identical(kind,"begin")){
-        if(!is.null(meter[["slot"]])||!identical(slot,used[["commits"]])||slot>=1000L||
+        if(!is.null(meter[["slot"]])||!identical(slot,slot_offset+used[["commits"]])||slot>last_slot||
            !identical(detail,list(retry=FALSE)))block("non-original begin")
         meter[["slot"]] <- slot
         meter[["start_counts"]] <- used
@@ -204,14 +214,14 @@ audit_receipt <- function(slot,compact){
     eq(ev[["state"]],if(included==1L)"Covered" else "Uncovered","exact membership disposition")
     bump("contributions")
     eq(unname(used-meter[["start_counts"]]),c(1L,1L,1L,20L,40L,1L,1L,1L),"exact work for this unit")
-    rows[[slot+1L]] <<- data.frame(scientific_slot=slot,stream_slot=assigned[["slot"]],seed=start[["config"]][["seed"]],
+    rows[[slot-slot_offset+1L]] <<- data.frame(scientific_slot=slot,stream_slot=assigned[["slot"]],seed=start[["config"]][["seed"]],
         used=cursor[["used"]],start=words(start[["state"]]),end=words(cursor[["state"]]),numerators=words(nums),
         unit_id=hash(unit),task_id=task[["task_id"]],compact_sha256=compact[["sha256"]],native_sha256=hash(q),
         observation_max_abs_error=max(abs(observed-refobs)),interval_max_abs_error=max(abs(bounds-ci)),
         lower_bits=ev[["lower_bits"]],upper_bits=ev[["upper_bits"]],truth_bits=ev[["truth_bits"]],membership=included)
     cat(sprintf("RECORDED %04d membership %d\n",slot,included),file=file.path(out,"unit-progress.log"),append=TRUE)
-    if((slot+1L)%%100L==0L) {
-        cat(sprintf("RP09 %d original units complete.\n",slot+1L));flush.console()
+    if((slot-slot_offset+1L)%%100L==0L) {
+        cat(sprintf("RP09 %d new original units complete.\n",slot-slot_offset+1L));flush.console()
     }
 }
 run <- function(){
@@ -230,41 +240,71 @@ run <- function(){
     seed <- get0(".Random.seed",.GlobalEnv,inherits=FALSE)
     kind <- RNGkind()
     put(plan,"plan.rds")
-    t <- lapply(seq_len(1000L)-1L,function(slot)f("sl_w4d1_task_local")(plan,slot))
+    t <- lapply(plan_slots,function(slot)f("sl_w4d1_task_local")(plan,slot))
     allocation <- unname(vapply(t,function(task) hash(task[["identity"]][["streams"]][[1L]][["record"]]),character(1L)))
     eq(length(unique(allocation)),1000L,"distinct source-bound stream addresses")
     for(j in seq_along(t)){
         a <- t[[j]][["identity"]]
         need(identical(a[["selector"]][["scenario"]],h[["scenario_order"]][[1L]])&&
-            identical(a[["selector"]][["replicate"]],j)&&
+            identical(a[["selector"]][["replicate"]],plan_slots[[j]]+1L)&&
             identical(a[["streams"]][[1L]][["count"]],20L)&&
-            identical(a[["streams"]][[1L]][["record"]][["slot"]],j-1L)&&
+            identical(a[["streams"]][[1L]][["record"]][["slot"]],plan_slots[[j]])&&
             identical(a[["streams"]][[1L]][["record"]][["request"]][["budget"]],40L),"original slot, observation and primitive reservation")
     }
-    write_table(data.frame(slot=seq_len(1000L)-1L,assignment_sha256=allocation,
+    write_table(data.frame(slot=plan_slots,assignment_sha256=allocation,
         task_id=vapply(t,`[[`,character(1L),"task_id")),"allocation.tsv")
-    z <- invoke(sl_execute,path=store_path,action="start")
-    eq(z[["recorded"]],0L,"fresh original store")
-    eq(z[["attempts"]],0L,"no historical receipts imported")
-    eq(z[["state"]][["monitors"]][[1L]][["next_look"]],1000L,"original next look endpoint")
-    eq(z[["sequence"]],0L,"empty event prefix")
+    parent_k <- 0L
+    parent_history <- list()
+    parent_receipts <- list()
+    if(second){
+        anchor_file <- file.path(out,"predecessor","FIRST_LOOK_BOUNDARY.json")
+        eq(sha(anchor_file),"a10b78405915fe78e0a9facf688b9be4a8b7ffa1770b459a6ebb8620b36b3d62","accepted first-look boundary")
+        boundary <- read.delim(file.path(parent_path,"first-look.tsv"),stringsAsFactors=FALSE,colClasses="character")
+        eq(plan,reading("plan.rds",parent_path),"same authorized scientific plan and environment")
+        phase <<- "predispatch_parent_restore"
+        start_restore <- t_now()
+        z <- invoke(sl_execute,path=store_path,action="restore")
+        measured("predispatch:restore_accepted_prefix",start_restore)
+        eq(z[["tip"]],boundary[["tip"]],"accepted exact original event tip")
+        eq(z[["binding_id"]],boundary[["binding_id"]],"accepted exact original binding")
+        eq(z[["plan_id"]],boundary[["plan_id"]],"accepted plan identity")
+        eq(z[["state"]][["header"]],reading("original-header.rds",parent_path),"accepted original header")
+        monitor <- z[["state"]][["monitors"]][[1L]]
+        eq(monitor,reading("original-monitor.rds",parent_path),"accepted original monitor")
+        eq(monitor[["covered"]],949L,"accepted actual cumulative coverage")
+        eq(monitor[["status"]],"AwaitingLook","accepted nonterminal status")
+        eq(which(z[["state"]][["status"]]=="Recorded"),seq_len(slot_offset),"exact immutable recorded prefix")
+        eq(z[["state"]][["attempts"]][seq_len(slot_offset)],rep(1L,slot_offset),"original one attempt per retained slot")
+        need(all(z[["state"]][["attempts"]][-seq_len(slot_offset)]==0L),"pending attempts are untouched")
+        eq(z[["active"]],NULL,"no previously active attempt")
+        eq(z[["state"]][["orphans"]],character(),"no original orphan events")
+        parent_history <- monitor[["history"]]
+        parent_receipts <- z[["state"]][["terminal"]][seq_len(slot_offset)]
+        parent_k <- monitor[["covered"]]
+    }else{
+        z <- invoke(sl_execute,path=store_path,action="start")
+    }
+    eq(z[["recorded"]],slot_offset,"first authorized pending slot")
+    eq(z[["attempts"]],slot_offset,"no extra original attempts")
+    eq(z[["state"]][["monitors"]][[1L]][["next_look"]],look_size,"exact authorized look endpoint")
+    eq(z[["sequence"]],2L*slot_offset,"exact starting event prefix")
     write_table(data.frame(plan_id=plan[["plan_id"]],generation_plan_id=h[["generation_plan_id"]],native_plan_id=h[["native_plan_id"]],
         sequence_contract_id=h[["sequence_contract_id"]],binding_id=z[["binding_id"]],software=h[["software_manifest_sha256"]],
         source=source_hashes[[1L]],namespace=h[["namespace"]],revision=h[["revision"]],seed=h[["config"]][["seed"]]),"plan-identities.tsv")
     eq(get0(".Random.seed",.GlobalEnv,inherits=FALSE),seed,"predispatch host RNG state unchanged")
     cat(sprintf("RP09 PREDISPATCH PASS. %d assertions. Zero scientific work.\n",checks))
-    if(mode=="static")return(invisible())
+    if(mode %in% c("static","second-static"))return(invisible())
     phase <<- "dispatch"
     meter[["enabled"]] <- TRUE
     t0 <- t_now()
-    after <- tryCatch(invoke(sl_execute,path=store_path,action="run_look",slots=999L,retry=FALSE),
+    after <- tryCatch(invoke(sl_execute,path=store_path,action="run_look",slots=last_slot,retry=FALSE),
         finally={meter[["enabled"]]<-FALSE;measured("dispatch:entire_registered_look",t0);account()})
     phase <<- "first_look"
     eq(used,expected,"exact authorized limits, no excess")
     eq(meter[["blocked"]],0L,"zero forbidden calls")
-    eq(after[["recorded"]],1000L,"1000 completed units")
-    eq(after[["attempts"]],1000L,"1000 original attempts")
-    eq(after[["sequence"]],2000L,"complete event sequence")
+    eq(after[["recorded"]],look_size,"exact cumulative completed units")
+    eq(after[["attempts"]],look_size,"exact cumulative original attempts")
+    eq(after[["sequence"]],2L*look_size,"complete cumulative event sequence")
     eq(after[["active"]],NULL,"no active attempt")
     eq(after[["state"]][["orphans"]],character(),"no orphan event files")
     eq(length(Filter(Negate(is.null),rows)),1000L,"1000 independent contributions")
@@ -272,24 +312,38 @@ run <- function(){
     eq(RNGkind(),kind,"host RNG kind unchanged")
     state <- after[["state"]]; monitor <- state[["monitors"]][[1L]]
     need(all(vapply(state[["monitors"]][-1L],function(x)x[["recorded"]]==0L&&x[["next_look"]]==1000L,logical(1))),"other five scenarios untouched")
-    K <- sum(vapply(rows,`[[`,integer(1L),"membership"))
-    ref <- grid(1000L,K)
+    new_k <- sum(vapply(rows,`[[`,integer(1L),"membership"))
+    K <- parent_k+new_k
+    ref <- grid(look_size,K)
+    if(second){
+        eq(head(monitor[["history"]],1L),parent_history,"first-look decision retained exactly")
+        eq(state[["terminal"]][seq_len(slot_offset)],parent_receipts,"all originally admitted compact receipts retained exactly")
+    }
+    eq(which(state[["status"]]=="Recorded"),seq_len(look_size),"original ordered cohort with only authorized suffix")
     z <- monitor[["last_qualified_look"]]
     eq(z[["K"]],K,"independent membership total")
-    eq(z[["N"]],1000L,"original registered first look")
+    eq(z[["N"]],look_size,"exact registered look")
     eq(z[["lower_tick"]],ref[["lower"]],"exact independent confidence-sequence lower tick")
     eq(z[["upper_tick"]],ref[["upper"]],"exact independent confidence-sequence upper tick")
     eq(z[["width_ticks"]],ref[["width"]],"exact independent confidence-sequence width")
-    eq(monitor[["status"]],"AwaitingLook","first look nonterminal")
-    eq(monitor[["next_look"]],2000L,"next look stays pending")
-    eq(length(monitor[["history"]]),1L,"exactly one registered look")
-    write_table(data.frame(N=1000L,K=K,lower_tick=ref[["lower"]],upper_tick=ref[["upper"]],
-        width_ticks=ref[["width"]],status=monitor[["status"]],next_look=2000L,adaptive_terminal=FALSE,
-        binding_id=after[["binding_id"]],plan_id=after[["plan_id"]],sequence=after[["sequence"]],tip=after[["tip"]]),"first-look.tsv")
+    eq(monitor[["status"]],"AwaitingLook","registered look is nonterminal")
+    eq(monitor[["next_look"]],look_size+block_size,"following look stays pending")
+    eq(length(monitor[["history"]]),as.integer(look_size/block_size),"exactly one newly registered look")
+    result <- data.frame(N=look_size,K=K,lower_tick=ref[["lower"]],upper_tick=ref[["upper"]],
+        width_ticks=ref[["width"]],status=monitor[["status"]],next_look=look_size+block_size,adaptive_terminal=FALSE,
+        binding_id=after[["binding_id"]],plan_id=after[["plan_id"]],sequence=after[["sequence"]],tip=after[["tip"]])
+    if(second){
+        result[["retained_N"]] <- slot_offset
+        result[["retained_K"]] <- parent_k
+        result[["new_N"]] <- block_size
+        result[["new_K"]] <- new_k
+        result[["predecessor_tip"]] <- boundary[["tip"]]
+    }
+    write_table(result,look_file)
     put(monitor,"original-monitor.rds")
     put(after[["state"]][["header"]],"original-header.rds")
-    writeLines("RP09 FIRST LOOK NATIVE EXECUTION PASS",file.path(out,"EXECUTION_PASS"))
-    cat(sprintf("RP09 FIRST LOOK NATIVE EXECUTION PASS. %d assertions, K = %d, ticks %d to %d, width %d. AwaitingLook.\n",
-                checks,K,ref[["lower"]],ref[["upper"]],ref[["width"]]))
+    writeLines(paste("RP09",look_label,"NATIVE EXECUTION PASS"),file.path(out,"EXECUTION_PASS"))
+    cat(sprintf("RP09 %s NATIVE EXECUTION PASS. %d assertions, K = %d, ticks %d to %d, width %d. AwaitingLook.\n",
+                look_label,checks,K,ref[["lower"]],ref[["upper"]],ref[["width"]]))
 }
 run()

@@ -1,11 +1,19 @@
 args <- commandArgs(TRUE)
-stopifnot(length(args)==6L)
+stopifnot(length(args) %in% c(6L,7L))
 root <- normalizePath(args[[1L]])
 out <- normalizePath(args[[2L]])
 lib <- normalizePath(args[[3L]])
 executed <- normalizePath(args[[4L]])
 anchor_dir <- normalizePath(args[[5L]])
 here <- normalizePath(args[[6L]])
+second <- length(args)==7L
+parent_path <- if(second) normalizePath(args[[7L]]) else NULL
+slot_offset <- if(second)1000L else 0L
+look_size <- slot_offset+1000L
+look_file <- if(second)"second-look.tsv"else"first-look.tsv"
+anchor_file <- if(second)"SECOND_LOOK_BOUNDARY.json"else"FIRST_LOOK_BOUNDARY.json"
+report_file <- if(second)"rp09-second-look-public.rds"else"rp09-first-look-public.rds"
+pass_message <- if(second)"RP09.2 ANCHORED RESTORE AND PUBLIC REPORT PASS"else"RP09 ANCHORED RESTORE AND PUBLIC REPORT PASS"
 library(SimLang,lib.loc=lib)
 source(file.path(here,"common.R"))
 
@@ -43,12 +51,12 @@ tab <- function(n)read.delim(file.path(executed,n),stringsAsFactors=FALSE,colCla
 seed <- get0(".Random.seed",.GlobalEnv,inherits=FALSE)
 kind <- RNGkind()
 plan <- source_contract()
-look <- tab("first-look.tsv")
+look <- tab(look_file)
 ids <- tab("plan-identities.tsv")
 per_unit <- tab("independent-unit-audit.tsv")
 natives <- list.files(file.path(executed,"unit-evidence"),pattern="^native-[0-9]{4}[.]rds$")
 archive <- file.path(executed,"live-store")
-boundary_path <- file.path(anchor_dir,"FIRST_LOOK_BOUNDARY.json")
+boundary_path <- file.path(anchor_dir,anchor_file)
 need(file.exists(file.path(out,"external-custody-verification.json")),"independent external anchor verified before native read")
 eq(sha(boundary_path),readLines(file.path(out,"accepted-boundary.sha256")),"exact independently retained boundary")
 eq(plan,reading("plan.rds",executed),"complete restored plan matches .9214 producer")
@@ -58,37 +66,51 @@ z <- timed("native_restore_external_live_store",invoke(sl_execute,path=archive,a
 eq(z[["binding_id"]],look[["binding_id"]],"same bound request as producer")
 eq(z[["plan_id"]],look[["plan_id"]],"same scientific plan as producer")
 eq(z[["tip"]],look[["tip"]],"same independently immutable ledger tip")
-eq(z[["sequence"]],2000L,"exact persisted event count")
-eq(z[["recorded"]],1000L,"all 1000 original receipts")
-eq(z[["attempts"]],1000L,"no replay or retries")
+eq(z[["sequence"]],2L*look_size,"exact persisted event count")
+eq(z[["recorded"]],look_size,"complete cumulative original receipts")
+eq(z[["attempts"]],look_size,"no replay or retries")
 eq(z[["active"]],NULL,"closed first-look boundary")
 eq(z[["state"]][["orphans"]],character(),"no orphan files")
 eq(z[["state"]][["header"]],reading("original-header.rds",executed),"same original ledger header")
-eq(which(z[["state"]][["status"]]=="Recorded"),seq_len(1000L),"exact ordered authorized cohort")
+eq(which(z[["state"]][["status"]]=="Recorded"),seq_len(look_size),"exact ordered authorized cohort")
 monitor <- z[["state"]][["monitors"]][[1L]]
 eq(monitor,reading("original-monitor.rds",executed),"byte-equivalent restored original monitor")
-eq(monitor[["next_look"]],2000L,"restoration leaves second look pending")
+eq(monitor[["next_look"]],look_size+1000L,"restoration leaves following look pending")
 eq(monitor[["status"]],"AwaitingLook","nonterminal original disposition")
+retained_k <- 0L
+if(second){
+    parent_monitor <- reading("original-monitor.rds",parent_path)
+    eq(head(monitor[["history"]],1L),parent_monitor[["history"]],"accepted first-look decision preserved")
+    parent_file <- file.path(executed,"predecessor","FIRST_LOOK_BOUNDARY.json")
+    eq(sha(parent_file),"a10b78405915fe78e0a9facf688b9be4a8b7ffa1770b459a6ebb8620b36b3d62","accepted external predecessor")
+    parent_rows <- read.delim(file.path(parent_path,"independent-unit-audit.tsv"),stringsAsFactors=FALSE,colClasses="character")
+    eq(nrow(parent_rows),slot_offset,"all accepted prefix receipts represented")
+    parent_hashes <- vapply(z[["state"]][["terminal"]][seq_len(slot_offset)],`[[`,character(1),"sha256")
+    eq(parent_hashes,parent_rows[["compact_sha256"]],"entire accepted compact receipt prefix after restore")
+    eq(sum(as.integer(parent_rows[["membership"]])),949L,"accepted original coverage count")
+    retained_k <- parent_monitor[["covered"]]
+}
 phase <- "archived_receipt_audit"
 timed("check_each_original_issued_receipt",{
     for(j in seq_len(1000L)){
-        compact <- z[["state"]][["terminal"]][[j]]
+        slot <- slot_offset+j-1L
+        compact <- z[["state"]][["terminal"]][[slot+1L]]
         full <- reading(file.path("unit-evidence",natives[[j]]),executed)
         eq(compact[["sha256"]],per_unit[["compact_sha256"]][[j]],"independently checked original compact receipt")
         eq(hash(full),compact[["record"]][["native_receipt_sha256"]],"authenticated full receipt by original compact version")
-        eq(full[["slot"]],j-1L,"exact original native scientific unit")
-        eq(full[["receipt"]][["sample"]][["cursor"]][["record"]][["slot"]],j-1L,"same registered randomization slot")
+        eq(full[["slot"]],slot,"exact original native scientific unit")
+        eq(full[["receipt"]][["sample"]][["cursor"]][["record"]][["slot"]],slot,"same registered randomization slot")
     }
 })
-r <- grid(1000L,sum(as.integer(per_unit[["membership"]])))
+r <- grid(look_size,retained_k+sum(as.integer(per_unit[["membership"]])))
 eq(c(r[["K"]],r[["lower"]],r[["upper"]],r[["width"]]),
     unname(as.integer(unlist(look[1L,c("K","lower_tick","upper_tick","width_ticks")]))),"independent restored decision from all retained units")
 
 phase <- "native_report"
 report <- timed("native_scientific_report",invoke(sl_report,path=archive))
 eq(report[["status"]],"AdaptiveInProgress","whole unchanged study remains incomplete")
-eq(report[["recorded"]],1000L,"report records only first scenario")
-eq(report[["attempts"]],1000L,"report attempts")
+eq(report[["recorded"]],look_size,"report records only selected scenario")
+eq(report[["attempts"]],look_size,"exact report attempts")
 eq(report[["prospective_capacity"]],600000L,"original scientific capacity in report")
 eq(report[["identity"]][["operational_tip"]],look[["tip"]],"report anchored to original ledger tip")
 need(!report[["scientific_admission"]]&&!report[["dispatch_authorized"]],"preserved native scoped report flags")
@@ -104,13 +126,13 @@ for(summary in report[["summary"]][-1L]){
     eq(summary[["next_look"]],1000L,"untouched scenarios retain original first look")
 }
 m <- report[["summary"]][[1L]]
-eq(m[["next_look"]],2000L,"native report preserved next look")
+eq(m[["next_look"]],look_size+1000L,"native report preserved next look")
 eq(m[["status"]],"AwaitingLook","native report preserved scope")
 eq(m[["look_history"]],monitor[["history"]],"native report retained full registered history")
 eq(m[["last_qualified_look"]],monitor[["last_qualified_look"]],"native report preserved exact confidence sequence")
 put(report,"native-scientific-report.rds")
 
-export_path <- file.path(out,"rp09-first-look-public.rds")
+export_path <- file.path(out,report_file)
 phase <- "report_publication"
 producer <- timed("public_report_publish",invoke(sl_export_report,path=archive,export_path=export_path,action="publish"))
 put(producer,"public-report-anchor.rds")
@@ -131,5 +153,5 @@ write_table(do.call(rbind,lapply(names(native_timing),function(n)
     data.frame(operation=n,calls=native_timing[[n]][[1L]],seconds=native_timing[[n]][[2L]]))),"native-verification-timing.tsv")
 write_table(data.frame(verified=TRUE,snapshot=producer[["snapshot_id"]],report=producer[["report_id"]],sha256=producer[["sha256"]],
     bytes=file.size(export_path),restored_sequence=z[["sequence"]],restored_tip=z[["tip"]],scientific_work=0L),"public-report-verification.tsv")
-writeLines("RP09 ANCHORED RESTORE AND PUBLIC REPORT PASS",file.path(out,"VERIFICATION_PASS"))
-cat(sprintf("RP09 ANCHORED RESTORE AND PUBLIC REPORT PASS. %d assertions. Zero scientific work.\n",checks))
+writeLines(pass_message,file.path(out,"VERIFICATION_PASS"))
+cat(sprintf("%s. %d assertions. Zero scientific work.\n",pass_message,checks))

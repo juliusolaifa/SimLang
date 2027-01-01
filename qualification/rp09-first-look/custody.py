@@ -64,12 +64,12 @@ def check_zip(archive, dst, digest):
     print(f"GitHub archive and {len(expected)} manifested members verified.", flush=True)
 
 
-def inventory(path):
+def inventory(path,events=2000):
     missing = ValueError("Incomplete or unexpected live store inventory")
     if not stat.S_ISDIR(path.lstat().st_mode) or {p.name for p in path.iterdir()} != {"binding.rds", "ledger"}:
         raise missing
     ledger = path / "ledger"
-    paths = ["binding.rds", "ledger/header.rds"] + [f"ledger/e-{n:08d}.rds" for n in range(1, 2001)]
+    paths = ["binding.rds", "ledger/header.rds"] + [f"ledger/e-{n:08d}.rds" for n in range(1, events+1)]
     if not stat.S_ISDIR(ledger.lstat().st_mode) or {p.name for p in ledger.iterdir()} != {
         p.removeprefix("ledger/") for p in paths[1:]
     }:
@@ -85,12 +85,12 @@ def inventory(path):
 
 
 def verify_boundary(executed, boundary):
-    current = inventory(executed / "live-store")
+    current = inventory(executed / "live-store",int(boundary["look"]["sequence"]))
     if current != boundary["store_inventory"]:
         raise ValueError("Live store bytes disagree with independent anchor")
     if sha(executed / "MANIFEST.sha256") != boundary["execution_manifest_sha256"]:
         raise ValueError("Execution evidence manifest disagrees with independent anchor")
-    if single(executed / "plan-identities.tsv") != boundary["plan"] or single(executed / "first-look.tsv") != boundary["look"]:
+    if single(executed / "plan-identities.tsv") != boundary["plan"] or single(executed / boundary.get("look_file","first-look.tsv")) != boundary["look"]:
         raise ValueError("Plan or look identity disagrees with independent anchor")
     return current
 
@@ -129,10 +129,11 @@ def refusal(executed, anchor_file):
     with tempfile.TemporaryDirectory(prefix="rp09-anchor-controls-") as tmp:
         trial = Path(tmp)
         shutil.copytree(executed / "live-store",trial / "live-store")
-        for name in ("MANIFEST.sha256","first-look.tsv","plan-identities.tsv"):
+        for name in ("MANIFEST.sha256",boundary.get("look_file","first-look.tsv"),"plan-identities.tsv"):
             shutil.copy2(executed / name,trial / name)
-        last = trial / "live-store/ledger/e-00002000.rds"
-        before = trial / "live-store/ledger/e-00001999.rds"
+        ending = int(boundary["look"]["sequence"])
+        last = trial / f"live-store/ledger/e-{ending:08d}.rds"
+        before = trial / f"live-store/ledger/e-{ending-1:08d}.rds"
         for control, paths in (("missing final event",(last,)),("rollback two events",(last,before)),
                                ("corrupt terminal event",(last,))):
             saved = {p:p.read_bytes() for p in paths}

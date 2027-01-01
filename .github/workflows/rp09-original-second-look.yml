@@ -1,0 +1,207 @@
+name: SimLang original RP09 second-look qualification
+on:
+  push:
+    branches: [qualification/rp09-second-look-predispatch, acceptance/rp09-original-second-look]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  TZ: UTC
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+
+jobs:
+  ordered-second-look:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    outputs:
+      evidence_id: ${{ steps.upload.outputs.artifact-id }}
+      evidence_digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        timeout-minutes: 8
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Authenticate accepted first-look store and adopted package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runner="$RUNNER_TEMP/rp09-second"
+          result="$runner/executed"
+          mkdir -p "$result"
+          source qualification/rp09-first-look/download-second-input.sh
+          production=ee38b7f630baa7f152c7fde92af88762432a3879
+          tree=66c0f8a02c523af97a73e98a0a19958871182e6b
+          test "$(git rev-parse HEAD:SimLang)" = "$tree"
+          git diff --exit-code "$production" HEAD -- SimLang qualification/wave4
+          printf 'production=%s\npackage_tree=%s\nharness=%s\nbranch=%s\nrun=%s\n' \
+            "$production" "$tree" "$GITHUB_SHA" "$GITHUB_REF_NAME" "$GITHUB_RUN_ID" > "$result/source-identity.txt"
+          python3 tools/run_qualification.py --verify-only | tee "$result/source-verification.log"
+          download_rp09_predecessor "$runner"
+          /usr/bin/time -v -o "$result/predecessor-prefix-resources.txt" python3 qualification/rp09-first-look/second.py prepare \
+            "$runner/first" "$runner/first-anchor" "$runner/first-final" "$result" | tee "$result/predecessor-prefix.log"
+          install_rp09_build "$runner/first" "$runner/library" "$result"
+          grep -Fx 'Status: OK' "$runner/first/inherited/r-cmd-check-linux.log"
+          cp "$runner/first/inherited/r-cmd-check-linux.log" "$result/predecessor/"
+      - name: Restore the accepted prefix without scientific dispatch
+        if: github.ref_name == 'qualification/rp09-second-look-predispatch'
+        run: |
+          set -euo pipefail
+          runner="$RUNNER_TEMP/rp09-second"
+          result="$runner/executed"
+          /usr/bin/time -v -o "$result/process-resources.txt" Rscript --vanilla qualification/rp09-first-look/execute.R \
+            "$PWD" "$result" "$runner/library" second-static "$PWD/qualification/rp09-first-look" "$runner/first" 2>&1 | tee "$result/second-look-linux.log"
+          test ! -e "$result/EXECUTION_PASS"
+          python3 qualification/rp09-first-look/second.py prefix "$result" 2000 | tee "$result/post-prefix-verification.log"
+          cat "$result/computational-accounting.tsv"
+      - name: Execute only scientific slots 1000 through 1999
+        if: github.ref_name == 'acceptance/rp09-original-second-look'
+        run: |
+          set -euo pipefail
+          runner="$RUNNER_TEMP/rp09-second"
+          result="$runner/executed"
+          /usr/bin/time -v -o "$result/process-resources.txt" Rscript --vanilla qualification/rp09-first-look/execute.R \
+            "$PWD" "$result" "$runner/library" second "$PWD/qualification/rp09-first-look" "$runner/first" 2>&1 | tee "$result/second-look-linux.log"
+          grep -Fx 'RP09 SECOND LOOK NATIVE EXECUTION PASS' "$result/EXECUTION_PASS"
+          /usr/bin/time -v -o "$result/post-prefix-resources.txt" python3 qualification/rp09-first-look/second.py prefix "$result" 4000 \
+            | tee "$result/post-prefix-verification.log"
+          cat "$result/second-look.tsv" "$result/computational-accounting.tsv" "$result/phase-timing.tsv"
+      - name: Preserve original-prefix, completed or first-failure evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          result="$RUNNER_TEMP/rp09-second/executed"
+          source qualification/rp09-first-look/download-second-input.sh
+          if test -d "$result/live-store"; then
+            du -sb "$result/live-store" > "$result/store-apparent-bytes.txt"
+            du -sB1 "$result/live-store" > "$result/store-filesystem-bytes.txt"
+          fi
+          git diff --exit-code -- SimLang qualification/wave4
+          manifest_rp09_result "$result"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        id: upload
+        with:
+          name: rp09-second-execution-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rp09-second/executed/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
+  issue-independent-anchor:
+    if: github.run_attempt == '1' && github.ref_name == 'acceptance/rp09-original-second-look'
+    needs: ordered-second-look
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      anchor_id: ${{ steps.upload.outputs.artifact-id }}
+      anchor_digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Independently verify actual new work and issue the continuation anchor
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVIDENCE: ${{ needs.ordered-second-look.outputs.evidence_id }}
+          EVIDENCE_DIGEST: ${{ needs.ordered-second-look.outputs.evidence_digest }}
+        run: |
+          set -euo pipefail
+          runner="$RUNNER_TEMP/rp09-second-anchor"
+          mkdir -p "$runner/result"
+          source qualification/rp09-first-look/download-second-input.sh
+          download_rp09_artifact "$EVIDENCE" "$EVIDENCE_DIGEST" "$GITHUB_RUN_ID" "$GITHUB_SHA" "$runner/second"
+          cp "$runner/second.metadata.json" "$runner/result/execution-artifact.json"
+          /usr/bin/time -v -o "$runner/result/independent-audit-resources.txt" python3 qualification/rp09-first-look/second.py issue \
+            "$runner/second" "$runner/result" "$GITHUB_RUN_ID" "$GITHUB_SHA" "$EVIDENCE" "$EVIDENCE_DIGEST" \
+            | tee "$runner/result/independent-anchor-and-grid.log"
+          cp "$runner/second/predecessor/FIRST_LOOK_BOUNDARY.json" "$runner/result/"
+          manifest_rp09_result "$runner/result"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: upload
+        with:
+          name: rp09-second-anchor-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rp09-second-anchor/result/
+          if-no-files-found: error
+          retention-days: 30
+
+  verify-native-custody:
+    if: github.run_attempt == '1' && github.ref_name == 'acceptance/rp09-original-second-look'
+    needs: [ordered-second-look, issue-independent-anchor]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        timeout-minutes: 8
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Verify second anchor and preserve first-look rollback controls
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVIDENCE: ${{ needs.ordered-second-look.outputs.evidence_id }}
+          EVIDENCE_DIGEST: ${{ needs.ordered-second-look.outputs.evidence_digest }}
+          ANCHOR: ${{ needs.issue-independent-anchor.outputs.anchor_id }}
+          ANCHOR_DIGEST: ${{ needs.issue-independent-anchor.outputs.anchor_digest }}
+        run: |
+          set -euo pipefail
+          runner="$RUNNER_TEMP/rp09-second-verify"
+          result="$runner/result"
+          mkdir -p "$result"
+          source qualification/rp09-first-look/download-second-input.sh
+          download_rp09_predecessor "$runner"
+          download_rp09_artifact "$ANCHOR" "$ANCHOR_DIGEST" "$GITHUB_RUN_ID" "$GITHUB_SHA" "$runner/anchor"
+          download_rp09_artifact "$EVIDENCE" "$EVIDENCE_DIGEST" "$GITHUB_RUN_ID" "$GITHUB_SHA" "$runner/second"
+          anchor="$runner/anchor/SECOND_LOOK_BOUNDARY.json"
+          jq -e --arg id "$EVIDENCE" --arg sha "$EVIDENCE_DIGEST" --arg head "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
+            '.execution_artifact==$id and .execution_artifact_digest==$sha and .execution_commit==$head and .execution_run==$run' "$anchor"
+          cp "$runner/anchor.metadata.json" "$result/anchor-artifact.json"
+          cp "$anchor" "$result/"
+          sha256sum "$anchor" | awk '{print $1}' > "$result/accepted-boundary.sha256"
+          /usr/bin/time -v -o "$result/external-control-resources.txt" python3 qualification/rp09-first-look/custody.py refusal \
+            "$runner/second" "$anchor" "$result/external-custody-verification.json"
+          python3 qualification/rp09-first-look/second.py verify "$runner/second" "$anchor" "$result/verified-prefix-before.json"
+          chmod -R a-w "$runner/second" "$runner/first" "$runner/anchor"
+      - name: Restore cumulative original evidence and verify native public report
+        run: |
+          set -euo pipefail
+          runner="$RUNNER_TEMP/rp09-second-verify"
+          result="$runner/result"
+          source qualification/rp09-first-look/download-second-input.sh
+          install_rp09_build "$runner/first" "$runner/library" "$result"
+          /usr/bin/time -v -o "$result/process-resources.txt" Rscript --vanilla qualification/rp09-first-look/verify.R \
+            "$PWD" "$result" "$runner/library" "$runner/second" "$runner/anchor" "$PWD/qualification/rp09-first-look" \
+            "$runner/first" 2>&1 | tee "$result/anchored-rp09-linux.log"
+          grep -Fx 'RP09.2 ANCHORED RESTORE AND PUBLIC REPORT PASS' "$result/VERIFICATION_PASS"
+          python3 qualification/rp09-first-look/second.py verify "$runner/second" "$runner/anchor/SECOND_LOOK_BOUNDARY.json" \
+            "$result/verified-prefix-after.json"
+          cmp "$result/verified-prefix-before.json" "$result/verified-prefix-after.json"
+          cat "$result/public-report-verification.tsv" "$result/verification-timing.tsv"
+      - name: Preserve final report and verification logs
+        if: always()
+        run: |
+          set -euo pipefail
+          source qualification/rp09-first-look/download-second-input.sh
+          git diff --exit-code -- SimLang qualification/wave4
+          manifest_rp09_result "$RUNNER_TEMP/rp09-second-verify/result"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rp09-second-verified-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rp09-second-verify/result/
+          if-no-files-found: error
+          retention-days: 30

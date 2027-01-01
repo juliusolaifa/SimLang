@@ -14,29 +14,33 @@ A = ((0,1,0),(0,0,1),(-810728,1403580,0))
 B = ((0,1,0),(0,0,1),(-1370589,0,527612))
 
 
+def verify_stream_row(row,slot,initial):
+    assert slot == int(row["scientific_slot"]) == int(row["stream_slot"])
+    assert int(row["seed"]) == 2026 and int(row["used"]) == 40
+    u = power(A,slot*2**127,initial[:3],M)
+    v = power(B,slot*2**127,initial[3:],N)
+    assert u+v == integers(row["start"]), (slot,"initial")
+    wanted = integers(row["numerators"])
+    assert len(wanted) == 40
+    for captured in wanted:
+        u = u[1:] + ((1403580*u[1]-810728*u[0])%M,)
+        v = v[1:] + ((527612*v[2]-1370589*v[0])%N,)
+        assert captured == 1+(u[-1]-v[-1]-1)%M, (slot,"primitive")
+    assert u+v == integers(row["end"]), (slot,"cursor")
+    lower,upper,truth = [struct.unpack(">d",bytes.fromhex(row[key]))[0]
+        for key in ("lower_bits","upper_bits","truth_bits")]
+    member = lower <= truth <= upper
+    assert truth == 0 and member == int(row["membership"])
+    return int(member)
+
+
 def verify(evidence):
     data = rows(evidence / "independent-unit-audit.tsv")
     assert len(data) == 1000
     initial = master(2026)
     observed = 0
     for slot,row in enumerate(data):
-        assert slot == int(row["scientific_slot"]) == int(row["stream_slot"])
-        assert int(row["seed"]) == 2026 and int(row["used"]) == 40
-        u = power(A,slot*2**127,initial[:3],M)
-        v = power(B,slot*2**127,initial[3:],N)
-        assert u+v == integers(row["start"]), (slot,"initial")
-        wanted = integers(row["numerators"])
-        assert len(wanted) == 40
-        for captured in wanted:
-            u = u[1:] + ((1403580*u[1]-810728*u[0])%M,)
-            v = v[1:] + ((527612*v[2]-1370589*v[0])%N,)
-            assert captured == 1+(u[-1]-v[-1]-1)%M, (slot,"primitive")
-        assert u+v == integers(row["end"]), (slot,"cursor")
-        lower,upper,truth = [struct.unpack(">d",bytes.fromhex(row[key]))[0]
-            for key in ("lower_bits","upper_bits","truth_bits")]
-        member = lower <= truth <= upper
-        assert truth == 0 and member == int(row["membership"])
-        observed += member
+        observed += verify_stream_row(row,slot,initial)
     look, = rows(evidence / "first-look.tsv")
     k = observed
     good = []
