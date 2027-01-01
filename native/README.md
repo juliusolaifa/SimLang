@@ -1,10 +1,11 @@
-# SimLang native engine — numerical candidate services
+# SimLang native engine — occurrence and numerical services
 
 This Rust workspace implements the adopted Phase 6 M1 foundations and the next
-checked plans, followed by bounded numerical candidate realization. It contains
+checked plans, bounded numerical candidate realization, and the occurrence and
+durable-BEGIN component. It contains
 one engine library and a standalone CLI,
 with no third-party Rust dependencies. The native development version is
-`0.1.0-dev.3`; the frozen R reference remains `0.0.0.9214` at
+`0.1.0-dev.4`; the frozen R reference remains `0.0.0.9214` at
 `ee38b7f630baa7f152c7fde92af88762432a3879`.
 
 ## Build and check an example
@@ -21,8 +22,8 @@ cargo build --release --locked --offline
 ```
 
 The Linux qualification artifact contains `simlang` and a `simLang` alias for
-the same executable, both examples, the identity schema and a separate numerical
-qualification driver. The artifact is for
+the same executable, both examples, the identity schema and separate numerical
+and BEGIN qualification drivers. The artifact is for
 Ubuntu 24.04 x86_64. R and Python serve as independent qualification tools; the
 native binary has no R or Python runtime dependency.
 
@@ -38,7 +39,7 @@ Source binding covers **one combined module**. If the module declares multiple
 studies, use `--study NAME`. Execute and report declarations bind by the selected
 study name; each is optional, unique and checked within this module. Their stores
 must agree when both requests are present. They remain prospective requests.
-Multi-file loading and live store binding are subsequent work. Unreferenced
+Multi-file loading and production store binding are subsequent work. Unreferenced
 method bodies and unselected study bodies are outside the selected scientific
 type-check scope.
 
@@ -137,8 +138,12 @@ source or accessing a store.
   random packets, exact-to-represented conversion witnesses, typed per-port
   candidates and immutable source-bound receipts. This service accepts an
   opaque checked document; caller JSON supplies no authority.
+- `occurrence`: complete bounded task/assignment registration, exact declaration
+  input/grant witnesses, explicit private-root store mapping, exclusive fresh
+  ownership, immutable durable BEGIN and live-cut integrity checks. The owned
+  handles supply no production invocation, admission or resume capability.
 
-Run `python3 tools/run_p6_m1_realization_qualification.py --help` from the repository
+Run `python3 tools/run_p6_m1_begin_qualification.py --help` from the repository
 root. The Linux workflow preserves the complete frozen R package, replays the
 adopted frontend and primitive RNG comparisons, compares supported static
 projections with the actual R reference, independently reconstructs canonical
@@ -148,6 +153,11 @@ frozen R numerical realization boundary. Numerical boundary vectors and analytic
 identities use a preregistered operation-specific comparison profile. The workflow
 retains native/reference logs, exact source identities, separate primary and
 auxiliary work counts and published artifact hashes.
+
+The BEGIN suite independently inspects persisted registration and task evidence,
+tests fresh-store and live-lock exclusion, source and grant mutations, open
+attempts, uncertain publication and actual child-process loss. Its operational
+store work is separate from the retained numerical/RNG regressions.
 
 ## Numerical qualification driver
 
@@ -181,10 +191,45 @@ Its comparison corpus establishes deterministic conformance, not a general
 numerical error certificate or a distributional/scientific acceptance result.
 See the contract and qualification profile for exact bounds and comparisons.
 
-The controlling scope is
-[the increment contract](../planning/phase6/m1-serial-realization/CONTRACT.md).
-Governed dispatch, scientific admission, durable evidence, recovery and reporting
-are subsequent M1 work. Initial M1 acceptance still requires the adopted A1-shaped
+The numerical scope remains
+[the numerical contract](../planning/phase6/m1-serial-realization/CONTRACT.md).
+
+## Occurrence and durable-BEGIN qualification
+
+The separate development driver exercises the next lifecycle component:
+
+```sh
+cd native
+cargo build --release --examples --locked --offline
+simlang_qualification_root="$(mktemp -d)"
+./target/release/examples/begin_vectors begin examples/SampleMeanDemo.sl "$simlang_qualification_root" example-1
+```
+
+The root must be a fresh, empty absolute private directory with mode 0700.
+One occurrence reserves that root before any child store is created. The source's
+exact relative store name is resolved beneath it under the explicit
+`qualification-relative-store-v1` mapping. This example creates an isolated
+operational store; it does not open the source's production location. Its output
+binds the persisted registration and BEGIN to the checked source, exact unit and
+generator task, declaration inputs/grants and assigned random-stream start.
+
+The complete supported roster is registered, but only one generator BEGIN is
+recorded. The attempt remains open. A second BEGIN, existing or overlapping
+store, missing runtime parent or unsupported occurrence policy receives a typed refusal.
+Dropping or restarting the process does not resolve that attempt. There is no
+JSON import, writable reopen or recovery interface.
+
+The Linux local-store profile records file and directory synchronization and
+holds exclusive ownership. Tests cover the declared process-loss boundary;
+hardware power loss, hostile path replacement, remote stores and general
+recovery are outside this qualification. The driver consumes zero primitive
+words, realizes no candidate and admits or commits no scientific result.
+
+The controlling current scope is
+[the BEGIN contract](../planning/phase6/m1-durable-begin/CONTRACT.md).
+Public `run FILE` remains unavailable. Governed per-task invocation, scientific
+admission/commitment, complete scientific evidence, recovery and reporting are
+subsequent M1 work. Initial M1 acceptance still requires the adopted A1-shaped
 source-to-report path; complete M1 retains the full mandatory capability matrix,
 including the bounded A3/A4 fitting and inference rows.
 
