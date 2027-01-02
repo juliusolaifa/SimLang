@@ -168,7 +168,7 @@ fn positive_ratio_cmp(mut a: u128, mut b: u128, mut c: u128, mut d: u128) -> std
         reverse = !reverse;
     }
 }
-fn exact_positive_range(value: &Exact, minimum: &Exact, maximum: &Exact) -> bool {
+pub(crate) fn exact_positive_range(value: &Exact, minimum: &Exact, maximum: &Exact) -> bool {
     value.is_nonnegative()
         && positive_ratio_cmp(
             value.numerator().unsigned_abs(),
@@ -245,7 +245,7 @@ pub(crate) enum Value {
     Boolean(bool),
     Vector(Vec<f64>),
     StudentT(f64),
-    Atom(crate::probability::ScalarLaw),
+    ScalarLaw(crate::probability::ScalarLaw),
     Interval(f64, f64),
     RegressionFit(FitValue),
     RegressionStandardErrors(registered_fit::CoefficientStandardErrors),
@@ -284,7 +284,7 @@ impl Value {
                 ("kind", Json::string("vector")),
                 ("value_bits", string_array(v.iter().map(|x| bits(*x)))),
             ]),
-            Self::Atom(law) => law.law_json(),
+            Self::ScalarLaw(law) => law.law_json(),
             Self::StudentT(v) => Json::object(vec![
                 ("kind", Json::string("law")),
                 ("name", Json::string("StudentT")),
@@ -838,7 +838,7 @@ pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result
                 "mean" | "sd" | "variance" => {
                     let args = arguments(node, &["x"])?;
                     let value = eval(args[0], env)?;
-                    if let Value::Atom(law) = &value
+                    if let Value::ScalarLaw(law) = &value
                         && matches!(name, "mean" | "variance")
                     {
                         return scalar(if name == "mean" {
@@ -850,7 +850,7 @@ pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result
                     if name == "variance" {
                         return Err(RealizationError::new(
                             "LAW_QUERY_PROFILE",
-                            "variance requires a registered atom descriptor",
+                            "variance requires a registered scalar law descriptor",
                         ));
                     }
                     let Value::Vector(x) = value else {
@@ -875,27 +875,34 @@ pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result
                     )?;
                     scalar(x.sqrt())
                 }
-                "PointMass" | "Bernoulli" => {
-                    let family = crate::probability::Family::named(name).expect("registered atom");
-                    let args = arguments(node, &[family.parameter()])?;
-                    let Value::Exact(parameter) = eval(args[0], env)? else {
-                        return Err(RealizationError::new(
-                            "LAW_PARAMETER_TYPE",
-                            "an exact numeric scalar law parameter is required",
-                        ));
-                    };
-                    crate::probability::ScalarLaw::new(family, parameter).map(Value::Atom).map_err(|code| {
+                "PointMass" | "Bernoulli" | "Binomial" | "Poisson" => {
+                    let family =
+                        crate::probability::Family::named(name).expect("registered scalar law");
+                    let args = arguments(node, family.parameters())?;
+                    let values = args
+                        .into_iter()
+                        .map(|arg| {
+                            let Value::Exact(parameter) = eval(arg, env)? else {
+                                return Err(RealizationError::new(
+                                    "LAW_PARAMETER_TYPE",
+                                    "an exact numeric scalar law parameter is required",
+                                ));
+                            };
+                            Ok(parameter)
+                        })
+                        .collect::<Result<Vec<_>>>()?;
+                    crate::probability::ScalarLaw::new(family, values).map(Value::ScalarLaw).map_err(|code| {
                         RealizationError::new(code, "parameter lies outside the registered exact or represented law domain")
                     })
                 }
                 "mass" | "cdf" => {
                     let args = arguments(node, &["D", "x"])?;
-                    let (Value::Atom(law), Value::Exact(threshold)) =
+                    let (Value::ScalarLaw(law), Value::Exact(threshold)) =
                         (eval(args[0], env)?, eval(args[1], env)?)
                     else {
                         return Err(RealizationError::new(
                             "LAW_QUERY_PROFILE",
-                            "a registered atom and an exact scalar threshold are required",
+                            "a registered scalar law and an exact scalar threshold are required",
                         ));
                     };
                     scalar(
@@ -903,7 +910,7 @@ pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result
                             .map_err(|code| {
                                 RealizationError::new(
                                     code,
-                                    "represented atom support comparison is unresolved",
+                                    "represented law probability is unresolved",
                                 )
                             })?,
                     )
@@ -934,7 +941,7 @@ pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result
                     let args = arguments(node, &["D", "p"])?;
                     let distribution = eval(args[0], env)?;
                     let p_value = eval(args[1], env)?;
-                    if let Value::Atom(law) = &distribution {
+                    if let Value::ScalarLaw(law) = &distribution {
                         let Value::Exact(p) = p_value else {
                             return Err(RealizationError::new(
                                 "LAW_QUERY_PROFILE",
@@ -1092,6 +1099,8 @@ fn inspect_expression(node: &Json, budget: &mut usize) -> Result<()> {
                         | "interval"
                         | "PointMass"
                         | "Bernoulli"
+                        | "Binomial"
+                        | "Poisson"
                         | "mass"
                         | "cdf"
                         | "variance"
@@ -1183,7 +1192,7 @@ pub(crate) fn validate_value(value: Value, ty: &Json) -> Result<Value> {
             "FIT_CARRIER",
             "registered fit has the wrong carrier",
         )?,
-        Value::Atom(law) => require(
+        Value::ScalarLaw(law) => require(
             domain == law.family.name() && list(ty, "shape")?.is_empty(),
             "REALIZATION_CARRIER",
             "atom law has the wrong carrier",

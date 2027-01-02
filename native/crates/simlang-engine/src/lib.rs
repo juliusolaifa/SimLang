@@ -3,6 +3,7 @@
 pub mod checked;
 pub mod commitment;
 pub mod consumers;
+mod discrete;
 pub mod evaluation;
 pub mod exact;
 pub mod frontend;

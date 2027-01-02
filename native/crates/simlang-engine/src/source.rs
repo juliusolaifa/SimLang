@@ -66,7 +66,7 @@ impl Type {
         match self.domain.as_str() {
             "Integer" | "Natural" | "PositiveInteger" => "exact_integer",
             "Boolean" | "Hypothesis" => "boolean",
-            "StudentT" | "Normal" | "PointMass" | "Bernoulli" => "law",
+            "StudentT" | "Normal" | "PointMass" | "Bernoulli" | "Binomial" | "Poisson" => "law",
             "Interval" => "interval",
             registered_fit::DOMAIN => "registered_fit",
             registered_fit::STANDARD_ERRORS_DOMAIN => "registered_regression_standard_errors",
@@ -876,6 +876,29 @@ fn requirement(
     Ok(())
 }
 
+fn scalar_law_parameters(
+    args: &[&Json],
+    env: &BTreeMap<String, Value>,
+    builder: &mut Builder,
+    scope: &str,
+) -> Result<(Vec<Exact>, BTreeMap<String, Port>)> {
+    let mut exact_values = Vec::with_capacity(args.len());
+    let mut dependencies = BTreeMap::new();
+    for arg in args {
+        let value = infer(arg, env, builder, scope)?;
+        let exact = value.exact.ok_or_else(|| {
+            error(
+                arg,
+                "LAW_PARAMETER_TYPE",
+                "the bounded scalar law requires an exact numeric parameter",
+            )
+        })?;
+        exact_values.push(exact);
+        dependencies.extend(value.dependencies);
+    }
+    Ok((exact_values, dependencies))
+}
+
 fn infer(
     node: &Json,
     env: &BTreeMap<String, Value>,
@@ -1162,10 +1185,13 @@ fn infer(
                         return Ok(Value {
                             ty: Type::scalar(if op == "variance" {
                                 "NonnegativeReal"
-                            } else if family == crate::probability::Family::Bernoulli {
-                                "Probability"
                             } else {
-                                "Real"
+                                match family {
+                                    crate::probability::Family::Bernoulli => "Probability",
+                                    crate::probability::Family::Binomial
+                                    | crate::probability::Family::Poisson => "NonnegativeReal",
+                                    _ => "Real",
+                                }
                             }),
                             exact: None,
                             boolean: None,
@@ -1176,7 +1202,7 @@ fn infer(
                         op != "variance",
                         node,
                         "LAW_QUERY_PROFILE",
-                        "variance currently requires a registered atom descriptor",
+                        "variance currently requires a registered scalar law descriptor",
                     )?;
                     need(
                         input.ty.numeric() && input.ty.shape.len() == 1,
@@ -1230,18 +1256,12 @@ fn infer(
                         dependencies: input.dependencies,
                     })
                 }
-                "PointMass" | "Bernoulli" => {
-                    let family = crate::probability::Family::named(op).expect("registered atom");
-                    let args = arguments(node, &[family.parameter()])?;
-                    let input = infer(args[0], env, builder, scope)?;
-                    let exact = input.exact.ok_or_else(|| {
-                        error(
-                            node,
-                            "LAW_PARAMETER_TYPE",
-                            "the bounded atom query profile requires an exact numeric parameter",
-                        )
-                    })?;
-                    crate::probability::ScalarLaw::new(family, exact).map_err(|code| {
+                "PointMass" | "Bernoulli" | "Binomial" | "Poisson" => {
+                    let family =
+                        crate::probability::Family::named(op).expect("registered scalar law");
+                    let args = arguments(node, family.parameters())?;
+                    let (values, dependencies) = scalar_law_parameters(&args, env, builder, scope)?;
+                    crate::probability::ScalarLaw::new(family, values).map_err(|code| {
                         error(
                             node,
                             code,
@@ -1252,7 +1272,7 @@ fn infer(
                         ty: Type::scalar(op),
                         exact: None,
                         boolean: None,
-                        dependencies: input.dependencies,
+                        dependencies,
                     })
                 }
                 "mass" | "cdf" => {
@@ -1264,7 +1284,7 @@ fn infer(
                             && threshold.exact.is_some(),
                         node,
                         "LAW_QUERY_PROFILE",
-                        "a registered atom and an exact scalar threshold are required",
+                        "a registered scalar law and an exact scalar threshold are required",
                     )?;
                     Ok(Value {
                         ty: Type::scalar("Probability"),
@@ -1314,11 +1334,10 @@ fn infer(
                 "quantile" => {
                     let args = arguments(node, &["D", "p"])?;
                     let distribution = infer(args[0], env, builder, scope)?;
+                    let family = crate::probability::Family::named(&distribution.ty.domain);
                     need(
-                        matches!(
-                            distribution.ty.domain.as_str(),
-                            "StudentT" | "Normal" | "Bernoulli" | "PointMass"
-                        ),
+                        matches!(distribution.ty.domain.as_str(), "StudentT" | "Normal")
+                            || family.is_some(),
                         node,
                         "QUANTILE_LAW",
                         "a registered scalar law descriptor is required",
@@ -1355,11 +1374,7 @@ fn infer(
                         node,
                     )?;
                     Ok(Value {
-                        ty: Type::scalar(if distribution.ty.domain == "Bernoulli" {
-                            "Natural"
-                        } else {
-                            "Real"
-                        }),
+                        ty: Type::scalar(family.map_or("Real", |family| family.result_domain())),
                         exact: None,
                         boolean: None,
                         dependencies: combine(&distribution, &probability),
@@ -3045,7 +3060,7 @@ fn method(
                     || crate::probability::Family::named(&value.ty.domain).is_some(),
                 entry,
                 "LOCAL_PROFILE",
-                "the checked method profile permits ordinary scalar locals and registered atom descriptors",
+                "the checked method profile permits ordinary scalar locals and registered scalar law descriptors",
             )?;
             if !matches!(child(entry, "type"), Json::Null) {
                 let annotation = parse_type(child(entry, "type"), &dimensions, builder, scope)?;
@@ -3711,11 +3726,11 @@ pub(crate) fn bind(
             "SHADOWED_OPERATION",
             "a design factor shadows the registered law constructor",
         )?;
-        let formals = scalar_family.map_or_else(
-            || vec!["mean", "variance"],
-            |family| vec![family.parameter()],
+        let formals = scalar_family.map_or(
+            &["mean", "variance"][..],
+            crate::probability::Family::parameters,
         );
-        (arguments(law, &formals)?, None)
+        (arguments(law, formals)?, None)
     };
 
     let target_block = sections["targets"];
@@ -3858,41 +3873,32 @@ pub(crate) fn bind(
                 parameters,
                 obligation,
             ) = if let Some(family) = scalar_family {
-                let parameter = infer(law_args[0], &row, &mut builder, &scenario_id)?;
-                need(
-                    parameter.ty.scalar_numeric(),
-                    law_args[0],
-                    "LAW_PARAMETER_TYPE",
-                    "a numeric scalar law parameter is required",
-                )?;
-                let exact = parameter.exact.clone().ok_or_else(|| {
-                    error(
-                        law_args[0],
-                        "GENERATOR_PREMISE",
-                        "a registered scalar law requires an exact design parameter",
-                    )
-                })?;
+                let (values, dependencies) =
+                    scalar_law_parameters(&law_args, &row, &mut builder, &scenario_id)?;
+                let mut parameters = family
+                    .parameters()
+                    .iter()
+                    .zip(&values)
+                    .map(|(name, value)| (*name, Json::string(value.canonical())))
+                    .collect::<Vec<_>>();
                 let admitted =
-                    crate::probability::ScalarLaw::new(family, exact).map_err(|code| {
+                    crate::probability::ScalarLaw::new(family, values).map_err(|code| {
                         error(
-                            law_args[0],
+                            law,
                             code,
                             "parameter lies outside the registered exact or represented law domain",
                         )
                     })?;
+                parameters.extend([
+                    ("represented_parameter", admitted.represented_json()),
+                    ("sampler_profile", Json::string(admitted.contract())),
+                ]);
                 (
                     family.operation(),
                     family.result_domain(),
                     admitted.words_per_observation(),
-                    parameter.dependencies.clone(),
-                    vec![
-                        (family.parameter(), parameter.value_json()),
-                        (
-                            "represented_parameter",
-                            Json::string(admitted.represented_bits()),
-                        ),
-                        ("sampler_profile", Json::string(admitted.contract())),
-                    ],
+                    dependencies,
+                    parameters,
                     "REGISTERED_SCALAR_SAMPLER",
                 )
             } else {

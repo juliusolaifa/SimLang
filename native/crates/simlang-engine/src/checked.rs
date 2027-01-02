@@ -104,7 +104,7 @@ impl PortType {
             }
             Carrier::Law => matches!(
                 self.domain.as_str(),
-                "Normal" | "StudentT" | "PointMass" | "Bernoulli"
+                "Normal" | "StudentT" | "PointMass" | "Bernoulli" | "Binomial" | "Poisson"
             ),
             Carrier::Interval => self.domain == "Interval",
             Carrier::RegressionStandardErrors => {

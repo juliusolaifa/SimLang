@@ -208,10 +208,7 @@ impl Request {
     pub fn validate(&self) -> RngResult<()> {
         self.address.validate()?;
         identity(&self.contract)?;
-        if matches!(
-            self.contract.as_str(),
-            crate::probability::POINT_CONTRACT | crate::probability::BERNOULLI_ENDPOINT_CONTRACT
-        ) {
+        if crate::probability::zero_word_contract(&self.contract) {
             require(
                 self.budget == 0,
                 "BUDGET",

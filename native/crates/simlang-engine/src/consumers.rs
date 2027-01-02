@@ -781,9 +781,9 @@ fn decode_retained_result(result: &Json, output_type: &Json) -> Result<Numeric> 
             crate::registered_fit::FitValue::decode(value).ok_or_else(invalid)?,
         ),
         "law" if text(value, "name")? == "StudentT" => Value::StudentT(bits("df_bits")?),
-        "law" => {
-            Value::Atom(crate::probability::ScalarLaw::decode_value(value).ok_or_else(invalid)?)
-        }
+        "law" => Value::ScalarLaw(
+            crate::probability::ScalarLaw::decode_value(value).ok_or_else(invalid)?,
+        ),
         "interval" => Value::Interval(bits("lower_bits")?, bits("upper_bits")?),
         _ => return Err(invalid()),
     };
