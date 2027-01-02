@@ -2148,6 +2148,181 @@ fn family_case<'a>(
     ))
 }
 
+fn ordered_coefficient_operand(
+    expression: &Json,
+    methods: &BTreeMap<String, MethodResult>,
+) -> bool {
+    let expression = ungroup(expression);
+    let object = ungroup(child(expression, "object"));
+    if tag(expression) != "field" || tag(object) != "name" {
+        return false;
+    }
+    methods
+        .get(text(object, "name"))
+        .and_then(|method| method.ports.get(text(expression, "name")))
+        .is_some_and(|(port, role, _)| {
+            role == "Estimate"
+                && text(&port.ty, "domain") == "Real"
+                && array(&port.ty, "shape") == [Json::number(2)]
+        })
+}
+
+/// Register one original error carrier per fitted output and keep the named
+/// reductions (including paired contrasts and MCSE) at the cohort boundary.
+fn coefficient_evaluations(
+    declarations: &[Json],
+    methods: &BTreeMap<String, MethodResult>,
+    targets: &BTreeMap<String, Target>,
+    scenario: &str,
+    builder: &mut Builder,
+) -> Result<(Vec<Json>, Vec<Json>)> {
+    let mut physical = Vec::new();
+    let mut requested = Vec::new();
+    let mut by_port = BTreeMap::new();
+    let mut by_request = BTreeMap::new();
+    for declaration in declarations {
+        let name = text(declaration, "name");
+        let call = ungroup(child(declaration, "expression"));
+        let callee = ungroup(child(call, "callee"));
+        let operation = text(callee, "name");
+        need(
+            tag(call) == "call" && tag(callee) == "name",
+            call,
+            "EVALUATION_PROFILE",
+            "a direct registered coefficient metric is required",
+        )?;
+        let args = array(call, "arguments");
+        let expected = if operation == "paired_difference" {
+            2
+        } else {
+            1
+        };
+        need(
+            args.len() == expected && args.iter().all(|arg| child(arg, "name") == &Json::Null),
+            call,
+            "EVALUATION_ARGUMENT",
+            "registered coefficient requests use positional operands",
+        )?;
+        let operand = ungroup(child(&args[0], "expression"));
+        let (target_id, selections, base_operation) = match operation {
+            "bias" | "mse" | "rmse" | "failure_rate" => {
+                need(
+                    ordered_coefficient_operand(operand, methods),
+                    operand,
+                    "EVALUATION_ROLE",
+                    "a registered ordered coefficient estimate port is required",
+                )?;
+                let producer_name = text(ungroup(child(operand, "object")), "name");
+                let output_name = text(operand, "name");
+                let (port, _, target_id) = &methods[producer_name].ports[output_name];
+                let target = targets
+                    .values()
+                    .find(|target| target.identity == *target_id)
+                    .expect("target belongs to this scenario");
+                need(
+                    target.ty.domain == "Real" && target.ty.shape == [2],
+                    operand,
+                    "EVALUATION_TARGET",
+                    "coefficient evaluation requires the original ordered target",
+                )?;
+                let selected = if let Some(selection) = by_port.get(&port.producer) {
+                    *selection
+                } else {
+                    builder.node(
+                        &key("evaluation", &[scenario, name]),
+                        "metric.coefficient_error",
+                        name,
+                        target.ty.graph("metric", Some(target_id)),
+                        vec![
+                            ("operand".to_owned(), port.clone(), "internal"),
+                            ("reference".to_owned(), target.port.clone(), "reference"),
+                        ],
+                    )?;
+                    physical.push(Json::object(vec![
+                        ("name", Json::string(name)),
+                        ("operation", Json::string("coefficient_error")),
+                        ("producer", Json::string(producer_name)),
+                        ("output", Json::string(output_name)),
+                        ("producer_identity", Json::string(&port.producer)),
+                        ("target", Json::string(target_id)),
+                        ("target_name", Json::string(&target.name)),
+                        ("uncertainty", Json::string("none")),
+                        ("population", Json::string("eligible")),
+                        (
+                            "denominator_policy",
+                            Json::string("complete_declared_eligible_cohort"),
+                        ),
+                        ("missing_operands", Json::string("withhold_point_estimate")),
+                        ("value", Json::Null),
+                        ("scientific_admission", Json::Bool(false)),
+                    ]));
+                    by_port.insert(port.producer.clone(), name);
+                    name
+                };
+                (target_id.as_str(), vec![selected], operation)
+            }
+            "paired_difference" | "mcse" => {
+                let resolve =
+                    |operand: &Json| {
+                        by_request.get(text(operand, "name")).filter(|_| tag(operand) == "name")
+                        .ok_or_else(|| error(operand, "EVALUATION_DEPENDENCY",
+                            "cohort reductions must refer to a preceding named source request"))
+                    };
+                let (target, selected, base): &(&str, Vec<&str>, &str) = resolve(operand)?;
+                if operation == "paired_difference" {
+                    let (other_target, other_selected, other_base) =
+                        resolve(ungroup(child(&args[1], "expression")))?;
+                    need(
+                        *base == "bias"
+                            && *other_base == "bias"
+                            && target == other_target
+                            && selected.len() == 1
+                            && other_selected.len() == 1
+                            && selected != other_selected,
+                        call,
+                        "EVALUATION_PAIRED_COHORT",
+                        "paired coefficient bias requires distinct ports for the same scenario target",
+                    )?;
+                    (*target, vec![selected[0], other_selected[0]], operation)
+                } else {
+                    need(
+                        matches!(*base, "bias" | "mse" | "rmse" | "paired_difference")
+                            && text(operand, "name") != name,
+                        call,
+                        "UNCERTAINTY_PROFILE",
+                        "registered uncertainty requires a coefficient performance request",
+                    )?;
+                    // Only requests with a point-estimate operation belong in the
+                    // lookup used by other reductions.
+                    (*target, selected.clone(), *base)
+                }
+            }
+            _ => {
+                return Err(error(
+                    call,
+                    "EVALUATION_PROFILE",
+                    "operation is outside the registered coefficient metric profile",
+                ));
+            }
+        };
+        requested.push(Json::object(vec![
+            ("name", Json::string(name)),
+            ("operation", Json::string(operation)),
+            ("base_operation", Json::string(base_operation)),
+            ("target", Json::string(target_id)),
+            (
+                "materializations",
+                Json::Array(selections.iter().map(Json::string).collect()),
+            ),
+            ("source_expression", payload(call)),
+        ]));
+        if operation != "mcse" {
+            by_request.insert(name, (target_id, selections, base_operation));
+        }
+    }
+    Ok((physical, requested))
+}
+
 struct MethodResult {
     descriptor: Json,
     ports: BTreeMap<String, (Port, String, String)>,
@@ -3691,118 +3866,137 @@ pub(crate) fn bind(
             method_descriptors.push(result.descriptor.clone());
             method_results.insert(invocation_name.to_owned(), result);
         }
-        let mut evaluations = Vec::new();
-        for declaration in array(evaluation_block, "body")
-            .iter()
-            .filter(|_| !targets_only)
-        {
-            let name = text(declaration, "name");
-            let call = ungroup(child(declaration, "expression"));
-            need(
-                tag(call) == "call" && tag(child(call, "callee")) == "name",
-                call,
-                "EVALUATION_PROFILE",
-                "an explicit scoped metric call is required",
-            )?;
-            let operation = text(child(call, "callee"), "name");
-            need(
-                matches!(operation, "bias" | "rmse" | "coverage"),
-                call,
-                "EVALUATION_PROFILE",
-                "this increment checks bias, rmse and coverage metric requests",
-            )?;
-            let args = array(call, "arguments");
-            need(
-                args.len() == 2
-                    && matches!(child(&args[0], "name"), Json::Null)
-                    && text(&args[1], "name") == "uncertainty",
-                call,
-                "EVALUATION_ARGUMENT",
-                "a metric requires one explicit port and uncertainty = none",
-            )?;
-            let uncertainty = ungroup(child(&args[1], "expression"));
-            need(
-                tag(uncertainty) == "name" && text(uncertainty, "name") == "none",
-                uncertainty,
-                "UNCERTAINTY_PROFILE",
-                "Monte Carlo uncertainty is outside this checked metric profile",
-            )?;
-            let field = ungroup(child(&args[0], "expression"));
-            need(
-                tag(field) == "field" && tag(child(field, "object")) == "name",
-                field,
-                "EVALUATION_PORT",
-                "a metric operand must name an exact method invocation and output",
-            )?;
-            let producer_name = text(child(field, "object"), "name");
-            let output_name = text(field, "name");
-            let result = method_results.get(producer_name).ok_or_else(|| {
-                error(
-                    field,
-                    "EVALUATION_PORT",
-                    "unknown method invocation in evaluation",
-                )
-            })?;
-            let (port, role, target_id) = result.ports.get(output_name).ok_or_else(|| {
-                error(
-                    field,
-                    "EVALUATION_PORT",
-                    "unknown method output in evaluation",
-                )
-            })?;
-            need(
-                if operation == "coverage" {
-                    role == "ConfidenceSet"
-                } else {
-                    role == "Estimate"
-                },
-                field,
-                "EVALUATION_ROLE",
-                "the metric operand has the wrong scientific role",
-            )?;
-            let target = targets.values().find(|t| &t.identity == target_id).unwrap();
-            let domain = match operation {
-                "rmse" => "NonnegativeReal",
-                "coverage" => "Probability",
-                _ => "Real",
-            };
-            let _ = builder.node(
-                &key("evaluation", &[&scenario_id, name]),
-                &format!("metric.{operation}"),
-                name,
-                Type::scalar(domain).graph("metric", Some(target_id)),
-                vec![
-                    ("operand".to_owned(), port.clone(), "internal"),
-                    ("reference".to_owned(), target.port.clone(), "reference"),
-                ],
-            )?;
-            builder.obligation(
+        let coefficient_profile = !targets_only
+            && array(evaluation_block, "body").iter().any(|declaration| {
+                array(ungroup(child(declaration, "expression")), "arguments")
+                    .first()
+                    .is_some_and(|arg| {
+                        ordered_coefficient_operand(child(arg, "expression"), &method_results)
+                    })
+            });
+        let (evaluations, coefficient_reports) = if coefficient_profile {
+            coefficient_evaluations(
+                array(evaluation_block, "body"),
+                &method_results,
+                &targets,
                 &scenario_id,
-                "METRIC_ADMITTED_COMPLETE_COHORT",
-                "pending_realization_and_admission",
-                call,
-            )?;
-            evaluations.push(Json::object(vec![
-                ("name", Json::string(name)),
-                ("operation", Json::string(operation)),
-                ("producer", Json::string(producer_name)),
-                ("output", Json::string(output_name)),
-                ("producer_identity", Json::string(&port.producer)),
-                ("target", Json::string(target_id)),
-                ("target_name", Json::string(&target.name)),
-                ("uncertainty", Json::string("none")),
-                ("population", Json::string("eligible")),
-                (
-                    "denominator_policy",
-                    Json::string("complete_declared_eligible_cohort"),
-                ),
-                ("missing_operands", Json::string("withhold_point_estimate")),
-                ("value", Json::Null),
-                ("scientific_admission", Json::Bool(false)),
-            ]));
-        }
+                &mut builder,
+            )?
+        } else {
+            let mut evaluations = Vec::new();
+            for declaration in array(evaluation_block, "body")
+                .iter()
+                .filter(|_| !targets_only)
+            {
+                let name = text(declaration, "name");
+                let call = ungroup(child(declaration, "expression"));
+                need(
+                    tag(call) == "call" && tag(child(call, "callee")) == "name",
+                    call,
+                    "EVALUATION_PROFILE",
+                    "an explicit scoped metric call is required",
+                )?;
+                let operation = text(child(call, "callee"), "name");
+                need(
+                    matches!(operation, "bias" | "rmse" | "coverage"),
+                    call,
+                    "EVALUATION_PROFILE",
+                    "this increment checks bias, rmse and coverage metric requests",
+                )?;
+                let args = array(call, "arguments");
+                need(
+                    args.len() == 2
+                        && matches!(child(&args[0], "name"), Json::Null)
+                        && text(&args[1], "name") == "uncertainty",
+                    call,
+                    "EVALUATION_ARGUMENT",
+                    "a metric requires one explicit port and uncertainty = none",
+                )?;
+                let uncertainty = ungroup(child(&args[1], "expression"));
+                need(
+                    tag(uncertainty) == "name" && text(uncertainty, "name") == "none",
+                    uncertainty,
+                    "UNCERTAINTY_PROFILE",
+                    "Monte Carlo uncertainty is outside this checked metric profile",
+                )?;
+                let field = ungroup(child(&args[0], "expression"));
+                need(
+                    tag(field) == "field" && tag(child(field, "object")) == "name",
+                    field,
+                    "EVALUATION_PORT",
+                    "a metric operand must name an exact method invocation and output",
+                )?;
+                let producer_name = text(child(field, "object"), "name");
+                let output_name = text(field, "name");
+                let result = method_results.get(producer_name).ok_or_else(|| {
+                    error(
+                        field,
+                        "EVALUATION_PORT",
+                        "unknown method invocation in evaluation",
+                    )
+                })?;
+                let (port, role, target_id) = result.ports.get(output_name).ok_or_else(|| {
+                    error(
+                        field,
+                        "EVALUATION_PORT",
+                        "unknown method output in evaluation",
+                    )
+                })?;
+                need(
+                    if operation == "coverage" {
+                        role == "ConfidenceSet"
+                    } else {
+                        role == "Estimate"
+                    },
+                    field,
+                    "EVALUATION_ROLE",
+                    "the metric operand has the wrong scientific role",
+                )?;
+                let target = targets.values().find(|t| &t.identity == target_id).unwrap();
+                let domain = match operation {
+                    "rmse" => "NonnegativeReal",
+                    "coverage" => "Probability",
+                    _ => "Real",
+                };
+                let _ = builder.node(
+                    &key("evaluation", &[&scenario_id, name]),
+                    &format!("metric.{operation}"),
+                    name,
+                    Type::scalar(domain).graph("metric", Some(target_id)),
+                    vec![
+                        ("operand".to_owned(), port.clone(), "internal"),
+                        ("reference".to_owned(), target.port.clone(), "reference"),
+                    ],
+                )?;
+                builder.obligation(
+                    &scenario_id,
+                    "METRIC_ADMITTED_COMPLETE_COHORT",
+                    "pending_realization_and_admission",
+                    call,
+                )?;
+                evaluations.push(Json::object(vec![
+                    ("name", Json::string(name)),
+                    ("operation", Json::string(operation)),
+                    ("producer", Json::string(producer_name)),
+                    ("output", Json::string(output_name)),
+                    ("producer_identity", Json::string(&port.producer)),
+                    ("target", Json::string(target_id)),
+                    ("target_name", Json::string(&target.name)),
+                    ("uncertainty", Json::string("none")),
+                    ("population", Json::string("eligible")),
+                    (
+                        "denominator_policy",
+                        Json::string("complete_declared_eligible_cohort"),
+                    ),
+                    ("missing_operands", Json::string("withhold_point_estimate")),
+                    ("value", Json::Null),
+                    ("scientific_admission", Json::Bool(false)),
+                ]));
+            }
+            (evaluations, Vec::new())
+        };
         words_per_scenario.push(words);
-        scenarios.push(Json::object(vec![
+        let mut scenario = vec![
             ("name", Json::string(scenario_label)),
             ("identity", Json::string(scenario_id)),
             ("factors", Json::Array(factor_descriptors)),
@@ -3811,7 +4005,11 @@ pub(crate) fn bind(
             ("targets", Json::Array(target_descriptors)),
             ("methods", Json::Array(method_descriptors)),
             ("evaluations", Json::Array(evaluations)),
-        ]));
+        ];
+        if !coefficient_reports.is_empty() {
+            scenario.push(("coefficient_reports", Json::Array(coefficient_reports)));
+        }
+        scenarios.push(Json::object(scenario));
     }
     let study_names = studies.keys().cloned().collect();
     let (execution, reporting) =

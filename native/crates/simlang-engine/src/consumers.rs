@@ -1620,7 +1620,22 @@ impl OccurrenceStore {
                 )
             })?;
         let result = field(field(&retained, "descriptor")?, "result")?;
-        let value = decode_retained_result(result, &context.task.ty)?;
+        let value = if text(result, "status")? == "NumericalUnavailable"
+            && text(result, "code")? == "FIT_NO_FINITE_POISSON_MLE"
+            && context.task.kind == "output"
+        {
+            // Verify the projection of the original committed failed fit.
+            // A checked output does not perform work at a fitting boundary.
+            let original = context.evaluate();
+            require(
+                numeric_json(&original) == *result,
+                "RECOVERY_CONSUMER_OUTCOME",
+                "retained scientific failure lacks its exact original fitted provenance",
+            )?;
+            original
+        } else {
+            decode_retained_result(result, &context.task.ty)?
+        };
         let plan = plan(&context, &value)?;
         require(
             self.retained_record_bytes(&begin_name)? == context.begin.render()

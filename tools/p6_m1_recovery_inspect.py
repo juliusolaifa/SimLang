@@ -187,7 +187,11 @@ def verify_report(report,snapshot,request,request_id):
             for column in cols:
                 matched=[c for c in cells if c['scenario']==scenario and c['evaluation_name']==column]
                 need(len(matched)==1,'RECOVERY_REPORT_PROJECTION','ambiguous or absent original cell')
-                these.append({k:matched[0][k] for k in CELL_FIELDS})
+                cell=matched[0]
+                projected={k:cell[k] for k in CELL_FIELDS}
+                for key in ('target', 'method_producers', 'contribution_commits', 'quadratic_risk'):
+                    if key in cell: projected[key]=cell[key]
+                these.append(projected)
             rows.append({'scenario':scenario,'cells':these})
         expect.append({'table_index':ix,'columns':cols,'rows':rows})
     need(rd['tables']==expect,'RECOVERY_REPORT_PROJECTION','requested aggregate tables differ from snapshot')
