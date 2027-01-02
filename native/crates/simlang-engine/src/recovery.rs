@@ -183,9 +183,137 @@ pub fn assess(frontier: &OriginalFrontier) -> Result<NonAuthorizingAssessment, R
     }))
 }
 
+/// Decode only the value forms written by the native evidence renderer.
+/// Callers check role-specific file bounds before reading and independently
+/// compare the decoded record with its source-derived expected envelope.
+pub(crate) fn decode_record(text: &str) -> Option<crate::frontend::Json> {
+    let mut reader = RecordReader { rest: text };
+    let value = reader.value(0)?;
+    (reader.rest.is_empty() && value.render() == text).then_some(value)
+}
+
+struct RecordReader<'a> {
+    rest: &'a str,
+}
+
+impl RecordReader<'_> {
+    fn take(&mut self, prefix: &str) -> bool {
+        if let Some(rest) = self.rest.strip_prefix(prefix) {
+            self.rest = rest;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn character(&mut self) -> Option<char> {
+        let character = self.rest.chars().next()?;
+        self.rest = &self.rest[character.len_utf8()..];
+        Some(character)
+    }
+
+    fn string(&mut self) -> Option<String> {
+        self.take("\"").then_some(())?;
+        let mut value = String::new();
+        loop {
+            match self.character()? {
+                '"' => return Some(value),
+                '\\' => value.push(match self.character()? {
+                    '"' => '"',
+                    '\\' => '\\',
+                    'n' => '\n',
+                    'r' => '\r',
+                    't' => '\t',
+                    'b' => '\u{08}',
+                    'f' => '\u{0c}',
+                    'u' => {
+                        let digits = self.rest.get(..4)?;
+                        let code = u32::from_str_radix(digits, 16).ok()?;
+                        self.rest = &self.rest[4..];
+                        char::from_u32(code)?
+                    }
+                    _ => return None,
+                }),
+                character if character >= '\u{20}' => value.push(character),
+                _ => return None,
+            }
+        }
+    }
+
+    fn value(&mut self, depth: usize) -> Option<crate::frontend::Json> {
+        use crate::frontend::Json;
+        (depth <= crate::identity::MAX_CANONICAL_DEPTH).then_some(())?;
+        match self.rest.as_bytes().first()? {
+            b'{' => {
+                self.take("{");
+                let mut fields = Vec::new();
+                let mut names = std::collections::BTreeSet::new();
+                if !self.take("}") {
+                    loop {
+                        let name = self.string()?;
+                        (self.take(":") && names.insert(name.clone())).then_some(())?;
+                        fields.push((name, self.value(depth + 1)?));
+                        if self.take("}") {
+                            break;
+                        }
+                        self.take(",").then_some(())?;
+                    }
+                }
+                Some(Json::Object(fields))
+            }
+            b'[' => {
+                self.take("[");
+                let mut items = Vec::new();
+                if !self.take("]") {
+                    loop {
+                        items.push(self.value(depth + 1)?);
+                        if self.take("]") {
+                            break;
+                        }
+                        self.take(",").then_some(())?;
+                    }
+                }
+                Some(Json::Array(items))
+            }
+            b'"' => self.string().map(Json::String),
+            b'n' => self.take("null").then_some(Json::Null),
+            b't' => self.take("true").then_some(Json::Bool(true)),
+            b'f' => self.take("false").then_some(Json::Bool(false)),
+            b'0'..=b'9' => {
+                let length = self.rest.bytes().take_while(u8::is_ascii_digit).count();
+                let number = self.rest[..length].parse().ok()?;
+                self.rest = &self.rest[length..];
+                Some(Json::Number(number))
+            }
+            _ => None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn original_record_decoder_refuses_duplicate_and_noncanonical_bytes() {
+        let valid = "{\"a\":[0,true,false,null,{\"unicode\":\"λ\",\"line\":\"x\\ny\"}]}";
+        assert_eq!(decode_record(valid).unwrap().render(), valid);
+        for bad in [
+            "{\"a\":0,\"a\":1}",
+            "{\"a\":00}",
+            "{\"a\":1.0}",
+            "{\"a\":0,}",
+            "{\"a\":0} ",
+            "{\"a\":\"\\u0061\"}",
+            "{\"a\":\"\\ud800\"}",
+        ] {
+            assert!(decode_record(bad).is_none(), "{bad}");
+        }
+        let too_deep = "[".repeat(crate::identity::MAX_CANONICAL_DEPTH + 1)
+            + "0"
+            + &"]".repeat(crate::identity::MAX_CANONICAL_DEPTH + 1);
+        assert!(decode_record(&too_deep).is_none());
+    }
 
     fn unit() -> UnitCut {
         UnitCut {

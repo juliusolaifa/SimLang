@@ -34,3 +34,18 @@ final intent or commit survived publication before acknowledgement, the
 reacquired owner synchronizes those same bytes and directory before use. The
 protocol never rewrites the original evidence or publishes an accepted event
 twice for the same frontier.
+
+## R2B3 original unstarted serial plan
+
+The native evaluation entry verifies the original serial schedule and the
+evaluation-plan envelope while holding the original owner locks. Historical
+descriptor reservations are checked against the original bounded resource plan.
+The current Linux process must separately admit the original resource demand
+and the two recovery records. A recovered owner enters the existing serial and
+evaluation controllers only after the recovery event pair has committed.
+Scientific dispatch rechecks the original source binding.
+
+Qualification compares execution through this owner with an independently
+executed uninterrupted reference on the same source and original stream
+assignments. The gate covers the predispatch original cut. Populated producer,
+evaluation, snapshot and report reconstruction require further qualification.

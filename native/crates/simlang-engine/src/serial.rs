@@ -152,6 +152,11 @@ fn desc(value: &Json) -> &Json {
         .get("descriptor")
         .expect("internally constructed descriptor")
 }
+fn desc_checked(value: &Json) -> Result<&Json> {
+    value.get("descriptor").ok_or_else(|| {
+        SerialError::new("RECOVERY_SCHEDULE", "missing original schedule descriptor")
+    })
+}
 fn strings(values: &[String]) -> Json {
     Json::Array(values.iter().map(Json::string).collect())
 }
@@ -251,6 +256,48 @@ impl ResourcePlan {
             ("physical_resource_reservation", Json::Bool(false)),
         ])
     }
+    fn retained_descriptors(&self, witness: &Json) -> Result<Json> {
+        let invalid = || {
+            SerialError::new(
+                "RECOVERY_DESCRIPTOR_WITNESS",
+                "original descriptor admission is inconsistent with the registered resource plan",
+            )
+        };
+        let open = witness
+            .get("observed_open_descriptors")
+            .and_then(Json::as_number)
+            .ok_or_else(invalid)?;
+        let soft = witness
+            .get("soft_open_files")
+            .and_then(Json::as_str)
+            .ok_or_else(invalid)?;
+        let limit = if soft == "unlimited" {
+            usize::MAX
+        } else {
+            soft.parse::<usize>().map_err(|_| invalid())?
+        };
+        let demand = open
+            .checked_add(self.records + self.directories + TRANSIENT_DESCRIPTOR_RESERVE)
+            .ok_or_else(invalid)?;
+        require(
+            open <= 65536 && demand <= limit,
+            "RECOVERY_DESCRIPTOR_WITNESS",
+            "original descriptor bounds were exceeded",
+        )?;
+        let expected = Json::object(vec![
+            ("observed_open_descriptors", Json::number(open)),
+            ("soft_open_files", Json::string(soft)),
+            ("required_open_descriptors", Json::number(demand)),
+            ("limit_raised", Json::Bool(false)),
+        ]);
+        require(
+            witness == &expected,
+            "RECOVERY_DESCRIPTOR_WITNESS",
+            "original descriptor evidence differs from its checked bounds",
+        )?;
+        Ok(expected)
+    }
+
     fn descriptors(&self) -> Result<Json> {
         let io = |e: std::io::Error| SerialError::new("SERIAL_DESCRIPTOR_PROFILE", e.to_string());
         let mut data = String::new();
@@ -474,6 +521,15 @@ impl PreparedSerial {
         additional_records: usize,
         additional_history: usize,
     ) -> Result<Json> {
+        self.evaluation_resources(additional_records, additional_history, None)
+    }
+
+    pub(crate) fn evaluation_resources(
+        &self,
+        additional_records: usize,
+        additional_history: usize,
+        historical_witness: Option<&Json>,
+    ) -> Result<Json> {
         let records = self
             .resources
             .records
@@ -511,7 +567,13 @@ impl PreparedSerial {
                 "complete_directory_handles",
                 Json::number(resources.directories),
             ),
-            ("descriptor_admission", resources.descriptors()?),
+            (
+                "descriptor_admission",
+                match historical_witness {
+                    Some(witness) => resources.retained_descriptors(witness)?,
+                    None => resources.descriptors()?,
+                },
+            ),
             ("physical_resource_reservation", Json::Bool(false)),
         ]))
     }
@@ -564,6 +626,59 @@ impl PreparedSerial {
             ]),
         )
     }
+    pub(crate) fn open_original_registration(
+        &self,
+        root: &Path,
+    ) -> Result<occurrence::OriginalRegistration> {
+        Ok(occurrence::reopen_registration(&self.prepared, root)?)
+    }
+
+    pub(crate) fn reconstruct_unstarted(
+        self,
+        mut original: occurrence::OriginalRegistration,
+    ) -> Result<SerialStudy> {
+        let schedule = original.retain_metadata(SCHEDULE_FILE)?;
+        let witness = desc_checked(&schedule)?
+            .get("descriptor_admission")
+            .ok_or_else(|| {
+                SerialError::new(
+                    "RECOVERY_SCHEDULE",
+                    "original descriptor admission is missing",
+                )
+            })?;
+        let expected = self.schedule(
+            original.registration_identity(),
+            original.root_identity(),
+            self.resources.retained_descriptors(witness)?,
+        )?;
+        require(
+            schedule.render() == expected.render(),
+            "RECOVERY_SCHEDULE",
+            "original schedule differs from verified source and registration",
+        )?;
+        let prepared_json = self.prepared.to_json();
+        let store = original.into_store(self.prepared);
+        Ok(SerialStudy {
+            store,
+            prepared_json,
+            tip: id(&schedule).to_owned(),
+            schedule,
+            units: self.units,
+            roles: self.roles,
+            execution: self.execution,
+            resources: self.resources,
+            accepted: Vec::new(),
+            unit_cuts: Vec::new(),
+            final_cut: None,
+            active_step: None,
+            step_error: None,
+            ordinal: 0,
+            replay_calls: 0,
+            resolution_calls: 0,
+            completion_replays: 0,
+        })
+    }
+
     pub fn create_under_root(self, root: &Path) -> Result<SerialStudy> {
         let descriptor_check = self.resources.descriptors()?;
         self.schedule(&"0".repeat(64), &"0".repeat(64), descriptor_check.clone())?;
@@ -728,6 +843,19 @@ pub struct SerialStudy {
     completion_replays: usize,
 }
 impl SerialStudy {
+    pub(crate) fn activate_unstarted_recovery(
+        &mut self,
+        source: &Path,
+        study: Option<&str>,
+    ) -> Result<occurrence::RecoveryReceipt> {
+        let (ordinal, receipt) = self
+            .store
+            .activate_unstarted_recovery(source, study, &self.tip)?;
+        self.ordinal = ordinal;
+        self.tip = receipt.identity().to_owned();
+        Ok(receipt)
+    }
+
     pub fn path(&self) -> &Path {
         self.store.path()
     }

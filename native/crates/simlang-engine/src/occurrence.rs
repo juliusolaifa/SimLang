@@ -1154,6 +1154,7 @@ pub struct OccurrenceStore {
     serial_frames: Vec<ExecutionFrame>,
     serial_records: BTreeMap<String, Record>,
     serial_held: Cell<bool>,
+    recovery_source: Option<(PathBuf, Option<String>)>,
 }
 
 /// Private scheduling context supplied only by the full-roster coordinator.
@@ -1225,7 +1226,38 @@ impl OccurrenceStore {
             && self.consumers.accepted_count() == consumers
     }
     pub(crate) fn serial_check(&self) -> Result<()> {
-        self.checked_live()
+        self.checked_live()?;
+        if let Some((source, study)) = &self.recovery_source {
+            self.verify_recovery_source(source, study.as_deref())?;
+        }
+        Ok(())
+    }
+
+    fn verify_recovery_source(&self, source: &Path, study: Option<&str>) -> Result<()> {
+        let document = checked_recovery_source(source, study)?;
+        need(
+            document.binding_identity() == self.prepared.document.binding_identity(),
+            "RECOVERY_SOURCE",
+            "the current source differs from the original checked binding",
+        )
+    }
+
+    pub(crate) fn activate_unstarted_recovery(
+        &mut self,
+        source: &Path,
+        study: Option<&str>,
+        original_tip: &str,
+    ) -> Result<(usize, RecoveryReceipt)> {
+        self.verify_recovery_source(source, study)?;
+        let transition = RecoveryTransition::new(self, 0, original_tip)?;
+        transition.retain(self)?;
+        self.checked_live()?;
+        let receipt = transition.publish(self, 0, 0)?;
+        self.recovery_source = Some((source.to_owned(), study.map(str::to_owned)));
+        Ok((
+            number(field(&transition.commit, "descriptor")?, "event_ordinal")?,
+            receipt,
+        ))
     }
     pub(crate) fn serial_hold(&self, reason: &str) {
         self.serial_held.set(true);
@@ -2289,33 +2321,51 @@ fn create_store_inner(
     let registration = write_record(directory, REGISTRATION_FILE, registration_bytes)
         .map_err(|e| e.store(false))?;
     let store = OriginalRegistration {
-        prepared,
         directories,
         root_record,
         root_identity,
         owner,
         registration,
         registration_id,
+        retained_metadata: BTreeMap::new(),
     }
-    .into_store();
+    .into_store(prepared);
     store.checked_live()?;
     Ok(store)
 }
 
-struct OriginalRegistration {
-    prepared: PreparedOccurrence,
+pub(crate) struct OriginalRegistration {
     directories: Vec<Directory>,
     root_record: Record,
     root_identity: String,
     owner: Record,
     registration: Record,
     registration_id: String,
+    retained_metadata: BTreeMap<String, Record>,
 }
 
 impl OriginalRegistration {
-    fn into_store(self) -> OccurrenceStore {
+    pub(crate) fn registration_identity(&self) -> &str {
+        &self.registration_id
+    }
+
+    pub(crate) fn root_identity(&self) -> &str {
+        &self.root_identity
+    }
+
+    pub(crate) fn retain_metadata(&mut self, name: &str) -> Result<Json> {
+        let (record, evidence) = read_recovery_metadata(
+            &self.directories[0],
+            self.directories.last().expect("store directory"),
+            name,
+        )?;
+        self.retained_metadata.insert(name.to_owned(), record);
+        Ok(evidence)
+    }
+
+    pub(crate) fn into_store(self, prepared: PreparedOccurrence) -> OccurrenceStore {
         OccurrenceStore {
-            prepared: self.prepared,
+            prepared,
             directories: self.directories,
             root_record: self.root_record,
             root_identity: self.root_identity,
@@ -2329,8 +2379,9 @@ impl OriginalRegistration {
             consumers: crate::consumers::State::default(),
             serial_context: None,
             serial_frames: Vec::new(),
-            serial_records: BTreeMap::new(),
+            serial_records: self.retained_metadata,
             serial_held: Cell::new(false),
+            recovery_source: None,
         }
     }
 }
@@ -2348,12 +2399,8 @@ pub struct RegisteredOccurrenceCustody {
 impl RegisteredOccurrenceCustody {
     pub fn verify(&self) -> Result<()> {
         self.store.checked_live()?;
-        let document = checked_recovery_source(&self.source, self.study.as_deref())?;
-        need(
-            document.binding_identity() == self.store.prepared.document.binding_identity(),
-            "RECOVERY_SOURCE",
-            "the current source differs from the original checked binding",
-        )
+        self.store
+            .verify_recovery_source(&self.source, self.study.as_deref())
     }
 
     pub fn registration_identity(&self) -> &str {
@@ -2405,7 +2452,7 @@ pub fn reopen_registered_occurrence(
 ) -> Result<RegisteredOccurrenceCustody> {
     let document = checked_recovery_source(source, study)?;
     let prepared = prepare_occurrence(&document, options)?;
-    let mut store = reopen_registration(prepared, root)?.into_store();
+    let mut store = reopen_registration(&prepared, root)?.into_store(prepared);
     let original = store.registration_id.clone();
     let transition = RecoveryTransition::new(&store, 0, &original)?;
     transition.retain(&mut store)?;
@@ -2505,7 +2552,8 @@ impl RecoveryTransition {
                     &self.intent_name,
                     &self.commit_name,
                 ]
-                .contains(&name),
+                .contains(&name)
+                    || store.serial_records.contains_key(name),
                 "RECOVERY_INVENTORY",
                 "entry is outside the verified registration-only cut",
             )?;
@@ -2620,13 +2668,16 @@ pub(crate) fn checked_recovery_source(
         .map_err(|e| OccurrenceError::new("RECOVERY_SOURCE", e.to_string()))
 }
 
-fn reopen_registration(prepared: PreparedOccurrence, root: &Path) -> Result<OriginalRegistration> {
+pub(crate) fn reopen_registration(
+    prepared: &PreparedOccurrence,
+    root: &Path,
+) -> Result<OriginalRegistration> {
     let (root_directory, target) = checked_root(root, &prepared.source_store)?;
     check_ancestor_roles(root, true)?;
     let local = RecoveryMount::for_root(&root_directory.file)?;
     let root_json = envelope(
         "simlang/occurrence/root-owner/v1",
-        root_owner_descriptor(&prepared, &root_directory)?,
+        root_owner_descriptor(prepared, &root_directory)?,
     )?;
     let root_record =
         reopen_exact_record(&root_directory, ROOT_FILE, &root_json, 16_384, &local, true)?;
@@ -2646,7 +2697,7 @@ fn reopen_registration(prepared: PreparedOccurrence, root: &Path) -> Result<Orig
     let directory = directories.last().expect("source store has a component");
     debug_assert_eq!(directory.path, target);
     let store_scope = store_scope_descriptor(
-        &prepared,
+        prepared,
         &directories[0],
         directory.stamp,
         &root_identity,
@@ -2655,13 +2706,13 @@ fn reopen_registration(prepared: PreparedOccurrence, root: &Path) -> Result<Orig
     );
     let owner_json = envelope(
         "simlang/occurrence/owner/v1",
-        owner_descriptor(&prepared, &store_scope),
+        owner_descriptor(prepared, &store_scope),
     )?;
     let owner = reopen_exact_record(directory, OWNER_FILE, &owner_json, 16_384, &local, true)?;
     let registration_json = envelope(
         "simlang/occurrence/registration/v1",
         registration_descriptor(
-            &prepared,
+            prepared,
             store_scope,
             root_json,
             text(&owner_json, "identity")?,
@@ -2677,14 +2728,52 @@ fn reopen_registration(prepared: PreparedOccurrence, root: &Path) -> Result<Orig
         false,
     )?;
     Ok(OriginalRegistration {
-        prepared,
         directories,
         root_record,
         root_identity,
         owner,
         registration,
         registration_id: text(&registration_json, "identity")?.to_owned(),
+        retained_metadata: BTreeMap::new(),
     })
+}
+
+fn read_recovery_metadata(
+    root: &Directory,
+    directory: &Directory,
+    name: &str,
+) -> Result<(Record, Json)> {
+    let local = RecoveryMount::for_root(&root.file)?;
+    let path = directory.path.join(name);
+    let before = fs::symlink_metadata(&path).map_err(io_error)?;
+    check_regular(&before)?;
+    let stamp = Stamp::from(&before);
+    need(
+        stamp.bytes <= MAX_REGISTRATION_BYTES as u64,
+        "RECOVERY_RECORD_LIMIT",
+        "retained metadata exceeds its original bound",
+    )?;
+    let file = File::open(path).map_err(io_error)?;
+    local.verify(&file)?;
+    let mut bytes = String::new();
+    (&file)
+        .take(stamp.bytes + 1)
+        .read_to_string(&mut bytes)
+        .map_err(io_error)?;
+    let record = Record {
+        name: name.to_owned(),
+        bytes,
+        stamp,
+        file,
+    };
+    check_record(directory, &record)?;
+    let evidence = crate::recovery::decode_record(&record.bytes).ok_or_else(|| {
+        OccurrenceError::new(
+            "RECOVERY_RECORD_SYNTAX",
+            "original metadata must use the native canonical record encoding",
+        )
+    })?;
+    Ok((record, evidence))
 }
 
 fn reopen_exact_record(

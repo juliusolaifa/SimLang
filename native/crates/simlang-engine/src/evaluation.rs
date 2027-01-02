@@ -811,7 +811,16 @@ impl PreparedEvaluation {
             self.plan.additional_records,
             self.plan.additional_history,
         )?;
-        let plan_json = envelope(
+        let plan_json = self.bound_plan_record(&resources)?;
+        let mut producer = self.producer.create_under_root(root)?;
+        producer.evaluation_publish(PLAN_FILE, plan_json.render(), fault)?;
+        Ok(EvaluationStudy::with_plan(
+            producer, self.plan, plan_json, resources,
+        ))
+    }
+
+    fn bound_plan_record(&self, resources: &Json) -> Result<Json> {
+        envelope(
             "simlang/evaluation/bound-plan/v1",
             Json::object(vec![
                 ("schema", Json::string("SimLang-BoundEvaluationPlan-v1")),
@@ -819,15 +828,69 @@ impl PreparedEvaluation {
                 ("resource_admission", resources.clone()),
                 ("metadata_admission", self.metadata_admission.clone()),
             ]),
+        )
+    }
+
+    fn recover_unstarted(
+        self,
+        source: &Path,
+        root: &Path,
+        selected_study: Option<&str>,
+    ) -> Result<EvaluationStudy> {
+        let mut original = self.producer.open_original_registration(root)?;
+        let original_plan = original
+            .retain_metadata(PLAN_FILE)
+            .map_err(serial::SerialError::from)?;
+        let historical_resources =
+            field(field(&original_plan, "descriptor")?, "resource_admission")?;
+        let historical_witness = field(historical_resources, "descriptor_admission")?;
+        let resources = self.producer.evaluation_resources(
+            self.plan.additional_records,
+            self.plan.additional_history,
+            Some(historical_witness),
         )?;
-        let mut producer = self.producer.create_under_root(root)?;
-        producer.evaluation_publish(PLAN_FILE, plan_json.render(), fault)?;
+        require(
+            original_plan.render() == self.bound_plan_record(&resources)?.render(),
+            "RECOVERY_EVALUATION_PLAN",
+            "original evaluation plan differs from the independently checked source and resource contract",
+        )?;
+        self.producer.evaluation_resource_admission(
+            self.plan.additional_records + 2,
+            self.plan.additional_history + 2 * 16_384,
+        )?;
+        let mut producer = self.producer.reconstruct_unstarted(original)?;
+        producer.activate_unstarted_recovery(source, selected_study)?;
+        Ok(EvaluationStudy::with_plan(
+            producer,
+            self.plan,
+            original_plan,
+            resources,
+        ))
+    }
+}
+
+/// Restore the exact original schedule and assessment plan before any
+/// scientific task has begun. The returned native owner dispatches through the
+/// same serial and evaluation services as a fresh controller.
+pub fn recover_unstarted_original(
+    source: &Path,
+    root: &Path,
+    selected_study: Option<&str>,
+    options: OccurrenceOptions,
+) -> Result<EvaluationStudy> {
+    let document = crate::occurrence::checked_recovery_source(source, selected_study)
+        .map_err(serial::SerialError::from)?;
+    prepare(&document, options)?.recover_unstarted(source, root, selected_study)
+}
+
+impl EvaluationStudy {
+    fn with_plan(producer: SerialStudy, plan: Plan, plan_record: Json, resources: Json) -> Self {
         let owner_identity = producer.evaluation_owner_identity().to_owned();
-        Ok(EvaluationStudy {
+        Self {
             owner_identity,
             producer,
-            plan: self.plan,
-            plan_record: plan_json,
+            plan,
+            plan_record,
             resources,
             registration: None,
             accepted: Vec::new(),
@@ -850,7 +913,7 @@ impl PreparedEvaluation {
             closure_replays: 0,
             publication_unconfirmed: false,
             pending_record: None,
-        })
+        }
     }
 }
 
@@ -2751,6 +2814,165 @@ mod tests {
             })
             .collect()
     }
+    fn recovery_fixture() -> (Root, Root, std::path::PathBuf, EvaluationStudy) {
+        let source_root = Root::new();
+        let source = source_root.0.join("original.sl");
+        fs::write(&source, MEAN).unwrap();
+        let root = Root::new();
+        let document = check_and_plan(MEAN.as_bytes(), source.to_str().unwrap(), None).unwrap();
+        let original = prepare(&document, OccurrenceOptions::new("same-binding-serial"))
+            .unwrap()
+            .create_under_root(&root.0)
+            .unwrap();
+        (source_root, root, source, original)
+    }
+
+    fn reopen_unstarted(source: &Path, root: &Path) -> Result<EvaluationStudy> {
+        recover_unstarted_original(
+            source,
+            root,
+            None,
+            OccurrenceOptions::new("same-binding-serial"),
+        )
+    }
+
+    #[test]
+    fn original_unstarted_serial_recovery_produces_the_uninterrupted_scientific_report() {
+        let (_source_root, original_root, source, original) = recovery_fixture();
+        let original_schedule = original.producer.schedule_json().to_owned();
+        let original_plan = original.prepared_json();
+        let original_order = original.producer.executable_tasks().to_vec();
+        let original_files = files(&original);
+        assert!(reopen_unstarted(&source, &original_root.0).is_err());
+        drop(original);
+        let recovered = reopen_unstarted(&source, &original_root.0).unwrap();
+        assert_eq!(recovered.producer.completed_steps(), 0);
+        assert_eq!(recovered.completed_evaluations(), 0);
+        assert_eq!(original_order, recovered.producer.executable_tasks());
+        assert_eq!(original_schedule, recovered.producer.schedule_json());
+        assert_eq!(original_plan, recovered.prepared_json());
+        let activated = files(&recovered);
+        assert_eq!(activated.len(), original_files.len() + 2);
+        drop(recovered);
+
+        let mut recovered = reopen_unstarted(&source, &original_root.0).unwrap();
+        assert_eq!(files(&recovered), activated);
+        producers(&mut recovered);
+        evaluations(&mut recovered);
+        let snapshot = recovered.seal().unwrap();
+        let report = recovered.report(&snapshot).unwrap();
+        recovered.verify_report(&report).unwrap();
+        let recovered_files = files(&recovered);
+        for (name, stamp_and_bytes) in activated {
+            assert_eq!(recovered_files[&name], stamp_and_bytes);
+        }
+        assert_eq!(recovered_files["REPORT-000001.json"].1, report.to_json());
+        assert_eq!(
+            recovered.report(&snapshot).unwrap().to_json(),
+            report.to_json()
+        );
+
+        let uninterrupted_root = Root::new();
+        let document = check_and_plan(MEAN.as_bytes(), source.to_str().unwrap(), None).unwrap();
+        let mut uninterrupted = prepare(&document, OccurrenceOptions::new("same-binding-serial"))
+            .unwrap()
+            .create_under_root(&uninterrupted_root.0)
+            .unwrap();
+        producers(&mut uninterrupted);
+        evaluations(&mut uninterrupted);
+        let uninterrupted_snapshot = uninterrupted.seal().unwrap();
+        let uninterrupted_report = uninterrupted.report(&uninterrupted_snapshot).unwrap();
+        assert_eq!(
+            field(desc(&report.record), "tables").unwrap(),
+            field(desc(&uninterrupted_report.record), "tables").unwrap(),
+        );
+        assert_eq!(
+            recovered.producer.completed_steps(),
+            uninterrupted.producer.completed_steps()
+        );
+        assert_eq!(recovered.completed_units(), uninterrupted.completed_units());
+        assert_eq!(
+            recovered.completed_evaluations(),
+            uninterrupted.completed_evaluations()
+        );
+        let reference_files = files(&uninterrupted);
+        for unit in 1..=recovered.completed_units() {
+            let name = format!("UNIT-{unit:06}-CANDIDATE.json");
+            let original = crate::recovery::decode_record(&reference_files[&name].1).unwrap();
+            let resumed = crate::recovery::decode_record(&recovered_files[&name].1).unwrap();
+            let original = desc(&original);
+            let resumed = desc(&resumed);
+            let original_packet = desc(field(original, "primitive_packet").unwrap());
+            let resumed_packet = desc(field(resumed, "primitive_packet").unwrap());
+            for key in [
+                "slot",
+                "address_token",
+                "numerators",
+                "start",
+                "end",
+                "steps",
+            ] {
+                assert_eq!(
+                    field(original_packet, key).unwrap(),
+                    field(resumed_packet, key).unwrap()
+                );
+            }
+            let original_output = desc(&list(original, "outputs").unwrap()[0]);
+            let resumed_output = desc(&list(resumed, "outputs").unwrap()[0]);
+            assert_eq!(
+                field(original_output, "value_bits").unwrap(),
+                field(resumed_output, "value_bits").unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn original_unstarted_serial_recovery_refuses_rehashed_plan_and_source_drift() {
+        let (_source_root, root, source, original) = recovery_fixture();
+        let plan = original.plan_record.clone();
+        let plan_path = original.path().join(PLAN_FILE);
+        drop(original);
+        let mut descriptor = desc(&plan).clone();
+        let Json::Object(fields) = &mut descriptor else {
+            panic!("object descriptor required")
+        };
+        fields.iter_mut().find(|(key, _)| key == "plan").unwrap().1 = Json::Null;
+        let changed = envelope("simlang/evaluation/bound-plan/v1", descriptor)
+            .unwrap()
+            .render();
+        fs::write(&plan_path, &changed).unwrap();
+        assert_eq!(
+            reopen_unstarted(&source, &root.0).unwrap_err().code,
+            "RECOVERY_EVALUATION_PLAN"
+        );
+        assert_eq!(fs::read_to_string(&plan_path).unwrap(), changed);
+        fs::write(plan_path, plan.render()).unwrap();
+
+        let mut recovered = reopen_unstarted(&source, &root.0).unwrap();
+        let before = files(&recovered);
+        fs::write(&source, format!("{MEAN}\n")).unwrap();
+        assert!(recovered.producer_mut().is_err());
+        assert_eq!(before, files(&recovered));
+    }
+
+    #[test]
+    fn original_unstarted_serial_recovery_leaves_started_history_unchanged() {
+        let (_source_root, root, source, mut original) = recovery_fixture();
+        let mut producer = original.producer_mut().unwrap();
+        let request = producer.next_request().unwrap().unwrap();
+        producer.step(&request).unwrap();
+        let before = files(&original);
+        let path = original.path().to_path_buf();
+        drop(original);
+        assert!(reopen_unstarted(&source, &root.0).is_err());
+        assert_eq!(fs::read_dir(&path).unwrap().count(), before.len());
+        for (name, (inode, bytes)) in before {
+            let path = path.join(name);
+            assert_eq!(fs::metadata(&path).unwrap().ino(), inode);
+            assert_eq!(fs::read_to_string(path).unwrap(), bytes);
+        }
+    }
+
     #[test]
     fn exact_mean_cancellation_extremes_and_nearest_even_subnormal_boundaries() {
         assert_eq!(
