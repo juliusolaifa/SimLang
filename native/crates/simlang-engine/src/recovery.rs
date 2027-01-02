@@ -183,6 +183,13 @@ pub fn assess(frontier: &OriginalFrontier) -> Result<NonAuthorizingAssessment, R
     }))
 }
 
+pub(crate) fn decode_binary64(value: &crate::frontend::Json) -> Option<f64> {
+    let hex = value.as_str()?;
+    (hex.len() == 16).then_some(())?;
+    let number = f64::from_bits(u64::from_str_radix(hex, 16).ok()?);
+    (number.is_finite() && number.to_bits() != (-0.0_f64).to_bits()).then_some(number)
+}
+
 /// Decode only the value forms written by the native evidence renderer.
 /// Callers check role-specific file bounds before reading and independently
 /// compare the decoded record with its source-derived expected envelope.

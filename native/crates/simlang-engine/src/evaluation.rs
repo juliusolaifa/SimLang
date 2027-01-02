@@ -831,11 +831,12 @@ impl PreparedEvaluation {
         )
     }
 
-    fn recover_unstarted(
+    fn recover_original_producers(
         self,
         source: &Path,
         root: &Path,
         selected_study: Option<&str>,
+        has_reconciled_units: bool,
     ) -> Result<EvaluationStudy> {
         let mut original = self.producer.open_original_registration(root)?;
         let original_plan = original
@@ -854,12 +855,21 @@ impl PreparedEvaluation {
             "RECOVERY_EVALUATION_PLAN",
             "original evaluation plan differs from the independently checked source and resource contract",
         )?;
+        let recovery_records = if has_reconciled_units {
+            2 * (self.producer.unit_count() + 2)
+        } else {
+            2
+        };
         self.producer.evaluation_resource_admission(
-            self.plan.additional_records + 2,
-            self.plan.additional_history + 2 * 16_384,
+            self.plan.additional_records + recovery_records,
+            self.plan.additional_history + recovery_records * 16_384,
         )?;
         let mut producer = self.producer.reconstruct_unstarted(original)?;
-        producer.activate_unstarted_recovery(source, selected_study)?;
+        if has_reconciled_units {
+            producer.restore_reconciled_prefix(source, selected_study)?;
+        } else {
+            producer.activate_unstarted_recovery(source, selected_study)?;
+        }
         Ok(EvaluationStudy::with_plan(
             producer,
             self.plan,
@@ -880,7 +890,21 @@ pub fn recover_unstarted_original(
 ) -> Result<EvaluationStudy> {
     let document = crate::occurrence::checked_recovery_source(source, selected_study)
         .map_err(serial::SerialError::from)?;
-    prepare(&document, options)?.recover_unstarted(source, root, selected_study)
+    prepare(&document, options)?.recover_original_producers(source, root, selected_study, false)
+}
+
+/// Recover an original producer prefix that has durable, source-verified unit
+/// reconciliation records. The next genuinely unstarted task is dispatched
+/// through the existing serial controller. Evaluation must be unstarted.
+pub fn recover_reconciled_original(
+    source: &Path,
+    root: &Path,
+    selected_study: Option<&str>,
+    options: OccurrenceOptions,
+) -> Result<EvaluationStudy> {
+    let document = crate::occurrence::checked_recovery_source(source, selected_study)
+        .map_err(serial::SerialError::from)?;
+    prepare(&document, options)?.recover_original_producers(source, root, selected_study, true)
 }
 
 impl EvaluationStudy {
@@ -2970,6 +2994,112 @@ mod tests {
             let path = path.join(name);
             assert_eq!(fs::metadata(&path).unwrap().ino(), inode);
             assert_eq!(fs::read_to_string(path).unwrap(), bytes);
+        }
+    }
+
+    fn reopen_reconciled(source: &Path, root: &Path) -> Result<EvaluationStudy> {
+        recover_reconciled_original(
+            source,
+            root,
+            None,
+            OccurrenceOptions::new("same-binding-serial"),
+        )
+    }
+
+    #[test]
+    fn original_reconciled_unit_recovery_continues_only_the_remaining_roster() {
+        let (_source_root, root, source, mut original) = recovery_fixture();
+        {
+            let mut producer = original.producer_mut().unwrap();
+            loop {
+                let request = producer.next_request().unwrap().unwrap();
+                producer.step(&request).unwrap();
+                if let Some(unit) = producer.pending_unit_reconciliation() {
+                    assert_eq!(unit, 1);
+                    producer.reconcile_unit(unit).unwrap();
+                    break;
+                }
+            }
+        }
+        let expected_next = original
+            .producer
+            .next_request()
+            .unwrap()
+            .unwrap()
+            .task_identity()
+            .to_owned();
+        let original_steps = original.producer.completed_steps();
+        let before = files(&original);
+        drop(original);
+        let mut recovered = reopen_reconciled(&source, &root.0).unwrap();
+        assert_eq!(recovered.producer.completed_steps(), original_steps);
+        assert_eq!(recovered.producer.completed_units(), 1);
+        assert_eq!(
+            recovered
+                .producer
+                .next_request()
+                .unwrap()
+                .unwrap()
+                .task_identity(),
+            expected_next
+        );
+        for (name, evidence) in before {
+            assert_eq!(files(&recovered)[&name], evidence);
+        }
+        let activated = files(&recovered);
+        drop(recovered);
+        recovered = reopen_reconciled(&source, &root.0).unwrap();
+        assert_eq!(files(&recovered), activated);
+        producers(&mut recovered);
+        evaluations(&mut recovered);
+        let snapshot = recovered.seal().unwrap();
+        let report = recovered.report(&snapshot).unwrap();
+        recovered.verify_report(&report).unwrap();
+        let after = files(&recovered);
+        for (name, evidence) in activated {
+            assert_eq!(after[&name], evidence);
+        }
+        let reference_root = Root::new();
+        let document = check_and_plan(MEAN.as_bytes(), source.to_str().unwrap(), None).unwrap();
+        let mut reference = prepare(&document, OccurrenceOptions::new("same-binding-serial"))
+            .unwrap()
+            .create_under_root(&reference_root.0)
+            .unwrap();
+        producers(&mut reference);
+        evaluations(&mut reference);
+        let reference_snapshot = reference.seal().unwrap();
+        let reference_report = reference.report(&reference_snapshot).unwrap();
+        assert_eq!(
+            field(desc(&report.record), "tables").unwrap(),
+            field(desc(&reference_report.record), "tables").unwrap()
+        );
+        assert_eq!(
+            recovered.producer.completed_steps(),
+            reference.producer.completed_steps()
+        );
+        assert_eq!(
+            recovered.completed_evaluations(),
+            reference.completed_evaluations()
+        );
+    }
+
+    #[test]
+    fn original_final_producer_reconciliation_can_be_reused_before_evaluation() {
+        let (_source_root, root, source, mut original) = recovery_fixture();
+        producers(&mut original);
+        let before = files(&original);
+        let original_steps = original.producer.completed_steps();
+        drop(original);
+        let mut recovered = reopen_reconciled(&source, &root.0).unwrap();
+        assert_eq!(recovered.producer.completed_steps(), original_steps);
+        assert!(recovered.producer.next_request().unwrap().is_none());
+        evaluations(&mut recovered);
+        let snapshot = recovered.seal().unwrap();
+        let report = recovered.report(&snapshot).unwrap();
+        recovered.verify_report(&report).unwrap();
+        let after = files(&recovered);
+        for (name, evidence) in before {
+            assert_eq!(after[&name], evidence);
         }
     }
 

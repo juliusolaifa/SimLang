@@ -17,7 +17,7 @@ pub const DEFAULT_CAPACITY: u32 = 100_000;
 pub const REFERENCE_ALLOCATOR: &str = "append-only-full-stream-r1";
 pub const REFERENCE_BACKEND: &str = "R-explicit-MRG32k3a-R-init-r1";
 pub const UNIFORM_MULTIPLIER_BITS: u64 = 0x3df0_0000_0d00_000b;
-const MODULI: [u32; 2] = [4_294_967_087, 4_294_944_443];
+pub(crate) const MODULI: [u32; 2] = [4_294_967_087, 4_294_944_443];
 const ROLES: [&str; 7] = [
     "data",
     "method",

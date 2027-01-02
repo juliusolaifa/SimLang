@@ -34,9 +34,13 @@ jobs:
           actual=set(Path("r2b-changed-paths.txt").read_text().splitlines())
           expected={
               ".github/workflows/p6-m1-recovery-r2b.yml",
+              "native/crates/simlang-engine/src/commitment.rs",
+              "native/crates/simlang-engine/src/consumers.rs",
               "native/crates/simlang-engine/src/evaluation.rs",
+              "native/crates/simlang-engine/src/invocation.rs",
               "native/crates/simlang-engine/src/occurrence.rs",
               "native/crates/simlang-engine/src/recovery.rs",
+              "native/crates/simlang-engine/src/rng.rs",
               "native/crates/simlang-engine/src/serial.rs",
               "planning/phase6/m1-recovery-r2b/CONTRACT.md",
           }

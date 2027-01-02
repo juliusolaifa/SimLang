@@ -670,6 +670,7 @@ impl PreparedSerial {
             accepted: Vec::new(),
             unit_cuts: Vec::new(),
             final_cut: None,
+            evaluation_recovery_frontier: None,
             active_step: None,
             step_error: None,
             ordinal: 0,
@@ -748,6 +749,7 @@ impl PreparedSerial {
             accepted: Vec::new(),
             unit_cuts: Vec::new(),
             final_cut: None,
+            evaluation_recovery_frontier: None,
             active_step: None,
             step_error: None,
             ordinal: 0,
@@ -834,6 +836,7 @@ pub struct SerialStudy {
     accepted: Vec<AcceptedStep>,
     unit_cuts: Vec<Json>,
     final_cut: Option<Json>,
+    evaluation_recovery_frontier: Option<(usize, String)>,
     active_step: Option<String>,
     step_error: Option<String>,
     ordinal: usize,
@@ -843,6 +846,178 @@ pub struct SerialStudy {
     completion_replays: usize,
 }
 impl SerialStudy {
+    pub(crate) fn restore_reconciled_prefix(
+        &mut self,
+        source: &Path,
+        study: Option<&str>,
+    ) -> Result<()> {
+        let exists = |name: &str| -> Result<bool> {
+            match fs::symlink_metadata(self.path().join(name)) {
+                Ok(_) => Ok(true),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+                Err(error) => Err(SerialError::new("RECOVERY_INVENTORY", error.to_string())),
+            }
+        };
+        let mut closed = 0;
+        for unit in 1..=self.units.len() {
+            if !exists(&format!("{}RECONCILIATION.json", prefix(unit)))? {
+                break;
+            }
+            closed = unit;
+        }
+        require(
+            closed > 0,
+            "RECOVERY_RECONCILED_PREFIX_REQUIRED",
+            "the native producer prefix must contain an original completed unit reconciliation",
+        )?;
+        let final_cut = exists(RECONCILIATION_FILE)?;
+        require(
+            !final_cut || closed == self.units.len(),
+            "RECOVERY_RECONCILIATION_ORDER",
+            "original final producer cut precedes an incomplete producer roster",
+        )?;
+
+        let mut planned_ordinal = 0;
+        let mut earlier_recovery = std::collections::BTreeSet::new();
+        if self.store.preload_recovery_pair(planned_ordinal)? {
+            earlier_recovery.insert(planned_ordinal);
+            planned_ordinal += 2;
+        }
+        for unit in 1..=closed {
+            let basename = prefix(unit);
+            for (suffix, limit) in [
+                (occurrence::BEGIN_FILE, occurrence::MAX_BEGIN_BYTES),
+                (commitment::CANDIDATE_FILE, commitment::MAX_PAYLOAD_BYTES),
+                (commitment::COMMIT_FILE, commitment::MAX_COMMIT_BYTES),
+                ("RECONCILIATION.json", occurrence::MAX_REGISTRATION_BYTES),
+            ] {
+                self.store
+                    .retain_original_event(&format!("{basename}{suffix}"), limit)?;
+            }
+            for index in 1..=self.units[unit - 1].consumers.len() {
+                for role in ["BEGIN", "CANDIDATE", "COMMIT"] {
+                    self.store.retain_original_event(
+                        &format!("{basename}CONSUMER-{index:06}-{role}.json"),
+                        consumers::MAX_RECORD_BYTES,
+                    )?;
+                }
+            }
+            planned_ordinal += 2 * (1 + self.units[unit - 1].consumers.len()) + 1;
+            if self.store.preload_recovery_pair(planned_ordinal)? && (unit < closed || final_cut) {
+                earlier_recovery.insert(planned_ordinal);
+                planned_ordinal += 2;
+            }
+        }
+        if final_cut {
+            self.store
+                .retain_original_event(RECONCILIATION_FILE, occurrence::MAX_REGISTRATION_BYTES)?;
+            planned_ordinal += 1;
+            self.store.preload_recovery_pair(planned_ordinal)?;
+        }
+        self.checked()?;
+        self.follow_retained_recovery(&earlier_recovery)?;
+        for unit in 1..=closed {
+            self.restore_reconciled_unit(unit)?;
+            self.follow_retained_recovery(&earlier_recovery)?;
+        }
+        if final_cut {
+            self.reconcile()?;
+        }
+        require(
+            self.ordinal == planned_ordinal,
+            "RECOVERY_EVENT_ORDINAL",
+            "original event count differs from the verified prefix",
+        )?;
+        let (ordinal, receipt) =
+            self.store
+                .activate_reconciled_recovery(source, study, self.ordinal, &self.tip)?;
+        if self.final_cut.is_some() {
+            self.evaluation_recovery_frontier = Some((ordinal, receipt.identity().to_owned()));
+        } else {
+            self.ordinal = ordinal;
+            self.tip = receipt.identity().to_owned();
+        }
+        Ok(())
+    }
+
+    fn follow_retained_recovery(
+        &mut self,
+        positions: &std::collections::BTreeSet<usize>,
+    ) -> Result<()> {
+        if positions.contains(&self.ordinal) {
+            self.tip = self
+                .store
+                .verify_recovery_predecessor(self.ordinal, &self.tip)?;
+            self.ordinal += 2;
+        }
+        Ok(())
+    }
+
+    fn restore_reconciled_unit(&mut self, unit: usize) -> Result<()> {
+        let registered = &self.units[unit - 1];
+        let generator = self.request_task(&registered.generator)?;
+        let context = self.frame_context(unit, &generator.task);
+        let previous = if unit == 1 {
+            0
+        } else {
+            self.units[unit - 2].consumers.len()
+        };
+        self.store.serial_start_frame(context, previous)?;
+        let begin = self.store.restore_original_begin(&generator.task)?;
+        let (request, disposition, invocation, eligibility) =
+            commitment::restore_reconciled_generator(&mut self.store, begin)?;
+        self.ordinal += 2;
+        self.tip = desc(&disposition)
+            .get("event_tip")
+            .and_then(Json::as_str)
+            .expect("checked original generator event tip")
+            .to_owned();
+        self.accepted.push(AcceptedStep {
+            selection: generator,
+            request: NativeRequest::Generator(Box::new(request)),
+            disposition,
+            unit,
+            invocation,
+            eligibility,
+        });
+        for task in &registered.consumers {
+            let selection = self.request_task(task)?;
+            let NativeRequest::Generator(parent) =
+                &self.accepted[registered.first_step - 1].request
+            else {
+                unreachable!("verified original unit begins with a generator");
+            };
+            let (request, disposition, invocation, eligibility) =
+                self.store.restore_reconciled_consumer(parent, task)?;
+            self.ordinal += 2;
+            self.tip = id(&disposition).to_owned();
+            self.accepted.push(AcceptedStep {
+                selection,
+                request: NativeRequest::Consumer(Box::new(request)),
+                disposition,
+                unit,
+                invocation,
+                eligibility,
+            });
+        }
+        self.reconcile_unit(unit)?;
+        Ok(())
+    }
+
+    fn frame_context(&self, unit: usize, task: &str) -> SerialFrameContext {
+        SerialFrameContext {
+            prefix: prefix(unit),
+            begin_ordinal: self.ordinal + 1,
+            generator: task.to_owned(),
+            binding: Json::object(vec![
+                ("schedule_identity", Json::string(id(&self.schedule))),
+                ("unit_index", Json::number(unit)),
+                ("record_prefix", Json::string(prefix(unit))),
+                ("predecessor", Json::string(&self.tip)),
+            ]),
+        }
+    }
+
     pub(crate) fn activate_unstarted_recovery(
         &mut self,
         source: &Path,
@@ -976,17 +1151,7 @@ impl SerialStudy {
         let unit = &self.units[unit_index - 1];
         let generator = request.task == unit.generator;
         let (native, disposition, invocation, eligibility) = if generator {
-            let context = SerialFrameContext {
-                prefix: prefix(unit_index),
-                begin_ordinal: self.ordinal + 1,
-                generator: request.task.clone(),
-                binding: Json::object(vec![
-                    ("schedule_identity", Json::string(id(&self.schedule))),
-                    ("unit_index", Json::number(unit_index)),
-                    ("record_prefix", Json::string(prefix(unit_index))),
-                    ("predecessor", Json::string(&self.tip)),
-                ]),
-            };
+            let context = self.frame_context(unit_index, &request.task);
             let previous = if unit_index == 1 {
                 0
             } else {
@@ -1518,7 +1683,11 @@ impl SerialStudy {
             "EVALUATION_PRODUCERS_INCOMPLETE",
             "all original producer dispositions must be acknowledged",
         )?;
-        Ok((cut.clone(), self.ordinal, self.tip.clone()))
+        let (ordinal, tip) = self
+            .evaluation_recovery_frontier
+            .clone()
+            .unwrap_or_else(|| (self.ordinal, self.tip.clone()));
+        Ok((cut.clone(), ordinal, tip))
     }
     pub(crate) fn evaluation_check(&self) -> Result<()> {
         self.checked()

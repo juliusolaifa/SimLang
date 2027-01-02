@@ -889,13 +889,13 @@ impl Directory {
     }
 }
 #[derive(Debug)]
-struct Record {
-    name: String,
-    bytes: String,
+pub(crate) struct Record {
+    pub(crate) name: String,
+    pub(crate) bytes: String,
     stamp: Stamp,
     // Retaining the original open object prevents inode reuse after unlink.
     // ROOT/OWNER also retain their original ownership locks through this File.
-    file: File,
+    pub(crate) file: File,
 }
 impl Record {
     fn verify_held(&self) -> Result<()> {
@@ -950,7 +950,8 @@ fn check_record(directory: &Directory, record: &Record) -> Result<()> {
     let before = fs::symlink_metadata(&path).map_err(io_error)?;
     check_regular(&before)?;
     need(
-        Stamp::from(&before) == record.stamp && before.len() <= MAX_REGISTRATION_BYTES as u64,
+        Stamp::from(&before) == record.stamp
+            && before.len() <= crate::consumers::MAX_RECORD_BYTES as u64,
         "OCCURRENCE_STORE_INTEGRITY",
         "record inode, length or bound changed",
     )?;
@@ -1807,47 +1808,7 @@ impl OccurrenceStore {
                 .map_or("", |c| c.prefix.as_str()),
             BEGIN_FILE
         );
-        let mut descriptor = Json::object(vec![
-            ("schema", Json::string("SimLang-Occurrence-BEGIN-v1")),
-            ("event", Json::string("BEGIN")),
-            ("profile", Json::string(PROFILE_ID)),
-            ("registration_identity", Json::string(&self.registration_id)),
-            (
-                "preparation_identity",
-                Json::string(&self.prepared.identity),
-            ),
-            (
-                "occurrence_label",
-                Json::string(&self.prepared.options.occurrence_id),
-            ),
-            ("generation", Json::number(1)),
-            ("epoch", Json::number(1)),
-            (
-                "event_ordinal",
-                Json::number(self.serial_context.as_ref().map_or(1, |c| c.begin_ordinal)),
-            ),
-            ("attempt", Json::number(1)),
-            ("task_identity", Json::string(&task.identity)),
-            ("task", task.evidence.clone()),
-            ("status", Json::string("Open")),
-            ("durability_profile", Json::string(STORE_PROFILE)),
-            (
-                "acknowledgement_contract",
-                Json::string("complete_file_sync_then_directory_sync_then_live_handle"),
-            ),
-            ("runtime_ready", Json::Bool(false)),
-            ("dispatch_authorized", Json::Bool(false)),
-            ("invocation_authorized", Json::Bool(false)),
-            ("scientific_admission", Json::Bool(false)),
-            ("scientific_units_committed", Json::number(0)),
-            ("primitive_words_consumed", Json::number(0)),
-            ("numeric_candidates", Json::number(0)),
-            ("public_release_authorized", Json::Bool(false)),
-        ]);
-        if let (Some(context), Json::Object(fields)) = (&self.serial_context, &mut descriptor) {
-            fields.push(("serial_context".to_owned(), context.binding.clone()));
-        }
-        let event = envelope("simlang/occurrence/begin/v1", descriptor)?;
+        let event = self.begin_evidence(task)?;
         let bytes = bounded_json(&event, MAX_BEGIN_BYTES)?;
         let event_identity = text(&event, "identity")?.to_owned();
         // Once file creation is attempted, every error is conservatively held
@@ -1891,6 +1852,166 @@ impl OccurrenceStore {
             evidence: event,
             registration: self.registration_id.clone(),
         })
+    }
+    fn begin_evidence(&self, task: &RegisteredTask) -> Result<Json> {
+        let mut descriptor = Json::object(vec![
+            ("schema", Json::string("SimLang-Occurrence-BEGIN-v1")),
+            ("event", Json::string("BEGIN")),
+            ("profile", Json::string(PROFILE_ID)),
+            ("registration_identity", Json::string(&self.registration_id)),
+            (
+                "preparation_identity",
+                Json::string(&self.prepared.identity),
+            ),
+            (
+                "occurrence_label",
+                Json::string(&self.prepared.options.occurrence_id),
+            ),
+            ("generation", Json::number(1)),
+            ("epoch", Json::number(1)),
+            (
+                "event_ordinal",
+                Json::number(self.serial_context.as_ref().map_or(1, |c| c.begin_ordinal)),
+            ),
+            ("attempt", Json::number(1)),
+            ("task_identity", Json::string(&task.identity)),
+            ("task", task.evidence.clone()),
+            ("status", Json::string("Open")),
+            ("durability_profile", Json::string(STORE_PROFILE)),
+            (
+                "acknowledgement_contract",
+                Json::string("complete_file_sync_then_directory_sync_then_live_handle"),
+            ),
+            ("runtime_ready", Json::Bool(false)),
+            ("dispatch_authorized", Json::Bool(false)),
+            ("invocation_authorized", Json::Bool(false)),
+            ("scientific_admission", Json::Bool(false)),
+            ("scientific_units_committed", Json::number(0)),
+            ("primitive_words_consumed", Json::number(0)),
+            ("numeric_candidates", Json::number(0)),
+            ("public_release_authorized", Json::Bool(false)),
+        ]);
+        if let (Some(context), Json::Object(fields)) = (&self.serial_context, &mut descriptor) {
+            fields.push(("serial_context".to_owned(), context.binding.clone()));
+        }
+        envelope("simlang/occurrence/begin/v1", descriptor)
+    }
+
+    pub(crate) fn retain_original_event(&mut self, name: &str, limit: usize) -> Result<()> {
+        let (record, _) =
+            read_recovery_record(&self.directories[0], self.directory(), name, limit)?;
+        self.serial_records.insert(name.to_owned(), record);
+        Ok(())
+    }
+
+    pub(crate) fn retained_record_bytes(&self, name: &str) -> Result<&str> {
+        self.serial_records
+            .get(name)
+            .map(|r| r.bytes.as_str())
+            .ok_or_else(|| {
+                OccurrenceError::new(
+                    "RECOVERY_ORIGINAL_RECORD",
+                    format!("missing original {name}"),
+                )
+            })
+    }
+
+    pub(crate) fn take_retained_record(&mut self, name: &str) -> Result<Record> {
+        self.serial_records.remove(name).ok_or_else(|| {
+            OccurrenceError::new(
+                "RECOVERY_ORIGINAL_RECORD",
+                format!("missing original {name}"),
+            )
+        })
+    }
+
+    pub(crate) fn restore_original_begin(&mut self, task_identity: &str) -> Result<DurableBegin> {
+        let context = self.serial_context.as_ref().ok_or_else(|| {
+            OccurrenceError::new(
+                "RECOVERY_GENERATOR_FRAME",
+                "original serial generator frame is required",
+            )
+        })?;
+        need(
+            self.state.get() == State::Registered
+                && self.begin.is_none()
+                && context.generator == task_identity,
+            "RECOVERY_GENERATOR_FRAME",
+            "original generator does not match the current reconstructed frame",
+        )?;
+        let task = self
+            .prepared
+            .tasks
+            .iter()
+            .find(|task| task.identity == task_identity && task.eligible)
+            .ok_or_else(|| {
+                OccurrenceError::new(
+                    "RECOVERY_TASK",
+                    "original generator is outside the checked roster",
+                )
+            })?;
+        let evidence = self.begin_evidence(task)?;
+        let name = format!("{}{}", context.prefix, BEGIN_FILE);
+        need(
+            self.retained_record_bytes(&name)? == evidence.render(),
+            "RECOVERY_BEGIN_BINDING",
+            "original generator BEGIN differs from the source-bound frame",
+        )?;
+        self.begin = Some(self.take_retained_record(&name)?);
+        self.state.set(State::Open);
+        Ok(DurableBegin {
+            identity: text(&evidence, "identity")?.to_owned(),
+            evidence,
+            registration: self.registration_id.clone(),
+        })
+    }
+
+    pub(crate) fn preload_recovery_pair(&mut self, ordinal: usize) -> Result<bool> {
+        let mut retained = false;
+        for name in [
+            format!("RECOVERY-{:06}-INTENT.json", ordinal + 1),
+            format!("RECOVERY-{:06}-COMMIT.json", ordinal + 2),
+        ] {
+            match fs::symlink_metadata(self.path().join(&name)) {
+                Ok(_) => {
+                    self.retain_original_event(&name, 16_384)?;
+                    retained = true;
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(io_error(error)),
+            }
+        }
+        Ok(retained)
+    }
+
+    pub(crate) fn verify_recovery_predecessor(&self, ordinal: usize, tip: &str) -> Result<String> {
+        let recovery = RecoveryTransition::new(self, ordinal, tip)?;
+        need(
+            self.retained_record_bytes(&recovery.intent_name)? == recovery.intent.render()
+                && self.retained_record_bytes(&recovery.commit_name)? == recovery.commit.render(),
+            "RECOVERY_PREDECESSOR",
+            "earlier recovery event pair differs from the original frontier",
+        )?;
+        Ok(text(&recovery.commit, "identity")?.to_owned())
+    }
+
+    pub(crate) fn activate_reconciled_recovery(
+        &mut self,
+        source: &Path,
+        study: Option<&str>,
+        ordinal: usize,
+        tip: &str,
+    ) -> Result<(usize, RecoveryReceipt)> {
+        self.verify_recovery_source(source, study)?;
+        let transition = RecoveryTransition::new(self, ordinal, tip)?;
+        transition.retain_pair(self)?;
+        self.checked_live()?;
+        let receipt = transition.publish(self, 0, 0)?;
+        self.recovery_source = Some((source.to_owned(), study.map(str::to_owned)));
+        Ok((
+            number(field(&transition.commit, "descriptor")?, "event_ordinal")?,
+            receipt,
+        ))
     }
 }
 
@@ -2532,7 +2653,6 @@ impl RecoveryTransition {
     }
 
     fn retain(&self, store: &mut OccurrenceStore) -> Result<()> {
-        let local = RecoveryMount::for_root(&store.directories[0].file)?;
         for entry in fs::read_dir(store.path()).map_err(io_error)? {
             let entry = entry.map_err(io_error)?;
             let name = entry.file_name();
@@ -2558,6 +2678,11 @@ impl RecoveryTransition {
                 "entry is outside the verified registration-only cut",
             )?;
         }
+        self.retain_pair(store)
+    }
+
+    fn retain_pair(&self, store: &mut OccurrenceStore) -> Result<()> {
+        let local = RecoveryMount::for_root(&store.directories[0].file)?;
         for (name, evidence) in [
             (&self.intent_name, &self.intent),
             (&self.commit_name, &self.commit),
@@ -2743,13 +2868,22 @@ fn read_recovery_metadata(
     directory: &Directory,
     name: &str,
 ) -> Result<(Record, Json)> {
+    read_recovery_record(root, directory, name, MAX_REGISTRATION_BYTES)
+}
+
+fn read_recovery_record(
+    root: &Directory,
+    directory: &Directory,
+    name: &str,
+    limit: usize,
+) -> Result<(Record, Json)> {
     let local = RecoveryMount::for_root(&root.file)?;
     let path = directory.path.join(name);
     let before = fs::symlink_metadata(&path).map_err(io_error)?;
     check_regular(&before)?;
     let stamp = Stamp::from(&before);
     need(
-        stamp.bytes <= MAX_REGISTRATION_BYTES as u64,
+        stamp.bytes <= limit as u64,
         "RECOVERY_RECORD_LIMIT",
         "retained metadata exceeds its original bound",
     )?;

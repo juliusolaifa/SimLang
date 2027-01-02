@@ -49,3 +49,20 @@ Qualification compares execution through this owner with an independently
 executed uninterrupted reference on the same source and original stream
 assignments. The gate covers the predispatch original cut. Populated producer,
 evaluation, snapshot and report reconstruction require further qualification.
+
+## R2B4 reconciled producer prefix
+
+A bounded prefix of original producer unit reconciliation events supplies
+descendant evidence for the producer durability boundary. The owner rebuilds
+each producer BEGIN against the original roster and predecessor, recovers the
+typed stream packet and available output from the authenticated candidate, and
+rebuilds the native commitment to compare with the original bytes. Consumer
+contexts are rebuilt from those same retained parents, declarations and
+information grants. The existing unit and serial reconciliation services
+then verify the original reconciliation bytes without republishing them.
+
+This entry admits available original producer outcomes with complete unit
+reconciliation. A partial producer unit or a started evaluation history stays
+held by the full inventory gate. The next eligible producer or evaluation
+task uses the original controller. Retained scientific recipes and results
+are never invoked again by the producer reconstruction.
