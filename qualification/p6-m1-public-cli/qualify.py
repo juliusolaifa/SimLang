@@ -110,6 +110,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--evidence", required=True, type=Path)
+    parser.add_argument("--recovery-enabled", action="store_true")
     args = parser.parse_args()
     binary = args.binary.resolve()
     evidence = args.evidence.resolve()
@@ -118,7 +119,7 @@ def main():
     source.write_bytes(SOURCE.read_bytes())
     discovery = json.loads(cli(binary, evidence, "capabilities", name="capabilities").stdout)
     require(discovery["ordinary_run_enabled"] and discovery["explicit_fresh_serial_cli"], "fresh capability disclosure")
-    require(not discovery["same_binding_recovery"], "recovery awaits its integration gate")
+    require(discovery["same_binding_recovery"] is args.recovery_enabled, "public recovery capability disclosure")
 
     root = evidence / "ordinary"
     env = {"SIMLANG_RUN_ROOT": str(root), "SIMLANG_RUN_OCCURRENCE": LABEL}

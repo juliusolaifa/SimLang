@@ -38,7 +38,24 @@ jobs:
           cargo test --workspace --all-targets --locked --offline | tee "$RUNNER_TEMP/m1-public/native.log"
           cargo build --workspace --release --locked --offline
       - name: Independent compiled CLI acceptance
-        run: python3 -B qualification/p6-m1-public-cli/qualify.py --binary native/target/release/simlang --evidence "$RUNNER_TEMP/m1-public/cli"
+        run: |
+          set -euo pipefail
+          extra=()
+          if [ "$GITHUB_REF_NAME" = phase6/m1-cli-c2 ]; then extra=(--recovery-enabled); fi
+          python3 -B qualification/p6-m1-public-cli/qualify.py --binary native/target/release/simlang --evidence "$RUNNER_TEMP/m1-public/cli" "${extra[@]}"
+      - name: Independently qualify public recovery and real Linux interruption
+        if: github.ref_name == 'phase6/m1-cli-c2'
+        run: |
+          set -euo pipefail
+          (cd native && cargo build -p simlang-engine --example public_recovery_prefix --release --locked --offline)
+          adopted=b26c1798072e521219bc33a29e240a90fd6ca0f8
+          git worktree add --detach "$RUNNER_TEMP/m1-adopted" "$adopted"
+          (cd "$RUNNER_TEMP/m1-adopted/native" && SIMLANG_BUILD_COMMIT="$adopted" cargo build --workspace --release --locked --offline)
+          python3 -B qualification/p6-m1-public-cli/qualify_recovery.py \
+            --binary native/target/release/simlang \
+            --driver native/target/release/examples/public_recovery_prefix \
+            --old-binary "$RUNNER_TEMP/m1-adopted/native/target/release/simlang" \
+            --evidence "$RUNNER_TEMP/m1-public/recovery"
       - name: Preserve successful and unsuccessful qualification evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

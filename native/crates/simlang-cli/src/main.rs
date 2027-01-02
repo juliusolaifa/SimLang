@@ -24,6 +24,7 @@ const HELP: &str = concat!(
     "  simlang plan FILE [--study NAME]\n",
     "  simlang run FILE [--root NEW_ROOT --occurrence ID] [--study NAME]\n",
     "  simlang run --fresh FILE --root NEW_ROOT --occurrence ID [--study NAME]\n",
+    "  simlang run --recover FILE --root ORIGINAL_ROOT --occurrence ID [--study NAME]\n",
     "  simlang --help\n",
     "  simlang --version\n\n",
     "check validates the selected scalar scientific planning profile.\n",
@@ -31,9 +32,9 @@ const HELP: &str = concat!(
     "Neither command creates a store, allocates streams, or starts scientific work.\n",
     "Ordinary run needs a new absolute root and occurrence ID. Set both\n",
     "SIMLANG_RUN_ROOT and SIMLANG_RUN_OCCURRENCE, or supply both options.\n",
-    "Explicit fresh runs require a new root; they never resume earlier work.\n\n",
+    "Explicit recovery requires the exact original source, root and occurrence.\n\n",
     "Exit codes: 0 success, 2 command usage, 3 source/static/plan refusal,\n",
-    "            4 capability unavailable, 5 input/output failure.\n",
+    "            4 capability unavailable, 5 input/output failure, 6 recovery refused.\n",
 );
 
 fn quote(value: &str) -> String {
@@ -81,13 +82,14 @@ fn diagnostic(code: &str, stage: &str, message: &str, exit: u8) -> ExitCode {
 
 fn capabilities() -> String {
     format!(
-        "{{\"schema\":\"SimLangNativeCapabilities/v0.2\",\"version\":{},\"build_commit\":{},\"reference_version\":{},\"reference_commit\":{},\"book_commit\":{},\"stage\":\"m1-ordinary-fresh-cli\",\"operations\":[\"source.read\",\"source.syntax_inspection\",\"scientific.check\",\"scientific.plan\",\"scientific.run.fresh\",\"scientific.run.ordinary\"],\"planning_profile\":{},\"source_binding_profile\":\"single-module-explicit-study-v1\",\"randomization_library\":\"MRG32k3a-reference-r1\",\"unicode_profile\":\"15.1.0\",\"bounds\":{{\"source_bytes\":{MAX_SOURCE_BYTES},\"tokens\":{MAX_TOKENS},\"parser_depth\":{MAX_PARSE_DEPTH},\"ast_depth\":{MAX_AST_DEPTH},\"ast_root_depth\":0,\"scenarios\":{MAX_SCENARIOS},\"units\":{MAX_UNITS},\"factors\":{MAX_FACTORS},\"methods\":{MAX_METHODS},\"draw_count\":{MAX_DRAW_COUNT},\"replicates\":{MAX_REPLICATES},\"seed\":{MAX_SEED},\"identity_bytes\":{MAX_ID_BYTES},\"descriptor_bytes\":{MAX_DESCRIPTOR_BYTES},\"canonical_bytes\":{MAX_CANONICAL_BYTES},\"canonical_depth\":{MAX_CANONICAL_DEPTH},\"plan_nodes\":{MAX_NODES},\"plan_edges\":{MAX_EDGES},\"decimal_digits\":{MAX_DECIMAL_DIGITS},\"decimal_exponent_magnitude\":{MAX_DECIMAL_EXPONENT}}},\"numerical_candidate_library\":true,\"occurrence_begin_library\":true,\"governed_generator_invocation_library\":true,\"generator_commitment_library\":true,\"governed_consumer_library\":true,\"serial_study_library\":true,\"evaluation_report_library\":true,\"explicit_fresh_serial_cli\":true,\"same_binding_recovery\":false,\"ordinary_run_enabled\":{},\"capability_interface_scope\":\"public_cli_inspection_and_scoped_fresh_execution\",\"qualification_driver_only\":true,\"scientific_typing\":true,\"plan_verification\":true,\"plan_ready\":false,\"runtime_ready\":false,\"scientific_execution\":false,\"scientific_admission\":false,\"dispatch_authorized\":false}}",
+        "{{\"schema\":\"SimLangNativeCapabilities/v0.2\",\"version\":{},\"build_commit\":{},\"reference_version\":{},\"reference_commit\":{},\"book_commit\":{},\"stage\":\"m1-public-serial-cli\",\"operations\":[\"source.read\",\"source.syntax_inspection\",\"scientific.check\",\"scientific.plan\",\"scientific.run.fresh\",\"scientific.run.ordinary\",\"scientific.run.recover\"],\"planning_profile\":{},\"source_binding_profile\":\"single-module-explicit-study-v1\",\"randomization_library\":\"MRG32k3a-reference-r1\",\"unicode_profile\":\"15.1.0\",\"bounds\":{{\"source_bytes\":{MAX_SOURCE_BYTES},\"tokens\":{MAX_TOKENS},\"parser_depth\":{MAX_PARSE_DEPTH},\"ast_depth\":{MAX_AST_DEPTH},\"ast_root_depth\":0,\"scenarios\":{MAX_SCENARIOS},\"units\":{MAX_UNITS},\"factors\":{MAX_FACTORS},\"methods\":{MAX_METHODS},\"draw_count\":{MAX_DRAW_COUNT},\"replicates\":{MAX_REPLICATES},\"seed\":{MAX_SEED},\"identity_bytes\":{MAX_ID_BYTES},\"descriptor_bytes\":{MAX_DESCRIPTOR_BYTES},\"canonical_bytes\":{MAX_CANONICAL_BYTES},\"canonical_depth\":{MAX_CANONICAL_DEPTH},\"plan_nodes\":{MAX_NODES},\"plan_edges\":{MAX_EDGES},\"decimal_digits\":{MAX_DECIMAL_DIGITS},\"decimal_exponent_magnitude\":{MAX_DECIMAL_EXPONENT}}},\"numerical_candidate_library\":true,\"occurrence_begin_library\":true,\"governed_generator_invocation_library\":true,\"generator_commitment_library\":true,\"governed_consumer_library\":true,\"serial_study_library\":true,\"evaluation_report_library\":true,\"explicit_fresh_serial_cli\":true,\"same_binding_recovery\":{},\"ordinary_run_enabled\":{},\"capability_interface_scope\":\"public_cli_inspection_and_scoped_serial_execution\",\"qualification_driver_only\":true,\"scientific_typing\":true,\"plan_verification\":true,\"plan_ready\":false,\"runtime_ready\":false,\"scientific_execution\":false,\"scientific_admission\":false,\"dispatch_authorized\":false}}",
         quote(VERSION),
         quote(BUILD_COMMIT),
         quote(REFERENCE_VERSION),
         quote(REFERENCE_COMMIT),
         quote(BOOK_COMMIT),
         quote(PROFILE_ID),
+        native_serial_platform(),
         native_serial_platform()
     )
 }
@@ -229,20 +231,29 @@ fn native_serial_platform() -> bool {
     cfg!(all(target_os = "linux", target_arch = "x86_64"))
 }
 
+#[derive(PartialEq, Eq)]
+enum RunMode {
+    Ordinary,
+    Fresh,
+    Recover,
+}
+
 fn run(args: &[OsString]) -> ExitCode {
     let mut source: Option<&OsString> = None;
     let mut root: Option<&OsString> = None;
     let mut occurrence: Option<&str> = None;
     let mut study: Option<&str> = None;
-    let mut explicit = false;
+    let mut mode = RunMode::Ordinary;
     let mut positional_only = false;
     let mut i = 0;
     while i < args.len() {
         let arg = &args[i];
         if !positional_only && arg == "--" {
             positional_only = true;
-        } else if !positional_only && arg == "--fresh" && !explicit {
-            explicit = true;
+        } else if !positional_only && arg == "--fresh" && mode == RunMode::Ordinary {
+            mode = RunMode::Fresh;
+        } else if !positional_only && arg == "--recover" && mode == RunMode::Ordinary {
+            mode = RunMode::Recover;
         } else if !positional_only && arg == "--root" && root.is_none() {
             i += 1;
             root = args.get(i).filter(|x| !x.is_empty());
@@ -296,7 +307,7 @@ fn run(args: &[OsString]) -> ExitCode {
     let configured_occurrence;
     let (root, occurrence) = match (root, occurrence) {
         (Some(root), Some(occurrence)) => (root, occurrence),
-        (None, None) if !explicit => {
+        (None, None) if mode == RunMode::Ordinary => {
             configured_root = env::var_os("SIMLANG_RUN_ROOT");
             configured_occurrence = env::var("SIMLANG_RUN_OCCURRENCE").ok();
             match (
@@ -325,6 +336,10 @@ fn run(args: &[OsString]) -> ExitCode {
             );
         }
     };
+    if mode == RunMode::Recover {
+        return recover(Path::new(source), Path::new(root), study, occurrence);
+    }
+
     if !native_serial_platform() {
         return diagnostic(
             "CLI_FRESH_PLATFORM",
@@ -335,7 +350,7 @@ fn run(args: &[OsString]) -> ExitCode {
     }
 
     let canonical_source;
-    let source = if explicit {
+    let source = if mode == RunMode::Fresh {
         Path::new(source)
     } else {
         canonical_source = match std::fs::canonicalize(source) {
@@ -418,6 +433,42 @@ fn run(args: &[OsString]) -> ExitCode {
         Err(error) => return emit(&error.to_json(), true, 5),
     };
     finish_run(execution)
+}
+
+fn recover(source: &Path, root: &Path, study: Option<&str>, occurrence: &str) -> ExitCode {
+    if !native_serial_platform() {
+        return diagnostic(
+            "RECOVERY_PLATFORM",
+            "capability",
+            "Recovery requires qualified Linux x86_64.",
+            4,
+        );
+    }
+    if !source.is_absolute() || !root.is_absolute() {
+        return diagnostic(
+            "CLI_RECOVERY_PATH",
+            "configuration",
+            "Supply the original canonical absolute source and root paths.",
+            2,
+        );
+    }
+    match simlang_engine::evaluation::recover_original(
+        source,
+        root,
+        study,
+        simlang_engine::occurrence::OccurrenceOptions::new(occurrence),
+    ) {
+        Ok(execution) => finish_run(execution),
+        Err(error) => {
+            let exit = match error.code {
+                "RECOVERY_PLATFORM" | "RECOVERY_BUILD" | "RECOVERY_STORE_PROFILE" => 4,
+                "RECOVERY_SOURCE" => 3,
+                "OCCURRENCE_STORE_IO" => 5,
+                _ => 6,
+            };
+            emit(&error.to_json(), true, exit)
+        }
+    }
 }
 
 fn finish_run(mut execution: simlang_engine::evaluation::EvaluationStudy) -> ExitCode {

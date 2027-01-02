@@ -25,3 +25,34 @@ C2 public recovery and complete M1 scientific closure are separately gated.
 C1's two four-unit fixtures reuse the registered SampleMeanDemo recipe. The
 independent numerical tolerance for the small scalar reductions is 2e-15
 absolute and relative. Original RNG numerators and successor states are exact.
+
+## C2 explicit recovery
+
+Use \`simlang run --recover /original/absolute/study.sl --root /original/root
+--occurrence ID [--study NAME]\`. The same build, source locator and
+source bytes, execution and report binding, exact root and occurrence
+are required. Use canonical absolute paths on fresh runs that must be
+recoverable. Recovery does not use environment defaults. Exit 6 is a
+held native recovery frontier or custody refusal. Unsupported build,
+platform and local-store profile use exit 4. Source reconstruction
+errors use exit 3 and storage I/O uses exit 5. Native diagnostic codes
+are retained, including \`RECOVERY_LIVE_OWNER\`.
+
+Recovery enters the same source-to-report driver as a fresh study.
+A prior final producer reconciliation keeps the producer phase closed.
+The runner completes only the verified remaining requests and unit
+closures. A current completed report can be emitted byte-for-byte with
+zero scientific dispatch. The public output remains an immutable
+report. Authorization comes from the original locked native owner.
+
+The two interruption fixtures use adopted scalar Normal profiles. A
+native fixture holds the actual owner at an acknowledged producer or
+evaluation closure until the qualification runner sends SIGKILL. The
+release CLI performs all recovery. A separate release CLI process is
+killed after a visible open BEGIN and the original store must refuse.
+Independent reference arithmetic uses the exact primitive recurrence,
+Normal transformations, unbiased variance, associated SEs and an
+independent Student CDF for the registered df of 3 and 7. The Student
+endpoint acceptance tolerance is 3e-12 absolute and relative, with
+exact inclusive interval membership and cohort counts. Cross-build
+control stores come from the actual adopted main source revision.
