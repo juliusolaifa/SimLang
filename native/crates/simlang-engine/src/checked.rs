@@ -93,7 +93,12 @@ impl PortType {
                 self.domain.as_str(),
                 "Real" | "PositiveReal" | "NonnegativeReal" | "Rational" | "Probability"
             ),
-            Carrier::Boolean => self.domain == "Boolean",
+            Carrier::Boolean => {
+                self.domain == "Boolean"
+                    || (self.domain == "Hypothesis"
+                        && self.kind == ScientificKind::Target
+                        && self.shape.is_empty())
+            }
             Carrier::Law => matches!(self.domain.as_str(), "Normal" | "StudentT"),
             Carrier::Interval => self.domain == "Interval",
             Carrier::RegisteredFit => {
@@ -680,6 +685,37 @@ impl VerifiedDocument {
     }
 }
 
+/// Inspect checked target definitions and invocation inputs without authorizing
+/// outputs, evaluation, registration or dispatch.
+pub fn check_targets(bytes: &[u8], locator: &str, study: Option<&str>) -> Result<String> {
+    need(
+        locator.len() <= MAX_ID_BYTES && !locator.contains('\0'),
+        "SOURCE_LOCATOR",
+        "source locator exceeds inspection profile",
+    )?;
+    let parsed = frontend::inspect(bytes)?;
+    let source_digest = identity::sha256_hex(bytes);
+    let bound = crate::source::bind(
+        parsed.ast(),
+        "simlang.native",
+        "1",
+        study,
+        true,
+        &source_digest,
+    )?;
+    verify_graph(&decode_graph(field(&bound.scientific, "graph")?)?)?;
+    Ok(Json::object(vec![
+        ("schema", Json::string("SimLang-Native-TargetInspection-v1")),
+        ("locator", Json::string(locator)),
+        ("source_sha256", Json::string(source_digest)),
+        ("inspection_only", Json::Bool(true)),
+        ("dispatch_authorized", Json::Bool(false)),
+        ("scientific_admission", Json::Bool(false)),
+        ("descriptor", bound.scientific),
+    ])
+    .render())
+}
+
 /// Check one combined source module and a selected study without host I/O or draws.
 pub fn check_and_plan(
     bytes: &[u8],
@@ -692,7 +728,14 @@ pub fn check_and_plan(
         "source locator exceeds inspection profile",
     )?;
     let parsed = frontend::inspect(bytes)?;
-    let bound = crate::source::bind(parsed.ast(), "simlang.native", "1", study)?;
+    let bound = crate::source::bind(
+        parsed.ast(),
+        "simlang.native",
+        "1",
+        study,
+        false,
+        &identity::sha256_hex(bytes),
+    )?;
     need(
         bound.scenario_count > 0 && bound.scenario_count <= MAX_SCENARIOS,
         "PLAN_POPULATION",

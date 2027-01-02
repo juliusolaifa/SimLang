@@ -21,6 +21,7 @@ const HELP: &str = concat!(
     "  simlang capabilities\n",
     "  simlang check FILE [--study NAME]\n",
     "  simlang check --syntax-only FILE\n",
+    "  simlang check --targets-only FILE [--study NAME]\n",
     "  simlang plan FILE [--study NAME]\n",
     "  simlang run FILE [--root NEW_ROOT --occurrence ID] [--study NAME]\n",
     "  simlang run --fresh FILE --root NEW_ROOT --occurrence ID [--study NAME]\n",
@@ -135,6 +136,7 @@ fn read_source(path: &Path) -> Result<Vec<u8>, ExitCode> {
 
 fn inspect_request(args: &[OsString], plan: bool) -> ExitCode {
     let mut syntax_only = false;
+    let mut targets_only = false;
     let mut after_separator = false;
     let mut source_file: Option<&OsString> = None;
     let mut study: Option<&str> = None;
@@ -143,8 +145,20 @@ fn inspect_request(args: &[OsString], plan: bool) -> ExitCode {
         let arg = &args[index];
         if !after_separator && arg == "--" {
             after_separator = true;
-        } else if !after_separator && arg == "--syntax-only" && !syntax_only && !plan {
+        } else if !after_separator
+            && arg == "--syntax-only"
+            && !syntax_only
+            && !targets_only
+            && !plan
+        {
             syntax_only = true;
+        } else if !after_separator
+            && arg == "--targets-only"
+            && !targets_only
+            && !syntax_only
+            && !plan
+        {
+            targets_only = true;
         } else if !after_separator && arg == "--study" && study.is_none() {
             index += 1;
             study = args
@@ -210,6 +224,16 @@ fn inspect_request(args: &[OsString], plan: bool) -> ExitCode {
             3,
         );
     };
+    if targets_only {
+        return match simlang_engine::source::check_targets(&bytes, locator, study) {
+            Ok(output) => emit(&output, false, 0),
+            Err(error) => emit(
+                &error.to_json(),
+                true,
+                if error.stage == "capability" { 4 } else { 3 },
+            ),
+        };
+    }
     match simlang_engine::source::check_and_plan(&bytes, locator, study) {
         Ok(document) => emit(
             &if plan {

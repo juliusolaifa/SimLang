@@ -14,7 +14,7 @@ use crate::checked::{
     MAX_DESCRIPTOR_BYTES, MAX_DRAW_COUNT, MAX_EDGES, MAX_FACTORS, MAX_ID_BYTES, MAX_METHODS,
     MAX_NODES, MAX_REPLICATES, MAX_SCENARIOS,
 };
-pub use crate::checked::{PlanDiagnostic, VerifiedDocument, check_and_plan};
+pub use crate::checked::{PlanDiagnostic, VerifiedDocument, check_and_plan, check_targets};
 
 type Result<T> = std::result::Result<T, Diagnostic>;
 
@@ -62,7 +62,7 @@ impl Type {
     fn carrier(&self) -> &'static str {
         match self.domain.as_str() {
             "Integer" | "Natural" | "PositiveInteger" => "exact_integer",
-            "Boolean" => "boolean",
+            "Boolean" | "Hypothesis" => "boolean",
             "StudentT" | "Normal" => "law",
             "Interval" => "interval",
             registered_fit::DOMAIN => "registered_fit",
@@ -1338,6 +1338,14 @@ fn infer(
     }
 }
 
+fn target_type(node: &Json, builder: &mut Builder, scope: &str) -> Result<Type> {
+    let node = ungroup(node);
+    if tag(node) == "name" && text(node, "name") == "Hypothesis" {
+        return Ok(Type::scalar("Hypothesis"));
+    }
+    parse_type(node, &BTreeMap::new(), builder, scope)
+}
+
 fn parse_type(
     node: &Json,
     dimensions: &BTreeMap<String, Value>,
@@ -2027,6 +2035,7 @@ fn method(
     targets: &BTreeMap<String, Target>,
     truth_sources: &BTreeSet<String>,
     row_scope: Option<(&str, &str, &str, &str)>,
+    targets_only: bool,
     builder: &mut Builder,
 ) -> Result<MethodResult> {
     let call = ungroup(child(invocation, "expression"));
@@ -2093,9 +2102,9 @@ fn method(
                     "target does not belong to the selected study",
                 )
             })?;
-            let formal_type = parse_type(child(formal, "type"), &BTreeMap::new(), builder, scope)?;
+            let formal_type = target_type(child(formal, "type"), builder, scope)?;
             need(
-                formal_type == target.ty && formal_type.scalar_numeric(),
+                formal_type == target.ty,
                 formal,
                 "TARGET_CARRIER",
                 "formal and actual target carriers must agree exactly",
@@ -2240,7 +2249,111 @@ fn method(
             ("realized_observation", Json::Bool(false)),
         ]));
     }
+    if target_formals
+        .values()
+        .any(|target| !target.ty.scalar_numeric())
+    {
+        let (x, y, family, _) = row_scope.expect("structured targets require checked row law");
+        let permitted = |projection, name| {
+            origins
+                .values()
+                .filter(|(origin, _)| {
+                    text(origin, "form") == projection && text(origin, "name") == name
+                })
+                .count()
+                == 1
+        };
+        need(
+            permitted("observed", x) && permitted("observed", y) && permitted("context", family),
+            invocation,
+            "TARGET_MODEL_BINDING",
+            "registered method requires the exact observed design and response and public model projection",
+        )?;
+    }
+    let target_descriptors = Json::Array(
+        target_formals
+            .iter()
+            .map(|(formal, target)| {
+                Json::object(vec![
+                    ("formal", Json::string(formal)),
+                    ("name", Json::string(&target.name)),
+                    ("identity", Json::string(&target.identity)),
+                    ("carrier", target.ty.json()),
+                    ("use", Json::string("descriptive_only")),
+                ])
+            })
+            .collect(),
+    );
     let target_names: BTreeSet<_> = target_formals.keys().cloned().collect();
+    if targets_only {
+        for (formal, target) in &target_formals {
+            builder.node(
+                &key("target_formal", &[scope, formal]),
+                "bind_target_identity",
+                "identity",
+                target.ty.graph("target", Some(&target.identity)),
+                vec![(formal.clone(), target.port.clone(), "reference")],
+            )?;
+        }
+        let mut output_roles = Vec::new();
+        let mut output_names = BTreeSet::new();
+        for entry in array(definition, "body") {
+            reject_target_values(child(entry, "expression"), &target_names)?;
+            if tag(entry) != "output" {
+                continue;
+            }
+            let role = ungroup(child(entry, "type"));
+            let role_name = text(child(role, "callee"), "name");
+            let reference = ungroup(arguments(role, &["target"])?[0]);
+            let target = target_formals
+                .get(text(reference, "name"))
+                .filter(|_| tag(reference) == "name")
+                .ok_or_else(|| {
+                    error(
+                        role,
+                        "OUTPUT_TARGET",
+                        "an output role must name an exact formal target",
+                    )
+                })?;
+            let supported_role = match role_name {
+                "Estimate" | "StandardError" => target.ty.numeric(),
+                "ConfidenceSet" => target.ty.scalar_numeric(),
+                "PValue" | "TestDecision" => target.ty.domain == "Hypothesis",
+                _ => false,
+            };
+            need(
+                supported_role,
+                role,
+                "OUTPUT_TARGET_ROLE",
+                "declared role is incompatible with its target carrier",
+            )?;
+            let name = text(entry, "name");
+            need(
+                output_names.insert(name),
+                entry,
+                "DUPLICATE_OUTPUT",
+                "scientific output ports must have unique names",
+            )?;
+            output_roles.push(Json::object(vec![
+                ("port", Json::string(name)),
+                ("role", Json::string(role_name)),
+                ("target", Json::string(&target.identity)),
+                ("expression_checked", Json::Bool(false)),
+            ]));
+        }
+        return Ok(MethodResult {
+            descriptor: Json::object(vec![
+                ("name", Json::string(text(invocation, "name"))),
+                ("owner", Json::string(scope)),
+                ("definition", Json::string(text(definition, "name"))),
+                ("inputs", Json::Array(input_descriptors)),
+                ("targets", target_descriptors),
+                ("output_roles", Json::Array(output_roles)),
+                ("outputs_checked", Json::Bool(false)),
+            ]),
+            ports: BTreeMap::new(),
+        });
+    }
     let mut local_names: BTreeSet<_> = slots.keys().cloned().collect();
     let mut locals = Vec::new();
     let mut port_descriptors = Vec::new();
@@ -2414,7 +2527,7 @@ fn method(
         let kind = match role_name {
             "Estimate" => {
                 need(
-                    value.ty.scalar_numeric(),
+                    value.ty.scalar_numeric() && target.ty.scalar_numeric(),
                     entry,
                     "ESTIMATE_CARRIER",
                     "a scalar numeric estimate expression is required",
@@ -2433,7 +2546,8 @@ fn method(
             }
             "StandardError" => {
                 need(
-                    value.ty.scalar_numeric()
+                    target.ty.scalar_numeric()
+                        && value.ty.scalar_numeric()
                         && domain_implies(&value.ty.domain, "NonnegativeReal"),
                     entry,
                     "SE_CARRIER",
@@ -2470,6 +2584,12 @@ fn method(
                 "standard_error"
             }
             "ConfidenceSet" => {
+                need(
+                    target.ty.scalar_numeric(),
+                    entry,
+                    "CONFIDENCE_TARGET_CARRIER",
+                    "the registered interval requires a scalar numeric parameter target",
+                )?;
                 need(
                     value.ty.domain == "Interval"
                         && target.ty.domain == "Real"
@@ -2584,23 +2704,7 @@ fn method(
             ("owner", Json::string(scope)),
             ("definition", Json::string(text(definition, "name"))),
             ("inputs", Json::Array(input_descriptors)),
-            (
-                "targets",
-                Json::Array(
-                    target_formals
-                        .iter()
-                        .map(|(formal, target)| {
-                            Json::object(vec![
-                                ("formal", Json::string(formal)),
-                                ("name", Json::string(&target.name)),
-                                ("identity", Json::string(&target.identity)),
-                                ("carrier", target.ty.json()),
-                                ("use", Json::string("descriptive_only")),
-                            ])
-                        })
-                        .collect(),
-                ),
-            ),
+            ("targets", target_descriptors),
             ("locals", Json::Array(locals)),
             ("ports", Json::Array(port_descriptors)),
             (
@@ -2650,6 +2754,8 @@ pub(crate) fn bind(
     namespace: &str,
     revision: &str,
     selected: Option<&str>,
+    targets_only: bool,
+    source_digest: &str,
 ) -> Result<BindingResult> {
     let root = child(ast, "tree");
     need(
@@ -2866,14 +2972,14 @@ pub(crate) fn bind(
         !array(target_block, "body").is_empty(),
         target_block,
         "TARGET_PROFILE",
-        "at least one explicit scalar target is required",
+        "at least one explicit target is required",
     )?;
     for target in array(target_block, "body") {
         need(
             tag(target) == "target",
             target,
             "TARGET_PROFILE",
-            "only explicit scalar target declarations are supported",
+            "only explicit target declarations are supported",
         )?;
         need(
             target_names.insert(text(target, "name").to_owned()),
@@ -3121,54 +3227,186 @@ pub(crate) fn bind(
         let mut target_descriptors = Vec::new();
         for declaration in array(target_block, "body") {
             let name = text(declaration, "name");
-            let ty = parse_type(
-                child(declaration, "type"),
-                &BTreeMap::new(),
-                &mut builder,
-                &scenario_id,
-            )?;
-            need(
-                ty.scalar_numeric(),
-                declaration,
-                "TARGET_PROFILE",
-                "the checked target profile supports scalar numeric carriers",
-            )?;
-            let value = infer(
-                child(declaration, "expression"),
-                &row,
-                &mut builder,
-                &scenario_id,
-            )?;
-            need(
-                value.exact.is_some(),
-                declaration,
-                "TARGET_VALUE_PROFILE",
-                "target definition requires a resolved exact deterministic scalar premise",
-            )?;
-            match_type(&value, &ty, declaration)?;
-            let identity = key(
-                "target",
-                &[namespace, revision, study_name, name, &scenario_id],
-            );
+            let ty = target_type(child(declaration, "type"), &mut builder, &scenario_id)?;
+            let expression = child(declaration, "expression");
+            let identity = if ty.scalar_numeric() {
+                key(
+                    "target",
+                    &[namespace, revision, study_name, name, &scenario_id],
+                )
+            } else {
+                key(
+                    "target",
+                    &[
+                        namespace,
+                        revision,
+                        study_name,
+                        name,
+                        &scenario_id,
+                        source_digest,
+                    ],
+                )
+            };
+            let (definition_value, inputs, contract) = if ty.scalar_numeric() {
+                let value = infer(expression, &row, &mut builder, &scenario_id)?;
+                need(
+                    value.exact.is_some(),
+                    declaration,
+                    "TARGET_VALUE_PROFILE",
+                    "target definition requires a resolved exact deterministic scalar premise",
+                )?;
+                match_type(&value, &ty, declaration)?;
+                (value.value_json(), value.dependencies, None)
+            } else {
+                let source = row_source.as_ref().ok_or_else(|| error(
+                    declaration, "TARGET_PROFILE",
+                    "structured statistical targets require the registered regression generator",
+                ))?;
+                let model_name = text(source.model, "name");
+                let intercept = text(source.intercept, "name");
+                let slope = text(source.slope, "name");
+                let mut inputs = row[model_name].dependencies.clone();
+                let model = row[model_name].exact.as_ref().and_then(Exact::to_u64);
+                let (family, link) = match model {
+                    Some(1) => ("Gaussian", "identity"),
+                    Some(2) => ("Poisson", "log"),
+                    _ => {
+                        return Err(error(
+                            declaration,
+                            "TARGET_MODEL_BINDING",
+                            "unregistered regression model",
+                        ));
+                    }
+                };
+                let mut contract = vec![
+                    ("family", Json::string(family)),
+                    ("link", Json::string(link)),
+                    ("model_factor", Json::string(model_name)),
+                    (
+                        "generator",
+                        child(&generator_descriptor, "producer").clone(),
+                    ),
+                ];
+                let expression = ungroup(expression);
+                let value = if ty.domain == "Real" && ty.shape == [2] {
+                    let call = ungroup(child(expression, "callee"));
+                    need(
+                        tag(expression) == "call"
+                            && tag(call) == "name"
+                            && text(call, "name") == "vector"
+                            && !row.contains_key("vector"),
+                        expression,
+                        "TARGET_COORDINATES",
+                        "registered coefficient target requires the vector constructor",
+                    )?;
+                    let argument = ungroup(arguments(expression, &["values"])?[0]);
+                    let items = array(argument, "items");
+                    need(
+                        tag(argument) == "sequence"
+                            && items.len() == 2
+                            && [intercept, slope].iter().zip(items).all(|(name, item)| {
+                                let item = ungroup(item);
+                                tag(item) == "name" && text(item, "name") == *name
+                            }),
+                        expression,
+                        "TARGET_COORDINATES",
+                        "registered coefficient coordinates must be the generating intercept and slope in order",
+                    )?;
+                    inputs.extend(row[intercept].dependencies.clone());
+                    inputs.extend(row[slope].dependencies.clone());
+                    contract.push(("role", Json::string("regression_coefficients")));
+                    contract.push((
+                        "coordinates",
+                        Json::Array(
+                            [("intercept", intercept), ("slope", slope)]
+                                .iter()
+                                .map(|(coordinate, factor)| {
+                                    Json::object(vec![
+                                        ("coordinate", Json::string(*coordinate)),
+                                        ("factor", Json::string(*factor)),
+                                    ])
+                                })
+                                .collect(),
+                        ),
+                    ));
+                    Json::Array([row[intercept].value_json(), row[slope].value_json()].into())
+                } else if ty.domain == "Hypothesis" {
+                    let left = ungroup(child(expression, "left"));
+                    let right = ungroup(child(expression, "right"));
+                    need(
+                        tag(expression) == "binary"
+                            && text(expression, "operator") == "=="
+                            && tag(left) == "name"
+                            && text(left, "name") == slope
+                            && tag(right) == "number"
+                            && literal(right)?
+                                .exact
+                                .is_some_and(|number| number.numerator() == 0),
+                        expression,
+                        "HYPOTHESIS_PROFILE",
+                        "registered hypothesis must be exact equality of the generating slope to zero",
+                    )?;
+                    let linked: Vec<_> = targets
+                        .values()
+                        .filter(|target: &&Target| {
+                            target.ty == Type::scalar("Real")
+                                && target.definition_name.as_deref() == Some(slope)
+                        })
+                        .collect();
+                    need(
+                        linked.len() == 1,
+                        declaration,
+                        "HYPOTHESIS_TARGET",
+                        "registered null hypothesis requires a unique preceding scalar slope target",
+                    )?;
+                    inputs.extend(row[slope].dependencies.clone());
+                    contract.extend([
+                        ("role", Json::string("regression_slope_null")),
+                        ("coordinate", Json::string("slope")),
+                        ("parameter_target", Json::string(&linked[0].identity)),
+                        ("null_value", Json::string("0/1")),
+                    ]);
+                    Json::Bool(
+                        row[slope]
+                            .exact
+                            .as_ref()
+                            .is_some_and(|value| value.numerator() == 0),
+                    )
+                } else {
+                    return Err(error(
+                        declaration,
+                        "TARGET_PROFILE",
+                        "registered structured targets are Real(2) coefficients and the slope null hypothesis",
+                    ));
+                };
+                (value, inputs, Some(Json::object(contract)))
+            };
             let port = builder.node(
                 &key("target", &[&scenario_id, name]),
                 "target_definition",
                 "identity",
                 ty.graph("target", Some(&identity)),
-                dependencies(&value, "reference"),
+                inputs
+                    .iter()
+                    .map(|(name, port)| (name.clone(), port.clone(), "reference"))
+                    .collect(),
             )?;
-            target_descriptors.push(Json::object(vec![
+            let mut descriptor = vec![
                 ("name", Json::string(name)),
                 ("identity", Json::string(&identity)),
                 ("type", ty.json()),
-                ("definition", payload(child(declaration, "expression"))),
-                ("definition_value", value.value_json()),
+                ("definition", payload(expression)),
+                ("definition_value", definition_value),
                 (
                     "context",
-                    Json::Array(value.dependencies.keys().map(Json::string).collect()),
+                    Json::Array(inputs.keys().map(Json::string).collect()),
                 ),
                 ("truth_realized", Json::Bool(false)),
-            ]));
+            ];
+            if let Some(contract) = contract {
+                descriptor.push(("statistical_contract", contract));
+            }
+            target_descriptors.push(Json::object(descriptor));
             targets.insert(
                 name.to_owned(),
                 Target {
@@ -3212,13 +3450,17 @@ pub(crate) fn bind(
                         text(source.slope, "name"),
                     )
                 }),
+                targets_only,
                 &mut builder,
             )?;
             method_descriptors.push(result.descriptor.clone());
             method_results.insert(invocation_name.to_owned(), result);
         }
         let mut evaluations = Vec::new();
-        for declaration in array(evaluation_block, "body") {
+        for declaration in array(evaluation_block, "body")
+            .iter()
+            .filter(|_| !targets_only)
+        {
             let name = text(declaration, "name");
             let call = ungroup(child(declaration, "expression"));
             need(
@@ -3444,7 +3686,14 @@ mod tests {
 
     fn checked(source: &str) -> Result<BindingResult> {
         let inspection = crate::frontend::inspect(source.as_bytes())?;
-        bind(inspection.ast(), "qualification", "r1", None)
+        bind(
+            inspection.ast(),
+            "qualification",
+            "r1",
+            None,
+            false,
+            &crate::identity::sha256_hex(source.as_bytes()),
+        )
     }
 
     fn refuses(source: String, code: &str) {
@@ -3779,12 +4028,20 @@ mod tests {
         );
         let inspection = crate::frontend::inspect(source.as_bytes()).unwrap();
         assert_eq!(
-            bind(inspection.ast(), "qualification", "r1", None)
+            bind(inspection.ast(), "qualification", "r1", None, false, "test")
                 .unwrap_err()
                 .code,
             "STUDY_SELECTION"
         );
-        let selected = bind(inspection.ast(), "qualification", "r1", Some("SecondStudy")).unwrap();
+        let selected = bind(
+            inspection.ast(),
+            "qualification",
+            "r1",
+            Some("SecondStudy"),
+            false,
+            "test",
+        )
+        .unwrap();
         assert_eq!(text(&selected.execution, "study"), "SecondStudy");
         assert_eq!(text(&selected.reporting, "study"), "SecondStudy");
         refuses(
@@ -3814,6 +4071,8 @@ mod tests {
             "qualification",
             "r1",
             Some("Cafe\u{0301}"),
+            false,
+            "test",
         )
         .unwrap();
         assert_eq!(result.selected_study, "Café");
@@ -3822,16 +4081,25 @@ mod tests {
                 inspection.ast(),
                 "qualification",
                 "r1",
-                Some("Café {} study Injected")
+                Some("Café {} study Injected"),
+                false,
+                "test",
             )
             .unwrap_err()
             .code,
             "STUDY_SELECTION"
         );
         assert_eq!(
-            bind(inspection.ast(), "qualification", "r1", Some(" Café"))
-                .unwrap_err()
-                .code,
+            bind(
+                inspection.ast(),
+                "qualification",
+                "r1",
+                Some(" Café"),
+                false,
+                "test"
+            )
+            .unwrap_err()
+            .code,
             "STUDY_SELECTION"
         );
     }
