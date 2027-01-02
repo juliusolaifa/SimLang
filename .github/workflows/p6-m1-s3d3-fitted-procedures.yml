@@ -5,6 +5,7 @@ on:
       - 'phase6/m1-s3d3-fitted-procedures'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: simlang-m1-s3d3-fitted-procedures
   cancel-in-progress: false
@@ -15,7 +16,7 @@ jobs:
     env:
       CARGO_TERM_COLOR: never
       RUSTUP_TOOLCHAIN: '1.101.0'
-      SIMLANG_BUILD_COMMIT: ${{ github.sha }}
+      SIMLANG_BUILD_COMMIT: 053c8f939cd38f57e4cac73494b2ccf204361aaa
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -28,7 +29,8 @@ jobs:
           mkdir -p "$out"
           test "$GITHUB_REF" = refs/heads/phase6/m1-s3d3-fitted-procedures
           test "$(uname -sm)" = "Linux x86_64"
-          test "$(git rev-parse HEAD)" = "$SIMLANG_BUILD_COMMIT"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code "$SIMLANG_BUILD_COMMIT" HEAD -- native SimLang
           git merge-base --is-ancestor 81cf92c3a7b00f672c472fc9e5a7cb399a9097ce HEAD
           test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
           git diff --exit-code ee38b7f630baa7f152c7fde92af88762432a3879 HEAD -- qualification/a3-r1/A3_RegressionAndCountModel.siml qualification/a4/A4_StatisticalInference.siml
@@ -44,12 +46,18 @@ jobs:
           cargo test --workspace --all-targets --locked --offline -- --show-output | tee "$RUNNER_TEMP/m1-s3d3/native.log"
           cargo build --workspace --release --locked --offline
           cargo build -p simlang-engine --example public_recovery_prefix --release --locked --offline
-      - name: Native ordered coefficient and estimated-coordinate SE receipts
+      - name: Authenticate original native coefficient and SE custody
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18471058850/zip" > "$RUNNER_TEMP/m1-s3d3-original.zip"
+      - name: Read-only ordered coefficient and estimated-coordinate SE verification
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/m1-s3d3"
           python3 -B qualification/p6-m1-s3d3/verify_fit_projections.py --binary native/target/release/simlang \
-            --evidence "$out/projections" | tee "$out/projection-assertions.log"
+            --archive "$RUNNER_TEMP/m1-s3d3-original.zip" --evidence "$out/projections" | tee "$out/projection-assertions.log"
           python3 -B qualification/p6-m1-s3d1/qualify.py --binary native/target/release/simlang \
             --evidence "$out/targets" | tee "$out/target-assertions.log"
       - name: Affected scalar, fit and interval custody regressions

@@ -1,10 +1,11 @@
 """Source binding and governed native evidence for the ordered fit ports."""
 
 import argparse
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
-import subprocess
+import zipfile
 
 HERE = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location("governed_fits", HERE.parent / "p6-m1-s3b/qualify.py")
@@ -15,6 +16,7 @@ q, rows = FIT.q, FIT.rows
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--binary", type=Path, required=True)
 parser.add_argument("--evidence", type=Path, required=True)
+parser.add_argument("--archive", type=Path)
 args = parser.parse_args()
 binary, evidence = args.binary.resolve(), args.evidence.resolve()
 evidence.mkdir()
@@ -40,11 +42,38 @@ for role, local in [("Full", "full"), ("Restricted", "restricted")]:
 source = evidence / "ordered-fit-ports.sl"
 source.write_text(base)
 root = evidence / "native"
-result = q.cli(binary, evidence, "run", "--fresh", str(source), "--root", str(root),
-               "--occurrence", "registered-fit-vector-custody", name="ordered-fit-ports")
-q.require(result.returncode == 0, result.stderr.decode())
+if args.archive is None:
+    result = q.cli(binary, evidence, "run", "--fresh", str(source), "--root", str(root),
+                   "--occurrence", "registered-fit-vector-custody", name="ordered-fit-ports")
+    q.require(result.returncode == 0, result.stderr.decode())
+    native_report = result.stdout
+else:
+    archive_hash = "5e1af9d59b741bb181521f6541da425c8893fd58741b1a266fc9eb04f30c6f62"
+    q.require(hashlib.sha256(args.archive.read_bytes()).hexdigest() == archive_hash,
+              "incorrect original Linux archive")
+    with zipfile.ZipFile(args.archive) as archive:
+        manifest = archive.read("EVIDENCE.sha256").decode().splitlines()
+        q.require(len(set(archive.namelist())) == len(archive.namelist()), "duplicate archive entry")
+        for check in manifest:
+            digest, stored_name = check.split(maxsplit=1)
+            name = stored_name.removeprefix("./")
+            payload = archive.read(name)
+            q.require(hashlib.sha256(payload).hexdigest() == digest, "original evidence digest differs")
+            if name.startswith("projections/native/"):
+                local = Path(name).relative_to("projections")
+                q.require(".." not in local.parts, "unsafe stored file name")
+                target = evidence / local
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(payload)
+        q.require(archive.read("projections/ordered-fit-ports.sl") == source.read_bytes(),
+                  "archived fit source changed")
+        q.require(archive.read("projections/ordered-fit-ports.exit") == b"0\n",
+                  "original native execution did not complete")
+        native_report = archive.read("projections/ordered-fit-ports.stdout")
 store = root / FIT.STORE
-q.require(json.loads(result.stdout)["descriptor"]["scientific_units_completed"] == 2,
+report, = store.glob("REPORT-*.json")
+q.require(report.read_bytes() + b"\n" == native_report, "original native report bytes differ")
+q.require(json.loads(native_report)["descriptor"]["scientific_units_completed"] == 2,
           "exact two independently checked model-family cases")
 rows.verify_chain(store)
 fits = 0
@@ -57,9 +86,10 @@ for unit in rows.read(store / "SCHEDULE.json")["units"]:
     for path in store.glob(unit["record_prefix"] + "CONSUMER-*-CANDIDATE.json"):
         record = rows.envelope(path)
         data = record["descriptor"]
-        commit = rows.read(path.with_name(path.name.replace("CANDIDATE", "COMMIT")))
-        q.require(commit["payload"]["identity"] == record["identity"]
-                  and commit["payload"]["sha256"] == q.sha(path.read_bytes()), "wrong original receipt binding")
+        commit = rows.envelope(path.with_name(path.name.replace("CANDIDATE", "COMMIT")))
+        q.require(commit["descriptor"]["payload"]["identity"] == record["identity"]
+                  and commit["descriptor"]["payload"]["sha256"] == q.sha(path.read_bytes()),
+                  "wrong original receipt binding")
         results[data["task"]["name"]] = (data, commit)
     for name in ("full", "restricted"):
         full = name == "full"
