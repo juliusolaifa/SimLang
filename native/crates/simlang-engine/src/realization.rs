@@ -237,7 +237,7 @@ pub fn exact_to_binary64(value: &Exact) -> f64 {
 }
 
 #[derive(Clone, Debug)]
-enum Value {
+pub(crate) enum Value {
     Exact(Exact),
     Rounded(f64),
     Boolean(bool),
@@ -256,7 +256,7 @@ impl Value {
             )),
         }
     }
-    fn json(&self) -> Json {
+    pub(crate) fn json(&self) -> Json {
         match self {
             Self::Exact(v) => Json::object(vec![
                 ("kind", Json::string("scalar")),
@@ -422,7 +422,7 @@ fn numeric_binary(op: &str, a: Value, b: Value) -> Result<Value> {
     };
     scalar(value)
 }
-fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
+pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
     let node = ungroup(node)?;
     match text(node, "tag")? {
         "number" => Ok(Value::Exact(Exact::parse(text(node, "value")?)?)),
@@ -603,7 +603,7 @@ fn inspect_expression(node: &Json, budget: &mut usize) -> Result<()> {
     }
     Ok(())
 }
-fn validate_value(value: Value, ty: &Json) -> Result<Value> {
+pub(crate) fn validate_value(value: Value, ty: &Json) -> Result<Value> {
     let domain = text(ty, "domain")?;
     match &value {
         Value::Exact(x) => {

@@ -311,6 +311,7 @@ pub struct PreparedOccurrence {
     evidence: Json,
     tasks: Vec<RegisteredTask>,
     registry: rng::Registry,
+    document: VerifiedDocument,
 }
 impl PreparedOccurrence {
     pub fn to_json(&self) -> String {
@@ -799,6 +800,7 @@ pub fn prepare_occurrence(
         evidence,
         tasks,
         registry,
+        document: document.clone(),
     })
 }
 
@@ -876,6 +878,20 @@ struct Record {
     name: &'static str,
     bytes: String,
     stamp: Stamp,
+    // Retaining the original open object prevents inode reuse after unlink.
+    // ROOT/OWNER also retain their original ownership locks through this File.
+    file: File,
+}
+impl Record {
+    fn verify_held(&self) -> Result<()> {
+        let held = self.file.metadata().map_err(io_error)?;
+        check_regular(&held)?;
+        need(
+            Stamp::from(&held) == self.stamp,
+            "OCCURRENCE_STORE_INTEGRITY",
+            "held record identity, length, links or permissions changed",
+        )
+    }
 }
 fn check_regular(meta: &Metadata) -> Result<()> {
     need(
@@ -908,11 +924,13 @@ fn write_record(directory: &Directory, name: &'static str, bytes: String) -> Res
         name,
         bytes,
         stamp: Stamp::from(&meta),
+        file,
     };
     check_record(directory, &record)?;
     Ok(record)
 }
 fn check_record(directory: &Directory, record: &Record) -> Result<()> {
+    record.verify_held()?;
     let path = directory.path.join(record.name);
     let before = fs::symlink_metadata(&path).map_err(io_error)?;
     check_regular(&before)?;
@@ -923,6 +941,7 @@ fn check_record(directory: &Directory, record: &Record) -> Result<()> {
     )?;
     let mut file = File::open(&path).map_err(io_error)?;
     let opened = file.metadata().map_err(io_error)?;
+    check_regular(&opened)?;
     need(
         Stamp::from(&opened) == record.stamp,
         "OCCURRENCE_STORE_INTEGRITY",
@@ -940,7 +959,9 @@ fn check_record(directory: &Directory, record: &Record) -> Result<()> {
     )?;
     let after = file.metadata().map_err(io_error)?;
     let published_after = fs::symlink_metadata(&path).map_err(io_error)?;
+    check_regular(&after)?;
     check_regular(&published_after)?;
+    record.verify_held()?;
     need(
         Stamp::from(&after) == record.stamp && Stamp::from(&published_after) == record.stamp,
         "OCCURRENCE_STORE_INTEGRITY",
@@ -1104,10 +1125,8 @@ enum State {
 pub struct OccurrenceStore {
     prepared: PreparedOccurrence,
     directories: Vec<Directory>,
-    root_file: File,
     root_record: Record,
     root_identity: String,
-    owner_file: File,
     owner: Record,
     registration: Record,
     registration_id: String,
@@ -1115,8 +1134,19 @@ pub struct OccurrenceStore {
     state: Cell<State>,
     pub(crate) invocation_progress: invocation::Progress,
     pub(crate) commitment: commitment::State,
+    pub(crate) consumers: crate::consumers::State,
 }
 impl OccurrenceStore {
+    pub(crate) fn consumer_document(&self) -> &VerifiedDocument {
+        &self.prepared.document
+    }
+    pub(crate) fn consumer_task_evidence(&self, id: &str) -> Option<Json> {
+        self.prepared
+            .tasks
+            .iter()
+            .find(|task| task.identity == id)
+            .map(|task| task.evidence.clone())
+    }
     pub fn path(&self) -> &Path {
         &self
             .directories
@@ -1260,7 +1290,7 @@ impl OccurrenceStore {
             directory.verify()?;
         }
         check_ancestor_roles(&self.directories[0].path, true)?;
-        let root_held = self.root_file.metadata().map_err(io_error)?;
+        let root_held = self.root_record.file.metadata().map_err(io_error)?;
         need(
             Stamp::from(&root_held) == self.root_record.stamp,
             "OCCURRENCE_STORE_INTEGRITY",
@@ -1273,7 +1303,7 @@ impl OccurrenceStore {
                 &container_entries(&self.directories, index),
             )?;
         }
-        let held = self.owner_file.metadata().map_err(io_error)?;
+        let held = self.owner.file.metadata().map_err(io_error)?;
         need(
             Stamp::from(&held) == self.owner.stamp,
             "OCCURRENCE_STORE_INTEGRITY",
@@ -1290,12 +1320,17 @@ impl OccurrenceStore {
             .verify_records(self.path())
             .map_err(|e| OccurrenceError::new(e.code, e.message))?;
         expected.extend(self.commitment.expected_names());
+        self.consumers
+            .verify_records(self.path())
+            .map_err(|e| OccurrenceError::new(e.code, e.message))?;
+        expected.extend(self.consumers.expected_names());
         check_inventory(self.directory(), &expected)
     }
     fn checked_live(&self) -> Result<()> {
         self.verify_live().map_err(|e| {
             self.state.set(State::Poisoned);
             self.commitment.hold_integrity(e.code);
+            self.consumers.hold(e.code);
             if self.invocation_progress.issued() {
                 self.invocation_progress.hold(e.code);
             }
@@ -1355,6 +1390,54 @@ impl OccurrenceStore {
             }
             fields.push(("commitment_progress", progress));
             fields.push(("scientific_units_completed", Json::number(0)));
+        }
+        if self.consumers.started() {
+            let consumers = self.consumers.json();
+            let count = consumers
+                .get("committed_task_versions")
+                .and_then(Json::as_number)
+                .unwrap_or(0);
+            let unconfirmed = consumers.get("publication_unconfirmed") == Some(&Json::Bool(true));
+            for (name, value) in &mut fields {
+                match *name {
+                    "scientific_admissions" | "scientific_commits" | "committed_task_versions" => {
+                        *value = if unconfirmed {
+                            Json::Null
+                        } else {
+                            Json::number(1 + count)
+                        };
+                    }
+                    "begin_records" => {
+                        *value = Json::number(
+                            1 + consumers
+                                .get("begin_records")
+                                .and_then(Json::as_number)
+                                .unwrap_or(0),
+                        );
+                    }
+                    "attempt_unresolved" => {
+                        *value = consumers
+                            .get("attempt_unresolved")
+                            .cloned()
+                            .unwrap_or(Json::Null);
+                    }
+                    "state" => {
+                        *value = Json::string(
+                            if consumers.get("attempt_unresolved") == Some(&Json::Bool(true)) {
+                                "ConsumerAttemptOpen"
+                            } else {
+                                "ConsumerTasksCommitted"
+                            },
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            fields.push((
+                "acknowledged_committed_task_versions",
+                Json::number(1 + count),
+            ));
+            fields.push(("consumer_progress", consumers));
         }
         Ok(Json::object(fields).render())
     }
@@ -1442,6 +1525,7 @@ impl OccurrenceStore {
                 name: BEGIN_FILE,
                 bytes: bytes.clone(),
                 stamp: Stamp::from(&meta),
+                file,
             };
             for directory in &self.directories {
                 directory.verify()?;
@@ -1782,6 +1866,7 @@ fn create_store_inner(
         name: ROOT_FILE,
         bytes: root_bytes,
         stamp: root_stamp,
+        file: root_file,
     };
     check_record(&root_directory, &root_record).map_err(|e| e.store(false))?;
     root_directory.verify().map_err(|e| e.store(false))?;
@@ -1857,6 +1942,7 @@ fn create_store_inner(
         name: OWNER_FILE,
         bytes: owner_bytes,
         stamp: owner_stamp,
+        file: owner_file,
     };
     check_record(directory, &owner).map_err(|e| e.store(false))?;
     let descriptor = registration_descriptor(
@@ -1876,10 +1962,8 @@ fn create_store_inner(
     let store = OccurrenceStore {
         prepared,
         directories,
-        root_file,
         root_record,
         root_identity,
-        owner_file,
         owner,
         registration,
         registration_id,
@@ -1887,6 +1971,7 @@ fn create_store_inner(
         state: Cell::new(State::Registered),
         invocation_progress: invocation::Progress::default(),
         commitment: commitment::State::default(),
+        consumers: crate::consumers::State::default(),
     };
     store.checked_live()?;
     Ok(store)
@@ -2525,5 +2610,70 @@ mod tests {
         );
         assert_eq!(retained_tree(&root.0), before);
         assert!(!root.0.join(ROOT_FILE).exists());
+    }
+    #[test]
+    fn retained_occurrence_handles_reject_equal_byte_recreation_without_erasing_committed_history()
+    {
+        for name in [ROOT_FILE, OWNER_FILE, REGISTRATION_FILE, BEGIN_FILE] {
+            let root = PrivateRoot::new();
+            let (mut occurrence, id) = store(&root);
+            let begin = occurrence.begin(&id).unwrap();
+            let candidate = occurrence
+                .prepare_invocation(begin)
+                .unwrap()
+                .realize()
+                .unwrap()
+                .check_eligibility()
+                .unwrap();
+            let request = occurrence.prepare_commitment(candidate).unwrap();
+            let accepted = occurrence.commit(&request).unwrap().to_json();
+            let path = if name == ROOT_FILE {
+                root.0.join(name)
+            } else {
+                occurrence.path().join(name)
+            };
+            let bytes = fs::read(&path).unwrap();
+            let record = match name {
+                ROOT_FILE => &occurrence.root_record,
+                OWNER_FILE => &occurrence.owner,
+                REGISTRATION_FILE => &occurrence.registration,
+                _ => occurrence.begin.as_ref().unwrap(),
+            };
+            let original = record.stamp;
+            assert_eq!(Stamp::from(&record.file.metadata().unwrap()), original);
+            assert_eq!(record.file.metadata().unwrap().nlink(), 1);
+            fs::remove_file(&path).unwrap();
+            // The original record remains open and unlinked. No test-created
+            // alternate handle or allocation trick keeps its inode alive.
+            let unlinked = record.file.metadata().unwrap();
+            assert_eq!(Stamp::from(&unlinked), original);
+            assert_eq!(unlinked.nlink(), 0);
+            let mut replacement = create_file(&path).unwrap();
+            replacement.write_all(&bytes).unwrap();
+            replacement.sync_all().unwrap();
+            drop(replacement);
+            assert_eq!(fs::read(&path).unwrap(), bytes);
+            assert_eq!(fs::metadata(&path).unwrap().mode() & 0o777, 0o600);
+            // Distinct identity follows from the implementation's retained
+            // handle. The test does not force a different allocation.
+            assert_ne!(Stamp::from(&fs::metadata(&path).unwrap()), original);
+            assert_eq!(record.file.metadata().unwrap().nlink(), 0);
+            let before = retained_tree(&root.0);
+            let error = occurrence.resolve_commitment(&request).unwrap_err();
+            assert_eq!(error.code, "OCCURRENCE_STORE_INTEGRITY");
+            assert!(error.to_json().contains("\"scientific_commits\":1"));
+            assert!(error.to_json().contains("\"attempt_unresolved\":false"));
+            assert_eq!(
+                occurrence.commitment.json().get("committed_task_versions"),
+                Some(&Json::number(1))
+            );
+            assert_eq!(occurrence.invocation_progress.words_json(), Json::number(8));
+            assert_eq!(retained_tree(&root.0), before);
+            assert_eq!(
+                fs::read_to_string(occurrence.path().join(crate::commitment::COMMIT_FILE)).unwrap(),
+                accepted
+            );
+            assert!(occurrence.begin(&id).is_err());
+        }
     }
 }

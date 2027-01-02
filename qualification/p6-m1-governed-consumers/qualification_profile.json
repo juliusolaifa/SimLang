@@ -1,0 +1,77 @@
+{
+  "schema": "SimLang-M1-GovernedConsumers-QualificationProfile-v1",
+  "purpose": "One committed generator unit supplies governed observation and declared method nodes through individual durable task attempts and commitments",
+  "native_version": "0.1.0-dev.7",
+  "target": "Linux x86_64 under the retained trusted local process-loss store profile",
+  "reference_commit": "ee38b7f630baa7f152c7fde92af88762432a3879",
+  "adopted_generator_candidate": "73699995a38ad2700b95054fa866a59d9de2acd3",
+  "adopted_integration": "186bb868ae902a51538abf7ace39ff028e968cba",
+  "book_commit": "4bf25f870b01f627a5acda1436beddf816824083",
+  "primary_sources": [
+    "native/examples/SampleMeanDemo.sl",
+    "native/examples/NormalLocationAndVariance.sl"
+  ],
+  "required_invariants": [
+    "The exact committed generator sample and private live owner are required; exported JSON does not import authority.",
+    "Every observed-data, method-input, local-expression and method-output task has its own BEGIN, attempt, candidate, request and commitment.",
+    "Only one consumer attempt is active at a time; exact registered producer, logical version, port, grant and current applicability precede invocation and admission.",
+    "Prerequisite numeric tasks have committed before a dependent BEGIN; immutable declaration witnesses remain distinct from scientific task results.",
+    "The primitive packet and generator payload remain byte-identical and no consumer task or replay makes additional random draws or Normal transforms.",
+    "The generic declared expression body determines method values; SampleMean is not a privileged spelling.",
+    "Available and NumericalUnavailable are typed per port; independent siblings remain available and completed unavailability is not operational interruption.",
+    "Each payload becomes durable before authoritative references; immutable records bind exact predecessor, ordinal, request disposition and completed attempt.",
+    "Exact request redelivery and live resolution return original bytes, including historical generator requests after descendant commitments.",
+    "Dropping live handles, process exit, current-custody corruption and unconfirmed publication never authorize a replacement attempt or redraw.",
+    "Task commitments and declared method executions do not imply whole-unit completion, evaluation, reports, public release or recovery."
+  ],
+  "source_observation_comparison": {
+    "rule": "retained serial numerical normal gate",
+    "absolute": 1e-13,
+    "relative": 1e-13,
+    "additional_scale": "max(abs(mean),sqrt(variance))"
+  },
+  "source_output_comparison": {
+    "profile": "qualification/p6-m1-serial-realization/numerical_profile.json",
+    "source_scalar_output": {
+      "absolute": 1e-10,
+      "relative": 5e-10
+    },
+    "source_interval_endpoint": {
+      "absolute": 1e-10,
+      "relative": 5e-10
+    },
+    "unchanged_primary_source_only": true
+  },
+  "resource_limits": {
+    "qualification_timeout_seconds": 480,
+    "child_timeout_seconds": 45,
+    "child_output_bytes": 33554432,
+    "retained_regular_file_bytes": 33554432,
+    "maximum_processes": 150
+  },
+  "fault_claim": {
+    "actual_child_process_exit_evidence": true,
+    "actual_process_exit_cuts": [
+      "after_completed_consumer_begin_before_invocation",
+      "after_completed_consumer_commit_before_exact_resolution"
+    ],
+    "discarded_returned_acknowledgement_control": true,
+    "internal_publication_and_lost_acknowledgement_faults": "separate native cfg(test) controls",
+    "external_partial_write_or_partial_packet_kill_qualified": false,
+    "host_power_loss_proven": false,
+    "reopen_or_recovery_qualified": false
+  },
+  "excluded_effects": {
+    "primitive_words_consumed": 0,
+    "normal_transformations": 0,
+    "scientific_units_completed": 0,
+    "evaluation_invocations": 0,
+    "reports": 0,
+    "recovered_executions": 0
+  },
+  "record_limits": {
+    "consumer_tasks_per_selected_unit": 256,
+    "complete_record_bytes": 4194304,
+    "consumer_history_bytes": 134217728
+  }
+}
