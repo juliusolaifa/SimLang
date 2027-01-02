@@ -1686,6 +1686,14 @@ impl OccurrenceStore {
         self.commit_consumer_inner(request, 0)
             .map_err(|e| e.bind(self))
     }
+    #[cfg(test)]
+    pub(crate) fn stage_consumer_candidate_without_cut(
+        &mut self,
+        request: &ConsumerCommitRequest,
+    ) -> Result<ConsumerDisposition> {
+        self.commit_consumer_inner(request, 4)
+    }
+
     pub fn resolve_consumer(
         &mut self,
         request: &ConsumerCommitRequest,

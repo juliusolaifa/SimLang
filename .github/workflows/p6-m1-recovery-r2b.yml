@@ -15,6 +15,7 @@ jobs:
     env:
       CARGO_TERM_COLOR: never
       RUSTUP_TOOLCHAIN: '1.101.0'
+      SIMLANG_R2B_PROCESS_EVIDENCE_DIR: ${{ github.workspace }}/r2b-process-evidence
       SIMLANG_BUILD_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -50,7 +51,7 @@ jobs:
           cd native
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets --locked --offline -- -D warnings
-          cargo test --workspace --all-targets --locked --offline | tee ../r2b-native-tests.log
+          cargo test --workspace --all-targets --locked --offline -- --show-output | tee ../r2b-native-tests.log
           cargo build --workspace --release --locked --offline
       - name: Verify ordinary run and recovery remain gated in the CLI
         run: |
@@ -71,5 +72,6 @@ jobs:
             r2b-native-tests.log
             r2b-refusal.json
             r2b-refusal-stdout.json
+            r2b-process-evidence/
           if-no-files-found: warn
           retention-days: 90

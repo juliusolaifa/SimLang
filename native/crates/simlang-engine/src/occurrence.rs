@@ -1226,6 +1226,10 @@ impl OccurrenceStore {
             && self.consumers.is_idle()
             && self.consumers.accepted_count() == consumers
     }
+    pub(crate) fn has_recovered_owner(&self) -> bool {
+        self.recovery_source.is_some()
+    }
+
     pub(crate) fn serial_check(&self) -> Result<()> {
         self.checked_live()?;
         if let Some((source, study)) = &self.recovery_source {
@@ -3304,6 +3308,33 @@ mod tests {
             "RECOVERY_ORIGINAL_ATTEMPT"
         );
         assert_eq!(retained_tree(&root), before);
+    }
+
+    #[test]
+    fn original_registration_refuses_an_exact_copy_and_an_unsupported_mount() {
+        assert_eq!(
+            RecoveryMount::for_root(&File::open("/proc").unwrap())
+                .err()
+                .unwrap()
+                .code,
+            "RECOVERY_STORE_PROFILE",
+        );
+        let (_source_root, root, source, original) = recovery_fixture();
+        drop(original);
+        let before = retained_tree(&root.0);
+        let copied = PrivateRoot::new();
+        for (path, bytes) in &before {
+            let target = copied.0.join(path);
+            if let Some(bytes) = bytes {
+                create_file(&target).unwrap().write_all(bytes).unwrap();
+            } else {
+                DirBuilder::new().mode(0o700).create(&target).unwrap();
+            }
+        }
+        assert_eq!(retained_tree(&copied.0), before);
+        assert!(reopen(&source, &copied.0).is_err());
+        assert_eq!(retained_tree(&root.0), before);
+        assert_eq!(retained_tree(&copied.0), before);
     }
 
     #[test]

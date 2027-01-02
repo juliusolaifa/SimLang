@@ -1195,6 +1195,14 @@ pub(crate) fn commit(
 ) -> Result<CommitDisposition> {
     commit_inner(store, request, 0)
 }
+#[cfg(test)]
+pub(crate) fn stage_candidate_without_cut(
+    store: &mut OccurrenceStore,
+    request: &CommitRequest,
+) -> Result<CommitDisposition> {
+    commit_inner(store, request, 4)
+}
+
 fn resolve_known(
     store: &mut OccurrenceStore,
     request: &CommitRequest,

@@ -81,3 +81,22 @@ historical or current report using the normal native verification interface.
 A final bare evaluation COMMIT without a verified downstream closure,
 snapshot or report is held. Existing recovery pairs are verified at their
 original ordinal and predecessor before following a later original event.
+
+## R2B6 integrated process qualification
+
+The unified native entry chooses the applicable verifier under the original
+locks. Native reconstruction and full inventory checks govern every entry.
+The process fixture kills the original owner after a producer unit
+reconciliation has been synced and before acknowledgement. The recovered
+owner must preserve the original unit receipts and dispatch only the
+remaining roster. Separate controls leave generator, consumer and
+evaluation candidates without a confirmed COMMIT and require refusal
+without changing the retained records.
+
+The ordinary CLI and original read-only inspection remain separately
+qualified entry points. This qualification covers trusted local process
+loss on the explicitly admitted x86_64 Linux filesystems. Cross-build
+migration, external rollback detection, hostile concurrent mutation,
+power loss and remote custody are outside this contract. Producer histories
+with retained unavailable native values are held by this version's typed
+reconstruction gate. Ambiguous bare final scientific commits remain held.

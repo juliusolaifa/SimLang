@@ -1019,6 +1019,48 @@ impl SerialStudy {
         Ok(())
     }
 
+    #[cfg(test)]
+    pub(crate) fn stage_candidate_for_recovery_control(&mut self, consumer: bool) {
+        let generator = self.next_request().unwrap().unwrap();
+        if consumer {
+            self.step(&generator).unwrap();
+            let next = self.next_request().unwrap().unwrap();
+            let NativeRequest::Generator(parent) = &self.accepted[0].request else {
+                panic!("the first producer must be a generator");
+            };
+            let begin = self
+                .store
+                .begin_consumer(parent, next.task_identity())
+                .unwrap();
+            let eligible = self
+                .store
+                .prepare_consumer_invocation(begin)
+                .unwrap()
+                .realize()
+                .unwrap()
+                .check_eligibility()
+                .unwrap();
+            let request = self.store.prepare_consumer_commitment(eligible).unwrap();
+            self.store
+                .stage_consumer_candidate_without_cut(&request)
+                .unwrap_err();
+        } else {
+            let context = self.frame_context(1, generator.task_identity());
+            self.store.serial_start_frame(context, 0).unwrap();
+            let begin = self.store.begin(generator.task_identity()).unwrap();
+            let eligible = self
+                .store
+                .prepare_invocation(begin)
+                .unwrap()
+                .realize()
+                .unwrap()
+                .check_eligibility()
+                .unwrap();
+            let request = self.store.prepare_commitment(eligible).unwrap();
+            commitment::stage_candidate_without_cut(&mut self.store, &request).unwrap_err();
+        }
+    }
+
     fn frame_context(&self, unit: usize, task: &str) -> SerialFrameContext {
         SerialFrameContext {
             prefix: prefix(unit),
@@ -1459,10 +1501,13 @@ impl SerialStudy {
         ])
     }
     pub fn reconcile_unit(&mut self, unit: usize) -> Result<String> {
-        let result = self.reconcile_unit_inner(unit);
+        self.reconcile_unit_at_fault(unit, 0)
+    }
+    pub(crate) fn reconcile_unit_at_fault(&mut self, unit: usize, fault: u8) -> Result<String> {
+        let result = self.reconcile_unit_inner(unit, fault);
         result.map_err(|e| self.bind(e))
     }
-    fn reconcile_unit_inner(&mut self, unit: usize) -> Result<String> {
+    fn reconcile_unit_inner(&mut self, unit: usize, fault: u8) -> Result<String> {
         self.checked()?;
         require(
             unit > 0 && unit <= self.units.len(),
@@ -1515,9 +1560,10 @@ impl SerialStudy {
                 ("resume_authorized", Json::Bool(false)),
             ]),
         )?;
-        self.store.serial_publish(
+        self.store.serial_publish_at_fault(
             &format!("{}RECONCILIATION.json", prefix(unit)),
             cut.render(),
+            fault,
         )?;
         self.ordinal += 1;
         self.tip = id(&cut).to_owned();
@@ -1672,13 +1718,24 @@ impl SerialStudy {
             ("completion_replays", Json::number(self.completion_replays)),
             ("scientific_units_completed", Json::number(0)),
             ("reports", Json::number(0)),
-            ("recovered_executions", Json::number(0)),
+            (
+                "recovered_executions",
+                Json::number(usize::from(self.has_recovered_owner())),
+            ),
+            (
+                "verified_original_primitive_steps",
+                sum("invocation_progress", "verification_primitive_steps"),
+            ),
             ("resume_authorized", Json::Bool(false)),
         ])
     }
 }
 
 impl SerialStudy {
+    pub(crate) fn has_recovered_owner(&self) -> bool {
+        self.store.has_recovered_owner()
+    }
+
     pub(crate) fn evaluation_owner_identity(&self) -> &str {
         self.store.serial_registration_identity()
     }
@@ -1902,7 +1959,10 @@ mod tests {
             .unwrap()
     }
     fn files(study: &SerialStudy) -> BTreeMap<String, (u64, u64, String)> {
-        fs::read_dir(study.path())
+        files_at(study.path())
+    }
+    fn files_at(path: &Path) -> BTreeMap<String, (u64, u64, String)> {
+        fs::read_dir(path)
             .unwrap()
             .map(|entry| {
                 let entry = entry.unwrap();
@@ -1918,6 +1978,48 @@ mod tests {
             })
             .collect()
     }
+    #[test]
+    fn original_recovery_does_not_promote_uncommitted_generator_or_consumer_candidates() {
+        for consumer in [false, true] {
+            let sources = Root::new();
+            let source = sources.0.join("original.sl");
+            fs::write(&source, MEAN).unwrap();
+            let root = Root::new();
+            let document = check_and_plan(MEAN.as_bytes(), source.to_str().unwrap(), None).unwrap();
+            let mut study =
+                crate::evaluation::prepare(&document, OccurrenceOptions::new("candidate-refusal"))
+                    .unwrap()
+                    .create_under_root(&root.0)
+                    .unwrap();
+            // Use the same native serial coordinator and storage transition
+            // functions as a real attempt, stopping before its commit exists.
+            study
+                .producer_mut()
+                .unwrap()
+                .stage_candidate_for_recovery_control(consumer);
+            let path = study.path().to_owned();
+            let candidate = if consumer {
+                "UNIT-000001-CONSUMER-000001-CANDIDATE.json"
+            } else {
+                "UNIT-000001-CANDIDATE.json"
+            };
+            assert!(path.join(candidate).is_file());
+            assert!(!path.join(candidate.replace("CANDIDATE", "COMMIT")).exists());
+            let before = files_at(&path);
+            drop(study);
+            assert!(
+                crate::evaluation::recover_original(
+                    &source,
+                    &root.0,
+                    None,
+                    OccurrenceOptions::new("candidate-refusal")
+                )
+                .is_err()
+            );
+            assert_eq!(files_at(&path), before);
+        }
+    }
+
     #[test]
     fn complete_original_study_has_one_global_chain_and_explicit_deferred_evaluation() {
         let (_root, mut study) = fresh(MEAN);
