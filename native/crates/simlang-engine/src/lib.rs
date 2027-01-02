@@ -11,6 +11,7 @@ pub mod invocation;
 pub mod numerics;
 pub mod occurrence;
 pub mod realization;
+pub mod recovery;
 pub mod rng;
 pub mod serial;
 pub mod source;
