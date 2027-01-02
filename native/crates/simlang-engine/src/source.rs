@@ -3,6 +3,8 @@
 //! This module consumes the engine's located AST. Descriptors are constructed
 //! from that AST, never accepted as caller-supplied authorization metadata.
 
+mod inference;
+
 use crate::exact::Exact;
 use crate::frontend::{Diagnostic, Json, Span};
 use crate::ordered_rows;
@@ -1948,11 +1950,13 @@ fn fit_projection<'a>(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn fitted_bound<'a>(
     bound: &'a Json,
     sign: &str,
     env: &BTreeMap<String, Value>,
     locals: &BTreeMap<String, FitProjection<'a>>,
+    definitions: &BTreeMap<String, &'a Json>,
     builder: &mut Builder,
     scope: &str,
 ) -> Result<(&'a str, &'static str)> {
@@ -1986,6 +1990,11 @@ fn fitted_bound<'a>(
         "fit, estimated slope and SE must match the registered bound",
     )?;
     let q = ungroup(child(product, "left"));
+    let q = if tag(q) == "name" {
+        ungroup(definitions.get(text(q, "name")).ok_or_else(refuse)?)
+    } else {
+        q
+    };
     need(
         text(child(q, "callee"), "name") == "quantile",
         q,
@@ -2662,8 +2671,12 @@ fn method(
     let mut locals = Vec::new();
     let mut port_descriptors = Vec::new();
     let mut ports: BTreeMap<String, (Port, String, String)> = BTreeMap::new();
+    let mut fit_calls = BTreeMap::new();
+    let mut local_definitions = BTreeMap::new();
+    let mut likelihoods = BTreeMap::new();
+    let mut probability_sources = BTreeMap::new();
     let mut local_fit_projections = BTreeMap::new();
-    let mut inactive_locals: BTreeMap<String, FamilyGuard<'_>> = BTreeMap::new();
+    let mut family_locals: BTreeMap<String, FamilyGuard<'_>> = BTreeMap::new();
     let mut estimate_fit_projections = BTreeMap::new();
     let mut fit_dependent = BTreeSet::new();
     let mut fit_models = BTreeMap::new();
@@ -2721,11 +2734,13 @@ fn method(
         let guard = guard.or_else(|| {
             let name = ungroup(expression);
             (tag(name) == "name")
-                .then(|| inactive_locals.get(text(name, "name")).copied())
+                .then(|| family_locals.get(text(name, "name")).copied())
                 .flatten()
         });
         let inactive = guard.is_some_and(|case| !case.selected);
         let is_fit = registered_fit::is_fit(expression);
+        let mut checked_expression = payload(expression);
+        let mut checked_test = None;
         let value = if is_fit {
             need(
                 tag(entry) == "binding",
@@ -2759,8 +2774,39 @@ fn method(
                     )
                 })?;
             fit_models.insert(name.to_owned(), (fit.model, family));
+            fit_calls.insert(name.to_owned(), fit);
             result
+        } else if let Some((pair, value, lowered)) =
+            inference::likelihood(expression, &env, &fit_calls, guard)?
+        {
+            likelihoods.insert(name.to_owned(), pair);
+            checked_expression = lowered;
+            value
+        } else if let Some((test, value, lowered)) = inference::probability(
+            expression,
+            &env,
+            &local_definitions,
+            &fit_calls,
+            &local_fit_projections,
+            &likelihoods,
+            guard,
+        )? {
+            checked_test = Some(test);
+            checked_expression = lowered;
+            value
+        } else if tag(entry) == "output"
+            && let Some((test, value, lowered)) =
+                inference::decision(expression, &env, &probability_sources, guard)?
+        {
+            checked_test = Some(test);
+            checked_expression = lowered;
+            value
         } else {
+            if tag(ungroup(expression)) == "name" {
+                checked_test = probability_sources
+                    .get(text(ungroup(expression), "name"))
+                    .copied();
+            }
             if let Some(case) = guard
                 && named_call(expression, "quantile")
             {
@@ -2790,7 +2836,7 @@ fn method(
                 || value
                     .dependencies
                     .keys()
-                    .all(|name| !inactive_locals.contains_key(name)),
+                    .all(|name| family_locals.get(name).is_none_or(|case| case.selected)),
             expression,
             "CONDITIONAL_DEPENDENCY",
             "an active expression cannot use a nonapplicable local as a numerical operand",
@@ -2829,15 +2875,17 @@ fn method(
             } else {
                 dependencies(&value, "internal")
             };
-            let mut executable = payload(expression);
+            local_definitions.insert(name.to_owned(), expression);
+            if let Some(test) = checked_test {
+                probability_sources.insert(name.to_owned(), test);
+            }
+            let mut executable = checked_expression;
             if let Some(case) = guard {
                 if !inputs.iter().any(|(name, _, _)| name == case.selector) {
                     inputs.extend(dependencies(&env[case.selector], "internal"));
                 }
                 executable = case.expression(source_expression, executable);
-                if inactive {
-                    inactive_locals.insert(name.to_owned(), case);
-                }
+                family_locals.insert(name.to_owned(), case);
             }
             let port = builder.node(
                 &key("local", &[scope, name]),
@@ -2870,10 +2918,13 @@ fn method(
         )?;
         let role_name = text(child(role, "callee"), "name");
         need(
-            matches!(role_name, "Estimate" | "StandardError" | "ConfidenceSet"),
+            matches!(
+                role_name,
+                "Estimate" | "StandardError" | "ConfidenceSet" | "PValue" | "TestDecision"
+            ),
             role,
             "OUTPUT_ROLE_PROFILE",
-            "only Estimate, StandardError and ConfidenceSet candidates are checked in this increment",
+            "the output role is outside the registered native scientific scope",
         )?;
         let role_args = arguments(role, &["target"])?;
         need(
@@ -2898,8 +2949,9 @@ fn method(
                 "scientific output must bind an exact declared formal target",
             )
         })?;
-        let mut lowered_expression = payload(expression);
+        let mut lowered_expression = checked_expression;
         let mut interval_fit = None;
+        let mut inference_contract = None;
         let mut level = Json::Null;
         let mut association = Json::Null;
         let mut associated_estimate = None;
@@ -2977,6 +3029,46 @@ fn method(
                 associated_estimate = Some(estimated_port.clone());
                 "standard_error"
             }
+            "PValue" | "TestDecision" => {
+                let test = checked_test.ok_or_else(|| error(entry, "FIT_INFERENCE_PROFILE",
+                    "nominal inference requires a source-authorized same-fit probability or decision"))?;
+                need(
+                    row_scope.is_some()
+                        && target.ty == Type::scalar("Hypothesis")
+                        && test.family() == guard.map(|case| case.required)
+                        && ((role_name == "PValue"
+                            && value.ty == Type::scalar("Probability")
+                            && tag(ungroup(expression)) == "name")
+                            || (role_name == "TestDecision"
+                                && value.ty == Type::scalar("Boolean"))),
+                    entry,
+                    "OUTPUT_TARGET_ROLE",
+                    "registered inference must bind the zero-slope hypothesis and its original applicable procedure",
+                )?;
+                let (full, restricted) = match test {
+                    inference::TestSource::Wald(fit) | inference::TestSource::Student(fit) => {
+                        (fit, Json::Null)
+                    }
+                    inference::TestSource::Likelihood(pair) => {
+                        (pair.full, Json::string(pair.restricted))
+                    }
+                };
+                inference_contract = Some(Json::object(vec![
+                    ("procedure", Json::string(test.name())),
+                    ("reference_distribution", Json::string(test.distribution())),
+                    ("coordinate", Json::string("slope")),
+                    ("null_value", Json::string("0/1")),
+                    ("alpha", Json::string("1/20")),
+                    ("family_applicable", Json::Bool(!inactive)),
+                    ("full_fit", Json::string(full)),
+                    ("restricted_fit", restricted),
+                ]));
+                if role_name == "PValue" {
+                    "p_value"
+                } else {
+                    "test_decision"
+                }
+            }
             "ConfidenceSet" => {
                 need(
                     target.ty.scalar_numeric(),
@@ -3008,15 +3100,31 @@ fn method(
                         "confidence must target the exact declared slope",
                     )?;
                     let bounds = arguments(ungroup(expression), &["a", "b"])?;
-                    let low =
-                        fitted_bound(bounds[0], "-", &env, &local_fit_projections, builder, scope)?;
-                    let high =
-                        fitted_bound(bounds[1], "+", &env, &local_fit_projections, builder, scope)?;
+                    let low = fitted_bound(
+                        bounds[0],
+                        "-",
+                        &env,
+                        &local_fit_projections,
+                        &local_definitions,
+                        builder,
+                        scope,
+                    )?;
+                    let high = fitted_bound(
+                        bounds[1],
+                        "+",
+                        &env,
+                        &local_fit_projections,
+                        &local_definitions,
+                        builder,
+                        scope,
+                    )?;
                     need(
                         low == high
                             && fit_models.get(low.0).is_some_and(|&(model, family)| {
                                 model == Model::Full
-                                    && (low.1 == "wald" || family == Family::GaussianIdentity)
+                                    && (low.1 == "wald"
+                                        || family == Family::GaussianIdentity
+                                        || guard.is_some_and(|case| case.required == 1 && inactive))
                             }),
                         entry,
                         "FIT_INFERENCE_PROFILE",
@@ -3032,6 +3140,27 @@ fn method(
                     ]);
                     level = Json::string("19/20");
                     interval_fit = Some(low.0);
+                    if guard.is_some()
+                        || target_formals
+                            .values()
+                            .any(|target| target.ty.domain == "Hypothesis")
+                    {
+                        inference_contract = Some(Json::object(vec![
+                            ("procedure", Json::string(low.1)),
+                            (
+                                "reference_distribution",
+                                Json::string(if low.1 == "student" {
+                                    "same_fit_student"
+                                } else {
+                                    "standard_normal"
+                                }),
+                            ),
+                            ("coordinate", Json::string("slope")),
+                            ("level", Json::string("19/20")),
+                            ("family_applicable", Json::Bool(!inactive)),
+                            ("full_fit", Json::string(low.0)),
+                        ]));
+                    }
                 }
                 builder.obligation(
                     scope,
@@ -3084,7 +3213,7 @@ fn method(
             name.to_owned(),
             (port, role_name.to_owned(), target.identity.clone()),
         );
-        port_descriptors.push(Json::object(vec![
+        let mut port_descriptor = vec![
             ("name", Json::string(name)),
             ("role", Json::string(role_name)),
             ("type", value.ty.json()),
@@ -3100,7 +3229,11 @@ fn method(
             ),
             ("admitted", Json::Bool(false)),
             ("value", Json::Null),
-        ]));
+        ];
+        if let Some(contract) = inference_contract {
+            port_descriptor.push(("inference_contract", contract));
+        }
+        port_descriptors.push(Json::object(port_descriptor));
     }
     need(
         !ports.is_empty(),

@@ -60,6 +60,8 @@ pub enum ScientificKind {
     Estimate,
     StandardError,
     ConfidenceSet,
+    PValue,
+    TestDecision,
     Metric,
 }
 
@@ -146,6 +148,19 @@ impl PortType {
                 "PLAN_TYPE_ROLE",
                 "numeric scientific role requires a numeric carrier",
             )?;
+        }
+        match self.kind {
+            ScientificKind::PValue => need(
+                self.domain == "Probability" && self.shape.is_empty(),
+                "PLAN_TYPE_ROLE",
+                "a p-value requires a scalar probability carrier",
+            )?,
+            ScientificKind::TestDecision => need(
+                self.domain == "Boolean" && self.shape.is_empty(),
+                "PLAN_TYPE_ROLE",
+                "a test decision requires a scalar Boolean carrier",
+            )?,
+            _ => {}
         }
         if matches!(self.carrier, Carrier::Law | Carrier::Interval) {
             need(
@@ -440,6 +455,8 @@ fn port_type(value: &Json) -> Result<PortType> {
         "estimate" => ScientificKind::Estimate,
         "standard_error" => ScientificKind::StandardError,
         "confidence_set" => ScientificKind::ConfidenceSet,
+        "p_value" => ScientificKind::PValue,
+        "test_decision" => ScientificKind::TestDecision,
         "metric" => ScientificKind::Metric,
         _ => {
             return Err(diagnostic(

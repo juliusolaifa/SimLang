@@ -344,7 +344,12 @@ pub fn poisson_likelihood_ratio(
     full: &SuppliedFit<'_, '_>,
     restricted: &SuppliedFit<'_, '_>,
 ) -> Result<PoissonLikelihoodRatio, InferenceRefusal> {
-    let [left, right] = matched_poisson_totals(full, restricted)?;
+    poisson_likelihood_from_totals(matched_poisson_totals(full, restricted)?)
+}
+
+pub(crate) fn poisson_likelihood_from_totals(
+    [left, right]: [u64; 2],
+) -> Result<PoissonLikelihoodRatio, InferenceRefusal> {
     if left == right {
         return Ok(PoissonLikelihoodRatio::StructuralZero);
     }

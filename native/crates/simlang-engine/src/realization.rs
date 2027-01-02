@@ -597,6 +597,138 @@ fn eval_fit_interval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Resu
     Ok(Value::Interval(lo, hi))
 }
 
+fn fitted_value<'a>(
+    node: &Json,
+    key: &str,
+    env: &'a BTreeMap<String, Result<Value>>,
+) -> Result<&'a registered_fit::FitValue> {
+    let error = || RealizationError::new("FIT_INFERENCE_PROFILE", "exact committed fit required");
+    match env.get(text(node, key)?).ok_or_else(error)? {
+        Ok(Value::RegressionFit(fit)) => {
+            fit.result.as_ref().map_err(|reason| {
+                RealizationError::new(
+                    registered_fit::refusal_code(*reason),
+                    "registered fitted estimates are unavailable",
+                )
+            })?;
+            Ok(fit)
+        }
+        Ok(_) => Err(error()),
+        Err(error) => Err(error.clone()),
+    }
+}
+
+fn registered_likelihood_totals(
+    node: &Json,
+    env: &BTreeMap<String, Result<Value>>,
+) -> Result<[u64; 2]> {
+    use crate::regression::{Family, Model};
+    let full = fitted_value(node, "full", env)?;
+    let restricted = fitted_value(node, "restricted", env)?;
+    let invalid = || {
+        RealizationError::new(
+            "FIT_LIKELIHOOD_ASSOCIATION",
+            "distinct matched Poisson commitments and their original observed rows required",
+        )
+    };
+    if full.family != Family::PoissonLog
+        || restricted.family != Family::PoissonLog
+        || full.model != Model::Full
+        || restricted.model != Model::InterceptOnly
+        || full.rows != restricted.rows
+    {
+        return Err(invalid());
+    }
+    let response = match env.get(text(node, "response")?).ok_or_else(invalid)? {
+        Ok(Value::Vector(values)) if values.len() == full.rows => values,
+        Ok(_) => return Err(invalid()),
+        Err(error) => return Err(error.clone()),
+    };
+    if response
+        .iter()
+        .any(|v| !v.is_finite() || *v < 0.0 || *v > 4096.0 || v.fract() != 0.0)
+    {
+        return Err(invalid());
+    }
+    let (left, right) = response.split_at(response.len() / 2);
+    let sum = |v: &[f64]| v.iter().map(|y| *y as u64).sum::<u64>();
+    let totals = [sum(left), sum(right)];
+    if totals.contains(&0) {
+        return Err(invalid());
+    }
+    Ok(totals)
+}
+
+fn committed_scalar(node: &Json, key: &str, env: &BTreeMap<String, Result<Value>>) -> Result<f64> {
+    let binding = text(node, key)?;
+    env.get(binding)
+        .ok_or_else(|| {
+            RealizationError::new(
+                "FIT_INFERENCE_PROFILE",
+                "committed inferential dependency missing",
+            )
+        })?
+        .as_ref()
+        .map_err(Clone::clone)?
+        .scalar()
+}
+
+fn eval_fit_probability(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
+    use crate::regression::{Family, Model};
+    let fit = fitted_value(node, "fit", env)?;
+    let statistic = committed_scalar(node, "statistic", env)?;
+    let probability = match text(node, "procedure")? {
+        "wald" if fit.model == Model::Full => numerics::normal_two_sided(statistic)?,
+        "student" if fit.model == Model::Full && fit.family == Family::GaussianIdentity => {
+            numerics::student_two_sided(
+                statistic,
+                fit.residual_df().expect("available fit") as f64,
+            )?
+        }
+        "poisson_likelihood_ratio"
+            if fit.model == Model::Full && fit.family == Family::PoissonLog =>
+        {
+            if statistic == 0.0 {
+                return Ok(Value::Exact(Exact::integer(1)?));
+            }
+            numerics::normal_two_sided(statistic.sqrt())?
+        }
+        _ => {
+            return Err(RealizationError::new(
+                "FIT_INFERENCE_PROFILE",
+                "wrong supplying fit for procedure",
+            ));
+        }
+    };
+    scalar(probability)
+}
+
+fn eval_fit_decision(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
+    let probability = committed_scalar(node, "probability", env)?;
+    let represented = probability < 0.05;
+    match text(node, "procedure")? {
+        "wald" | "student" => Ok(Value::Boolean(represented)),
+        "poisson_likelihood_ratio" => {
+            let [left, right] = registered_likelihood_totals(node, env)?;
+            let bounds = crate::likelihood_order::deviance_bounds(left, right);
+            bounds
+                .decision()
+                .filter(|decision| *decision == represented)
+                .map(Value::Boolean)
+                .ok_or_else(|| {
+                    RealizationError::new(
+                        "FIT_LIKELIHOOD_ORDER_UNRESOLVED",
+                        "certified likelihood order and represented probability must agree",
+                    )
+                })
+        }
+        _ => Err(RealizationError::new(
+            "FIT_INFERENCE_PROFILE",
+            "unregistered decision procedure",
+        )),
+    }
+}
+
 fn family_case(node: &Json) -> Result<(u64, bool)> {
     let required = count(node, "required_model")? as u64;
     let selected = match field(node, "selected")? {
@@ -622,6 +754,22 @@ pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result
     let node = ungroup(node)?;
     match text(node, "tag")? {
         "registered_fit_interval" => eval_fit_interval(node, env),
+        "registered_slope_probability" => eval_fit_probability(node, env),
+        "registered_slope_decision" => eval_fit_decision(node, env),
+        "registered_likelihood_ratio" => {
+            let totals = registered_likelihood_totals(node, env)?;
+            match crate::regression::poisson_likelihood_from_totals(totals).map_err(|_| {
+                RealizationError::new(
+                    "FIT_LIKELIHOOD_NUMERICS",
+                    "registered deviance is unresolved",
+                )
+            })? {
+                crate::regression::PoissonLikelihoodRatio::StructuralZero => {
+                    Ok(Value::Exact(Exact::integer(0)?))
+                }
+                crate::regression::PoissonLikelihoodRatio::Positive(value) => scalar(value),
+            }
+        }
         "registered_family_case" => {
             let (required, selected) = family_case(node)?;
             let selector = env
@@ -1791,6 +1939,77 @@ mod family_case_dispatch {
         assert_eq!(
             eval(&expression, &selected).unwrap_err().code,
             "REALIZATION_BINDING"
+        );
+    }
+}
+
+#[cfg(test)]
+mod source_authorized_likelihood_controls {
+    use super::*;
+    use crate::regression::{Family, Model};
+
+    fn supplied(response: [f64; 2], probability: f64) -> BTreeMap<String, Result<Value>> {
+        let term = Coefficient::Estimated {
+            value: 0.0,
+            standard_error: Some(1.0),
+        };
+        let fit = |model| {
+            Value::RegressionFit(registered_fit::FitValue {
+                family: Family::PoissonLog,
+                model,
+                rows: 20,
+                result: Ok([term, term]),
+            })
+        };
+        BTreeMap::from([
+            ("full".into(), Ok(fit(Model::Full))),
+            ("restricted".into(), Ok(fit(Model::InterceptOnly))),
+            (
+                "y".into(),
+                Ok(Value::Vector(
+                    [vec![response[0]; 10], vec![response[1]; 10]].concat(),
+                )),
+            ),
+            ("p".into(), Ok(Value::Rounded(probability))),
+        ])
+    }
+
+    fn decision_node() -> Json {
+        Json::object(vec![
+            ("procedure", Json::string("poisson_likelihood_ratio")),
+            ("probability", Json::string("p")),
+            ("full", Json::string("full")),
+            ("restricted", Json::string("restricted")),
+            ("response", Json::string("y")),
+        ])
+    }
+
+    #[test]
+    fn certified_likelihood_agrees_with_represented_tail_and_keeps_structural_zero() {
+        let node = decision_node();
+        assert!(matches!(
+            eval_fit_decision(&node, &supplied([1.0, 5.0], 0.01)),
+            Ok(Value::Boolean(true))
+        ));
+        assert_eq!(
+            eval_fit_decision(&node, &supplied([1.0, 5.0], 0.5))
+                .unwrap_err()
+                .code,
+            "FIT_LIKELIHOOD_ORDER_UNRESOLVED"
+        );
+        assert!(matches!(
+            eval_fit_decision(&node, &supplied([2.0, 2.0], 1.0)),
+            Ok(Value::Boolean(false))
+        ));
+    }
+
+    #[test]
+    fn equal_rounded_tails_do_not_authorize_wrong_fit_role() {
+        let mut env = supplied([1.0, 5.0], 0.01);
+        env.insert("restricted".into(), env["full"].clone());
+        assert_eq!(
+            eval_fit_decision(&decision_node(), &env).unwrap_err().code,
+            "FIT_LIKELIHOOD_ASSOCIATION"
         );
     }
 }
