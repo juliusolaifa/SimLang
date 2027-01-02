@@ -2910,7 +2910,11 @@ mod tests {
         let mut repeated = reopen(&source, &root.0).unwrap();
         assert_eq!(repeated.record_recovery().unwrap(), accepted);
         assert_eq!(retained_tree(&root.0), after);
-        assert_eq!(repeated.store.invocation_progress.words_json(), Json::Null);
+        assert_eq!(
+            repeated.store.invocation_progress.words_json(),
+            Json::number(0)
+        );
+        assert!(!repeated.store.invocation_progress.issued());
     }
 
     #[test]
