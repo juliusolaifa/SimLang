@@ -45,7 +45,10 @@ jobs:
           jq -e --arg head "$(git rev-parse HEAD^)" --arg digest "$signed" \
             '.study=="A4" and .registration_sha256==$digest and .harness_commit==$head and .owner_adopted==true and .attempts==1
              and .verified_a3.units==32 and .verified_a3.report_cells==128 and .verified_a3.independent_assertions>0
-             and (.verified_a3.artifact_sha256|test("^[a-f0-9]{64}$")) and (.verified_a3.report_sha256|test("^[a-f0-9]{64}$"))' "$dir/APPROVE_A4.json"
+             and (.verified_a3.artifact_sha256|test("^[a-f0-9]{64}$")) and (.verified_a3.report_sha256|test("^[a-f0-9]{64}$"))
+             and .verified_a3.original_run==53327576059 and .verified_a3.original_job==165150385975
+             and .verified_a3.original_artifact==18477024289
+             and .verified_a3.original_sha256=="ddf24b5c19b54990c2c92dda93bb35509b4b485f3282aa3495dcda3c56d5c928"' "$dir/APPROVE_A4.json"
           export GH_TOKEN=${{ github.token }}
           a3_run=$(jq -r '.verified_a3.run_id' "$dir/APPROVE_A4.json")
           a3_job=$(jq -r '.verified_a3.job_id' "$dir/APPROVE_A4.json")
@@ -55,6 +58,15 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$a3_run" > "$out/A3-run.json"
           gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$a3_job" > "$out/A3-job.json"
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$a3_artifact" > "$out/A3-artifact.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18477024289" > "$out/A3-original-artifact.json"
+          jq -e '.digest=="sha256:ddf24b5c19b54990c2c92dda93bb35509b4b485f3282aa3495dcda3c56d5c928"
+                  and .workflow_run.id==53327576059 and .expired==false' "$out/A3-original-artifact.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$a3_artifact/zip" > "$RUNNER_TEMP/a3-custody-verification.zip"
+          test "$(sha256sum "$RUNNER_TEMP/a3-custody-verification.zip" | cut -d ' ' -f1)" = "$a3_digest"
+          unzip -p "$RUNNER_TEMP/a3-custody-verification.zip" original-accounting.json > "$out/A3-verified-accounting.json"
+          a3_report=$(jq -r '.verified_a3.report_sha256' "$dir/APPROVE_A4.json")
+          jq -e --arg report "$a3_report" '.status=="PASS" and .units==32 and .report_cells==128
+                   and .zero_new_scientific_work==true and .report_sha256==$report' "$out/A3-verified-accounting.json"
           unset GH_TOKEN
           jq -e --arg head "$a3_head" '.head_sha==$head and .conclusion=="success" and .status=="completed"' "$out/A3-run.json"
           jq -e --argjson run "$a3_run" '.run_id==$run and .conclusion=="success" and .status=="completed"' "$out/A3-job.json"
