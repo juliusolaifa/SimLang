@@ -11,7 +11,7 @@ inferential contracts require the later executable stages.
 
 Resource preflight covers the complete task roster, 32 units, initial and
 recovery metadata and snapshot/report reservation. The profile allows up to
-32 executable steps per unit in the complete schedule and keeps the original
+1,024 executable steps across the complete schedule and keeps the original
 metadata record limit. Its six-GiB history ceiling covers the inherited
 per-unit worst-case record ceilings plus evaluation reservations. It uses
 the existing Linux open-descriptor preflight. The history ceiling expresses
@@ -26,3 +26,10 @@ the complete registration and checks the exact original record. No import,
 migration or new reader for caller-supplied task evidence is introduced.
 Individual producer and consumer candidates still retain their complete
 original invocation and commitment evidence.
+
+
+Expanded-profile snapshots bind each original unit closure by its ordinal,
+identity and file digest. The preflight reserves the full size of each
+individual closure and the compact complete snapshot. Original-store
+reconstruction verifies the full closure records before reconstructing the
+snapshot and report. The earlier profile retains its inline closure layout.

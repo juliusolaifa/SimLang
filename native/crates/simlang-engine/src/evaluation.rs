@@ -124,6 +124,14 @@ fn canonical(j: &Json) -> CanonicalValue {
         }
     }
 }
+fn closure_reference(unit: usize, identity: &str, digest: &str) -> Json {
+    Json::object(vec![
+        ("unit_index", Json::number(unit)),
+        ("identity", Json::string(identity)),
+        ("sha256", Json::string(digest)),
+    ])
+}
+
 fn bounded(j: &Json) -> Result<String> {
     let bytes = j.render();
     require(
@@ -2036,6 +2044,26 @@ impl EvaluationStudy {
             "registered snapshot ceiling reached",
         )?;
         let version = self.snapshots.len() + 1;
+        let closure_evidence = if self.plan.units == serial::REGRESSION_UNITS {
+            (
+                "unit_closure_references_v1",
+                Json::Array(
+                    self.closures
+                        .iter()
+                        .enumerate()
+                        .map(|(index, closure)| {
+                            closure_reference(
+                                index + 1,
+                                id(closure),
+                                &identity::sha256_hex(closure.render().as_bytes()),
+                            )
+                        })
+                        .collect(),
+                ),
+            )
+        } else {
+            ("unit_closures", Json::Array(self.closures.clone()))
+        };
         let record = self.event(
             "ImmutableSnapshot",
             vec![
@@ -2069,7 +2097,7 @@ impl EvaluationStudy {
                 ("operand_map", Json::Array(self.operand_map()?)),
                 ("selection", Json::Array(self.selection()?)),
                 ("cells", Json::Array(self.cells()?)),
-                ("unit_closures", Json::Array(self.closures.clone())),
+                closure_evidence,
                 ("registered_units", Json::number(self.plan.units)),
                 (
                     "scientific_units_completed",
@@ -3033,7 +3061,7 @@ fn snapshot_reservation(producer: &PreparedSerial, plan: &Plan) -> Result<usize>
             .filter(|(_, t)| t.unit == unit)
             .map(|(i, _)| commits.get(&i).expect("reserved commit").clone())
             .collect();
-        closures.push(reservation_event(
+        let closure = reservation_event(
             "UnitEvaluationClosure",
             vec![
                 ("unit_index", Json::number(unit)),
@@ -3050,7 +3078,15 @@ fn snapshot_reservation(producer: &PreparedSerial, plan: &Plan) -> Result<usize>
                 ("materialization_revision", Json::number(usize::MAX)),
                 ("scientific_units_completed", Json::number(unit)),
             ],
-        ));
+        );
+        if plan.units == serial::REGRESSION_UNITS {
+            // Check the individual original record before reserving its fixed-size
+            // reference in the snapshot. Recovery authenticates both records.
+            bounded(&closure)?;
+            closures.push(closure_reference(unit, &"0".repeat(64), &"0".repeat(64)));
+        } else {
+            closures.push(closure);
+        }
     }
     let mut cells = Vec::new();
     for (revision, indices) in groups {
@@ -3110,7 +3146,14 @@ fn snapshot_reservation(producer: &PreparedSerial, plan: &Plan) -> Result<usize>
         ),
         ("selection", Json::Array(selected)),
         ("cells", Json::Array(cells)),
-        ("unit_closures", Json::Array(closures)),
+        (
+            if plan.units == serial::REGRESSION_UNITS {
+                "unit_closure_references_v1"
+            } else {
+                "unit_closures"
+            },
+            Json::Array(closures),
+        ),
         ("source_request", plan.report.clone()),
         (
             "envelope_and_other_fixed_metadata_reservation",

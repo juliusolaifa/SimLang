@@ -20,6 +20,7 @@ import sys
 
 MAX_JSON = 2 * 1024 * 1024
 MAX_RECORDS = 1024
+MAX_REGRESSION_RECORDS = 4096
 MAX_CANONICAL = 4 * 1024 * 1024
 MAX_DEPTH = 256
 CELL_FIELDS = (
@@ -157,10 +158,10 @@ def read_record(path: Path) -> tuple[dict,bytes,os.stat_result]:
     need(calculated==data['identity'],'RECOVERY_RECORD_HASH',f'identity mismatch {path.name}')
     return data,raw,meta
 
-def read_inventory(directory: Path) -> dict[str,tuple[dict,bytes,os.stat_result]]:
+def read_inventory(directory: Path, max_records=MAX_RECORDS) -> dict[str,tuple[dict,bytes,os.stat_result]]:
     entries={}
     for p in directory.iterdir():
-        need(len(entries)<MAX_RECORDS,'RECOVERY_INVENTORY_LIMIT','too many records')
+        need(len(entries)<max_records,'RECOVERY_INVENTORY_LIMIT','too many records')
         need(p.name.endswith('.json') and re.fullmatch(r'[A-Za-z0-9._-]+',p.name),
              'RECOVERY_UNEXPECTED_ENTRY',f'unexpected store entry {p.name}')
         entries[p.name]=read_record(p)
@@ -245,7 +246,10 @@ def inspect(*,source: Path,root: Path,engine: Path,occurrence: str,study: str | 
             need({p.name for p in parent.iterdir()}=={parts[i]},
                  'RECOVERY_CONTAINER_INVENTORY','store container inventory differs')
         owner_lock=lock_original(store/'OWNER.json')
-        records=read_inventory(store)
+        schedule_path=store/'SCHEDULE.json'
+        profile=read_record(schedule_path)[0]['descriptor'].get('profile') if schedule_path.exists() else None
+        limit=MAX_REGRESSION_RECORDS if profile=='bounded-balanced-regression-serial-32-v1' else MAX_RECORDS
+        records=read_inventory(store,limit)
         for name in ('OWNER.json','REGISTRATION.json','SCHEDULE.json','EVALUATION-PLAN.json'):
             need(name in records,'RECOVERY_CORE_MISSING',f'missing {name}')
         owner,_,owner_meta=records['OWNER.json']
@@ -287,14 +291,21 @@ def inspect(*,source: Path,root: Path,engine: Path,occurrence: str,study: str | 
         except (OSError,subprocess.TimeoutExpired) as e:
             raise Refusal('RECOVERY_NATIVE_CHECKER',str(e)) from e
         need(p.returncode==0,'RECOVERY_SOURCE_PLAN',f'native checking refused source: {p.stderr[:300]}')
-        checked_json=prep_desc['checked_document_json']
         version=subprocess.run([str(engine),'--version'],capture_output=True,text=True,check=False,timeout=5)
         need(version.returncode==0
              and prep_desc['engine_version'] in version.stdout
              and prep_desc['engine_build'] in version.stdout,
              'RECOVERY_ENGINE_VERSION','original engine and build binding mismatch')
-        need(p.stdout.rstrip('\n')==checked_json,'RECOVERY_SOURCE_BINDING',
-             'source, path, study, reference/build or checked plan differs from original')
+        checked_json=p.stdout.rstrip('\n')
+        compact=prep_desc['profile']=='balanced-regression-compact-registration-v1'
+        if compact:
+            need(schedule['descriptor']['profile']=='bounded-balanced-regression-serial-32-v1'
+                 and prep_desc['unit_count']==32
+                 and hashlib.sha256(checked_json.encode()).hexdigest()==prep_desc['checked_document_sha256'],
+                 'RECOVERY_SOURCE_BINDING','compact source or resource profile differs from original')
+        else:
+            need(checked_json==prep_desc['checked_document_json'],'RECOVERY_SOURCE_BINDING',
+                 'source, path, study, reference/build or checked plan differs from original')
         checked=json.loads(checked_json)
         ids=checked['identities']
         for key,prepkey in [('source','source'),('scientific','scientific_plan'),
@@ -387,11 +398,21 @@ def inspect(*,source: Path,root: Path,engine: Path,occurrence: str,study: str | 
                      and item['contribution_key']==cd['contribution_key']
                      and item['contribution']==cd['result'],
                      'RECOVERY_SELECTION_LINK',f'selection disagrees with {filename}')
-            for unitclosure in sd['unit_closures']:
-                u=unitclosure['descriptor']['unit_index']
-                fn=f'UNIT-{u:06}-EVALUATION-CLOSURE.json'
-                need(fn in records and records[fn][0]==unitclosure,
-                     'RECOVERY_CLOSURE_LINK','snapshot closure differs from original')
+            if compact:
+                links=sd['unit_closure_references_v1']
+                need('unit_closures' not in sd and len(links)==sd['scientific_units_completed'],
+                     'RECOVERY_CLOSURE_LINK','invalid compact snapshot closure membership')
+                for u,link in enumerate(links,1):
+                    fn=f'UNIT-{u:06}-EVALUATION-CLOSURE.json'
+                    need(fn in records and link=={
+                        'unit_index':u,'identity':records[fn][0]['identity'],'sha256':hashlib.sha256(records[fn][1]).hexdigest()
+                    },'RECOVERY_CLOSURE_LINK','snapshot closure differs from original')
+            else:
+                for unitclosure in sd['unit_closures']:
+                    u=unitclosure['descriptor']['unit_index']
+                    fn=f'UNIT-{u:06}-EVALUATION-CLOSURE.json'
+                    need(fn in records and records[fn][0]==unitclosure,
+                         'RECOVERY_CLOSURE_LINK','snapshot closure differs from original')
         units=schedule['descriptor']['unit_count']
         roster=schedule['descriptor']['executable_task_count']
         eval_roster=eplan['descriptor']['plan']['descriptor']['evaluation_task_count']

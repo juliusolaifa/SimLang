@@ -49,6 +49,16 @@ def verify(root, public_output):
               "task witness digests or identities are incomplete")
     q.require(len(list(store.glob("UNIT-*-EVALUATION-CLOSURE.json"))) == 32
               and len(list(store.glob("EVALUATION-*-COMMIT.json"))) == 64, "wrong evaluation roster")
+    snapshot_path, = store.glob("SNAPSHOT-*.json")
+    snapshot = rows.read(snapshot_path)
+    q.require("unit_closures" not in snapshot, "expanded snapshot must reference original closures")
+    linked = snapshot["unit_closure_references_v1"]
+    q.require(len(linked) == 32, "expanded snapshot has incomplete original closure membership")
+    for unit, link in enumerate(linked, 1):
+        closure = store / f"UNIT-{unit:06}-EVALUATION-CLOSURE.json"
+        q.require(link == {"unit_index": unit,
+                           "identity": rows.envelope(closure)["identity"],
+                           "sha256": digest_file(closure)}, "snapshot closure link differs from original")
     state_starts = rows.starts(SEED, 32)
     roster = [(n, model, slope, replicate) for slope, model, n, replicate in
               itertools.product((Fraction(0), Fraction(1, 2)), (1, 2), (20, 40), range(1, 5))]
@@ -231,6 +241,9 @@ def main():
     inherited(sealed, q.inventory(recovered))
     q.require(verify(recovered, published.stdout) == reference,
               "fresh and process-loss recovery changed the scientific projection")
+    custody = q.INSPECT["inspect"](source=source, root=recovered, engine=binary, occurrence=LABEL)
+    q.require(custody["state"] == "CompleteReportVerified", "read-only inspection refused the original report")
+    (evidence / "independent-read-only-inspection.json").write_text(json.dumps(custody, indent=2) + "\n")
     completed = q.inventory(recovered)
     repeat = cli("repeat-complete-recovery", custody_run("--recover", recovered))
     q.require(repeat.stdout == published.stdout and q.inventory(recovered) == completed,
