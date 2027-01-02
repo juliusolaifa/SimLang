@@ -1,0 +1,129 @@
+scenario	family	n	beta0	beta1	request	status	denominator	value	quadratic_risk	reason
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	FullBias	Available	4	0.0951258449205481,0.270958057133772		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	RestrictedBias	Available	4	0.0951258449205481,0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	FullMSE	Available	4	0.0944682825225292,0.0785509846915546,0.0785509846915546,0.141171881499121		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	RestrictedMSE	Available	4	0.0944682825225292,0,0,0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	FullRMSE	Available	4	0.485427815459364	0.23564016402165	
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	RestrictedRMSE	Available	4	0.307356930168378	0.0944682825225292	
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	BiasDifference	Available	4	0,0.270958057133772		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	FullFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	RestrictedFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	FullBiasMCSE	ModelBasedMCSEAvailable	4	0.168739795889688,0.150281527777493		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	RestrictedBiasMCSE	ModelBasedMCSEAvailable	4	0.168739795889688,0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	FullMSEMCSE	ModelBasedMCSEAvailable	4	0.0313280104034479,0.0539436226254296,0.0968373250146533		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	RestrictedMSEMCSE	ModelBasedMCSEAvailable	4	0.0313280104034479,0,0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	FullRMSEMCSE	ModelBasedMCSEAvailable	4	0.109982724603504		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	RestrictedRMSEMCSE	ModelBasedMCSEAvailable	4	0.0509635660179935		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0	BiasDifferenceMCSE	ModelBasedMCSEAvailable	4	0,0.150281527777493		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	FullBias	Available	4	-0.0859715240383503,-0.123487160959017		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	RestrictedBias	Available	4	-0.0859715240383503,0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	FullMSE	Available	4	0.0309134553289846,0.00678489494323169,0.00678489494323169,0.0170462575646967		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	RestrictedMSE	Available	4	0.0309134553289846,0,0,0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	FullRMSE	Available	4	0.218997061381383	0.0479597128936813	
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	RestrictedRMSE	Available	4	0.175822226493082	0.0309134553289846	
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	BiasDifference	Available	4	0,-0.123487160959017		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	FullFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	RestrictedFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	FullBiasMCSE	ModelBasedMCSEAvailable	4	0.0885482022846086,0.0244756929965118		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	RestrictedBiasMCSE	ModelBasedMCSEAvailable	4	0.0885482022846086,0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	FullMSEMCSE	ModelBasedMCSEAvailable	4	0.025120961689414,0.010253140118923,0.00600973898742379		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	RestrictedMSEMCSE	ModelBasedMCSEAvailable	4	0.025120961689414,0,0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	FullRMSEMCSE	ModelBasedMCSEAvailable	4	0.0538751079344275		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	RestrictedRMSEMCSE	ModelBasedMCSEAvailable	4	0.0714385268304018		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0	BiasDifferenceMCSE	ModelBasedMCSEAvailable	4	0,0.0244756929965118		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	FullBias	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	RestrictedBias	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	FullMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	RestrictedMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	FullRMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	RestrictedRMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	BiasDifference	Withheld				incomplete_paired_contributions
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	FullFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	RestrictedFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	FullBiasMCSE	Withheld				no_registered_structured_uncertainty_model
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	RestrictedBiasMCSE	Withheld				no_registered_structured_uncertainty_model
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	FullMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	RestrictedMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	FullRMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	RestrictedRMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0	BiasDifferenceMCSE	Withheld				point_unavailable
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	FullBias	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	RestrictedBias	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	FullMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	RestrictedMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	FullRMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	RestrictedRMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	BiasDifference	Withheld				incomplete_paired_contributions
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	FullFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	RestrictedFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	FullBiasMCSE	Withheld				no_registered_structured_uncertainty_model
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	RestrictedBiasMCSE	Withheld				no_registered_structured_uncertainty_model
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	FullMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	RestrictedMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	FullRMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	RestrictedRMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0	BiasDifferenceMCSE	Withheld				point_unavailable
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	FullBias	Available	4	0.0189352564524037,0.0321763217828201		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	RestrictedBias	Available	4	0.0189352564524037,-0.5		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	FullMSE	Available	4	0.0682121606603173,0.043878956791491,0.043878956791491,0.0337623538903029		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	RestrictedMSE	Available	4	0.0682121606603173,-0.00946762822620185,-0.00946762822620185,0.25		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	FullRMSE	Available	4	0.319334486942172	0.10197451455062	
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	RestrictedRMSE	Available	4	0.564102969909145	0.318212160660317	
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	BiasDifference	Available	4	0,0.53217632178282		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	FullFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	RestrictedFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	FullBiasMCSE	ModelBasedMCSEAvailable	4	0.150392394226347,0.104446219345702		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	RestrictedBiasMCSE	ModelBasedMCSEAvailable	4	0.150392394226347,0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	FullMSEMCSE	ModelBasedMCSEAvailable	4	0.0331248313272444,0.015135387857485,0.00714675931807996		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	RestrictedMSEMCSE	ModelBasedMCSEAvailable	4	0.0331248313272444,0.0751961971131736,0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	FullRMSEMCSE	ModelBasedMCSEAvailable	4	0.0576302648875316		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	RestrictedRMSEMCSE	ModelBasedMCSEAvailable	4	0.0293606248275731		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Normal	20	0.5	0.5	BiasDifferenceMCSE	ModelBasedMCSEAvailable	4	0,0.104446219345702		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	FullBias	Available	4	0.123840131481874,-0.0287881200456522		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	RestrictedBias	Available	4	0.123840131481874,-0.5		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	FullMSE	Available	4	0.0222830451182679,-0.00551264248577869,-0.00551264248577869,0.00509674003298804		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	RestrictedMSE	Available	4	0.0222830451182679,-0.0619200657409372,-0.0619200657409372,0.25		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	FullRMSE	Available	4	0.165468381122364	0.027379785151256	
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	RestrictedRMSE	Available	4	0.521807478978855	0.272283045118268	
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	BiasDifference	Available	4	0,0.471211879954348		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	FullFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	RestrictedFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	FullBiasMCSE	ModelBasedMCSEAvailable	4	0.0481202208114218,0.037718183842921		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	RestrictedBiasMCSE	ModelBasedMCSEAvailable	4	0.0481202208114218,0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	FullMSEMCSE	ModelBasedMCSEAvailable	4	0.00851485926729707,0.00629429200711573,0.0047213409036497		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	RestrictedMSEMCSE	ModelBasedMCSEAvailable	4	0.00851485926729707,0.0240601104057109,0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	FullRMSEMCSE	ModelBasedMCSEAvailable	4	0.0329043095785725		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	RestrictedRMSEMCSE	ModelBasedMCSEAvailable	4	0.00815900462365941		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Normal	40	0.5	0.5	BiasDifferenceMCSE	ModelBasedMCSEAvailable	4	0,0.037718183842921		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	FullBias	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	RestrictedBias	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	FullMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	RestrictedMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	FullRMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	RestrictedRMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	BiasDifference	Withheld				incomplete_paired_contributions
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	FullFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	RestrictedFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	FullBiasMCSE	Withheld				no_registered_structured_uncertainty_model
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	RestrictedBiasMCSE	Withheld				no_registered_structured_uncertainty_model
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	FullMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	RestrictedMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	FullRMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	RestrictedRMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	Poisson	20	0.5	0.5	BiasDifferenceMCSE	Withheld				point_unavailable
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	FullBias	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	RestrictedBias	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	FullMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	RestrictedMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	FullRMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	RestrictedRMSE	Withheld				unconditional_finite_estimator_not_defined
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	BiasDifference	Withheld				incomplete_paired_contributions
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	FullFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	RestrictedFailure	Available	4	0		
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	FullBiasMCSE	Withheld				no_registered_structured_uncertainty_model
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	RestrictedBiasMCSE	Withheld				no_registered_structured_uncertainty_model
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	FullMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	RestrictedMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	FullRMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	RestrictedRMSEMCSE	Withheld				complete_admitted_cohort_required
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	Poisson	40	0.5	0.5	BiasDifferenceMCSE	Withheld				point_unavailable

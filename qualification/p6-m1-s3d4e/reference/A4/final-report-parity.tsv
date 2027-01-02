@@ -1,0 +1,353 @@
+stage	scenario	metric	status	value	reference	denominator	descriptive_rate	bernoulli_empirical_probability_plugin	reason
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldCoverage	Available	0.75	0.75	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentCoverage	Available	0.75	0.75	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldLength	Available	0.811542730461773	0.811542730461773	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentLength	Available	0.869907826099489	0.869907826099489	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldReject	Available	0.25	0.25	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentReject	Available	0.25	0.25	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRReject	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldSize	Available	0.25	0.25	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentSize	Available	0.25	0.25	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	GaussianCoverageContrast	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	GaussianLengthContrast	Available	0.0583650956377163	0.0583650956377163	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	GaussianRejectContrast	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	PoissonRejectContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRFailure	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldIntervalFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentIntervalFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldCoverageMCSE	ModelBasedMCSEAvailable	0.25	0.25	4		0.21650635094611	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentCoverageMCSE	ModelBasedMCSEAvailable	0.25	0.25	4		0.21650635094611	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldLengthMCSE	ModelBasedMCSEAvailable	0.0967740049373299	0.09677400493733	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentLengthMCSE	ModelBasedMCSEAvailable	0.103733865264337	0.103733865264337	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldRejectMCSE	ModelBasedMCSEAvailable	0.25	0.25	4		0.21650635094611	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentRejectMCSE	ModelBasedMCSEAvailable	0.25	0.25	4		0.21650635094611	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRRejectMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldSizeMCSE	ModelBasedMCSEAvailable	0.25	0.25	4		0.21650635094611	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentSizeMCSE	ModelBasedMCSEAvailable	0.25	0.25	4		0.21650635094611	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	GaussianCoverageContrastMCSE	ModelBasedMCSEAvailable	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	GaussianLengthContrastMCSE	ModelBasedMCSEAvailable	0.00695986032700739	0.00695986032700739	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	GaussianRejectContrastMCSE	ModelBasedMCSEAvailable	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	PoissonRejectContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRFailureMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldIntervalFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentIntervalFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldCoverage	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentCoverage	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldLength	Available	0.606450520758472	0.606450520758472	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentLength	Available	0.626386456388345	0.626386456388345	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldReject	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentReject	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRReject	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldSize	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentSize	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	GaussianCoverageContrast	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	GaussianLengthContrast	Available	0.0199359356298731	0.0199359356298731	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	GaussianRejectContrast	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	PoissonRejectContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRFailure	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldIntervalFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentIntervalFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldCoverageMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentCoverageMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldLengthMCSE	ModelBasedMCSEAvailable	0.0140871372441605	0.0140871372441605	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentLengthMCSE	ModelBasedMCSEAvailable	0.01455022574305	0.01455022574305	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldRejectMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentRejectMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRRejectMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldSizeMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentSizeMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	GaussianCoverageContrastMCSE	ModelBasedMCSEAvailable	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	GaussianLengthContrastMCSE	ModelBasedMCSEAvailable	0.000463088498889458	0.000463088498889458	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	GaussianRejectContrastMCSE	ModelBasedMCSEAvailable	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	PoissonRejectContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRFailureMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldIntervalFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentIntervalFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldCoverage	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentCoverage	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldLength	Available	0.749315978397913	0.749315978400707	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentLength	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldReject	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentReject	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRReject	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldSize	Withheld				0		unconditional_inference_not_total
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRSize	Withheld				0		unconditional_inference_not_total
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	GaussianCoverageContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	GaussianLengthContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	GaussianRejectContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	PoissonRejectContrast	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentFailure	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldIntervalFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentIntervalFailure	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldCoverageMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentCoverageMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldLengthMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentLengthMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldRejectMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentRejectMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRRejectMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	GaussianCoverageContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	GaussianLengthContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	GaussianRejectContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	PoissonRejectContrastMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldFailureMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentFailureMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRFailureMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldIntervalFailureMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentIntervalFailureMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldCoverage	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentCoverage	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldLength	Available	0.494282471321946	0.494282471321953	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentLength	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldReject	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentReject	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRReject	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldSize	Withheld				0		unconditional_inference_not_total
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRSize	Withheld				0		unconditional_inference_not_total
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	GaussianCoverageContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	GaussianLengthContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	GaussianRejectContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	PoissonRejectContrast	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentFailure	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldIntervalFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentIntervalFailure	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldCoverageMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentCoverageMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldLengthMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentLengthMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldRejectMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentRejectMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRRejectMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	GaussianCoverageContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	GaussianLengthContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	GaussianRejectContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	PoissonRejectContrastMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldFailureMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentFailureMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRFailureMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldIntervalFailureMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentIntervalFailureMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldCoverage	Available	0.75	0.75	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentCoverage	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldLength	Available	0.850253323333151	0.850253323333151	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentLength	Available	0.911402434365651	0.911402434365651	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldReject	Available	0.25	0.25	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentReject	Available	0.25	0.25	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRReject	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldPower	Available	0.25	0.25	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentPower	Available	0.25	0.25	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	GaussianCoverageContrast	Available	0.25	0.25	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	GaussianLengthContrast	Available	0.0611491110325003	0.0611491110325004	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	GaussianRejectContrast	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	PoissonRejectContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRFailure	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldIntervalFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentIntervalFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldCoverageMCSE	ModelBasedMCSEAvailable	0.25	0.25	4		0.21650635094611	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentCoverageMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldLengthMCSE	ModelBasedMCSEAvailable	0.0660457621204122	0.0660457621204122	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentLengthMCSE	ModelBasedMCSEAvailable	0.0707956872665968	0.0707956872665968	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldRejectMCSE	ModelBasedMCSEAvailable	0.25	0.25	4		0.21650635094611	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentRejectMCSE	ModelBasedMCSEAvailable	0.25	0.25	4		0.21650635094611	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRRejectMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldPowerMCSE	ModelBasedMCSEAvailable	0.25	0.25	4		0.21650635094611	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentPowerMCSE	ModelBasedMCSEAvailable	0.25	0.25	4		0.21650635094611	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	GaussianCoverageContrastMCSE	ModelBasedMCSEAvailable	0.25	0.25	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	GaussianLengthContrastMCSE	ModelBasedMCSEAvailable	0.00474992514618464	0.00474992514618465	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	GaussianRejectContrastMCSE	ModelBasedMCSEAvailable	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	PoissonRejectContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	LRFailureMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	WaldIntervalFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	StudentIntervalFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldCoverage	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentCoverage	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldLength	Available	0.552993120293295	0.552993120293295	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentLength	Available	0.571171743070536	0.571171743070536	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldReject	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentReject	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRReject	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldPower	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentPower	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	GaussianCoverageContrast	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	GaussianLengthContrast	Available	0.0181786227772413	0.0181786227772413	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	GaussianRejectContrast	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	PoissonRejectContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRFailure	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldIntervalFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentIntervalFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldCoverageMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentCoverageMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldLengthMCSE	ModelBasedMCSEAvailable	0.0437742702960236	0.0437742702960237	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentLengthMCSE	ModelBasedMCSEAvailable	0.0452132682109315	0.0452132682109315	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldRejectMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentRejectMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRRejectMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldPowerMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentPowerMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	GaussianCoverageContrastMCSE	ModelBasedMCSEAvailable	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	GaussianLengthContrastMCSE	ModelBasedMCSEAvailable	0.00143899791490783	0.00143899791490782	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	GaussianRejectContrastMCSE	ModelBasedMCSEAvailable	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	PoissonRejectContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	LRFailureMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	WaldIntervalFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	StudentIntervalFailureMCSE	ModelBasedMCSEAvailable	0	0	4		0	
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldCoverage	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentCoverage	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldLength	Available	0.735575276006447	0.73557527600848	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentLength	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldReject	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentReject	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRReject	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldPower	Withheld				1		unconditional_inference_not_total
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRPower	Withheld				1		unconditional_inference_not_total
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	GaussianCoverageContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	GaussianLengthContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	GaussianRejectContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	PoissonRejectContrast	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentFailure	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldIntervalFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentIntervalFailure	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldCoverageMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentCoverageMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldLengthMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentLengthMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldRejectMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentRejectMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRRejectMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	GaussianCoverageContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	GaussianLengthContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	GaussianRejectContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	PoissonRejectContrastMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldFailureMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentFailureMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	LRFailureMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	WaldIntervalFailureMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:21:1	StudentIntervalFailureMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldCoverage	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentCoverage	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldLength	Available	0.488933206990404	0.488933206992008	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentLength	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldReject	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentReject	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRReject	Available	1	1	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRSize	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldPower	Withheld				1		unconditional_inference_not_total
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentPower	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRPower	Withheld				1		unconditional_inference_not_total
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	GaussianCoverageContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	GaussianLengthContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	GaussianRejectContrast	EmptyEligibleCohort						incomplete_paired_inference_cohort
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	PoissonRejectContrast	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentFailure	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldIntervalFailure	Available	0	0	4			
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentIntervalFailure	EmptyEligibleCohort						no_eligible_units
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldCoverageMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentCoverageMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldLengthMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentLengthMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldRejectMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentRejectMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRRejectMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRSizeMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRPowerMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	GaussianCoverageContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	GaussianLengthContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	GaussianRejectContrastMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	PoissonRejectContrastMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldFailureMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentFailureMCSE	Withheld						point_unavailable
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	LRFailureMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	WaldIntervalFailureMCSE	Withheld						inferential_replication_or_population_unestablished
+final	8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:21:01:n15:PositiveInteger1:11:41:1	StudentIntervalFailureMCSE	Withheld						point_unavailable

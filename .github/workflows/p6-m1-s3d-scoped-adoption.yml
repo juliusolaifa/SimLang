@@ -1,0 +1,119 @@
+name: SimLang P6 M1 S3D scoped adoption — retained original science
+on:
+  push:
+    branches:
+      - 'phase6/m1-s3d-scoped-adoption'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: simlang-m1-s3d-scoped-adoption
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Bind exact qualified sources, frozen R and registered authority
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/m1-s3d-scoped-adoption"
+          mkdir -p "$out"
+          test "$GITHUB_REF" = refs/heads/phase6/m1-s3d-scoped-adoption
+          test "$(uname -sm)" = "Linux x86_64"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor 9ee3daac18fd465655e5664fc0d0e749338d478e HEAD
+          git diff --exit-code 9ee3daac18fd465655e5664fc0d0e749338d478e HEAD -- native SimLang qualification/a3-r1/A3_RegressionAndCountModel.siml qualification/a4/A4_StatisticalInference.siml
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          test "$(git rev-parse HEAD:native)" = "$(git rev-parse 10e201393a921378e6328a435638c786cb3b3ca6:native)"
+          for path in qualification/p6-m1-s3d4e/registered_rows.py qualification/p6-m1-s3d4e/verify_a4.py qualification/p6-m1-s3d4e/run_original.py; do
+            test "$(git rev-parse HEAD:"$path")" = "$(git rev-parse 10e201393a921378e6328a435638c786cb3b3ca6:"$path")"
+          done
+          for path in qualification/p6-m1-s3d4e/verify_archive.py qualification/p6-m1-s3d4e/verify_a3.py qualification/p6-m1-s3d4e/A3_RETAINED_EVIDENCE.json; do
+            test "$(git rev-parse HEAD:"$path")" = "$(git rev-parse a14e05424bbd1abb76df514c1cc25bd6a4a2113c:"$path")"
+          done
+          git diff --exit-code ee38b7f630baa7f152c7fde92af88762432a3879 HEAD -- qualification/a3-r1/A3_RegressionAndCountModel.siml qualification/a4/A4_StatisticalInference.siml
+          test "$(sha256sum qualification/p6-m1-s3d4e/WORKLOAD_RUNNER_REGISTRATION.json | cut -d ' ' -f1)" = 19b649a0753c8d3bdf8a22210e175ae7fe163ae778791082cd7dd33c35f9f865
+          sha256sum qualification/a3-r1/A3_RegressionAndCountModel.siml qualification/a4/A4_StatisticalInference.siml qualification/p6-m1-s3d4e/WORKLOAD_RUNNER_REGISTRATION.json | tee "$out/SOURCE.sha256"
+          git diff --name-only 9ee3daac18fd465655e5664fc0d0e749338d478e HEAD > "$out/changed-paths.txt"
+          while IFS= read -r path; do sha256sum -- "$path"; done < "$out/changed-paths.txt" >> "$out/SOURCE.sha256"
+      - name: Download immutable A3 original, A3 correction and A4 original artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/m1-s3d-scoped-adoption"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18477024289/zip" > a3-original.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18478820079/zip" > a3-readonly.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18477309344/zip" > a4-original.zip
+          printf '%s  %s\n' ddf24b5c19b54990c2c92dda93bb35509b4b485f3282aa3495dcda3c56d5c928 a3-original.zip 815f6880719b320e207f6b62170105c4f35631e1ebb2500fdb0d8df77fb49ea2 a3-readonly.zip 8625f2c550be980609c03d265575c59d067340b4be94ec0be676410a06aeb71c a4-original.zip | sha256sum --check
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/53327576059" > a3-original-run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/53328624889" > a3-retained-run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/53328763146" > a4-original-run.json
+          jq -e '.status=="completed" and .conclusion=="failure" and .head_sha=="5f7b55ff830e7ae4d3f253e0056b19c9179176c7" and .run_attempt==1' a3-original-run.json
+          jq -e '.status=="completed" and .conclusion=="success" and .head_sha=="a14e05424bbd1abb76df514c1cc25bd6a4a2113c" and .run_attempt==1' a3-retained-run.json
+          jq -e '.status=="completed" and .conclusion=="success" and .head_sha=="10e201393a921378e6328a435638c786cb3b3ca6" and .run_attempt==1' a4-original-run.json
+      - name: Independent read-only replay of both original scientific verifiers
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/m1-s3d-scoped-adoption"
+          python3 -B qualification/p6-m1-s3d4e/verify_archive.py --study A3 --artifact "$out/a3-original.zip" --sha256 ddf24b5c19b54990c2c92dda93bb35509b4b485f3282aa3495dcda3c56d5c928 --output "$out/a3" | tee "$out/a3-independent.log"
+          python3 -B qualification/p6-m1-s3d4e/verify_archive.py --study A4 --artifact "$out/a4-original.zip" --sha256 8625f2c550be980609c03d265575c59d067340b4be94ec0be676410a06aeb71c --output "$out/a4" | tee "$out/a4-independent.log"
+          python3 - "$out" <<'PY'
+          import json, pathlib,sys,zipfile,hashlib
+          out=pathlib.Path(sys.argv[1])
+          def need(c,msg):
+              if not c: raise AssertionError(msg)
+          expected={
+            'A3': {'units':32,'fit_tasks':64,'contributions':64,'report_cells':128,'independent_assertions':11576,'report_sha256':'a01983ccd834caf556931d7f76cc20e194397c3c36a8998c0b8f26fa5155df8c'},
+            'A4': {'units':32,'fits':48,'contributions':112,'report_cells':352,'independent_assertions':21573,'report_sha256':'d08a1f2eeb8cc055a01259577b4a16dffe067b508a3071c55eeb17278b2e1739'}
+          }
+          result={}
+          for study,ref in expected.items():
+              data=json.loads((out/study.lower()/'original-accounting.json').read_bytes())
+              for k,v in ref.items():
+                  if k=='independent_assertions': need(data[k]>=v,f'{study} independent assertions unexpectedly fewer')
+                  else: need(data[k]==v,f'{study} {k} differs')
+              need(data['status']=='PASS' and data['zero_new_scientific_work'] is True and data['scientific_replays']==0,f'{study} acceptance incomplete')
+              report=(out/study.lower()/'verified-native-report.json').read_bytes()
+              need(hashlib.sha256(report).hexdigest()==ref['report_sha256'],f'{study} immutable public report bytes differ')
+              result[study]={k:data[k] for k in ('units','report_cells','independent_assertions','report_sha256','scientific_replays','zero_new_scientific_work','status')}
+          with zipfile.ZipFile(out/'a3-readonly.zip') as z:
+              names=z.namelist()
+              need(len(names)==len(set(names)),'A3 read-only archive duplicate member')
+              for line in z.read('EVIDENCE.sha256').decode().splitlines():
+                  digest,path=line.split(maxsplit=1)
+                  need(path in names and hashlib.sha256(z.read(path)).hexdigest()==digest,f'A3 retained checksum mismatch {path}')
+              prior=json.loads(z.read('original-accounting.json'))
+              need(prior['report_sha256']==result['A3']['report_sha256'] and prior['independent_assertions']==11576 and prior['zero_new_scientific_work'] is True,'A3 independent retained authority differs')
+          (out/'qualification-summary.json').write_text(json.dumps({'status':'PASS','scope':'S3D original scientific acceptance only','results':result,'new_original_scientific_dispatch':0,'M1_frozen':False},indent=2)+'\n')
+          print('S3D SCOPED READ-ONLY PASS: A3 and A4 original scientific evidence, zero new dispatch')
+          PY
+      - name: Fingerprint independent review evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/m1-s3d-scoped-adoption"
+          mkdir -p "$out/publication"
+          for file in SOURCE.sha256 changed-paths.txt a3-independent.log a4-independent.log qualification-summary.json a3-original-run.json a3-retained-run.json a4-original-run.json; do
+            if test -f "$out/$file"; then cp "$out/$file" "$out/publication/$file"; fi
+          done
+          for study in a3 a4; do
+            for name in original-accounting.json portable-custody.json; do
+              if test -f "$out/$study/$name"; then cp "$out/$study/$name" "$out/publication/$study-$name"; fi
+            done
+          done
+          cd "$out/publication"
+          find . -type f ! -name EVIDENCE.sha256 -print0 | sort -z | xargs -0 sha256sum > EVIDENCE.sha256
+      - name: Publish read-only scoped adoption receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-m1-s3d-scoped-adoption-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/m1-s3d-scoped-adoption/publication/
+          if-no-files-found: error
+          retention-days: 90

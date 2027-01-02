@@ -1,0 +1,63 @@
+name: SimLang S3D4E nondispatch runner registration
+on:
+  push:
+    branches: ['phase6/m1-s3d4e-a3-original']
+    paths:
+      - .github/workflows/p6-m1-s3d4e-host-registration.yml
+      - qualification/p6-m1-s3d4e/host_preflight.py
+permissions:
+  contents: read
+  actions: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      RUSTUP_TOOLCHAIN: '1.101.0'
+      CARGO_TERM_COLOR: never
+      SIMLANG_BUILD_COMMIT: cb04f6e53e53657cd881d8a7515f128ca41ae21a
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reconcile adopted tree and build native registration tools
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/s3d4e-host"
+          mkdir -p "$out"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse 9ee3daac18fd465655e5664fc0d0e749338d478e^{tree})" = 20a9a341b01a54de0765faf9ed4122f8a1208682
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          git diff --exit-code "$SIMLANG_BUILD_COMMIT" HEAD -- native SimLang qualification/a3-r1/A3_RegressionAndCountModel.siml qualification/a4/A4_StatisticalInference.siml
+          git diff --name-only 9ee3daac18fd465655e5664fc0d0e749338d478e HEAD |
+            while IFS= read -r file; do sha256sum "$file"; done | tee "$out/SOURCE.sha256"
+          rustup toolchain install 1.101.0 --profile minimal --component rustfmt
+          cd native
+          cargo fmt --all -- --check
+          cargo build --workspace --release --offline --locked
+          cargo build -p simlang-engine --example regression_roster_custody --release --offline --locked
+      - name: Measure host and verify both rosters without dispatch
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/s3d4e-host"
+          python3 -B qualification/p6-m1-s3d4e/host_preflight.py --workspace "$PWD" --evidence "$out" \
+            --binary native/target/release/simlang --driver native/target/release/examples/regression_roster_custody
+          cd native
+          cargo test -p simlang-engine --test regression_contracts --release --offline --locked --no-run --message-format=json > "$out/smoke-build.jsonl"
+          executable=$(jq -r 'select(.reason=="compiler-artifact" and .target.name=="regression_contracts" and .executable!=null)|.executable' "$out/smoke-build.jsonl")
+          test -x "$executable"
+          /usr/bin/time -v -o "$out/native-smoke.time" "$executable" --exact poisson_estimates_associated_information_and_lr_match_exact_group_totals | tee "$out/native-smoke.log"
+          grep -F '1 passed; 0 failed' "$out/native-smoke.log"
+      - name: Retain the measured host and nondispatch evidence
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/s3d4e-host"
+          find . -type f ! -name EVIDENCE.sha256 -print0 | sort -z | xargs -0 sha256sum > EVIDENCE.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: simlang-s3d4e-host-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/s3d4e-host/
+          if-no-files-found: error
+          retention-days: 90

@@ -1,0 +1,22 @@
+{
+  "study": "A4",
+  "registration_sha256": "19b649a0753c8d3bdf8a22210e175ae7fe163ae778791082cd7dd33c35f9f865",
+  "harness_commit": "78b84ad4ac20f9f64c6d1f089731cd0c2b9b7e79",
+  "owner_adopted": true,
+  "attempts": 1,
+  "verified_a3": {
+    "units": 32,
+    "report_cells": 128,
+    "independent_assertions": 11576,
+    "report_sha256": "a01983ccd834caf556931d7f76cc20e194397c3c36a8998c0b8f26fa5155df8c",
+    "run_id": 53328624889,
+    "job_id": 165153706246,
+    "artifact_id": 18478820079,
+    "workflow_commit": "a14e05424bbd1abb76df514c1cc25bd6a4a2113c",
+    "artifact_sha256": "815f6880719b320e207f6b62170105c4f35631e1ebb2500fdb0d8df77fb49ea2",
+    "original_run": 53327576059,
+    "original_job": 165150385975,
+    "original_artifact": 18477024289,
+    "original_sha256": "ddf24b5c19b54990c2c92dda93bb35509b4b485f3282aa3495dcda3c56d5c928"
+  }
+}
