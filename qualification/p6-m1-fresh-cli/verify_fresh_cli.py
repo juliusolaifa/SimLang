@@ -43,6 +43,12 @@ def main():
     evidence.mkdir(parents=True, exist_ok=False)
     need("0.1.0-dev.10" in command([str(binary), "--version"]).stdout,
          "native executable version differs")
+    capabilities = json.loads(command([str(binary), "capabilities"]).stdout)
+    need(capabilities.get("explicit_fresh_serial_cli") is True
+         and capabilities.get("same_binding_recovery") is False
+         and capabilities.get("ordinary_run_enabled") is False
+         and "scientific.run.fresh" in capabilities.get("operations", []),
+         "CLI capability disclosure differs from scoped execution boundary")
     changes = set(command(["git", "diff", "--name-only", BASE, "HEAD"]).stdout.splitlines())
     need(changes == ALLOWED, f"source change scope mismatch: {changes ^ ALLOWED}")
     need(command(["git", "diff", "--quiet", BASE, "HEAD", "--", "SimLang"]).returncode == 0,
