@@ -189,7 +189,9 @@ def verify_report(report,snapshot,request,request_id):
                 need(len(matched)==1,'RECOVERY_REPORT_PROJECTION','ambiguous or absent original cell')
                 cell=matched[0]
                 projected={k:cell[k] for k in CELL_FIELDS}
-                for key in ('target', 'method_producers', 'contribution_commits', 'quadratic_risk'):
+                for key in ('target', 'method_producers', 'contribution_commits', 'quadratic_risk',
+                            'hypothesis_truth', 'inference_eligibility', 'population_status',
+                            'descriptive_complete_cohort_rate', 'descriptive_denominator'):
                     if key in cell: projected[key]=cell[key]
                 these.append(projected)
             rows.append({'scenario':scenario,'cells':these})

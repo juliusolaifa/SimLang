@@ -4,6 +4,7 @@
 //! from that AST, never accepted as caller-supplied authorization metadata.
 
 mod inference;
+mod inference_reports;
 
 use crate::exact::Exact;
 use crate::frontend::{Diagnostic, Json, Span};
@@ -157,6 +158,7 @@ struct Target {
     ty: Type,
     port: Port,
     definition_name: Option<String>,
+    hypothesis: Option<bool>,
 }
 
 #[derive(Default)]
@@ -3941,6 +3943,10 @@ pub(crate) fn bind(
                     .map(|(name, port)| (name.clone(), port.clone(), "reference"))
                     .collect(),
             )?;
+            let hypothesis = match &definition_value {
+                Json::Bool(truth) if ty.domain == "Hypothesis" => Some(*truth),
+                _ => None,
+            };
             let mut descriptor = vec![
                 ("name", Json::string(name)),
                 ("identity", Json::string(&identity)),
@@ -3964,6 +3970,7 @@ pub(crate) fn bind(
                     identity,
                     ty,
                     port,
+                    hypothesis,
                     definition_name: {
                         let expression = ungroup(child(declaration, "expression"));
                         (tag(expression) == "name").then(|| text(expression, "name").to_owned())
@@ -4014,14 +4021,41 @@ pub(crate) fn bind(
                         ordered_coefficient_operand(child(arg, "expression"), &method_results)
                     })
             });
-        let (evaluations, coefficient_reports) = if coefficient_profile {
-            coefficient_evaluations(
-                array(evaluation_block, "body"),
+        let declarations = array(evaluation_block, "body");
+        let inference_profile = !targets_only
+            && !coefficient_profile
+            && inference_reports::detects(declarations, &method_results);
+        let (evaluations, coefficient_reports, inference_reports) = if inference_profile {
+            let source = row_source.as_ref().ok_or_else(|| {
+                error(
+                    evaluation_block,
+                    "EVALUATION_INFERENCE",
+                    "checked ordered regression generating profile required",
+                )
+            })?;
+            let gaussian = row[text(source.model, "name")]
+                .exact
+                .as_ref()
+                .and_then(Exact::to_u64)
+                == Some(1);
+            let (evaluations, reports) = inference_reports::bind(
+                declarations,
+                &method_results,
+                &targets,
+                &scenario_id,
+                gaussian,
+                &mut builder,
+            )?;
+            (evaluations, Vec::new(), reports)
+        } else if coefficient_profile {
+            let (evaluations, reports) = coefficient_evaluations(
+                declarations,
                 &method_results,
                 &targets,
                 &scenario_id,
                 &mut builder,
-            )?
+            )?;
+            (evaluations, reports, Vec::new())
         } else {
             let mut evaluations = Vec::new();
             for declaration in array(evaluation_block, "body")
@@ -4133,7 +4167,7 @@ pub(crate) fn bind(
                     ("scientific_admission", Json::Bool(false)),
                 ]));
             }
-            (evaluations, Vec::new())
+            (evaluations, Vec::new(), Vec::new())
         };
         words_per_scenario.push(words);
         let mut scenario = vec![
@@ -4148,6 +4182,9 @@ pub(crate) fn bind(
         ];
         if !coefficient_reports.is_empty() {
             scenario.push(("coefficient_reports", Json::Array(coefficient_reports)));
+        }
+        if !inference_reports.is_empty() {
+            scenario.push(("inference_reports", Json::Array(inference_reports)));
         }
         scenarios.push(Json::object(scenario));
     }

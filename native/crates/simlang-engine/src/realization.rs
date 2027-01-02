@@ -1317,6 +1317,17 @@ fn lower(document: &VerifiedDocument, purpose: LoweringPurpose) -> Result<Lowere
         })?;
     for scenario in &scenarios {
         let sid = text(scenario, "identity")?;
+        // Report-only reductions are retained in the verified document and
+        // bounded once by evaluation metadata admission. The governed unit
+        // custody records carry their physical evaluation edges, not the
+        // complete report reduction declarations. The qualification receipt
+        // keeps the original conservative full-document envelope.
+        let mut scenario_bytes = scenario.render().len();
+        if purpose == LoweringPurpose::GovernedOccurrence
+            && let Some(reductions) = scenario.get("inference_reports")
+        {
+            scenario_bytes -= reductions.render().len();
+        }
         let metadata = nodes
             .values()
             .filter(|node| {
@@ -1324,7 +1335,7 @@ fn lower(document: &VerifiedDocument, purpose: LoweringPurpose) -> Result<Lowere
                     .and_then(Json::as_str)
                     .is_some_and(|id| id.contains(sid))
             })
-            .try_fold(scenario.render().len(), |sum, node| {
+            .try_fold(scenario_bytes, |sum, node| {
                 sum.checked_add(node.render().len())
             })
             .ok_or_else(|| {

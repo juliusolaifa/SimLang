@@ -1621,11 +1621,27 @@ impl OccurrenceStore {
             })?;
         let result = field(field(&retained, "descriptor")?, "result")?;
         let value = if text(result, "status")? == "NumericalUnavailable"
-            && text(result, "code")? == "FIT_NO_FINITE_POISSON_MLE"
-            && context.task.kind == "output"
-        {
-            // Verify the projection of the original committed failed fit.
-            // A checked output does not perform work at a fitting boundary.
+            && context.task.expression.as_ref().is_some_and(|expression| {
+                let active = expression.get("selected_expression").unwrap_or(expression);
+                !crate::registered_fit::is_fit(active)
+                    && match result.get("code").and_then(Json::as_str) {
+                        Some("FIT_NO_FINITE_POISSON_MLE" | "FIT_STANDARD_ERROR_UNAVAILABLE") => {
+                            true
+                        }
+                        Some(
+                            "FIT_LIKELIHOOD_ORDER_UNRESOLVED"
+                            | "FIT_LIKELIHOOD_NUMERICS"
+                            | "FIT_INTERVAL_UNAVAILABLE",
+                        ) => {
+                            context.task.declaration.get("inference_contract").is_some()
+                                || active.get("tag").and_then(Json::as_str)
+                                    == Some("registered_likelihood_ratio")
+                        }
+                        _ => false,
+                    }
+            }) {
+            // Reconcile only checked projection and inference failure evidence
+            // using the original committed inputs. No fit or new task can run.
             let original = context.evaluate();
             require(
                 numeric_json(&original) == *result,

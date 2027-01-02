@@ -3507,6 +3507,34 @@ mod tests {
     }
 
     #[test]
+    fn frozen_a4_reports_admit_the_original_32_unit_compact_registration() {
+        let authority = include_str!("../../../../qualification/a4/A4_StatisticalInference.siml");
+        let document = crate::source::check_and_plan(
+            authority.as_bytes(),
+            "A4_StatisticalInference.siml",
+            None,
+        )
+        .unwrap();
+        let prepared = prepare_checked_occurrence(
+            &document,
+            OccurrenceOptions::new("frozen-a4-registration-preflight"),
+        )
+        .unwrap();
+        assert_eq!(prepared.document().plan().unit_count(), 32);
+        assert_eq!(
+            prepared
+                .tasks()
+                .iter()
+                .filter(|task| task.begin_eligible())
+                .count(),
+            32
+        );
+        let descriptor = field(prepared.evidence(), "descriptor").unwrap();
+        assert_eq!(text(descriptor, "profile").unwrap(), COMPACT_PROFILE);
+        assert_eq!(number(descriptor, "primitive_words_consumed").unwrap(), 0);
+    }
+
+    #[test]
     fn preparation_binds_complete_roster_without_draws_or_store() {
         for (source, units) in [(MEAN, 4), (BOTH, 8)] {
             let prepared = prepare(source);
