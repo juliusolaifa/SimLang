@@ -1195,6 +1195,14 @@ pub(crate) fn commit(
 ) -> Result<CommitDisposition> {
     commit_inner(store, request, 0)
 }
+#[cfg(test)]
+pub(crate) fn stage_candidate_without_cut(
+    store: &mut OccurrenceStore,
+    request: &CommitRequest,
+) -> Result<CommitDisposition> {
+    commit_inner(store, request, 4)
+}
+
 fn resolve_known(
     store: &mut OccurrenceStore,
     request: &CommitRequest,
@@ -1310,6 +1318,63 @@ pub(crate) fn recheck_consumer_parent(
     )?;
     parent.witness.validate(store, false)?;
     Ok(())
+}
+
+pub(crate) fn restore_reconciled_generator(
+    store: &mut OccurrenceStore,
+    begin: crate::occurrence::DurableBegin,
+) -> Result<(CommitRequest, Json, String, String)> {
+    let source = store.invocation_source(&begin)?;
+    let payload_name = format!("{}{}", source.record_prefix, CANDIDATE_FILE);
+    let cut_name = format!("{}{}", source.record_prefix, COMMIT_FILE);
+    let retained = crate::recovery::decode_record(store.retained_record_bytes(&payload_name)?)
+        .ok_or_else(|| {
+            CommitmentError::new(
+                "RECOVERY_GENERATOR_ENCODING",
+                "invalid original generator candidate",
+            )
+        })?;
+    let (witness, invocation, eligibility) =
+        crate::invocation::restore_admitted(store, source, &retained)
+            .map_err(|e| CommitmentError::new(e.code, e.message))?;
+    let plan = build(&witness, MAX_REQUEST_BYTES)?;
+    require(
+        store.retained_record_bytes(&payload_name)? == plan.payload_bytes
+            && store.retained_record_bytes(&cut_name)? == plan.cut_bytes,
+        "RECOVERY_GENERATOR_CUT",
+        "original generator payload or commit differs from the rebuilt native cut",
+    )?;
+    let payload = store.take_retained_record(&payload_name)?;
+    let transition = store.take_retained_record(&cut_name)?;
+    store.commitment.payload = Some(StoredRecord::capture(
+        store.path(),
+        &payload.name,
+        payload.file,
+        payload.bytes,
+        MAX_PAYLOAD_BYTES,
+    )?);
+    store.commitment.transition = Some(StoredRecord::capture(
+        store.path(),
+        &transition.name,
+        transition.file,
+        transition.bytes,
+        MAX_COMMIT_BYTES,
+    )?);
+    store.commitment.intent = Some(plan.clone());
+    store.commitment.payload_attempted = true;
+    store.commitment.cut_attempted = true;
+    store.commitment.rename_attempted = true;
+    store.commitment.rename_completed = true;
+    mark_durable(store);
+    let request = CommitRequest {
+        identity: text(&plan.request, "identity")?.to_owned(),
+        evidence: plan.request.clone(),
+        witness,
+        plan,
+    };
+    verify_request(store, &request, false)?;
+    let cut = request.plan.cut.clone();
+    Ok((request, cut, invocation, eligibility))
 }
 
 #[cfg(test)]

@@ -152,6 +152,11 @@ fn desc(value: &Json) -> &Json {
         .get("descriptor")
         .expect("internally constructed descriptor")
 }
+fn desc_checked(value: &Json) -> Result<&Json> {
+    value.get("descriptor").ok_or_else(|| {
+        SerialError::new("RECOVERY_SCHEDULE", "missing original schedule descriptor")
+    })
+}
 fn strings(values: &[String]) -> Json {
     Json::Array(values.iter().map(Json::string).collect())
 }
@@ -251,6 +256,48 @@ impl ResourcePlan {
             ("physical_resource_reservation", Json::Bool(false)),
         ])
     }
+    fn retained_descriptors(&self, witness: &Json) -> Result<Json> {
+        let invalid = || {
+            SerialError::new(
+                "RECOVERY_DESCRIPTOR_WITNESS",
+                "original descriptor admission is inconsistent with the registered resource plan",
+            )
+        };
+        let open = witness
+            .get("observed_open_descriptors")
+            .and_then(Json::as_number)
+            .ok_or_else(invalid)?;
+        let soft = witness
+            .get("soft_open_files")
+            .and_then(Json::as_str)
+            .ok_or_else(invalid)?;
+        let limit = if soft == "unlimited" {
+            usize::MAX
+        } else {
+            soft.parse::<usize>().map_err(|_| invalid())?
+        };
+        let demand = open
+            .checked_add(self.records + self.directories + TRANSIENT_DESCRIPTOR_RESERVE)
+            .ok_or_else(invalid)?;
+        require(
+            open <= 65536 && demand <= limit,
+            "RECOVERY_DESCRIPTOR_WITNESS",
+            "original descriptor bounds were exceeded",
+        )?;
+        let expected = Json::object(vec![
+            ("observed_open_descriptors", Json::number(open)),
+            ("soft_open_files", Json::string(soft)),
+            ("required_open_descriptors", Json::number(demand)),
+            ("limit_raised", Json::Bool(false)),
+        ]);
+        require(
+            witness == &expected,
+            "RECOVERY_DESCRIPTOR_WITNESS",
+            "original descriptor evidence differs from its checked bounds",
+        )?;
+        Ok(expected)
+    }
+
     fn descriptors(&self) -> Result<Json> {
         let io = |e: std::io::Error| SerialError::new("SERIAL_DESCRIPTOR_PROFILE", e.to_string());
         let mut data = String::new();
@@ -474,6 +521,15 @@ impl PreparedSerial {
         additional_records: usize,
         additional_history: usize,
     ) -> Result<Json> {
+        self.evaluation_resources(additional_records, additional_history, None)
+    }
+
+    pub(crate) fn evaluation_resources(
+        &self,
+        additional_records: usize,
+        additional_history: usize,
+        historical_witness: Option<&Json>,
+    ) -> Result<Json> {
         let records = self
             .resources
             .records
@@ -511,7 +567,13 @@ impl PreparedSerial {
                 "complete_directory_handles",
                 Json::number(resources.directories),
             ),
-            ("descriptor_admission", resources.descriptors()?),
+            (
+                "descriptor_admission",
+                match historical_witness {
+                    Some(witness) => resources.retained_descriptors(witness)?,
+                    None => resources.descriptors()?,
+                },
+            ),
             ("physical_resource_reservation", Json::Bool(false)),
         ]))
     }
@@ -564,6 +626,60 @@ impl PreparedSerial {
             ]),
         )
     }
+    pub(crate) fn open_original_registration(
+        &self,
+        root: &Path,
+    ) -> Result<occurrence::OriginalRegistration> {
+        Ok(occurrence::reopen_registration(&self.prepared, root)?)
+    }
+
+    pub(crate) fn reconstruct_unstarted(
+        self,
+        mut original: occurrence::OriginalRegistration,
+    ) -> Result<SerialStudy> {
+        let schedule = original.retain_metadata(SCHEDULE_FILE)?;
+        let witness = desc_checked(&schedule)?
+            .get("descriptor_admission")
+            .ok_or_else(|| {
+                SerialError::new(
+                    "RECOVERY_SCHEDULE",
+                    "original descriptor admission is missing",
+                )
+            })?;
+        let expected = self.schedule(
+            original.registration_identity(),
+            original.root_identity(),
+            self.resources.retained_descriptors(witness)?,
+        )?;
+        require(
+            schedule.render() == expected.render(),
+            "RECOVERY_SCHEDULE",
+            "original schedule differs from verified source and registration",
+        )?;
+        let prepared_json = self.prepared.to_json();
+        let store = original.into_store(self.prepared);
+        Ok(SerialStudy {
+            store,
+            prepared_json,
+            tip: id(&schedule).to_owned(),
+            schedule,
+            units: self.units,
+            roles: self.roles,
+            execution: self.execution,
+            resources: self.resources,
+            accepted: Vec::new(),
+            unit_cuts: Vec::new(),
+            final_cut: None,
+            evaluation_recovery_frontier: None,
+            active_step: None,
+            step_error: None,
+            ordinal: 0,
+            replay_calls: 0,
+            resolution_calls: 0,
+            completion_replays: 0,
+        })
+    }
+
     pub fn create_under_root(self, root: &Path) -> Result<SerialStudy> {
         let descriptor_check = self.resources.descriptors()?;
         self.schedule(&"0".repeat(64), &"0".repeat(64), descriptor_check.clone())?;
@@ -633,6 +749,7 @@ impl PreparedSerial {
             accepted: Vec::new(),
             unit_cuts: Vec::new(),
             final_cut: None,
+            evaluation_recovery_frontier: None,
             active_step: None,
             step_error: None,
             ordinal: 0,
@@ -719,6 +836,7 @@ pub struct SerialStudy {
     accepted: Vec<AcceptedStep>,
     unit_cuts: Vec<Json>,
     final_cut: Option<Json>,
+    evaluation_recovery_frontier: Option<(usize, String)>,
     active_step: Option<String>,
     step_error: Option<String>,
     ordinal: usize,
@@ -728,6 +846,248 @@ pub struct SerialStudy {
     completion_replays: usize,
 }
 impl SerialStudy {
+    pub(crate) fn restore_reconciled_prefix(
+        &mut self,
+        source: &Path,
+        study: Option<&str>,
+        evaluation_exists: bool,
+    ) -> Result<()> {
+        let exists = |name: &str| -> Result<bool> {
+            match fs::symlink_metadata(self.path().join(name)) {
+                Ok(_) => Ok(true),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+                Err(error) => Err(SerialError::new("RECOVERY_INVENTORY", error.to_string())),
+            }
+        };
+        let mut closed = 0;
+        for unit in 1..=self.units.len() {
+            if !exists(&format!("{}RECONCILIATION.json", prefix(unit)))? {
+                break;
+            }
+            closed = unit;
+        }
+        require(
+            closed > 0,
+            "RECOVERY_RECONCILED_PREFIX_REQUIRED",
+            "the native producer prefix must contain an original completed unit reconciliation",
+        )?;
+        let final_cut = exists(RECONCILIATION_FILE)?;
+        require(
+            !final_cut || closed == self.units.len(),
+            "RECOVERY_RECONCILIATION_ORDER",
+            "original final producer cut precedes an incomplete producer roster",
+        )?;
+
+        let mut planned_ordinal = 0;
+        let mut earlier_recovery = std::collections::BTreeSet::new();
+        if self.store.preload_recovery_pair(planned_ordinal)? {
+            earlier_recovery.insert(planned_ordinal);
+            planned_ordinal += 2;
+        }
+        for unit in 1..=closed {
+            let basename = prefix(unit);
+            for (suffix, limit) in [
+                (occurrence::BEGIN_FILE, occurrence::MAX_BEGIN_BYTES),
+                (commitment::CANDIDATE_FILE, commitment::MAX_PAYLOAD_BYTES),
+                (commitment::COMMIT_FILE, commitment::MAX_COMMIT_BYTES),
+                ("RECONCILIATION.json", occurrence::MAX_REGISTRATION_BYTES),
+            ] {
+                self.store
+                    .retain_original_event(&format!("{basename}{suffix}"), limit)?;
+            }
+            for index in 1..=self.units[unit - 1].consumers.len() {
+                for role in ["BEGIN", "CANDIDATE", "COMMIT"] {
+                    self.store.retain_original_event(
+                        &format!("{basename}CONSUMER-{index:06}-{role}.json"),
+                        consumers::MAX_RECORD_BYTES,
+                    )?;
+                }
+            }
+            planned_ordinal += 2 * (1 + self.units[unit - 1].consumers.len()) + 1;
+            if self.store.preload_recovery_pair(planned_ordinal)? && (unit < closed || final_cut) {
+                earlier_recovery.insert(planned_ordinal);
+                planned_ordinal += 2;
+            }
+        }
+        if final_cut {
+            self.store
+                .retain_original_event(RECONCILIATION_FILE, occurrence::MAX_REGISTRATION_BYTES)?;
+            planned_ordinal += 1;
+            self.store.preload_recovery_pair(planned_ordinal)?;
+        }
+        self.checked()?;
+        self.follow_retained_recovery(&earlier_recovery)?;
+        for unit in 1..=closed {
+            self.restore_reconciled_unit(unit)?;
+            self.follow_retained_recovery(&earlier_recovery)?;
+        }
+        if final_cut {
+            self.reconcile()?;
+        }
+        require(
+            self.ordinal == planned_ordinal,
+            "RECOVERY_EVENT_ORDINAL",
+            "original event count differs from the verified prefix",
+        )?;
+        if evaluation_exists {
+            require(
+                self.final_cut.is_some(),
+                "RECOVERY_EVALUATION_ORDER",
+                "an original evaluation history requires final producer reconciliation",
+            )?;
+            if self.store.has_preloaded_recovery_pair(self.ordinal) {
+                let tip = self
+                    .store
+                    .verify_recovery_predecessor(self.ordinal, &self.tip)?;
+                self.evaluation_recovery_frontier = Some((self.ordinal + 2, tip));
+            }
+            return Ok(());
+        }
+        let (ordinal, receipt) =
+            self.store
+                .activate_reconciled_recovery(source, study, self.ordinal, &self.tip)?;
+        if self.final_cut.is_some() {
+            self.evaluation_recovery_frontier = Some((ordinal, receipt.identity().to_owned()));
+        } else {
+            self.ordinal = ordinal;
+            self.tip = receipt.identity().to_owned();
+        }
+        Ok(())
+    }
+
+    fn follow_retained_recovery(
+        &mut self,
+        positions: &std::collections::BTreeSet<usize>,
+    ) -> Result<()> {
+        if positions.contains(&self.ordinal) {
+            self.tip = self
+                .store
+                .verify_recovery_predecessor(self.ordinal, &self.tip)?;
+            self.ordinal += 2;
+        }
+        Ok(())
+    }
+
+    fn restore_reconciled_unit(&mut self, unit: usize) -> Result<()> {
+        let registered = &self.units[unit - 1];
+        let generator = self.request_task(&registered.generator)?;
+        let context = self.frame_context(unit, &generator.task);
+        let previous = if unit == 1 {
+            0
+        } else {
+            self.units[unit - 2].consumers.len()
+        };
+        self.store.serial_start_frame(context, previous)?;
+        let begin = self.store.restore_original_begin(&generator.task)?;
+        let (request, disposition, invocation, eligibility) =
+            commitment::restore_reconciled_generator(&mut self.store, begin)?;
+        self.ordinal += 2;
+        self.tip = desc(&disposition)
+            .get("event_tip")
+            .and_then(Json::as_str)
+            .expect("checked original generator event tip")
+            .to_owned();
+        self.accepted.push(AcceptedStep {
+            selection: generator,
+            request: NativeRequest::Generator(Box::new(request)),
+            disposition,
+            unit,
+            invocation,
+            eligibility,
+        });
+        for task in &registered.consumers {
+            let selection = self.request_task(task)?;
+            let NativeRequest::Generator(parent) =
+                &self.accepted[registered.first_step - 1].request
+            else {
+                unreachable!("verified original unit begins with a generator");
+            };
+            let (request, disposition, invocation, eligibility) =
+                self.store.restore_reconciled_consumer(parent, task)?;
+            self.ordinal += 2;
+            self.tip = id(&disposition).to_owned();
+            self.accepted.push(AcceptedStep {
+                selection,
+                request: NativeRequest::Consumer(Box::new(request)),
+                disposition,
+                unit,
+                invocation,
+                eligibility,
+            });
+        }
+        self.reconcile_unit(unit)?;
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn stage_candidate_for_recovery_control(&mut self, consumer: bool) {
+        let generator = self.next_request().unwrap().unwrap();
+        if consumer {
+            self.step(&generator).unwrap();
+            let next = self.next_request().unwrap().unwrap();
+            let NativeRequest::Generator(parent) = &self.accepted[0].request else {
+                panic!("the first producer must be a generator");
+            };
+            let begin = self
+                .store
+                .begin_consumer(parent, next.task_identity())
+                .unwrap();
+            let eligible = self
+                .store
+                .prepare_consumer_invocation(begin)
+                .unwrap()
+                .realize()
+                .unwrap()
+                .check_eligibility()
+                .unwrap();
+            let request = self.store.prepare_consumer_commitment(eligible).unwrap();
+            self.store
+                .stage_consumer_candidate_without_cut(&request)
+                .unwrap_err();
+        } else {
+            let context = self.frame_context(1, generator.task_identity());
+            self.store.serial_start_frame(context, 0).unwrap();
+            let begin = self.store.begin(generator.task_identity()).unwrap();
+            let eligible = self
+                .store
+                .prepare_invocation(begin)
+                .unwrap()
+                .realize()
+                .unwrap()
+                .check_eligibility()
+                .unwrap();
+            let request = self.store.prepare_commitment(eligible).unwrap();
+            commitment::stage_candidate_without_cut(&mut self.store, &request).unwrap_err();
+        }
+    }
+
+    fn frame_context(&self, unit: usize, task: &str) -> SerialFrameContext {
+        SerialFrameContext {
+            prefix: prefix(unit),
+            begin_ordinal: self.ordinal + 1,
+            generator: task.to_owned(),
+            binding: Json::object(vec![
+                ("schedule_identity", Json::string(id(&self.schedule))),
+                ("unit_index", Json::number(unit)),
+                ("record_prefix", Json::string(prefix(unit))),
+                ("predecessor", Json::string(&self.tip)),
+            ]),
+        }
+    }
+
+    pub(crate) fn activate_unstarted_recovery(
+        &mut self,
+        source: &Path,
+        study: Option<&str>,
+    ) -> Result<occurrence::RecoveryReceipt> {
+        let (ordinal, receipt) = self
+            .store
+            .activate_unstarted_recovery(source, study, &self.tip)?;
+        self.ordinal = ordinal;
+        self.tip = receipt.identity().to_owned();
+        Ok(receipt)
+    }
+
     pub fn path(&self) -> &Path {
         self.store.path()
     }
@@ -848,17 +1208,7 @@ impl SerialStudy {
         let unit = &self.units[unit_index - 1];
         let generator = request.task == unit.generator;
         let (native, disposition, invocation, eligibility) = if generator {
-            let context = SerialFrameContext {
-                prefix: prefix(unit_index),
-                begin_ordinal: self.ordinal + 1,
-                generator: request.task.clone(),
-                binding: Json::object(vec![
-                    ("schedule_identity", Json::string(id(&self.schedule))),
-                    ("unit_index", Json::number(unit_index)),
-                    ("record_prefix", Json::string(prefix(unit_index))),
-                    ("predecessor", Json::string(&self.tip)),
-                ]),
-            };
+            let context = self.frame_context(unit_index, &request.task);
             let previous = if unit_index == 1 {
                 0
             } else {
@@ -1151,10 +1501,13 @@ impl SerialStudy {
         ])
     }
     pub fn reconcile_unit(&mut self, unit: usize) -> Result<String> {
-        let result = self.reconcile_unit_inner(unit);
+        self.reconcile_unit_at_fault(unit, 0)
+    }
+    pub(crate) fn reconcile_unit_at_fault(&mut self, unit: usize, fault: u8) -> Result<String> {
+        let result = self.reconcile_unit_inner(unit, fault);
         result.map_err(|e| self.bind(e))
     }
-    fn reconcile_unit_inner(&mut self, unit: usize) -> Result<String> {
+    fn reconcile_unit_inner(&mut self, unit: usize, fault: u8) -> Result<String> {
         self.checked()?;
         require(
             unit > 0 && unit <= self.units.len(),
@@ -1207,9 +1560,10 @@ impl SerialStudy {
                 ("resume_authorized", Json::Bool(false)),
             ]),
         )?;
-        self.store.serial_publish(
+        self.store.serial_publish_at_fault(
             &format!("{}RECONCILIATION.json", prefix(unit)),
             cut.render(),
+            fault,
         )?;
         self.ordinal += 1;
         self.tip = id(&cut).to_owned();
@@ -1364,13 +1718,24 @@ impl SerialStudy {
             ("completion_replays", Json::number(self.completion_replays)),
             ("scientific_units_completed", Json::number(0)),
             ("reports", Json::number(0)),
-            ("recovered_executions", Json::number(0)),
+            (
+                "recovered_executions",
+                Json::number(usize::from(self.has_recovered_owner())),
+            ),
+            (
+                "verified_original_primitive_steps",
+                sum("invocation_progress", "verification_primitive_steps"),
+            ),
             ("resume_authorized", Json::Bool(false)),
         ])
     }
 }
 
 impl SerialStudy {
+    pub(crate) fn has_recovered_owner(&self) -> bool {
+        self.store.has_recovered_owner()
+    }
+
     pub(crate) fn evaluation_owner_identity(&self) -> &str {
         self.store.serial_registration_identity()
     }
@@ -1390,8 +1755,41 @@ impl SerialStudy {
             "EVALUATION_PRODUCERS_INCOMPLETE",
             "all original producer dispositions must be acknowledged",
         )?;
-        Ok((cut.clone(), self.ordinal, self.tip.clone()))
+        let (ordinal, tip) = self
+            .evaluation_recovery_frontier
+            .clone()
+            .unwrap_or_else(|| (self.ordinal, self.tip.clone()));
+        Ok((cut.clone(), ordinal, tip))
     }
+    pub(crate) fn verify_retained_evaluation_record(&self, name: &str, bytes: &str) -> Result<()> {
+        self.checked()?;
+        require(
+            self.store.retained_record_bytes(name)? == bytes,
+            "RECOVERY_EVALUATION_RECORD",
+            "retained evaluation record differs from the native projection of its original evidence",
+        )
+    }
+
+    pub(crate) fn verify_evaluation_recovery_predecessor(
+        &self,
+        ordinal: usize,
+        tip: &str,
+    ) -> Result<String> {
+        Ok(self.store.verify_recovery_predecessor(ordinal, tip)?)
+    }
+
+    pub(crate) fn activate_recovered_evaluation(
+        &mut self,
+        source: &Path,
+        study: Option<&str>,
+        ordinal: usize,
+        tip: &str,
+    ) -> Result<(usize, occurrence::RecoveryReceipt)> {
+        Ok(self
+            .store
+            .activate_reconciled_recovery(source, study, ordinal, tip)?)
+    }
+
     pub(crate) fn evaluation_check(&self) -> Result<()> {
         self.checked()
     }
@@ -1561,7 +1959,10 @@ mod tests {
             .unwrap()
     }
     fn files(study: &SerialStudy) -> BTreeMap<String, (u64, u64, String)> {
-        fs::read_dir(study.path())
+        files_at(study.path())
+    }
+    fn files_at(path: &Path) -> BTreeMap<String, (u64, u64, String)> {
+        fs::read_dir(path)
             .unwrap()
             .map(|entry| {
                 let entry = entry.unwrap();
@@ -1577,6 +1978,48 @@ mod tests {
             })
             .collect()
     }
+    #[test]
+    fn original_recovery_does_not_promote_uncommitted_generator_or_consumer_candidates() {
+        for consumer in [false, true] {
+            let sources = Root::new();
+            let source = sources.0.join("original.sl");
+            fs::write(&source, MEAN).unwrap();
+            let root = Root::new();
+            let document = check_and_plan(MEAN.as_bytes(), source.to_str().unwrap(), None).unwrap();
+            let mut study =
+                crate::evaluation::prepare(&document, OccurrenceOptions::new("candidate-refusal"))
+                    .unwrap()
+                    .create_under_root(&root.0)
+                    .unwrap();
+            // Use the same native serial coordinator and storage transition
+            // functions as a real attempt, stopping before its commit exists.
+            study
+                .producer_mut()
+                .unwrap()
+                .stage_candidate_for_recovery_control(consumer);
+            let path = study.path().to_owned();
+            let candidate = if consumer {
+                "UNIT-000001-CONSUMER-000001-CANDIDATE.json"
+            } else {
+                "UNIT-000001-CANDIDATE.json"
+            };
+            assert!(path.join(candidate).is_file());
+            assert!(!path.join(candidate.replace("CANDIDATE", "COMMIT")).exists());
+            let before = files_at(&path);
+            drop(study);
+            assert!(
+                crate::evaluation::recover_original(
+                    &source,
+                    &root.0,
+                    None,
+                    OccurrenceOptions::new("candidate-refusal")
+                )
+                .is_err()
+            );
+            assert_eq!(files_at(&path), before);
+        }
+    }
+
     #[test]
     fn complete_original_study_has_one_global_chain_and_explicit_deferred_evaluation() {
         let (_root, mut study) = fresh(MEAN);

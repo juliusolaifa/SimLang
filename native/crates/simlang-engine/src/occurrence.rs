@@ -889,13 +889,13 @@ impl Directory {
     }
 }
 #[derive(Debug)]
-struct Record {
-    name: String,
-    bytes: String,
+pub(crate) struct Record {
+    pub(crate) name: String,
+    pub(crate) bytes: String,
     stamp: Stamp,
     // Retaining the original open object prevents inode reuse after unlink.
     // ROOT/OWNER also retain their original ownership locks through this File.
-    file: File,
+    pub(crate) file: File,
 }
 impl Record {
     fn verify_held(&self) -> Result<()> {
@@ -950,7 +950,8 @@ fn check_record(directory: &Directory, record: &Record) -> Result<()> {
     let before = fs::symlink_metadata(&path).map_err(io_error)?;
     check_regular(&before)?;
     need(
-        Stamp::from(&before) == record.stamp && before.len() <= MAX_REGISTRATION_BYTES as u64,
+        Stamp::from(&before) == record.stamp
+            && before.len() <= crate::consumers::MAX_RECORD_BYTES as u64,
         "OCCURRENCE_STORE_INTEGRITY",
         "record inode, length or bound changed",
     )?;
@@ -1134,8 +1135,8 @@ enum State {
     Poisoned,
 }
 
-/// Exclusive fresh writer. It is not Clone, has no importer and has no reopen or
-/// recovery constructor. Dropping it closes the lock but never deletes records.
+/// Exclusive writer. Dropping it closes the locks but never deletes records.
+/// Only the fresh constructor currently grants dispatch authority.
 #[derive(Debug)]
 pub struct OccurrenceStore {
     prepared: PreparedOccurrence,
@@ -1154,6 +1155,7 @@ pub struct OccurrenceStore {
     serial_frames: Vec<ExecutionFrame>,
     serial_records: BTreeMap<String, Record>,
     serial_held: Cell<bool>,
+    recovery_source: Option<(PathBuf, Option<String>)>,
 }
 
 /// Private scheduling context supplied only by the full-roster coordinator.
@@ -1224,8 +1226,43 @@ impl OccurrenceStore {
             && self.consumers.is_idle()
             && self.consumers.accepted_count() == consumers
     }
+    pub(crate) fn has_recovered_owner(&self) -> bool {
+        self.recovery_source.is_some()
+    }
+
     pub(crate) fn serial_check(&self) -> Result<()> {
-        self.checked_live()
+        self.checked_live()?;
+        if let Some((source, study)) = &self.recovery_source {
+            self.verify_recovery_source(source, study.as_deref())?;
+        }
+        Ok(())
+    }
+
+    fn verify_recovery_source(&self, source: &Path, study: Option<&str>) -> Result<()> {
+        let document = checked_recovery_source(source, study)?;
+        need(
+            document.binding_identity() == self.prepared.document.binding_identity(),
+            "RECOVERY_SOURCE",
+            "the current source differs from the original checked binding",
+        )
+    }
+
+    pub(crate) fn activate_unstarted_recovery(
+        &mut self,
+        source: &Path,
+        study: Option<&str>,
+        original_tip: &str,
+    ) -> Result<(usize, RecoveryReceipt)> {
+        self.verify_recovery_source(source, study)?;
+        let transition = RecoveryTransition::new(self, 0, original_tip)?;
+        transition.retain(self)?;
+        self.checked_live()?;
+        let receipt = transition.publish(self, 0, 0)?;
+        self.recovery_source = Some((source.to_owned(), study.map(str::to_owned)));
+        Ok((
+            number(field(&transition.commit, "descriptor")?, "event_ordinal")?,
+            receipt,
+        ))
     }
     pub(crate) fn serial_hold(&self, reason: &str) {
         self.serial_held.set(true);
@@ -1775,47 +1812,7 @@ impl OccurrenceStore {
                 .map_or("", |c| c.prefix.as_str()),
             BEGIN_FILE
         );
-        let mut descriptor = Json::object(vec![
-            ("schema", Json::string("SimLang-Occurrence-BEGIN-v1")),
-            ("event", Json::string("BEGIN")),
-            ("profile", Json::string(PROFILE_ID)),
-            ("registration_identity", Json::string(&self.registration_id)),
-            (
-                "preparation_identity",
-                Json::string(&self.prepared.identity),
-            ),
-            (
-                "occurrence_label",
-                Json::string(&self.prepared.options.occurrence_id),
-            ),
-            ("generation", Json::number(1)),
-            ("epoch", Json::number(1)),
-            (
-                "event_ordinal",
-                Json::number(self.serial_context.as_ref().map_or(1, |c| c.begin_ordinal)),
-            ),
-            ("attempt", Json::number(1)),
-            ("task_identity", Json::string(&task.identity)),
-            ("task", task.evidence.clone()),
-            ("status", Json::string("Open")),
-            ("durability_profile", Json::string(STORE_PROFILE)),
-            (
-                "acknowledgement_contract",
-                Json::string("complete_file_sync_then_directory_sync_then_live_handle"),
-            ),
-            ("runtime_ready", Json::Bool(false)),
-            ("dispatch_authorized", Json::Bool(false)),
-            ("invocation_authorized", Json::Bool(false)),
-            ("scientific_admission", Json::Bool(false)),
-            ("scientific_units_committed", Json::number(0)),
-            ("primitive_words_consumed", Json::number(0)),
-            ("numeric_candidates", Json::number(0)),
-            ("public_release_authorized", Json::Bool(false)),
-        ]);
-        if let (Some(context), Json::Object(fields)) = (&self.serial_context, &mut descriptor) {
-            fields.push(("serial_context".to_owned(), context.binding.clone()));
-        }
-        let event = envelope("simlang/occurrence/begin/v1", descriptor)?;
+        let event = self.begin_evidence(task)?;
         let bytes = bounded_json(&event, MAX_BEGIN_BYTES)?;
         let event_identity = text(&event, "identity")?.to_owned();
         // Once file creation is attempted, every error is conservatively held
@@ -1859,6 +1856,174 @@ impl OccurrenceStore {
             evidence: event,
             registration: self.registration_id.clone(),
         })
+    }
+    fn begin_evidence(&self, task: &RegisteredTask) -> Result<Json> {
+        let mut descriptor = Json::object(vec![
+            ("schema", Json::string("SimLang-Occurrence-BEGIN-v1")),
+            ("event", Json::string("BEGIN")),
+            ("profile", Json::string(PROFILE_ID)),
+            ("registration_identity", Json::string(&self.registration_id)),
+            (
+                "preparation_identity",
+                Json::string(&self.prepared.identity),
+            ),
+            (
+                "occurrence_label",
+                Json::string(&self.prepared.options.occurrence_id),
+            ),
+            ("generation", Json::number(1)),
+            ("epoch", Json::number(1)),
+            (
+                "event_ordinal",
+                Json::number(self.serial_context.as_ref().map_or(1, |c| c.begin_ordinal)),
+            ),
+            ("attempt", Json::number(1)),
+            ("task_identity", Json::string(&task.identity)),
+            ("task", task.evidence.clone()),
+            ("status", Json::string("Open")),
+            ("durability_profile", Json::string(STORE_PROFILE)),
+            (
+                "acknowledgement_contract",
+                Json::string("complete_file_sync_then_directory_sync_then_live_handle"),
+            ),
+            ("runtime_ready", Json::Bool(false)),
+            ("dispatch_authorized", Json::Bool(false)),
+            ("invocation_authorized", Json::Bool(false)),
+            ("scientific_admission", Json::Bool(false)),
+            ("scientific_units_committed", Json::number(0)),
+            ("primitive_words_consumed", Json::number(0)),
+            ("numeric_candidates", Json::number(0)),
+            ("public_release_authorized", Json::Bool(false)),
+        ]);
+        if let (Some(context), Json::Object(fields)) = (&self.serial_context, &mut descriptor) {
+            fields.push(("serial_context".to_owned(), context.binding.clone()));
+        }
+        envelope("simlang/occurrence/begin/v1", descriptor)
+    }
+
+    pub(crate) fn retain_original_event(&mut self, name: &str, limit: usize) -> Result<()> {
+        let (record, _) =
+            read_recovery_record(&self.directories[0], self.directory(), name, limit)?;
+        self.serial_records.insert(name.to_owned(), record);
+        Ok(())
+    }
+
+    pub(crate) fn retained_record_bytes(&self, name: &str) -> Result<&str> {
+        self.serial_records
+            .get(name)
+            .map(|r| r.bytes.as_str())
+            .ok_or_else(|| {
+                OccurrenceError::new(
+                    "RECOVERY_ORIGINAL_RECORD",
+                    format!("missing original {name}"),
+                )
+            })
+    }
+
+    pub(crate) fn take_retained_record(&mut self, name: &str) -> Result<Record> {
+        self.serial_records.remove(name).ok_or_else(|| {
+            OccurrenceError::new(
+                "RECOVERY_ORIGINAL_RECORD",
+                format!("missing original {name}"),
+            )
+        })
+    }
+
+    pub(crate) fn restore_original_begin(&mut self, task_identity: &str) -> Result<DurableBegin> {
+        let context = self.serial_context.as_ref().ok_or_else(|| {
+            OccurrenceError::new(
+                "RECOVERY_GENERATOR_FRAME",
+                "original serial generator frame is required",
+            )
+        })?;
+        need(
+            self.state.get() == State::Registered
+                && self.begin.is_none()
+                && context.generator == task_identity,
+            "RECOVERY_GENERATOR_FRAME",
+            "original generator does not match the current reconstructed frame",
+        )?;
+        let task = self
+            .prepared
+            .tasks
+            .iter()
+            .find(|task| task.identity == task_identity && task.eligible)
+            .ok_or_else(|| {
+                OccurrenceError::new(
+                    "RECOVERY_TASK",
+                    "original generator is outside the checked roster",
+                )
+            })?;
+        let evidence = self.begin_evidence(task)?;
+        let name = format!("{}{}", context.prefix, BEGIN_FILE);
+        need(
+            self.retained_record_bytes(&name)? == evidence.render(),
+            "RECOVERY_BEGIN_BINDING",
+            "original generator BEGIN differs from the source-bound frame",
+        )?;
+        self.begin = Some(self.take_retained_record(&name)?);
+        self.state.set(State::Open);
+        Ok(DurableBegin {
+            identity: text(&evidence, "identity")?.to_owned(),
+            evidence,
+            registration: self.registration_id.clone(),
+        })
+    }
+
+    pub(crate) fn preload_recovery_pair(&mut self, ordinal: usize) -> Result<bool> {
+        let mut retained = false;
+        for name in [
+            format!("RECOVERY-{:06}-INTENT.json", ordinal + 1),
+            format!("RECOVERY-{:06}-COMMIT.json", ordinal + 2),
+        ] {
+            match fs::symlink_metadata(self.path().join(&name)) {
+                Ok(_) => {
+                    self.retain_original_event(&name, 16_384)?;
+                    retained = true;
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(io_error(error)),
+            }
+        }
+        Ok(retained)
+    }
+
+    pub(crate) fn has_preloaded_recovery_pair(&self, ordinal: usize) -> bool {
+        self.serial_records
+            .contains_key(&format!("RECOVERY-{:06}-INTENT.json", ordinal + 1))
+            || self
+                .serial_records
+                .contains_key(&format!("RECOVERY-{:06}-COMMIT.json", ordinal + 2))
+    }
+
+    pub(crate) fn verify_recovery_predecessor(&self, ordinal: usize, tip: &str) -> Result<String> {
+        let recovery = RecoveryTransition::new(self, ordinal, tip)?;
+        need(
+            self.retained_record_bytes(&recovery.intent_name)? == recovery.intent.render()
+                && self.retained_record_bytes(&recovery.commit_name)? == recovery.commit.render(),
+            "RECOVERY_PREDECESSOR",
+            "earlier recovery event pair differs from the original frontier",
+        )?;
+        Ok(text(&recovery.commit, "identity")?.to_owned())
+    }
+
+    pub(crate) fn activate_reconciled_recovery(
+        &mut self,
+        source: &Path,
+        study: Option<&str>,
+        ordinal: usize,
+        tip: &str,
+    ) -> Result<(usize, RecoveryReceipt)> {
+        self.verify_recovery_source(source, study)?;
+        let transition = RecoveryTransition::new(self, ordinal, tip)?;
+        transition.retain_pair(self)?;
+        self.checked_live()?;
+        let receipt = transition.publish(self, 0, 0)?;
+        self.recovery_source = Some((source.to_owned(), study.map(str::to_owned)));
+        Ok((
+            number(field(&transition.commit, "descriptor")?, "event_ordinal")?,
+            receipt,
+        ))
     }
 }
 
@@ -2053,11 +2218,7 @@ fn root_fault(selected: u8, point: u8) -> Result<()> {
     Ok(())
 }
 
-fn create_store_inner(
-    prepared: PreparedOccurrence,
-    root: &Path,
-    fault_stage: u8,
-) -> Result<OccurrenceStore> {
+fn checked_root(root: &Path, source_store: &str) -> Result<(Directory, PathBuf)> {
     need(
         root.is_absolute()
             && root.to_str().is_some_and(|s| s.len() <= MAX_PATH_BYTES)
@@ -2083,12 +2244,22 @@ fn create_store_inner(
         "qualification root must use its exact canonical pathname without aliases",
     )?;
     let root_directory = checked_directory(root, true)?;
-    let target = root.join(&prepared.source_store);
+    let target = root.join(source_store);
     need(
         target.to_str().is_some_and(|s| s.len() <= MAX_PATH_BYTES),
         "OCCURRENCE_STORE_PATH",
         "resolved store path exceeds its byte limit",
     )?;
+
+    Ok((root_directory, target))
+}
+
+fn create_store_inner(
+    prepared: PreparedOccurrence,
+    root: &Path,
+    fault_stage: u8,
+) -> Result<OccurrenceStore> {
+    let (root_directory, target) = checked_root(root, &prepared.source_store)?;
 
     // An existing exact source store keeps its historical refusal. No record is
     // opened for authority and no root reservation is created on this path.
@@ -2282,26 +2453,578 @@ fn create_store_inner(
         bounded_json(&registration_json, MAX_REGISTRATION_BYTES).map_err(|e| e.store(false))?;
     let registration = write_record(directory, REGISTRATION_FILE, registration_bytes)
         .map_err(|e| e.store(false))?;
-    let store = OccurrenceStore {
-        prepared,
+    let store = OriginalRegistration {
         directories,
         root_record,
         root_identity,
         owner,
         registration,
         registration_id,
-        begin: None,
-        state: Cell::new(State::Registered),
-        invocation_progress: invocation::Progress::default(),
-        commitment: commitment::State::default(),
-        consumers: crate::consumers::State::default(),
-        serial_context: None,
-        serial_frames: Vec::new(),
-        serial_records: BTreeMap::new(),
-        serial_held: Cell::new(false),
-    };
+        retained_metadata: BTreeMap::new(),
+    }
+    .into_store(prepared);
     store.checked_live()?;
     Ok(store)
+}
+
+pub(crate) struct OriginalRegistration {
+    directories: Vec<Directory>,
+    root_record: Record,
+    root_identity: String,
+    owner: Record,
+    registration: Record,
+    registration_id: String,
+    retained_metadata: BTreeMap<String, Record>,
+}
+
+impl OriginalRegistration {
+    pub(crate) fn registration_identity(&self) -> &str {
+        &self.registration_id
+    }
+
+    pub(crate) fn root_identity(&self) -> &str {
+        &self.root_identity
+    }
+
+    pub(crate) fn contains_original_name(&self, name: &str) -> Result<bool> {
+        let path = self
+            .directories
+            .last()
+            .expect("store directory")
+            .path
+            .join(name);
+        match fs::symlink_metadata(path) {
+            Ok(_) => Ok(true),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(io_error(error)),
+        }
+    }
+
+    pub(crate) fn retain_metadata(&mut self, name: &str) -> Result<Json> {
+        let (record, evidence) = read_recovery_metadata(
+            &self.directories[0],
+            self.directories.last().expect("store directory"),
+            name,
+        )?;
+        self.retained_metadata.insert(name.to_owned(), record);
+        Ok(evidence)
+    }
+
+    pub(crate) fn into_store(self, prepared: PreparedOccurrence) -> OccurrenceStore {
+        OccurrenceStore {
+            prepared,
+            directories: self.directories,
+            root_record: self.root_record,
+            root_identity: self.root_identity,
+            owner: self.owner,
+            registration: self.registration,
+            registration_id: self.registration_id,
+            begin: None,
+            state: Cell::new(State::Registered),
+            invocation_progress: invocation::Progress::default(),
+            commitment: commitment::State::default(),
+            consumers: crate::consumers::State::default(),
+            serial_context: None,
+            serial_frames: Vec::new(),
+            serial_records: self.retained_metadata,
+            serial_held: Cell::new(false),
+            recovery_source: None,
+        }
+    }
+}
+
+/// Exclusive custody of an exact registered occurrence at the no-attempt cut.
+/// Retains both original kernel locks. This interface has no dispatch methods.
+#[derive(Debug)]
+pub struct RegisteredOccurrenceCustody {
+    store: OccurrenceStore,
+    source: PathBuf,
+    study: Option<String>,
+    transition: RecoveryTransition,
+}
+
+impl RegisteredOccurrenceCustody {
+    pub fn verify(&self) -> Result<()> {
+        self.store.checked_live()?;
+        self.store
+            .verify_recovery_source(&self.source, self.study.as_deref())
+    }
+
+    pub fn registration_identity(&self) -> &str {
+        self.store.serial_registration_identity()
+    }
+
+    /// Commit the association between the reacquired owner and the verified
+    /// original no-attempt cut. Repeated publication acknowledges the same cut.
+    pub fn record_recovery(&mut self) -> Result<RecoveryReceipt> {
+        self.record_recovery_at_fault(0, 0)
+    }
+
+    fn record_recovery_at_fault(
+        &mut self,
+        intent_fault: u8,
+        commit_fault: u8,
+    ) -> Result<RecoveryReceipt> {
+        self.verify()?;
+        self.transition
+            .publish(&mut self.store, intent_fault, commit_fault)
+    }
+}
+
+/// The immutable native transition receipt is descriptive evidence. It confers
+/// no dispatch authority and has no importer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecoveryReceipt {
+    identity: String,
+    bytes: String,
+}
+
+impl RecoveryReceipt {
+    pub fn identity(&self) -> &str {
+        &self.identity
+    }
+
+    pub fn to_json(&self) -> &str {
+        &self.bytes
+    }
+}
+
+/// Recheck the original on-disk source and authenticate a registration at the
+/// no-attempt cut, including any previously retained recovery transition.
+pub fn reopen_registered_occurrence(
+    source: &Path,
+    root: &Path,
+    study: Option<&str>,
+    options: OccurrenceOptions,
+) -> Result<RegisteredOccurrenceCustody> {
+    let document = checked_recovery_source(source, study)?;
+    let prepared = prepare_occurrence(&document, options)?;
+    let mut store = reopen_registration(&prepared, root)?.into_store(prepared);
+    let original = store.registration_id.clone();
+    let transition = RecoveryTransition::new(&store, 0, &original)?;
+    transition.retain(&mut store)?;
+    let custody = RegisteredOccurrenceCustody {
+        store,
+        source: source.to_owned(),
+        study: study.map(str::to_owned),
+        transition,
+    };
+    custody.verify()?;
+    Ok(custody)
+}
+
+#[derive(Debug)]
+struct RecoveryTransition {
+    intent: Json,
+    commit: Json,
+    intent_name: String,
+    commit_name: String,
+}
+
+impl RecoveryTransition {
+    fn new(store: &OccurrenceStore, original_ordinal: usize, original_tip: &str) -> Result<Self> {
+        let intent_ordinal = original_ordinal.checked_add(1).ok_or_else(|| {
+            OccurrenceError::new("RECOVERY_ORDINAL", "recovery intent ordinal overflow")
+        })?;
+        let commit_ordinal = intent_ordinal.checked_add(1).ok_or_else(|| {
+            OccurrenceError::new("RECOVERY_ORDINAL", "recovery commit ordinal overflow")
+        })?;
+        let binding = Json::object(vec![
+            (
+                "registration_identity",
+                Json::string(&store.registration_id),
+            ),
+            (
+                "root_reservation_identity",
+                Json::string(&store.root_identity),
+            ),
+            (
+                "source_binding_identity",
+                Json::string(store.prepared.document.binding_identity()),
+            ),
+            ("engine_build", Json::string(BUILD_COMMIT)),
+            ("original_frontier_ordinal", Json::number(original_ordinal)),
+            ("original_frontier_identity", Json::string(original_tip)),
+        ]);
+        let attempt = identify("simlang/recovery/attempt/v1", &binding)?;
+        let intent = envelope(
+            "simlang/recovery/intent/v1",
+            Json::object(vec![
+                ("schema", Json::string("SimLang-Recovery-Intent-v1")),
+                ("event_ordinal", Json::number(intent_ordinal)),
+                ("predecessor", Json::string(original_tip)),
+                ("attempt_identity", Json::string(&attempt)),
+                ("binding", binding.clone()),
+            ]),
+        )?;
+        let commit = envelope(
+            "simlang/recovery/commit/v1",
+            Json::object(vec![
+                ("schema", Json::string("SimLang-Recovery-Commit-v1")),
+                ("event_ordinal", Json::number(commit_ordinal)),
+                ("predecessor", field(&intent, "identity")?.clone()),
+                ("attempt_identity", Json::string(&attempt)),
+                ("binding", binding),
+                ("status", Json::string("OriginalCustodyReacquired")),
+                ("scientific_attempts", Json::number(0)),
+                ("primitive_words_consumed", Json::number(0)),
+            ]),
+        )?;
+        Ok(Self {
+            intent,
+            commit,
+            intent_name: format!("RECOVERY-{intent_ordinal:06}-INTENT.json"),
+            commit_name: format!("RECOVERY-{commit_ordinal:06}-COMMIT.json"),
+        })
+    }
+
+    fn retain(&self, store: &mut OccurrenceStore) -> Result<()> {
+        for entry in fs::read_dir(store.path()).map_err(io_error)? {
+            let entry = entry.map_err(io_error)?;
+            let name = entry.file_name();
+            let name = name.to_str().ok_or_else(|| {
+                OccurrenceError::new("RECOVERY_INVENTORY", "nontext recovery store entry")
+            })?;
+            if name.ends_with(".pending.json") {
+                return Err(OccurrenceError::new("RECOVERY_PUBLICATION_UNCERTAIN", name));
+            }
+            if name.ends_with("BEGIN.json") || name.ends_with("CANDIDATE.json") {
+                return Err(OccurrenceError::new("RECOVERY_ORIGINAL_ATTEMPT", name));
+            }
+            need(
+                [
+                    OWNER_FILE,
+                    REGISTRATION_FILE,
+                    &self.intent_name,
+                    &self.commit_name,
+                ]
+                .contains(&name)
+                    || store.serial_records.contains_key(name),
+                "RECOVERY_INVENTORY",
+                "entry is outside the verified registration-only cut",
+            )?;
+        }
+        self.retain_pair(store)
+    }
+
+    fn retain_pair(&self, store: &mut OccurrenceStore) -> Result<()> {
+        let local = RecoveryMount::for_root(&store.directories[0].file)?;
+        for (name, evidence) in [
+            (&self.intent_name, &self.intent),
+            (&self.commit_name, &self.commit),
+        ] {
+            match fs::symlink_metadata(store.path().join(name)) {
+                Ok(_) => {
+                    let record = reopen_exact_record(
+                        store.directory(),
+                        name,
+                        evidence,
+                        16_384,
+                        &local,
+                        false,
+                    )?;
+                    store.serial_records.insert(name.clone(), record);
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(io_error(error)),
+            }
+        }
+        need(
+            !store.serial_records.contains_key(&self.commit_name)
+                || store.serial_records.contains_key(&self.intent_name),
+            "RECOVERY_PREDECESSOR",
+            "recovery commit requires its exact original intent",
+        )
+    }
+
+    fn publish(
+        &self,
+        store: &mut OccurrenceStore,
+        intent_fault: u8,
+        commit_fault: u8,
+    ) -> Result<RecoveryReceipt> {
+        // Each retained final transition record has an exact cut and no scientific
+        // effects. Sync it before relying on it after an interrupted acknowledgement.
+        for (name, evidence, fault) in [
+            (&self.intent_name, &self.intent, intent_fault),
+            (&self.commit_name, &self.commit, commit_fault),
+        ] {
+            if let Some(record) = store.serial_records.get(name) {
+                record.file.sync_all().map_err(io_error)?;
+                store.directory().sync()?;
+            } else {
+                store.serial_publish_at_fault(name, evidence.render(), fault)?;
+            }
+            store.checked_live()?;
+        }
+        Ok(RecoveryReceipt {
+            identity: text(&self.commit, "identity")?.to_owned(),
+            bytes: self.commit.render(),
+        })
+    }
+}
+
+pub(crate) fn checked_recovery_source(
+    source: &Path,
+    study: Option<&str>,
+) -> Result<VerifiedDocument> {
+    need(
+        cfg!(all(target_os = "linux", target_arch = "x86_64")),
+        "RECOVERY_PLATFORM",
+        "original native recovery requires Linux x86_64",
+    )?;
+    need(
+        BUILD_COMMIT.len() == 40
+            && BUILD_COMMIT
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
+        "RECOVERY_BUILD",
+        "original native recovery requires an explicit build revision",
+    )?;
+    let locator = source
+        .to_str()
+        .ok_or_else(|| OccurrenceError::new("RECOVERY_SOURCE", "source locator must be UTF-8"))?;
+    need(
+        source.is_absolute()
+            && source.as_os_str() == fs::canonicalize(source).map_err(io_error)?.as_os_str(),
+        "RECOVERY_SOURCE",
+        "the exact canonical absolute source locator is required",
+    )?;
+    let before = fs::symlink_metadata(source).map_err(io_error)?;
+    let limit = crate::frontend::MAX_SOURCE_BYTES as u64;
+    need(
+        before.is_file() && before.len() <= limit,
+        "RECOVERY_SOURCE",
+        "bounded regular source required",
+    )?;
+    let file = File::open(source).map_err(io_error)?;
+    let stamp = Stamp::from(&before);
+    need(
+        Stamp::from(&file.metadata().map_err(io_error)?) == stamp,
+        "RECOVERY_SOURCE",
+        "source changed while opening",
+    )?;
+    let mut bytes = Vec::new();
+    (&file)
+        .take(limit + 1)
+        .read_to_end(&mut bytes)
+        .map_err(io_error)?;
+    need(
+        bytes.len() as u64 == stamp.bytes
+            && Stamp::from(&fs::symlink_metadata(source).map_err(io_error)?) == stamp,
+        "RECOVERY_SOURCE",
+        "source binding changed while reading",
+    )?;
+    crate::checked::check_and_plan(&bytes, locator, study)
+        .map_err(|e| OccurrenceError::new("RECOVERY_SOURCE", e.to_string()))
+}
+
+pub(crate) fn reopen_registration(
+    prepared: &PreparedOccurrence,
+    root: &Path,
+) -> Result<OriginalRegistration> {
+    let (root_directory, target) = checked_root(root, &prepared.source_store)?;
+    check_ancestor_roles(root, true)?;
+    let local = RecoveryMount::for_root(&root_directory.file)?;
+    let root_json = envelope(
+        "simlang/occurrence/root-owner/v1",
+        root_owner_descriptor(prepared, &root_directory)?,
+    )?;
+    let root_record =
+        reopen_exact_record(&root_directory, ROOT_FILE, &root_json, 16_384, &local, true)?;
+    let root_identity = text(&root_json, "identity")?.to_owned();
+
+    let mut directories = vec![root_directory];
+    let mut path = root.to_owned();
+    for part in Path::new(&prepared.source_store).components() {
+        path.push(part);
+        let directory = checked_directory(&path, true)?;
+        local.verify(&directory.file)?;
+        directories.push(directory);
+    }
+    for index in 0..directories.len() - 1 {
+        check_inventory(&directories[index], &container_entries(&directories, index))?;
+    }
+    let directory = directories.last().expect("source store has a component");
+    debug_assert_eq!(directory.path, target);
+    let store_scope = store_scope_descriptor(
+        prepared,
+        &directories[0],
+        directory.stamp,
+        &root_identity,
+        root_record.stamp,
+        container_evidence(&directories),
+    );
+    let owner_json = envelope(
+        "simlang/occurrence/owner/v1",
+        owner_descriptor(prepared, &store_scope),
+    )?;
+    let owner = reopen_exact_record(directory, OWNER_FILE, &owner_json, 16_384, &local, true)?;
+    let registration_json = envelope(
+        "simlang/occurrence/registration/v1",
+        registration_descriptor(
+            prepared,
+            store_scope,
+            root_json,
+            text(&owner_json, "identity")?,
+            owner.stamp,
+        ),
+    )?;
+    let registration = reopen_exact_record(
+        directory,
+        REGISTRATION_FILE,
+        &registration_json,
+        MAX_REGISTRATION_BYTES,
+        &local,
+        false,
+    )?;
+    Ok(OriginalRegistration {
+        directories,
+        root_record,
+        root_identity,
+        owner,
+        registration,
+        registration_id: text(&registration_json, "identity")?.to_owned(),
+        retained_metadata: BTreeMap::new(),
+    })
+}
+
+fn read_recovery_metadata(
+    root: &Directory,
+    directory: &Directory,
+    name: &str,
+) -> Result<(Record, Json)> {
+    read_recovery_record(root, directory, name, MAX_REGISTRATION_BYTES)
+}
+
+fn read_recovery_record(
+    root: &Directory,
+    directory: &Directory,
+    name: &str,
+    limit: usize,
+) -> Result<(Record, Json)> {
+    let local = RecoveryMount::for_root(&root.file)?;
+    let path = directory.path.join(name);
+    let before = fs::symlink_metadata(&path).map_err(io_error)?;
+    check_regular(&before)?;
+    let stamp = Stamp::from(&before);
+    need(
+        stamp.bytes <= limit as u64,
+        "RECOVERY_RECORD_LIMIT",
+        "retained metadata exceeds its original bound",
+    )?;
+    let file = File::open(path).map_err(io_error)?;
+    local.verify(&file)?;
+    let mut bytes = String::new();
+    (&file)
+        .take(stamp.bytes + 1)
+        .read_to_string(&mut bytes)
+        .map_err(io_error)?;
+    let record = Record {
+        name: name.to_owned(),
+        bytes,
+        stamp,
+        file,
+    };
+    check_record(directory, &record)?;
+    let evidence = crate::recovery::decode_record(&record.bytes).ok_or_else(|| {
+        OccurrenceError::new(
+            "RECOVERY_RECORD_SYNTAX",
+            "original metadata must use the native canonical record encoding",
+        )
+    })?;
+    Ok((record, evidence))
+}
+
+fn reopen_exact_record(
+    directory: &Directory,
+    name: &str,
+    expected: &Json,
+    limit: usize,
+    local: &RecoveryMount,
+    lock: bool,
+) -> Result<Record> {
+    let path = directory.path.join(name);
+    let before = fs::symlink_metadata(&path).map_err(io_error)?;
+    check_regular(&before)?;
+    let file = File::open(&path).map_err(io_error)?;
+    local.verify(&file)?;
+    if lock {
+        file.try_lock()
+            .map_err(|e| OccurrenceError::new("RECOVERY_LIVE_OWNER", format!("{name}: {e}")))?;
+    }
+    let record = Record {
+        name: name.to_owned(),
+        bytes: bounded_json(expected, limit)?,
+        stamp: Stamp::from(&before),
+        file,
+    };
+    check_record(directory, &record)?;
+    Ok(record)
+}
+
+/// Require one explicitly supported local mount. The mount ID is read from the
+/// open object, including for a bind mount, rather than inferred from its path.
+struct RecoveryMount {
+    id: u64,
+    uid: u32,
+}
+
+impl RecoveryMount {
+    fn for_root(root: &File) -> Result<Self> {
+        let id = Self::mount_id(root)?;
+        let status = fs::read_to_string("/proc/self/status").map_err(io_error)?;
+        let uid = status
+            .lines()
+            .find_map(|line| {
+                line.strip_prefix("Uid:")?
+                    .split_whitespace()
+                    .nth(1)?
+                    .parse()
+                    .ok()
+            })
+            .ok_or_else(Self::unsupported)?;
+        let mounts = fs::read_to_string("/proc/self/mountinfo").map_err(io_error)?;
+        let filesystem = mounts.lines().find_map(|line| {
+            let (fields, details) = line.split_once(" - ")?;
+            (fields.split_whitespace().next()?.parse::<u64>().ok()? == id)
+                .then(|| details.split_whitespace().next())
+                .flatten()
+        });
+        need(
+            matches!(filesystem, Some("ext4" | "xfs" | "btrfs" | "tmpfs")),
+            "RECOVERY_STORE_PROFILE",
+            "original store requires an admitted local filesystem",
+        )?;
+        let mount = Self { id, uid };
+        mount.verify(root)?;
+        Ok(mount)
+    }
+
+    fn unsupported() -> OccurrenceError {
+        OccurrenceError::new(
+            "RECOVERY_STORE_PROFILE",
+            "local mount or effective owner is unverifiable",
+        )
+    }
+
+    fn mount_id(file: &File) -> Result<u64> {
+        use std::os::fd::AsRawFd;
+        let info = fs::read_to_string(format!("/proc/self/fdinfo/{}", file.as_raw_fd()))
+            .map_err(io_error)?;
+        info.lines()
+            .find_map(|line| line.strip_prefix("mnt_id:")?.trim().parse().ok())
+            .ok_or_else(Self::unsupported)
+    }
+
+    fn verify(&self, file: &File) -> Result<()> {
+        need(
+            file.metadata().map_err(io_error)?.uid() == self.uid
+                && Self::mount_id(file)? == self.id,
+            "RECOVERY_STORE_PROFILE",
+            "all original store objects must share the effective owner and local mount",
+        )
+    }
 }
 
 #[cfg(test)]
@@ -2371,6 +3094,316 @@ mod tests {
         visit(root, root, &mut records);
         records
     }
+    fn recovery_fixture() -> (PrivateRoot, PrivateRoot, PathBuf, OccurrenceStore) {
+        let source_root = PrivateRoot::new();
+        let source = source_root.0.join("original.sl");
+        fs::write(&source, MEAN).unwrap();
+        let document = check_and_plan(MEAN.as_bytes(), source.to_str().unwrap(), None).unwrap();
+        let root = PrivateRoot::new();
+        let store = prepare_occurrence(&document, OccurrenceOptions::new("recovery"))
+            .unwrap()
+            .create_under_root(&root.0)
+            .unwrap();
+        (source_root, root, source, store)
+    }
+
+    fn reopen(source: &Path, root: &Path) -> Result<RegisteredOccurrenceCustody> {
+        reopen_registered_occurrence(source, root, None, OccurrenceOptions::new("recovery"))
+    }
+
+    #[test]
+    fn original_registration_custody_reacquires_both_locks_without_writing() {
+        let (_source_root, root, source, original) = recovery_fixture();
+        let registration_id = original.serial_registration_identity().to_owned();
+        let before = retained_tree(&root.0);
+        assert_eq!(
+            reopen(&source, &root.0).unwrap_err().code,
+            "RECOVERY_LIVE_OWNER"
+        );
+        drop(original);
+        let recovered = reopen(&source, &root.0).unwrap();
+        assert_eq!(recovered.registration_identity(), registration_id);
+        recovered.verify().unwrap();
+        for path in [
+            root.0.join(ROOT_FILE),
+            recovered.store.path().join(OWNER_FILE),
+        ] {
+            assert!(File::open(path).unwrap().try_lock().is_err());
+        }
+        assert_eq!(
+            reopen(&source, &root.0).unwrap_err().code,
+            "RECOVERY_LIVE_OWNER"
+        );
+        assert_eq!(before, retained_tree(&root.0));
+        drop(recovered);
+        assert_eq!(
+            reopen(&source, &root.0).unwrap().registration_identity(),
+            registration_id
+        );
+    }
+
+    #[test]
+    fn recovery_transition_keeps_the_original_files_and_acknowledges_one_cut() {
+        let (_source_root, root, source, original) = recovery_fixture();
+        let before = retained_tree(&root.0);
+        drop(original);
+        let mut reopened = reopen(&source, &root.0).unwrap();
+        let accepted = reopened.record_recovery().unwrap();
+        let after = retained_tree(&root.0);
+        assert_eq!(after.len(), before.len() + 2);
+        for (path, bytes) in &before {
+            assert_eq!(&after[path], bytes);
+        }
+        assert_eq!(reopened.record_recovery().unwrap(), accepted);
+        drop(reopened);
+        let mut repeated = reopen(&source, &root.0).unwrap();
+        assert_eq!(repeated.record_recovery().unwrap(), accepted);
+        assert_eq!(retained_tree(&root.0), after);
+        assert_eq!(
+            repeated.store.invocation_progress.words_json(),
+            Json::number(0)
+        );
+        assert!(!repeated.store.invocation_progress.issued());
+    }
+
+    #[test]
+    fn recovery_transition_resumes_only_exact_published_metadata() {
+        for (intent_fault, commit_fault, can_resume) in [
+            (1, 0, false),
+            (2, 0, true),
+            (0, 1, false),
+            (0, 2, true),
+            (0, 3, true),
+        ] {
+            let (_source_root, root, source, original) = recovery_fixture();
+            let before = retained_tree(&root.0);
+            drop(original);
+            let mut reopened = reopen(&source, &root.0).unwrap();
+            assert!(
+                reopened
+                    .record_recovery_at_fault(intent_fault, commit_fault)
+                    .is_err()
+            );
+            drop(reopened);
+            let interrupted = retained_tree(&root.0);
+            for (path, bytes) in &before {
+                assert_eq!(&interrupted[path], bytes);
+            }
+            if can_resume {
+                let mut recovered = reopen(&source, &root.0).unwrap();
+                recovered.record_recovery().unwrap();
+                assert_eq!(retained_tree(&root.0).len(), before.len() + 2);
+            } else {
+                assert_eq!(
+                    reopen(&source, &root.0).unwrap_err().code,
+                    "RECOVERY_PUBLICATION_UNCERTAIN"
+                );
+                assert_eq!(retained_tree(&root.0), interrupted);
+            }
+        }
+    }
+
+    #[test]
+    fn recovery_transition_refuses_missing_intent_and_coherently_rehashed_wrong_predecessor() {
+        let (_source_root, root, source, original) = recovery_fixture();
+        drop(original);
+        let mut reopened = reopen(&source, &root.0).unwrap();
+        reopened.record_recovery().unwrap();
+        let intent_path = reopened.store.path().join(&reopened.transition.intent_name);
+        let commit_path = reopened.store.path().join(&reopened.transition.commit_name);
+        let mut descriptor = field(&reopened.transition.commit, "descriptor")
+            .unwrap()
+            .clone();
+        let Json::Object(fields) = &mut descriptor else {
+            panic!("object descriptor required")
+        };
+        fields
+            .iter_mut()
+            .find(|(key, _)| key == "predecessor")
+            .unwrap()
+            .1 = Json::string("0".repeat(64));
+        let forged = envelope("simlang/recovery/commit/v1", descriptor)
+            .unwrap()
+            .render();
+        drop(reopened);
+        let intent = fs::read(&intent_path).unwrap();
+        fs::remove_file(&intent_path).unwrap();
+        assert_eq!(
+            reopen(&source, &root.0).unwrap_err().code,
+            "RECOVERY_PREDECESSOR"
+        );
+        create_file(&intent_path)
+            .unwrap()
+            .write_all(&intent)
+            .unwrap();
+        fs::write(&commit_path, forged).unwrap();
+        let before = retained_tree(&root.0);
+        assert!(reopen(&source, &root.0).is_err());
+        assert_eq!(retained_tree(&root.0), before);
+    }
+
+    #[test]
+    fn recovery_transition_refuses_an_original_durable_uncommitted_begin() {
+        let (_source_root, root, source, mut original) = recovery_fixture();
+        let task = generator(&original.prepared);
+        original.begin(&task).unwrap();
+        drop(original);
+        let before = retained_tree(&root.0);
+        assert_eq!(
+            reopen(&source, &root.0).unwrap_err().code,
+            "RECOVERY_ORIGINAL_ATTEMPT"
+        );
+        assert_eq!(retained_tree(&root.0), before);
+    }
+
+    #[test]
+    fn recovery_refuses_an_open_begin_after_an_actual_process_kill() {
+        use std::os::unix::process::ExitStatusExt;
+        use std::process::{Command, Stdio};
+        use std::time::{Duration, Instant};
+
+        const CHILD_ROOT: &str = "SIMLANG_R2B_KILL_TEST_ROOT";
+        if let Some(parent) = std::env::var_os(CHILD_ROOT).map(PathBuf::from) {
+            let source = parent.join("original.sl");
+            let document = checked_recovery_source(&source, None).unwrap();
+            let mut store = prepare_occurrence(&document, OccurrenceOptions::new("recovery"))
+                .unwrap()
+                .create_under_root(&parent.join("store-root"))
+                .unwrap();
+            let task = generator(&store.prepared);
+            store.begin(&task).unwrap();
+            fs::write(parent.join("begin-acknowledged"), b"no invocation issued").unwrap();
+            std::thread::park_timeout(Duration::from_secs(60));
+            std::process::exit(1);
+        }
+
+        let parent = PrivateRoot::new();
+        let source = parent.0.join("original.sl");
+        let root = parent.0.join("store-root");
+        fs::write(&source, MEAN).unwrap();
+        DirBuilder::new().mode(0o700).create(&root).unwrap();
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "occurrence::tests::recovery_refuses_an_open_begin_after_an_actual_process_kill",
+            ])
+            .env(CHILD_ROOT, &parent.0)
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let ready = parent.0.join("begin-acknowledged");
+        while !ready.exists() && Instant::now() < deadline {
+            assert!(child.try_wait().unwrap().is_none());
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let before = retained_tree(&root);
+        let collision = reopen(&source, &root).unwrap_err().code;
+        child.kill().unwrap();
+        assert_eq!(child.wait().unwrap().signal(), Some(9));
+        assert_eq!(fs::read(ready).unwrap(), b"no invocation issued");
+        assert_eq!(collision, "RECOVERY_LIVE_OWNER");
+        assert_eq!(
+            reopen(&source, &root).unwrap_err().code,
+            "RECOVERY_ORIGINAL_ATTEMPT"
+        );
+        assert_eq!(retained_tree(&root), before);
+    }
+
+    #[test]
+    fn original_registration_refuses_an_exact_copy_and_an_unsupported_mount() {
+        assert_eq!(
+            RecoveryMount::for_root(&File::open("/proc").unwrap())
+                .err()
+                .unwrap()
+                .code,
+            "RECOVERY_STORE_PROFILE",
+        );
+        let (_source_root, root, source, original) = recovery_fixture();
+        drop(original);
+        let before = retained_tree(&root.0);
+        let copied = PrivateRoot::new();
+        for (path, bytes) in &before {
+            let target = copied.0.join(path);
+            if let Some(bytes) = bytes {
+                create_file(&target).unwrap().write_all(bytes).unwrap();
+            } else {
+                DirBuilder::new().mode(0o700).create(&target).unwrap();
+            }
+        }
+        assert_eq!(retained_tree(&copied.0), before);
+        assert!(reopen(&source, &copied.0).is_err());
+        assert_eq!(retained_tree(&root.0), before);
+        assert_eq!(retained_tree(&copied.0), before);
+    }
+
+    #[test]
+    fn original_registration_custody_refuses_source_locator_study_and_byte_drift() {
+        let (source_root, root, source, original) = recovery_fixture();
+        drop(original);
+        let before = retained_tree(&root.0);
+        let other_locator = source_root.0.join("same-bytes.sl");
+        fs::copy(&source, &other_locator).unwrap();
+        assert!(reopen(&other_locator, &root.0).is_err());
+        assert!(
+            reopen_registered_occurrence(
+                &source,
+                &root.0,
+                Some("DifferentStudy"),
+                OccurrenceOptions::new("recovery")
+            )
+            .is_err()
+        );
+        fs::write(&source, format!("{MEAN}\n")).unwrap();
+        assert!(reopen(&source, &root.0).is_err());
+        assert_eq!(before, retained_tree(&root.0));
+    }
+
+    #[test]
+    fn original_registration_custody_refuses_moved_root_and_equivalent_owner_replacement() {
+        let (_source_root, root, source, original) = recovery_fixture();
+        let owner_path = original.path().join(OWNER_FILE);
+        drop(original);
+        let before = retained_tree(&root.0);
+        let parent = PrivateRoot::new();
+        let moved = parent.0.join("moved");
+        fs::rename(&root.0, &moved).unwrap();
+        assert!(reopen(&source, &moved).is_err());
+        assert_eq!(retained_tree(&moved), before);
+        fs::rename(&moved, &root.0).unwrap();
+        let held = File::open(&owner_path).unwrap();
+        let bytes = fs::read(&owner_path).unwrap();
+        fs::remove_file(&owner_path).unwrap();
+        create_file(&owner_path).unwrap().write_all(&bytes).unwrap();
+        assert_ne!(
+            held.metadata().unwrap().ino(),
+            fs::metadata(&owner_path).unwrap().ino()
+        );
+        assert!(reopen(&source, &root.0).is_err());
+        assert_eq!(before, retained_tree(&root.0));
+    }
+
+    #[test]
+    fn original_registration_custody_refuses_owner_collision_and_unclassified_publications() {
+        let (_source_root, root, source, original) = recovery_fixture();
+        let store_path = original.path().to_owned();
+        drop(original);
+        let owner = File::open(store_path.join(OWNER_FILE)).unwrap();
+        owner.try_lock().unwrap();
+        assert_eq!(
+            reopen(&source, &root.0).unwrap_err().code,
+            "RECOVERY_LIVE_OWNER"
+        );
+        drop(owner);
+        let key = store_path.join("UNCLASSIFIED.json");
+        create_file(&key).unwrap();
+        let before = retained_tree(&root.0);
+        assert!(reopen(&source, &root.0).is_err());
+        assert_eq!(before, retained_tree(&root.0));
+        fs::remove_file(key).unwrap();
+        assert!(reopen(&source, &root.0).is_ok());
+    }
+
     #[test]
     fn preparation_binds_complete_roster_without_draws_or_store() {
         for (source, units) in [(MEAN, 4), (BOTH, 8)] {
