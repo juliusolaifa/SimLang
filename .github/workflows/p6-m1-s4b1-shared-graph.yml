@@ -1,0 +1,68 @@
+name: SimLang P6 M1 S4B1 shared native graph
+on:
+  push:
+    branches: ['phase6/m1-s4b1-shared-graph']
+permissions:
+  contents: read
+concurrency:
+  group: simlang-p6-m1-s4b1-shared-graph
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RUSTUP_TOOLCHAIN: '1.101.0'
+      CARGO_TERM_COLOR: never
+      SIMLANG_BUILD_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Bind the exact authority, qualified lineage and frozen S3D evidence
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/m1-s4b1"
+          mkdir -p "$out"
+          test "$GITHUB_REF" = refs/heads/phase6/m1-s4b1-shared-graph
+          test "$(uname -sm)" = "Linux x86_64"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor 5e02eea368c2caafb1614079433bd0fb06bac006 HEAD
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          test "$(git hash-object qualification/p6-m1-s4/BOOK_IV_NATIVE_CAPABILITY_MATRIX_AUTHORITY.tsv)" = e825b47593224511ddfc696f6fffa681e3b1b7ee
+          git diff --exit-code 61c206c079243ba1fa8a651f09d02e5aef3b4b84 HEAD -- SimLang qualification/a3-r1/A3_RegressionAndCountModel.siml qualification/a4/A4_StatisticalInference.siml
+          git diff --name-only 5e02eea368c2caafb1614079433bd0fb06bac006 HEAD |
+            while IFS= read -r path; do sha256sum -- "$path"; done | tee "$out/SOURCE.sha256"
+      - name: Exact native Rust formatting, strict Clippy, complete inherited tests and release build
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/m1-s4b1"
+          rustup toolchain install 1.101.0 --profile minimal --component rustfmt --component clippy
+          cd native
+          rustc -vV | tee "$out/rustc.txt"
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+          cargo test --workspace --all-targets --locked --offline -- --show-output | tee "$out/native.log"
+          cargo build --workspace --release --locked --offline
+          cargo build -p simlang-engine --example regression_roster_custody --release --locked --offline
+          target/release/simlang --version | tee "$out/native-version.txt"
+          sha256sum target/release/simlang target/release/examples/regression_roster_custody | tee "$out/NATIVE_BINARY.sha256"
+      - name: Qualify shared Normal observations, failure propagation and public recovery
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/m1-s4b1"
+          python3 -B qualification/p6-m1-s4/qualify_shared.py --binary native/target/release/simlang \
+            --driver native/target/release/examples/regression_roster_custody --evidence "$out/shared" | tee "$out/shared.log"
+      - name: Fingerprint retained success or failure evidence
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/m1-s4b1"
+          find . -type f ! -name EVIDENCE.sha256 -print0 | sort -z | xargs -0 sha256sum > EVIDENCE.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: simlang-m1-s4b1-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/m1-s4b1/
+          if-no-files-found: error
+          retention-days: 90
