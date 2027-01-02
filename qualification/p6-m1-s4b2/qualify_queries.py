@@ -62,8 +62,17 @@ def main():
         q.require(consumer['primitive_words_consumed']==0,'law construction, query and consumer use zero primitive words')
     before=q.inventory(root)
     recovered=q.cli(binary,out,'run','--recover',str(source),'--root',str(root),'--occurrence','s4b2-atom-queries',name='recovered')
-    q.require(recovered.returncode==0 and recovered.stdout==run.stdout and q.inventory(root)==before,
-              'same-build completed report recovery preserves exact law and immutable result evidence')
+    after=q.inventory(root)
+    appended=[Path(path).name for path in after.keys()-before.keys()]
+    q.require(recovered.returncode==0 and not recovered.stderr and recovered.stdout==run.stdout
+              and all(after.get(path)==entry for path,entry in before.items())
+              and len(appended)==2 and all(name.startswith('RECOVERY-') for name in appended),
+              'same-build recovery preserves original immutable bytes and appends only custody intent and commit')
+    commit,=store.glob('RECOVERY-*-COMMIT.json')
+    custody=rows.read(commit)
+    q.require(custody['status']=='OriginalCustodyReacquired'
+              and custody['scientific_attempts']==custody['primitive_words_consumed']==0,
+              'no scientific replay during completed report recovery')
     inspector=HERE.parents[1]/'tools/p6_m1_recovery_inspect.py'
     checked=subprocess.run([sys.executable,'-B',inspector,'--source',source,'--root',root,'--engine',binary,'--occurrence','s4b2-atom-queries'],
                            capture_output=True,text=True,timeout=45,check=False)

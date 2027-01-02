@@ -1,0 +1,56 @@
+name: SimLang P6 M1 S4B2C1 retained atom query qualification
+on:
+  push:
+    branches: ['phase6/m1-s4b2c1-atom-queries-retained']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify-retained:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Authenticate the frozen scientific commit and original Linux evidence
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/s4b2c1-query-retained"
+          mkdir -p "$out"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          test "$(git hash-object qualification/p6-m1-s4/BOOK_IV_NATIVE_CAPABILITY_MATRIX_AUTHORITY.tsv)" = e825b47593224511ddfc696f6fffa681e3b1b7ee
+          original=cb5c338767169617418e44d56b9d463031526255
+          git diff --exit-code "$original" HEAD -- native SimLang qualification/p6-m1-s4b2/AtomLawQueries.sl qualification/a3-r1/A3_RegressionAndCountModel.siml qualification/a4/A4_StatisticalInference.siml
+          git diff --name-only "$original" HEAD | while IFS= read -r path; do sha256sum -- "$path"; done | tee "$out/SOURCE.sha256"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/53341602500" > "$out/original-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/165195206642" > "$out/original-job.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18481979724" > "$out/original-artifact.json"
+          jq -e --arg head "$original" '.head_sha==$head and .status=="completed" and .conclusion=="failure"' "$out/original-run.json"
+          jq -e '.run_id == 53341602500 and .status=="completed" and (.steps[] | select(.name=="Exact native Rust formatting, strict Clippy, complete inherited tests and release build") | .conclusion)=="success"' "$out/original-job.json"
+          jq -e '.digest=="sha256:dfc28b4b99a32c44817ab32bd0aff279ccde458762a540510a5a1f4af017cfbd" and .workflow_run.id==53341602500 and .expired==false' "$out/original-artifact.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18481979724/zip" > "$RUNNER_TEMP/original-atom-queries.zip"
+      - name: Read-only verification of the exact original scientific occurrence and report
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/s4b2c1-query-retained"
+          PYTHONPATH=tools python3 -B qualification/p6-m1-s4b2/verify_retained_queries.py --artifact "$RUNNER_TEMP/original-atom-queries.zip" \
+            --evidence "$out" | tee "$out/qualification.log"
+      - name: Fingerprint the complete verification evidence
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/s4b2c1-query-retained"
+          find . -type f ! -name EVIDENCE.sha256 ! -path './original/*' -print0 | sort -z | xargs -0 sha256sum > EVIDENCE.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: simlang-m1-s4b2c1-query-retained-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/s4b2c1-query-retained/
+            !${{ runner.temp }}/s4b2c1-query-retained/original/**
+          if-no-files-found: error
+          retention-days: 90
