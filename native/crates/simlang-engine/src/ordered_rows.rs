@@ -90,6 +90,41 @@ impl RowLaw {
     }
 }
 
+/// The complete registered balanced roster, including each length, model and
+/// slope combination exactly once with four replicates.
+pub(crate) fn complete_roster(document: &crate::checked::VerifiedDocument) -> bool {
+    const REPLICATIONS: u64 = 4;
+    if document.plan().unit_count() != 8 * REPLICATIONS {
+        return false;
+    }
+    let Some(study) = document.scientific_descriptor().get("descriptor") else {
+        return false;
+    };
+    let replication = study.get("replication");
+    if replication
+        .and_then(|r| r.get("replicates"))
+        .and_then(Json::as_str)
+        != Some("4/1")
+    {
+        return false;
+    }
+    let Some(scenarios) = study.get("scenarios").and_then(Json::as_array) else {
+        return false;
+    };
+    let mut cases = std::collections::BTreeSet::new();
+    scenarios.len() == 8
+        && scenarios.iter().all(|scenario| {
+            scenario.get("generator").is_some_and(|generator| {
+                RowLaw::decode(generator).is_some()
+                    && cases.insert((
+                        generator.get("count").and_then(Json::as_number),
+                        generator.get("row_model").and_then(Json::as_str),
+                        generator.get("row_slope").and_then(Json::as_str),
+                    ))
+            })
+        })
+}
+
 pub(crate) fn predictor(n: usize) -> Vec<f64> {
     (0..n)
         .map(|row| if row < n / 2 { -1.0 } else { 1.0 })

@@ -1023,11 +1023,19 @@ impl OriginalEvaluationHistory {
                 .retain_metadata(name)
                 .map_err(serial::SerialError::from)?)
         }
-        fn ordinal(record: &Json) -> Result<usize> {
+        let ordinal = |record: &Json| -> Result<usize> {
             // At most one two-event recovery transition can follow each
             // original event. Bounds include initial and producer metadata.
-            let original_events = 2 * (serial::MAX_EXECUTABLE_TASKS + MAX_EVALUATION_TASKS)
-                + 2 * serial::MAX_UNITS
+            let (producer_tasks, units) = if plan.units == serial::REGRESSION_UNITS {
+                (
+                    serial::REGRESSION_EXECUTABLE_TASKS,
+                    serial::REGRESSION_UNITS,
+                )
+            } else {
+                (serial::MAX_EXECUTABLE_TASKS, serial::MAX_UNITS)
+            };
+            let original_events = 2 * (producer_tasks + MAX_EVALUATION_TASKS)
+                + 2 * units
                 + MAX_SNAPSHOTS
                 + MAX_REPORTS
                 + 2;
@@ -1040,7 +1048,7 @@ impl OriginalEvaluationHistory {
                         "original evaluation event ordinal is outside the bounded native profile",
                     )
                 })
-        }
+        };
         fn retain_pair(
             original: &mut crate::occurrence::OriginalRegistration,
             predecessor: usize,

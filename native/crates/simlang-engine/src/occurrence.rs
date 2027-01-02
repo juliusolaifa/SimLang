@@ -35,6 +35,8 @@ pub const REGISTRATION_FILE: &str = "REGISTRATION.json";
 pub const BEGIN_FILE: &str = "BEGIN.json";
 pub const MAX_TASKS: usize = 4096;
 pub const MAX_REGISTRATION_BYTES: usize = 2 * 1024 * 1024;
+const COMPACT_PROFILE: &str = "balanced-regression-compact-registration-v1";
+const COMPACT_CONSTRUCTION_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_BEGIN_BYTES: usize = 1024 * 1024;
 pub const MAX_PATH_BYTES: usize = 4096;
 pub const MAX_STORE_COMPONENTS: usize = 32;
@@ -510,9 +512,15 @@ pub fn prepare_occurrence(
     )?;
     let source_store = text(request, "store")?.to_owned();
     validate_store_request(&source_store)?;
+    let compact = crate::ordered_rows::complete_roster(document);
     let checked_json = document.to_json();
+    let construction_limit = if compact {
+        COMPACT_CONSTRUCTION_BYTES
+    } else {
+        MAX_REGISTRATION_BYTES
+    };
     need(
-        checked_json.len() < MAX_REGISTRATION_BYTES / 2,
+        checked_json.len() < construction_limit / 2,
         "OCCURRENCE_RESOURCE_LIMIT",
         "checked source exceeds the registration envelope",
     )?;
@@ -737,7 +745,7 @@ pub fn prepare_occurrence(
                             )
                         })?;
                 need(
-                    serialized_budget <= MAX_REGISTRATION_BYTES - 32768,
+                    serialized_budget <= construction_limit - 32768,
                     "OCCURRENCE_RESOURCE_LIMIT",
                     "complete registration evidence exceeds the byte envelope",
                 )?;
@@ -755,7 +763,10 @@ pub fn prepare_occurrence(
     }
     let preparation = Json::object(vec![
         ("schema", Json::string("SimLang-Occurrence-Preparation-v1")),
-        ("profile", Json::string(PROFILE_ID)),
+        (
+            "profile",
+            Json::string(if compact { COMPACT_PROFILE } else { PROFILE_ID }),
+        ),
         ("occurrence_label", Json::string(&options.occurrence_id)),
         ("epoch", Json::number(1)),
         ("generation", Json::number(1)),
@@ -794,13 +805,41 @@ pub fn prepare_occurrence(
             "conversion_profile",
             Json::string(realization::CONVERSION_PROFILE),
         ),
-        ("checked_document_json", Json::string(checked_json)),
+        if compact {
+            (
+                "checked_document_sha256",
+                Json::string(identity::sha256_hex(checked_json.as_bytes())),
+            )
+        } else {
+            ("checked_document_json", Json::string(checked_json))
+        },
         ("unit_count", Json::number(requests.len())),
         ("registered_assignment_count", Json::number(requests.len())),
         ("task_count", Json::number(tasks.len())),
         (
             "tasks",
-            Json::Array(tasks.iter().map(|t| t.evidence.clone()).collect()),
+            Json::Array(
+                tasks
+                    .iter()
+                    .map(|task| {
+                        if compact {
+                            // Exact recovery re-derives every task from the same source,
+                            // graph and allocations, and compares these ordered digests.
+                            Json::object(vec![
+                                ("identity", Json::string(&task.identity)),
+                                (
+                                    "evidence_sha256",
+                                    Json::string(identity::sha256_hex(
+                                        task.evidence.render().as_bytes(),
+                                    )),
+                                ),
+                            ])
+                        } else {
+                            task.evidence.clone()
+                        }
+                    })
+                    .collect(),
+            ),
         ),
         ("primitive_words_consumed", Json::number(0)),
         ("numeric_candidates", Json::number(0)),
