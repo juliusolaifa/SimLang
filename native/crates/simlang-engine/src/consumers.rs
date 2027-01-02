@@ -744,6 +744,9 @@ fn decode_retained_result(result: &Json, output_type: &Json) -> Result<Numeric> 
                 .map(|n| crate::recovery::decode_binary64(n).ok_or_else(invalid))
                 .collect::<Result<_>>()?,
         ),
+        "registered_coefficient_standard_errors" => Value::RegressionStandardErrors(
+            crate::registered_fit::CoefficientStandardErrors::decode(value).ok_or_else(invalid)?,
+        ),
         "registered_regression_fit" => Value::RegressionFit(
             crate::registered_fit::FitValue::decode(value).ok_or_else(invalid)?,
         ),

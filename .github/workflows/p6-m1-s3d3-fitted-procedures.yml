@@ -1,0 +1,77 @@
+name: SimLang M1 S3D3 ordered fitted-port prerequisite
+on:
+  push:
+    branches:
+      - 'phase6/m1-s3d3-fitted-procedures'
+permissions:
+  contents: read
+concurrency:
+  group: simlang-m1-s3d3-fitted-procedures
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 23
+    env:
+      CARGO_TERM_COLOR: never
+      RUSTUP_TOOLCHAIN: '1.101.0'
+      SIMLANG_BUILD_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact source and frozen study baseline
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/m1-s3d3"
+          mkdir -p "$out"
+          test "$GITHUB_REF" = refs/heads/phase6/m1-s3d3-fitted-procedures
+          test "$(uname -sm)" = "Linux x86_64"
+          test "$(git rev-parse HEAD)" = "$SIMLANG_BUILD_COMMIT"
+          git merge-base --is-ancestor 81cf92c3a7b00f672c472fc9e5a7cb399a9097ce HEAD
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          git diff --exit-code ee38b7f630baa7f152c7fde92af88762432a3879 HEAD -- qualification/a3-r1/A3_RegressionAndCountModel.siml qualification/a4/A4_StatisticalInference.siml
+          git diff --name-only 81cf92c3a7b00f672c472fc9e5a7cb399a9097ce HEAD > "$out/changed-paths.txt"
+          while IFS= read -r path; do sha256sum -- "$path"; done < "$out/changed-paths.txt" | tee "$out/SOURCE.sha256"
+      - name: Native Linux formatting, Clippy, complete tests and builds
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.101.0 --profile minimal --component rustfmt --component clippy
+          cd native
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+          cargo test --workspace --all-targets --locked --offline -- --show-output | tee "$RUNNER_TEMP/m1-s3d3/native.log"
+          cargo build --workspace --release --locked --offline
+          cargo build -p simlang-engine --example public_recovery_prefix --release --locked --offline
+      - name: Native ordered coefficient and estimated-coordinate SE receipts
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/m1-s3d3"
+          python3 -B qualification/p6-m1-s3d3/verify_fit_projections.py --binary native/target/release/simlang \
+            --evidence "$out/projections" | tee "$out/projection-assertions.log"
+          python3 -B qualification/p6-m1-s3d1/qualify.py --binary native/target/release/simlang \
+            --evidence "$out/targets" | tee "$out/target-assertions.log"
+      - name: Affected scalar, fit and interval custody regressions
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/m1-s3d3"
+          python3 -B qualification/p6-m1-s3b/qualify.py --binary native/target/release/simlang \
+            --driver native/target/release/examples/public_recovery_prefix --evidence "$out/fits"
+          python3 -B qualification/p6-m1-s3c-intervals/qualify.py --binary native/target/release/simlang \
+            --driver native/target/release/examples/public_recovery_prefix --evidence "$out/intervals"
+          python3 -B qualification/p6-m1-public-cli/qualify.py --binary native/target/release/simlang \
+            --evidence "$out/scalar" --recovery-enabled
+      - name: Fingerprint all scientific evidence
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/m1-s3d3"
+          find . -type f ! -name EVIDENCE.sha256 -print0 | sort -z | xargs -0 sha256sum > EVIDENCE.sha256
+      - name: Preserve native logs and original receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-m1-s3d3-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/m1-s3d3/
+          if-no-files-found: error
+          retention-days: 90

@@ -66,6 +66,7 @@ impl Type {
             "StudentT" | "Normal" => "law",
             "Interval" => "interval",
             registered_fit::DOMAIN => "registered_fit",
+            registered_fit::STANDARD_ERRORS_DOMAIN => "registered_regression_standard_errors",
             _ => "real",
         }
     }
@@ -1106,7 +1107,9 @@ fn infer(
             match op {
                 "coefficient_coordinate"
                 | "standard_error_coordinate"
-                | "residual_degrees_of_freedom" => {
+                | "residual_degrees_of_freedom"
+                | "coefficients"
+                | "model_standard_errors" => {
                     let projection =
                         registered_fit::projection_name(op).expect("registered projection");
                     let (fit, _) =
@@ -1128,11 +1131,19 @@ fn infer(
                             )
                         })?;
                     Ok(Value {
-                        ty: Type::scalar(match projection {
-                            Projection::Estimate => "Real",
-                            Projection::StandardError => "PositiveReal",
-                            Projection::ResidualDf => "PositiveInteger",
-                        }),
+                        ty: match projection {
+                            Projection::Estimate => Type::scalar("Real"),
+                            Projection::StandardError => Type::scalar("PositiveReal"),
+                            Projection::ResidualDf => Type::scalar("PositiveInteger"),
+                            Projection::Coefficients => Type {
+                                domain: "Real".into(),
+                                shape: vec![2],
+                            },
+                            Projection::ModelStandardErrors => Type {
+                                domain: registered_fit::STANDARD_ERRORS_DOMAIN.into(),
+                                shape: vec![2],
+                            },
+                        },
                         exact: None,
                         boolean: None,
                         dependencies: fitted.dependencies.clone(),
@@ -2527,13 +2538,17 @@ fn method(
         let kind = match role_name {
             "Estimate" => {
                 need(
-                    value.ty.scalar_numeric() && target.ty.scalar_numeric(),
+                    (value.ty.scalar_numeric() && target.ty.scalar_numeric())
+                        || (value.ty == target.ty
+                            && target.ty.shape == [2]
+                            && target.ty.domain == "Real"
+                            && projection.is_some_and(|p| p.kind == Projection::Coefficients)),
                     entry,
                     "ESTIMATE_CARRIER",
-                    "a scalar numeric estimate expression is required",
+                    "estimate must match its scalar or ordered registered coefficient target",
                 )?;
                 if depends_on_fit {
-                    let projection = projection.filter(|p| p.kind == Projection::Estimate)
+                    let projection = projection.filter(|p| matches!(p.kind, Projection::Estimate | Projection::Coefficients))
                         .ok_or_else(|| error(entry, "FIT_ESTIMATE_ASSOCIATION",
                             "registered fitted estimate requires an exact fit coordinate projection"))?;
                     estimate_fit_projections.insert(name.to_owned(), projection);
@@ -2546,9 +2561,13 @@ fn method(
             }
             "StandardError" => {
                 need(
-                    target.ty.scalar_numeric()
+                    (target.ty.scalar_numeric()
                         && value.ty.scalar_numeric()
-                        && domain_implies(&value.ty.domain, "NonnegativeReal"),
+                        && domain_implies(&value.ty.domain, "NonnegativeReal"))
+                        || (target.ty.domain == "Real"
+                            && target.ty.shape == [2]
+                            && value.ty.domain == registered_fit::STANDARD_ERRORS_DOMAIN
+                            && value.ty.shape == target.ty.shape),
                     entry,
                     "SE_CARRIER",
                     "a standard-error expression must have a statically nonnegative scalar carrier",
@@ -2566,9 +2585,16 @@ fn method(
                 if depends_on_fit || estimate_fit.is_some() {
                     need(
                         projection.zip(estimate_fit).is_some_and(|(se, point)| {
-                            se.kind == Projection::StandardError
-                                && se.fit == point.fit
-                                && se.coordinate == point.coordinate
+                            se.fit == point.fit
+                                && match (se.kind, point.kind) {
+                                    (Projection::StandardError, Projection::Estimate) => {
+                                        se.coordinate == point.coordinate
+                                    }
+                                    (Projection::ModelStandardErrors, Projection::Coefficients) => {
+                                        true
+                                    }
+                                    _ => false,
+                                }
                         }),
                         entry,
                         "FIT_SE_ASSOCIATION",

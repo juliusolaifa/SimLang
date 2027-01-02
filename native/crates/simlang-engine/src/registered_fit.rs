@@ -4,6 +4,7 @@ use crate::frontend::Json;
 use crate::regression::{Coefficient, Family, FitDisposition, FitRefusal, Model, SuppliedRows};
 
 pub(crate) const DOMAIN: &str = "RegisteredRegressionFit";
+pub(crate) const STANDARD_ERRORS_DOMAIN: &str = "RegisteredRegressionStandardErrors";
 pub(crate) const PROFILE: &str = "native-balanced-regression-r1";
 
 fn attribute<'a>(value: &'a Json, name: &str) -> &'a str {
@@ -99,6 +100,8 @@ pub(crate) enum Projection {
     Estimate,
     StandardError,
     ResidualDf,
+    Coefficients,
+    ModelStandardErrors,
 }
 
 pub(crate) fn projection_name(callee: &str) -> Option<Projection> {
@@ -106,12 +109,17 @@ pub(crate) fn projection_name(callee: &str) -> Option<Projection> {
         "coefficient_coordinate" => Some(Projection::Estimate),
         "standard_error_coordinate" => Some(Projection::StandardError),
         "residual_degrees_of_freedom" => Some(Projection::ResidualDf),
+        "coefficients" => Some(Projection::Coefficients),
+        "model_standard_errors" => Some(Projection::ModelStandardErrors),
         _ => None,
     }
 }
 
 pub(crate) fn parse_projection(node: &Json, op: Projection) -> Option<(&str, usize)> {
-    if op == Projection::ResidualDf {
+    if matches!(
+        op,
+        Projection::ResidualDf | Projection::Coefficients | Projection::ModelStandardErrors
+    ) {
         let [fit] = args(node, ["fit"])?;
         return Some((identifier(fit)?, 0));
     }
@@ -167,6 +175,82 @@ pub(crate) fn refusal_code(reason: FitRefusal) -> &'static str {
         FitRefusal::UnsupportedBalancedProfile => "FIT_UNSUPPORTED_BALANCED_PROFILE",
         FitRefusal::PoissonCountOutsideNumericalDomain => "FIT_POISSON_COUNT_NUMERICAL_DOMAIN",
         FitRefusal::UnresolvedCoefficient => "FIT_UNRESOLVED_COEFFICIENT",
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum CoordinateStandardError {
+    Estimated(Option<f64>),
+    Fixed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct CoefficientStandardErrors(pub(crate) [CoordinateStandardError; 2]);
+
+impl CoefficientStandardErrors {
+    pub(crate) fn from_coefficients(coefficients: [Coefficient; 2]) -> Self {
+        Self(coefficients.map(|term| match term {
+            Coefficient::Estimated { standard_error, .. } => {
+                CoordinateStandardError::Estimated(standard_error)
+            }
+            Coefficient::StructurallyFixedZero => CoordinateStandardError::Fixed,
+        }))
+    }
+
+    pub(crate) fn json(self) -> Json {
+        Json::object(vec![
+            (
+                "kind",
+                Json::string("registered_coefficient_standard_errors"),
+            ),
+            (
+                "coordinates",
+                Json::Array(
+                    AXES.into_iter()
+                        .zip(self.0)
+                        .map(|(axis, coordinate)| {
+                            let (estimated, bits) = match coordinate {
+                                CoordinateStandardError::Estimated(value) => (
+                                    true,
+                                    value.map_or(Json::Null, |se| {
+                                        Json::string(format!("{:016x}", se.to_bits()))
+                                    }),
+                                ),
+                                CoordinateStandardError::Fixed => (false, Json::Null),
+                            };
+                            Json::object(vec![
+                                ("coordinate", Json::string(axis)),
+                                ("estimated", Json::Bool(estimated)),
+                                ("se_bits", bits),
+                            ])
+                        })
+                        .collect(),
+                ),
+            ),
+        ])
+    }
+
+    pub(crate) fn decode(value: &Json) -> Option<Self> {
+        let [intercept, slope] = value.get("coordinates")?.as_array()? else {
+            return None;
+        };
+        let read = |name, coordinate: &Json| {
+            if attribute(coordinate, "coordinate") != name {
+                return None;
+            }
+            match (coordinate.get("estimated")?, coordinate.get("se_bits")?) {
+                (Json::Bool(false), Json::Null) if name == "slope" => {
+                    Some(CoordinateStandardError::Fixed)
+                }
+                (Json::Bool(true), Json::Null) => Some(CoordinateStandardError::Estimated(None)),
+                (Json::Bool(true), bits) => crate::recovery::decode_binary64(bits)
+                    .filter(|se| se.is_finite() && *se > 0.0)
+                    .map(|se| CoordinateStandardError::Estimated(Some(se))),
+                _ => None,
+            }
+        };
+        let carrier = Self([read("intercept", intercept)?, read("slope", slope)?]);
+        (carrier.json() == *value).then_some(carrier)
     }
 }
 

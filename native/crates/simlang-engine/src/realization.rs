@@ -247,6 +247,7 @@ pub(crate) enum Value {
     StudentT(f64),
     Interval(f64, f64),
     RegressionFit(FitValue),
+    RegressionStandardErrors(registered_fit::CoefficientStandardErrors),
 }
 impl Value {
     fn scalar(&self) -> Result<f64> {
@@ -288,6 +289,7 @@ impl Value {
                 ("df_bits", Json::string(bits(*v))),
             ]),
             Self::RegressionFit(fit) => fit.json(),
+            Self::RegressionStandardErrors(errors) => errors.json(),
             Self::Interval(a, b) => Json::object(vec![
                 ("kind", Json::string("interval")),
                 ("lower_bits", Json::string(bits(*a))),
@@ -496,6 +498,22 @@ fn eval_fit_projection(
             fit.residual_df().expect("available fit") as i128,
         )?));
     }
+    if op == Projection::Coefficients {
+        return Ok(Value::Vector(
+            terms
+                .into_iter()
+                .map(|term| match term {
+                    Coefficient::Estimated { value, .. } => value,
+                    Coefficient::StructurallyFixedZero => 0.0,
+                })
+                .collect(),
+        ));
+    }
+    if op == Projection::ModelStandardErrors {
+        return Ok(Value::RegressionStandardErrors(
+            registered_fit::CoefficientStandardErrors::from_coefficients(terms),
+        ));
+    }
     match (op, terms[axis]) {
         (Projection::Estimate, Coefficient::Estimated { value, .. }) => scalar(value),
         (Projection::Estimate, Coefficient::StructurallyFixedZero) => {
@@ -524,7 +542,12 @@ fn eval_fit_projection(
                 "fixed coordinate has no estimated SE",
             ))
         }
-        (Projection::ResidualDf, _) => unreachable!(),
+        (
+            Projection::ResidualDf | Projection::Coefficients | Projection::ModelStandardErrors,
+            _,
+        ) => {
+            unreachable!("whole-fit projections return before coordinate selection")
+        }
     }
 }
 
@@ -844,6 +867,12 @@ pub(crate) fn validate_value(value: Value, ty: &Json) -> Result<Value> {
                 numerics::checked_finite(*v)?;
             }
         }
+        Value::RegressionStandardErrors(_) => require(
+            domain == registered_fit::STANDARD_ERRORS_DOMAIN
+                && list(ty, "shape")? == [Json::number(2)],
+            "FIT_STANDARD_ERROR_CARRIER",
+            "ordered regression standard errors require exactly two coordinate positions",
+        )?,
         Value::RegressionFit(_) => require(
             domain == registered_fit::DOMAIN,
             "FIT_CARRIER",

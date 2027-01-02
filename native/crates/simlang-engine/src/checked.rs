@@ -71,6 +71,7 @@ pub enum Carrier {
     Law,
     Interval,
     RegisteredFit,
+    RegressionStandardErrors,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -101,6 +102,11 @@ impl PortType {
             }
             Carrier::Law => matches!(self.domain.as_str(), "Normal" | "StudentT"),
             Carrier::Interval => self.domain == "Interval",
+            Carrier::RegressionStandardErrors => {
+                self.domain == crate::registered_fit::STANDARD_ERRORS_DOMAIN
+                    && self.kind == ScientificKind::StandardError
+                    && self.shape == [2]
+            }
             Carrier::RegisteredFit => {
                 self.domain == crate::registered_fit::DOMAIN
                     && self.kind == ScientificKind::Ordinary
@@ -135,7 +141,8 @@ impl PortType {
             ScientificKind::Estimate | ScientificKind::StandardError | ScientificKind::Metric
         ) {
             need(
-                matches!(self.carrier, Carrier::Real | Carrier::ExactInteger),
+                matches!(self.carrier, Carrier::Real | Carrier::ExactInteger)
+                    || self.carrier == Carrier::RegressionStandardErrors,
                 "PLAN_TYPE_ROLE",
                 "numeric scientific role requires a numeric carrier",
             )?;
@@ -449,6 +456,7 @@ fn port_type(value: &Json) -> Result<PortType> {
         "law" => Carrier::Law,
         "interval" => Carrier::Interval,
         "registered_fit" => Carrier::RegisteredFit,
+        "registered_regression_standard_errors" => Carrier::RegressionStandardErrors,
         _ => {
             return Err(diagnostic(
                 "plan",
