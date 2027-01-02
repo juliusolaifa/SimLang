@@ -2334,6 +2334,91 @@ fn coefficient_evaluations(
     Ok((physical, requested))
 }
 
+// A shared operation publishes ordinary scalar ports from the selected unit's
+// observed projections. Ports are immutable and may use earlier ports in the
+// same block. Method consumers receive only explicitly named port bindings.
+#[derive(Default)]
+struct SharedOperation {
+    name: String,
+    ports: BTreeMap<String, Value>,
+    declarations: Vec<Json>,
+}
+
+fn bind_shared_operation(
+    declaration: Option<&Json>,
+    observed: &BTreeMap<String, Value>,
+    scenario: &str,
+    builder: &mut Builder,
+) -> Result<SharedOperation> {
+    let Some(declaration) = declaration else {
+        return Ok(SharedOperation::default());
+    };
+    let name = text(declaration, "name");
+    let body = array(declaration, "body");
+    need(
+        !body.is_empty() && body.len() <= 16,
+        declaration,
+        "SHARED_OPERATION_PROFILE",
+        "a shared operation requires one through sixteen ordinary scalar ports",
+    )?;
+    let scope = key("operation", &[scenario, name]);
+    let mut operation = SharedOperation {
+        name: name.to_owned(),
+        ..SharedOperation::default()
+    };
+    let mut env = observed.clone();
+    for output in body {
+        let port_name = text(output, "name");
+        need(
+            tag(output) == "output" && !env.contains_key(port_name),
+            output,
+            "SHARED_OPERATION_PORT",
+            "shared outputs must be distinct typed ports and must not shadow observations",
+        )?;
+        let ty = parse_type(child(output, "type"), &BTreeMap::new(), builder, &scope)?;
+        let expression = child(output, "expression");
+        let value = infer(expression, &env, builder, &scope)?;
+        need(
+            ty.scalar_numeric() && !value.dependencies.is_empty(),
+            output,
+            "SHARED_OPERATION_PORT",
+            "a shared port must be a scalar number derived from observed data or prior ports",
+        )?;
+        match_type(&value, &ty, output)?;
+        let inputs = value
+            .dependencies
+            .into_iter()
+            .map(|(input, source)| {
+                let kind = if observed.contains_key(&input) {
+                    "observed"
+                } else {
+                    "internal"
+                };
+                (input, source, kind)
+            })
+            .collect();
+        let producer = key("shared_output", &[&scope, port_name]);
+        let port = builder.node(
+            &producer,
+            "shared_expression",
+            port_name,
+            ty.graph("ordinary", None),
+            inputs,
+        )?;
+        let value = Value::typed(ty.clone()).with_port(port_name, port);
+        env.insert(port_name.to_owned(), value.clone());
+        operation.ports.insert(port_name.to_owned(), value);
+        operation.declarations.push(Json::object(vec![
+            ("operation", Json::string(name)),
+            ("name", Json::string(port_name)),
+            ("producer", Json::string(producer)),
+            ("type", ty.json()),
+            ("expression", payload(expression)),
+        ]));
+    }
+    Ok(operation)
+}
+
 struct MethodResult {
     descriptor: Json,
     ports: BTreeMap<String, (Port, String, String)>,
@@ -2347,6 +2432,7 @@ fn method(
     factors: &[Factor],
     values: &BTreeMap<String, Value>,
     observed: &BTreeMap<String, Value>,
+    shared: &SharedOperation,
     targets: &BTreeMap<String, Target>,
     truth_sources: &BTreeSet<String>,
     row_scope: Option<(&str, &str, &str, &str)>,
@@ -2479,11 +2565,33 @@ fn method(
                         "observed",
                     )
                 }
+                _ if space == shared.name => {
+                    let value = shared
+                        .ports
+                        .get(actual_name)
+                        .ok_or_else(|| {
+                            error(
+                                actual,
+                                "SHARED_OPERATION_PORT",
+                                "no such port on the declared shared operation",
+                            )
+                        })?
+                        .clone();
+                    (
+                        value,
+                        Json::object(vec![
+                            ("form", Json::string("shared")),
+                            ("operation", Json::string(space)),
+                            ("name", Json::string(actual_name)),
+                        ]),
+                        "internal",
+                    )
+                }
                 _ => {
                     return Err(error(
                         actual,
                         "SOURCE_PROFILE",
-                        "method actuals require explicit context or observed projections",
+                        "method actuals require explicit context, observed or registered shared projections",
                     ));
                 }
             }
@@ -3366,6 +3474,7 @@ pub(crate) fn bind(
     let study_id = key("study", &[namespace, revision, study_name]);
     let mut sections = BTreeMap::new();
     let mut invocations = Vec::new();
+    let mut shared_declaration = None;
     let mut invocation_names = BTreeSet::new();
     for entry in array(study, "body") {
         match tag(entry) {
@@ -3375,6 +3484,17 @@ pub(crate) fn bind(
                     entry,
                     "DUPLICATE_RESPONSIBILITY",
                     "the selected study requires one block per supported scientific responsibility",
+                )?;
+            }
+            "operation" => {
+                let name = text(entry, "name");
+                need(
+                    shared_declaration.replace(entry).is_none()
+                        && !matches!(name, "observed" | "context" | "targets")
+                        && invocation_names.insert(name.to_owned()),
+                    entry,
+                    "SHARED_OPERATION_PROFILE",
+                    "one shared operation with a distinct nonreserved name is supported",
                 )?;
             }
             "method_reference" => {
@@ -3978,6 +4098,8 @@ pub(crate) fn bind(
                 },
             );
         }
+        let shared =
+            bind_shared_operation(shared_declaration, &observed, &scenario_id, &mut builder)?;
         let mut method_results = BTreeMap::new();
         let mut method_descriptors = Vec::new();
         for invocation in &invocations {
@@ -3997,6 +4119,7 @@ pub(crate) fn bind(
                 &factors,
                 &row,
                 &observed,
+                &shared,
                 &targets,
                 &truth_sources,
                 row_source.as_ref().map(|source| {
@@ -4180,6 +4303,9 @@ pub(crate) fn bind(
             ("methods", Json::Array(method_descriptors)),
             ("evaluations", Json::Array(evaluations)),
         ];
+        if !shared.declarations.is_empty() {
+            scenario.push(("shared_operations", Json::Array(shared.declarations)));
+        }
         if !coefficient_reports.is_empty() {
             scenario.push(("coefficient_reports", Json::Array(coefficient_reports)));
         }
@@ -4205,7 +4331,13 @@ pub(crate) fn bind(
         ),
         (
             "M",
-            Json::Array(invocations.iter().map(|x| payload(x)).collect()),
+            Json::Array(
+                array(study, "body")
+                    .iter()
+                    .filter(|entry| matches!(tag(entry), "method_reference" | "operation"))
+                    .map(payload)
+                    .collect(),
+            ),
         ),
         (
             "E",

@@ -1233,6 +1233,22 @@ fn lower(document: &VerifiedDocument, purpose: LoweringPurpose) -> Result<Lowere
             "REALIZATION_OBSERVATION_PROFILE",
             "the generator requires its full registered observation projection",
         )?;
+        if let Some(shared) = scenario.get("shared_operations") {
+            require(
+                purpose == LoweringPurpose::GovernedOccurrence,
+                "REALIZATION_SHARED_PROFILE",
+                "shared operations require the governed producer and commitment path",
+            )?;
+            let outputs = shared.as_array().ok_or_else(|| {
+                RealizationError::new(
+                    "REALIZATION_SHARED_PROFILE",
+                    "invalid shared operation roster",
+                )
+            })?;
+            for output in outputs {
+                inspect_expression(field(output, "expression")?, &mut expressions)?;
+            }
+        }
         for method in list(scenario, "methods")? {
             methods += replicates;
             ports += list(method, "ports")?.len() * replicates;
@@ -1250,11 +1266,12 @@ fn lower(document: &VerifiedDocument, purpose: LoweringPurpose) -> Result<Lowere
                 let source = field(input, "source")?;
                 let form = text(source, "form")?;
                 require(
-                    matches!(form, "context" | "literal" | "observed"),
+                    matches!(form, "context" | "literal" | "observed")
+                        || (form == "shared" && purpose == LoweringPurpose::GovernedOccurrence),
                     "REALIZATION_INPUT_PROFILE",
                     "input source form outside profile",
                 )?;
-                if form != "observed" {
+                if matches!(form, "context" | "literal") {
                     match field(input, "actual_value")? {
                         Json::String(v) => {
                             Exact::parse(v)?;

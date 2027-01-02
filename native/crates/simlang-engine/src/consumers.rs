@@ -330,6 +330,21 @@ fn derive_tasks_from(
             None,
         )?;
     }
+    if let Some(shared) = s.get("shared_operations") {
+        for output in shared.as_array().ok_or_else(|| {
+            ConsumerError::new("CONSUMER_TASK_BINDING", "invalid shared operation roster")
+        })? {
+            push(
+                text(output, "producer")?.to_owned(),
+                "shared_operation",
+                text(output, "name")?,
+                field(output, "type")?.clone(),
+                Some(field(output, "expression")?.clone()),
+                output.clone(),
+                None,
+            )?;
+        }
+    }
     for method in list(s, "methods")? {
         let owner = text(method, "owner")?;
         for input in list(method, "inputs")? {
@@ -1620,7 +1635,34 @@ impl OccurrenceStore {
                 )
             })?;
         let result = field(field(&retained, "descriptor")?, "result")?;
-        let value = if text(result, "status")? == "NumericalUnavailable"
+        // On the shared profile, restore this registered unavailable numerical
+        // result from the original authenticated cut. For dependent consumers,
+        // the disposition must be present on an exact committed input edge.
+        // Neither path invokes the original shared expression on restoration.
+        let shared_zero_divisor = scenario(self, &context.parent)?
+            .get("shared_operations")
+            .is_some()
+            && text(result, "status")? == "NumericalUnavailable"
+            && text(result, "code")? == "ZERO_DIVISOR";
+        let value = if shared_zero_divisor {
+            let unavailable = Err(RealizationError {
+                code: "ZERO_DIVISOR",
+                message: "represented denominator is zero".to_owned(),
+            });
+            require(
+                numeric_json(&unavailable) == *result
+                    && (context.task.kind == "shared_operation"
+                        || context.inputs.values().any(|input| {
+                            input
+                                .value
+                                .as_ref()
+                                .is_some_and(|value| numeric_json(value) == *result)
+                        })),
+                "RECOVERY_CONSUMER_OUTCOME",
+                "shared unavailable result lacks its exact original numeric disposition or dependency",
+            )?;
+            unavailable
+        } else if text(result, "status")? == "NumericalUnavailable"
             && context.task.expression.as_ref().is_some_and(|expression| {
                 let active = expression.get("selected_expression").unwrap_or(expression);
                 !crate::registered_fit::is_fit(active)
@@ -1639,7 +1681,8 @@ impl OccurrenceStore {
                         }
                         _ => false,
                     }
-            }) {
+            })
+        {
             // Reconcile only checked projection and inference failure evidence
             // using the original committed inputs. No fit or new task can run.
             let original = context.evaluate();

@@ -370,6 +370,22 @@ fn scenario_nodes(scenario: &Json) -> Result<BTreeSet<String>> {
     for observation in list(scenario, "observed")? {
         ids.insert(text(observation, "projection")?.to_owned());
     }
+    if let Some(shared) = scenario.get("shared_operations") {
+        for port in shared.as_array().ok_or_else(|| {
+            OccurrenceError::new(
+                "OCCURRENCE_SOURCE_BINDING",
+                "invalid shared operation roster",
+            )
+        })? {
+            let scope = key("operation", &[sid, text(port, "operation")?]);
+            let producer = key("shared_output", &[&scope, text(port, "name")?]);
+            need(
+                text(port, "producer")? == producer && ids.insert(producer),
+                "OCCURRENCE_SOURCE_BINDING",
+                "shared port producer differs from the unique source-derived node",
+            )?;
+        }
+    }
     for target in list(scenario, "targets")? {
         ids.insert(key("target", &[sid, text(target, "name")?]));
     }
