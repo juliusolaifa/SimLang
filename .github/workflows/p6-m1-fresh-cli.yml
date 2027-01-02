@@ -1,0 +1,58 @@
+name: SimLang P6 M1 explicit fresh serial CLI
+
+on:
+  push:
+    branches:
+      - 'phase6/m1-fresh-cli'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simlang-p6-m1-fresh-cli
+  cancel-in-progress: false
+
+jobs:
+  fresh-cli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.101.0 --profile minimal --component rustfmt --component clippy
+      - name: Retained Rust tests, formatting, Clippy, and release build
+        env:
+          RUSTUP_TOOLCHAIN: '1.101.0'
+          SIMLANG_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          set -eu
+          cd native
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+          cargo test --workspace --all-targets --locked --offline
+          cargo build --workspace --release --locked --offline
+      - name: Independent original-process CLI acceptance
+        env:
+          RUSTUP_TOOLCHAIN: '1.101.0'
+          SIMLANG_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          set -eu
+          python3 -B qualification/p6-m1-fresh-cli/verify_fresh_cli.py \
+            --binary native/target/release/simlang \
+            --evidence "$RUNNER_TEMP/p6-m1-fresh-cli"
+          mkdir -p "$RUNNER_TEMP/p6-m1-fresh-cli/bundle"
+          cp native/target/release/simlang "$RUNNER_TEMP/p6-m1-fresh-cli/bundle/simlang"
+          cp native/examples/*.sl "$RUNNER_TEMP/p6-m1-fresh-cli/bundle/"
+          cp planning/phase6/m1-fresh-cli/CONTRACT.md "$RUNNER_TEMP/p6-m1-fresh-cli/bundle/"
+          (cd "$RUNNER_TEMP/p6-m1-fresh-cli" && find . -type f -not -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - name: Preserve original source, test and store evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p6-m1-fresh-cli-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/p6-m1-fresh-cli/
+          if-no-files-found: warn
+          retention-days: 90
