@@ -1,0 +1,50 @@
+name: SimLang NB1 installed notebook inspection
+
+on:
+  push:
+    branches:
+      - 'phase6/nb1-inspection-kernel'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: simlang-p6-nb1-inspection-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  installed-notebook:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Prepare pinned Python environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/nb1-evidence"
+          python3 -c 'import sys; assert sys.version_info[:2] == (3, 12); print(sys.version)'
+          python3 -m venv "$RUNNER_TEMP/nb1-venv"
+          "$RUNNER_TEMP/nb1-venv/bin/python" -m pip install --require-hashes --only-binary=:all: \
+            -r interfaces/notebook/requirements-linux-py312.lock 2>&1 | tee "$RUNNER_TEMP/nb1-evidence/dependency-install.log"
+      - name: Retrieve the exact qualified native binary archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method GET repos/juliusolaifa/SimLang/actions/artifacts/18434275320/zip > "$RUNNER_TEMP/nb1-native.zip"
+      - name: Qualify the installed notebook inspection interface
+        run: >-
+          "$RUNNER_TEMP/nb1-venv/bin/python" -B tools/run_nb1_qualification.py
+          --native-archive "$RUNNER_TEMP/nb1-native.zip"
+          --evidence-dir "$RUNNER_TEMP/nb1-evidence"
+      - name: Preserve qualification and installable notebook package
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nb1-inspection-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/nb1-evidence/
+          if-no-files-found: error
+          retention-days: 90

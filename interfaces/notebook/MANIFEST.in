@@ -1,0 +1,4 @@
+include README.md
+include requirements-linux-py312.lock
+include dependency-wheels.json
+recursive-include examples *.ipynb

@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools==80.9.0", "wheel==0.45.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "simlang-notebook"
+version = "0.1.0a1"
+description = "Inspection-only Jupyter adapter for the qualified SimLang native engine"
+requires-python = ">=3.12,<3.13"
+dependencies = ["ipykernel==6.30.1", "jupyter-client==8.6.3"]
+
+[project.scripts]
+simlang-kernel-install = "simlang_kernel.install:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["simlang_kernel*"]
