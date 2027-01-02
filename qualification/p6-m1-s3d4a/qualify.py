@@ -1,11 +1,15 @@
 """Check selected family execution and preserved native custody on Linux."""
 import argparse
+from decimal import Decimal, localcontext
+import hashlib
 import importlib.util
 import json
+from math import comb
 from pathlib import Path
 import select
 import signal
 import subprocess
+import zipfile
 
 HERE = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location("bounded_fits", HERE.parent / "p6-m1-s3b/qualify.py")
@@ -63,12 +67,8 @@ def verify(root, result):
         estimate = q.bits(committed["full_slope"]["result"]["value"]["bits"])
         q.require(fits.close(estimate, point[1]), "full estimate disagrees with independent reference")
         if family == 1:
-            expected_critical = q.INSPECT.get("t_critical")
-            if expected_critical is None:
-                from qualify_recovery import t_critical
-                expected_critical = t_critical
             critical = q.bits(committed["critical_student"]["result"]["value"]["bits"])
-            q.require(abs(critical - expected_critical(18)) < 2e-12, "Student quantile differs")
+            q.require(abs(critical - student_critical(18)) < 2e-12, "Student quantile differs")
             q.require("restricted_slope" not in committed, "inactive output was committed")
         else:
             q.require("critical_student" not in committed, "Student procedure evaluated in Poisson unit")
@@ -90,10 +90,62 @@ def verify(root, result):
     return observed, scientific["tables"]
 
 
+def student_critical(df):
+    # For even df, u=t/sqrt(df+t²) converts central t probability
+    # to the normalized integral of (1-u²)^((df-2)/2).
+    with localcontext() as context:
+        context.prec = 60
+        power = (df - 2) // 2
+
+        def integral(u):
+            return sum(Decimal((-1) ** k * comb(power, k)) * u ** (2 * k + 1)
+                       / Decimal(2 * k + 1) for k in range(power + 1))
+
+        total = integral(Decimal(1))
+        lower, upper = Decimal(0), Decimal(8)
+        for _ in range(160):
+            middle = (lower + upper) / 2
+            u = middle / (Decimal(df) + middle * middle).sqrt()
+            if integral(u) < Decimal("0.95") * total:
+                lower = middle
+            else:
+                upper = middle
+        return float((lower + upper) / 2)
+
+
+def retained_fresh(archive_path, evidence, source):
+    q.require(hashlib.sha256(archive_path.read_bytes()).hexdigest()
+              == "9d1aaa8d5b37daf7319b4ef7866de7769ab1853ce42151ce57686ad7d0e7bcd0",
+              "wrong preserved scientific archive")
+    with zipfile.ZipFile(archive_path) as archive:
+        manifest = archive.read("EVIDENCE.sha256").decode().splitlines()
+        q.require(len(archive.namelist()) == len(set(archive.namelist())), "duplicate archive member")
+        for line in manifest:
+            digest, name = line.split(maxsplit=1)
+            name = name.removeprefix("./")
+            data = archive.read(name)
+            q.require(hashlib.sha256(data).hexdigest() == digest, "retained file digest mismatch")
+            if name.startswith("family/fresh/"):
+                relative = Path(name).relative_to("family")
+                q.require(".." not in relative.parts, "inadmissible member path")
+                target = evidence / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+        q.require(archive.read("family/conditional.sl") == source.read_bytes(),
+                  "retained original source changed")
+        original = subprocess.CompletedProcess(
+            [], int(archive.read("family/fresh.exit")), archive.read("family/fresh.stdout"),
+            archive.read("family/fresh.stderr")
+        )
+    return verify(evidence / "fresh", original)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for field in ("binary", "driver", "evidence"):
         parser.add_argument("--" + field, type=Path, required=True)
+    parser.add_argument("--archive", type=Path)
+    parser.add_argument("--retained-only", action="store_true")
     args = parser.parse_args()
     binary, driver, evidence = (p.resolve() for p in (args.binary, args.driver, args.evidence))
     evidence.mkdir()
@@ -117,10 +169,17 @@ def main():
         refused = q.cli(binary, evidence, "check", str(mutated), name=name)
         q.refusal(refused, code, 3)
 
-    fresh = evidence / "fresh"
-    normal = q.cli(binary, evidence, "run", "--fresh", str(source), "--root", str(fresh),
-                   "--occurrence", LABEL, name="fresh")
-    reference = verify(fresh, normal)
+    if args.archive:
+        reference = retained_fresh(args.archive.resolve(), evidence, source)
+    else:
+        fresh = evidence / "fresh"
+        normal = q.cli(binary, evidence, "run", "--fresh", str(source), "--root", str(fresh),
+                       "--occurrence", LABEL, name="fresh")
+        reference = verify(fresh, normal)
+    if args.retained_only:
+        q.require(args.archive is not None, "retained-only check requires an original artifact")
+        print(f"S3D4A retained fresh evidence PASS {q.CHECKS} assertions")
+        return
     recovered = evidence / "recovered"
     recovered.mkdir(mode=0o700)
     with (evidence / "holder.stderr").open("wb") as errors:
