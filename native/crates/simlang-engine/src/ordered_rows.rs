@@ -122,14 +122,17 @@ pub(crate) fn complete_roster(document: &crate::checked::VerifiedDocument) -> bo
         (40, "2/1", "1/2"),
     ];
     scenarios.len() == expected.len()
-        && scenarios.iter().zip(expected).all(|(scenario, (n, model, slope))| {
-            scenario.get("generator").is_some_and(|generator| {
-                RowLaw::decode(generator).is_some()
-                    && generator.get("count").and_then(Json::as_number) == Some(n)
-                    && generator.get("row_model").and_then(Json::as_str) == Some(model)
-                    && generator.get("row_slope").and_then(Json::as_str) == Some(slope)
+        && scenarios
+            .iter()
+            .zip(expected)
+            .all(|(scenario, (n, model, slope))| {
+                scenario.get("generator").is_some_and(|generator| {
+                    RowLaw::decode(generator).is_some()
+                        && generator.get("count").and_then(Json::as_number) == Some(n)
+                        && generator.get("row_model").and_then(Json::as_str) == Some(model)
+                        && generator.get("row_slope").and_then(Json::as_str) == Some(slope)
+                })
             })
-        })
 }
 
 pub(crate) fn predictor(n: usize) -> Vec<f64> {
