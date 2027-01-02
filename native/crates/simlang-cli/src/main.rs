@@ -222,13 +222,14 @@ fn inspect_request(args: &[OsString], plan: bool) -> ExitCode {
     }
 }
 
-
 fn fresh_run(args: &[OsString]) -> ExitCode {
     // An unqualified default run must never silently become executable.
     if args.len() == 1 {
         return diagnostic(
-            "NATIVE_EXECUTION_UNAVAILABLE", "capability",
-            "Ordinary run requires same-binding recovery and integrated acceptance.", 4,
+            "NATIVE_EXECUTION_UNAVAILABLE",
+            "capability",
+            "Ordinary run requires same-binding recovery and integrated acceptance.",
+            4,
         );
     }
     let mut source: Option<&OsString> = None;
@@ -244,38 +245,80 @@ fn fresh_run(args: &[OsString]) -> ExitCode {
         } else if arg == "--root" && root.is_none() {
             i += 1;
             root = args.get(i).filter(|x| !x.is_empty());
-            if root.is_none() { return diagnostic("CLI_ROOT", "cli", "--root requires a path.", 2); }
+            if root.is_none() {
+                return diagnostic("CLI_ROOT", "cli", "--root requires a path.", 2);
+            }
         } else if arg == "--occurrence" && occurrence.is_none() {
             i += 1;
-            occurrence = args.get(i).and_then(|x| x.to_str()).filter(|x| !x.is_empty());
+            occurrence = args
+                .get(i)
+                .and_then(|x| x.to_str())
+                .filter(|x| !x.is_empty());
             if occurrence.is_none() {
-                return diagnostic("CLI_OCCURRENCE", "cli", "--occurrence requires a UTF-8 identifier.", 2);
+                return diagnostic(
+                    "CLI_OCCURRENCE",
+                    "cli",
+                    "--occurrence requires a UTF-8 identifier.",
+                    2,
+                );
             }
         } else if arg == "--study" && study.is_none() {
             i += 1;
-            study = args.get(i).and_then(|x| x.to_str()).filter(|x| !x.is_empty());
-            if study.is_none() { return diagnostic("CLI_STUDY", "cli", "--study requires a name.", 2); }
+            study = args
+                .get(i)
+                .and_then(|x| x.to_str())
+                .filter(|x| !x.is_empty());
+            if study.is_none() {
+                return diagnostic("CLI_STUDY", "cli", "--study requires a name.", 2);
+            }
         } else if arg.to_string_lossy().starts_with('-') {
-            return diagnostic("CLI_OPTION", "cli", "Unknown or repeated fresh-run option.", 2);
+            return diagnostic(
+                "CLI_OPTION",
+                "cli",
+                "Unknown or repeated fresh-run option.",
+                2,
+            );
         } else if source.replace(arg).is_some() {
-            return diagnostic("CLI_SOURCE", "cli", "Exactly one source file is required.", 2);
+            return diagnostic(
+                "CLI_SOURCE",
+                "cli",
+                "Exactly one source file is required.",
+                2,
+            );
         }
         i += 1;
     }
     if !explicit {
-        return diagnostic("NATIVE_EXECUTION_UNAVAILABLE", "capability",
-                          "Only explicit --fresh execution is qualified; recovery is not.", 4);
+        return diagnostic(
+            "NATIVE_EXECUTION_UNAVAILABLE",
+            "capability",
+            "Only explicit --fresh execution is qualified; recovery is not.",
+            4,
+        );
     }
     let (Some(source), Some(root), Some(occurrence)) = (source, root, occurrence) else {
-        return diagnostic("CLI_FRESH_SCOPE", "cli",
-            "Usage: run --fresh FILE --root NEW_ROOT --occurrence ID [--study NAME].", 2);
+        return diagnostic(
+            "CLI_FRESH_SCOPE",
+            "cli",
+            "Usage: run --fresh FILE --root NEW_ROOT --occurrence ID [--study NAME].",
+            2,
+        );
     };
     if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-        return diagnostic("CLI_FRESH_PLATFORM", "capability",
-                          "Fresh serial execution requires qualified Linux x86_64.", 4);
+        return diagnostic(
+            "CLI_FRESH_PLATFORM",
+            "capability",
+            "Fresh serial execution requires qualified Linux x86_64.",
+            4,
+        );
     }
     let Some(locator) = source.to_str() else {
-        return diagnostic("SOURCE_LOCATOR_UTF8", "source", "Source path must be UTF-8.", 3);
+        return diagnostic(
+            "SOURCE_LOCATOR_UTF8",
+            "source",
+            "Source path must be UTF-8.",
+            3,
+        );
     };
     let bytes = match read_source(Path::new(source)) {
         Ok(bytes) => bytes,
@@ -286,7 +329,8 @@ fn fresh_run(args: &[OsString]) -> ExitCode {
         Err(error) => return emit(&error.to_json(), true, 3),
     };
     let prepared = match simlang_engine::evaluation::prepare(
-        &document, simlang_engine::occurrence::OccurrenceOptions::new(occurrence)
+        &document,
+        simlang_engine::occurrence::OccurrenceOptions::new(occurrence),
     ) {
         Ok(prepared) => prepared,
         Err(error) => return emit(&error.to_json(), true, 3),
@@ -299,8 +343,12 @@ fn fresh_run(args: &[OsString]) -> ExitCode {
         builder.mode(0o700);
     }
     if let Err(error) = builder.create(root) {
-        return diagnostic("CLI_ROOT_IO", "storage",
-                          &format!("New root could not be created exclusively: {error}"), 5);
+        return diagnostic(
+            "CLI_ROOT_IO",
+            "storage",
+            &format!("New root could not be created exclusively: {error}"),
+            5,
+        );
     }
     // An error leaves all partial evidence intact. Never overwrite a root.
     let mut execution = match prepared.create_under_root(root) {
