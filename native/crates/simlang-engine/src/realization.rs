@@ -247,6 +247,7 @@ pub(crate) enum Value {
     StudentT(f64),
     Interval(f64, f64),
     RegressionFit(FitValue),
+    RegressionStandardErrors(registered_fit::CoefficientStandardErrors),
 }
 impl Value {
     fn scalar(&self) -> Result<f64> {
@@ -288,6 +289,7 @@ impl Value {
                 ("df_bits", Json::string(bits(*v))),
             ]),
             Self::RegressionFit(fit) => fit.json(),
+            Self::RegressionStandardErrors(errors) => errors.json(),
             Self::Interval(a, b) => Json::object(vec![
                 ("kind", Json::string("interval")),
                 ("lower_bits", Json::string(bits(*a))),
@@ -496,6 +498,22 @@ fn eval_fit_projection(
             fit.residual_df().expect("available fit") as i128,
         )?));
     }
+    if op == Projection::Coefficients {
+        return Ok(Value::Vector(
+            terms
+                .into_iter()
+                .map(|term| match term {
+                    Coefficient::Estimated { value, .. } => value,
+                    Coefficient::StructurallyFixedZero => 0.0,
+                })
+                .collect(),
+        ));
+    }
+    if op == Projection::ModelStandardErrors {
+        return Ok(Value::RegressionStandardErrors(
+            registered_fit::CoefficientStandardErrors::from_coefficients(terms),
+        ));
+    }
     match (op, terms[axis]) {
         (Projection::Estimate, Coefficient::Estimated { value, .. }) => scalar(value),
         (Projection::Estimate, Coefficient::StructurallyFixedZero) => {
@@ -524,7 +542,12 @@ fn eval_fit_projection(
                 "fixed coordinate has no estimated SE",
             ))
         }
-        (Projection::ResidualDf, _) => unreachable!(),
+        (
+            Projection::ResidualDf | Projection::Coefficients | Projection::ModelStandardErrors,
+            _,
+        ) => {
+            unreachable!("whole-fit projections return before coordinate selection")
+        }
     }
 }
 
@@ -574,10 +597,196 @@ fn eval_fit_interval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Resu
     Ok(Value::Interval(lo, hi))
 }
 
+fn fitted_value<'a>(
+    node: &Json,
+    key: &str,
+    env: &'a BTreeMap<String, Result<Value>>,
+) -> Result<&'a registered_fit::FitValue> {
+    let error = || RealizationError::new("FIT_INFERENCE_PROFILE", "exact committed fit required");
+    match env.get(text(node, key)?).ok_or_else(error)? {
+        Ok(Value::RegressionFit(fit)) => {
+            fit.result.as_ref().map_err(|reason| {
+                RealizationError::new(
+                    registered_fit::refusal_code(*reason),
+                    "registered fitted estimates are unavailable",
+                )
+            })?;
+            Ok(fit)
+        }
+        Ok(_) => Err(error()),
+        Err(error) => Err(error.clone()),
+    }
+}
+
+fn registered_likelihood_totals(
+    node: &Json,
+    env: &BTreeMap<String, Result<Value>>,
+) -> Result<[u64; 2]> {
+    use crate::regression::{Family, Model};
+    let full = fitted_value(node, "full", env)?;
+    let restricted = fitted_value(node, "restricted", env)?;
+    let invalid = || {
+        RealizationError::new(
+            "FIT_LIKELIHOOD_ASSOCIATION",
+            "distinct matched Poisson commitments and their original observed rows required",
+        )
+    };
+    if full.family != Family::PoissonLog
+        || restricted.family != Family::PoissonLog
+        || full.model != Model::Full
+        || restricted.model != Model::InterceptOnly
+        || full.rows != restricted.rows
+    {
+        return Err(invalid());
+    }
+    let response = match env.get(text(node, "response")?).ok_or_else(invalid)? {
+        Ok(Value::Vector(values)) if values.len() == full.rows => values,
+        Ok(_) => return Err(invalid()),
+        Err(error) => return Err(error.clone()),
+    };
+    if response
+        .iter()
+        .any(|v| !v.is_finite() || *v < 0.0 || *v > 4096.0 || v.fract() != 0.0)
+    {
+        return Err(invalid());
+    }
+    let (left, right) = response.split_at(response.len() / 2);
+    let sum = |v: &[f64]| v.iter().map(|y| *y as u64).sum::<u64>();
+    let totals = [sum(left), sum(right)];
+    if totals.contains(&0) {
+        return Err(invalid());
+    }
+    Ok(totals)
+}
+
+fn committed_scalar(node: &Json, key: &str, env: &BTreeMap<String, Result<Value>>) -> Result<f64> {
+    let binding = text(node, key)?;
+    env.get(binding)
+        .ok_or_else(|| {
+            RealizationError::new(
+                "FIT_INFERENCE_PROFILE",
+                "committed inferential dependency missing",
+            )
+        })?
+        .as_ref()
+        .map_err(Clone::clone)?
+        .scalar()
+}
+
+fn eval_fit_probability(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
+    use crate::regression::{Family, Model};
+    let fit = fitted_value(node, "fit", env)?;
+    let statistic = committed_scalar(node, "statistic", env)?;
+    let probability = match text(node, "procedure")? {
+        "wald" if fit.model == Model::Full => numerics::normal_two_sided(statistic)?,
+        "student" if fit.model == Model::Full && fit.family == Family::GaussianIdentity => {
+            numerics::student_two_sided(
+                statistic,
+                fit.residual_df().expect("available fit") as f64,
+            )?
+        }
+        "poisson_likelihood_ratio"
+            if fit.model == Model::Full && fit.family == Family::PoissonLog =>
+        {
+            if statistic == 0.0 {
+                return Ok(Value::Exact(Exact::integer(1)?));
+            }
+            numerics::normal_two_sided(statistic.sqrt())?
+        }
+        _ => {
+            return Err(RealizationError::new(
+                "FIT_INFERENCE_PROFILE",
+                "wrong supplying fit for procedure",
+            ));
+        }
+    };
+    scalar(probability)
+}
+
+fn eval_fit_decision(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
+    let probability = committed_scalar(node, "probability", env)?;
+    let represented = probability < 0.05;
+    match text(node, "procedure")? {
+        "wald" | "student" => Ok(Value::Boolean(represented)),
+        "poisson_likelihood_ratio" => {
+            let [left, right] = registered_likelihood_totals(node, env)?;
+            let bounds = crate::likelihood_order::deviance_bounds(left, right);
+            bounds
+                .decision()
+                .filter(|decision| *decision == represented)
+                .map(Value::Boolean)
+                .ok_or_else(|| {
+                    RealizationError::new(
+                        "FIT_LIKELIHOOD_ORDER_UNRESOLVED",
+                        "certified likelihood order and represented probability must agree",
+                    )
+                })
+        }
+        _ => Err(RealizationError::new(
+            "FIT_INFERENCE_PROFILE",
+            "unregistered decision procedure",
+        )),
+    }
+}
+
+fn family_case(node: &Json) -> Result<(u64, bool)> {
+    let required = count(node, "required_model")? as u64;
+    let selected = match field(node, "selected")? {
+        Json::Bool(value) => *value,
+        _ => {
+            return Err(RealizationError::new(
+                "CONDITIONAL_PLAN",
+                "missing checked family selection",
+            ));
+        }
+    };
+    require(
+        crate::registered_fit::family(required).is_some()
+            && !text(node, "selector")?.is_empty()
+            && selected != matches!(field(node, "selected_expression")?, Json::Null),
+        "CONDITIONAL_PLAN",
+        "invalid checked family branch",
+    )?;
+    Ok((required, selected))
+}
+
 pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
     let node = ungroup(node)?;
     match text(node, "tag")? {
         "registered_fit_interval" => eval_fit_interval(node, env),
+        "registered_wald_critical" => {
+            inspect_inference_operation(node)?;
+            scalar(crate::regression::WALD95_CRITICAL)
+        }
+        "registered_slope_probability" => eval_fit_probability(node, env),
+        "registered_slope_decision" => eval_fit_decision(node, env),
+        "registered_likelihood_ratio" => {
+            let totals = registered_likelihood_totals(node, env)?;
+            match crate::regression::poisson_likelihood_from_totals(totals).map_err(|_| {
+                RealizationError::new(
+                    "FIT_LIKELIHOOD_NUMERICS",
+                    "registered deviance is unresolved",
+                )
+            })? {
+                crate::regression::PoissonLikelihoodRatio::StructuralZero => {
+                    Ok(Value::Exact(Exact::integer(0)?))
+                }
+                crate::regression::PoissonLikelihoodRatio::Positive(value) => scalar(value),
+            }
+        }
+        "registered_family_case" => {
+            let (required, selected) = family_case(node)?;
+            let selector = env
+                .get(text(node, "selector")?)
+                .and_then(|value| value.as_ref().ok());
+            require(
+                selected
+                    && matches!(selector, Some(Value::Exact(value)) if value.to_u64() == Some(required)),
+                "CONDITIONAL_DISPATCH",
+                "only the authorized selected family expression can dispatch",
+            )?;
+            eval(field(node, "selected_expression")?, env)
+        }
         "number" => Ok(Value::Exact(Exact::parse(text(node, "value")?)?)),
         "boolean" => match field(node, "value")? {
             Json::Bool(b) => Ok(Value::Boolean(*b)),
@@ -718,6 +927,41 @@ pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result
     }
 }
 
+fn inspect_inference_operation(node: &Json) -> Result<()> {
+    let fail = || {
+        RealizationError::new(
+            "FIT_INFERENCE_PROFILE",
+            "unregistered lowered inference operands",
+        )
+    };
+    let named = |bindings: &[&str]| {
+        bindings.iter().all(|key| {
+            node.get(key)
+                .and_then(Json::as_str)
+                .is_some_and(|name| !name.is_empty())
+        })
+    };
+    let matched_likelihood =
+        || named(&["full", "restricted", "response"]) && node.get("full") != node.get("restricted");
+    let supported = |keys: &[&str]| text(node, "procedure").is_ok_and(|name| keys.contains(&name));
+    let valid = match text(node, "tag")? {
+        "registered_wald_critical" => text(node, "probability")? == "39/40",
+        "registered_likelihood_ratio" => matched_likelihood(),
+        "registered_slope_probability" => {
+            supported(&["wald", "student", "poisson_likelihood_ratio"])
+                && named(&["fit", "statistic"])
+        }
+        "registered_slope_decision" => {
+            named(&["probability"])
+                && text(node, "alpha")? == "1/20"
+                && (supported(&["wald", "student"])
+                    || (supported(&["poisson_likelihood_ratio"]) && matched_likelihood()))
+        }
+        _ => false,
+    };
+    if valid { Ok(()) } else { Err(fail()) }
+}
+
 fn inspect_expression(node: &Json, budget: &mut usize) -> Result<()> {
     *budget = budget.checked_add(1).ok_or_else(|| {
         RealizationError::new("REALIZATION_RESOURCE_LIMIT", "expression budget overflow")
@@ -729,6 +973,15 @@ fn inspect_expression(node: &Json, budget: &mut usize) -> Result<()> {
     )?;
     let node = ungroup(node)?;
     match text(node, "tag")? {
+        "registered_family_case" => {
+            if family_case(node)?.1 {
+                inspect_expression(field(node, "selected_expression")?, budget)?;
+            }
+        }
+        "registered_wald_critical"
+        | "registered_slope_probability"
+        | "registered_slope_decision"
+        | "registered_likelihood_ratio" => inspect_inference_operation(node)?,
         "registered_fit_interval" => {
             fit_interval_procedure(node)?;
             require(
@@ -844,6 +1097,12 @@ pub(crate) fn validate_value(value: Value, ty: &Json) -> Result<Value> {
                 numerics::checked_finite(*v)?;
             }
         }
+        Value::RegressionStandardErrors(_) => require(
+            domain == registered_fit::STANDARD_ERRORS_DOMAIN
+                && list(ty, "shape")? == [Json::number(2)],
+            "FIT_STANDARD_ERROR_CARRIER",
+            "ordered regression standard errors require exactly two coordinate positions",
+        )?,
         Value::RegressionFit(_) => require(
             domain == registered_fit::DOMAIN,
             "FIT_CARRIER",
@@ -880,7 +1139,13 @@ struct Lowered<'a> {
     ports: usize,
     operation_ids: BTreeMap<String, String>,
 }
-fn lower(document: &VerifiedDocument) -> Result<Lowered<'_>> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LoweringPurpose {
+    QualificationReceipt,
+    GovernedOccurrence,
+}
+
+fn lower(document: &VerifiedDocument, purpose: LoweringPurpose) -> Result<Lowered<'_>> {
     let descriptor = field(document.scientific_descriptor(), "descriptor")?;
     let replication = field(descriptor, "replication")?;
     let replicates = Exact::parse(text(replication, "replicates")?)?
@@ -1040,6 +1305,9 @@ fn lower(document: &VerifiedDocument) -> Result<Lowered<'_>> {
     // Conservative envelope: the complete checked document is retained once;
     // each unit repeats a bounded subset of scenario/graph metadata plus finite
     // payload strings. This is checked before packet allocation or arithmetic.
+    // The expanded governed roster writes separately bounded original records.
+    // It retains the per-unit guard and uses occurrence and serial preflight
+    // for aggregate reservation because it never constructs this receipt.
     let mut receipt_bound = Json::string(document.to_json())
         .render()
         .len()
@@ -1049,6 +1317,17 @@ fn lower(document: &VerifiedDocument) -> Result<Lowered<'_>> {
         })?;
     for scenario in &scenarios {
         let sid = text(scenario, "identity")?;
+        // Report-only reductions are retained in the verified document and
+        // bounded once by evaluation metadata admission. The governed unit
+        // custody records carry their physical evaluation edges, not the
+        // complete report reduction declarations. The qualification receipt
+        // keeps the original conservative full-document envelope.
+        let mut scenario_bytes = scenario.render().len();
+        if purpose == LoweringPurpose::GovernedOccurrence
+            && let Some(reductions) = scenario.get("inference_reports")
+        {
+            scenario_bytes -= reductions.render().len();
+        }
         let metadata = nodes
             .values()
             .filter(|node| {
@@ -1056,7 +1335,7 @@ fn lower(document: &VerifiedDocument) -> Result<Lowered<'_>> {
                     .and_then(Json::as_str)
                     .is_some_and(|id| id.contains(sid))
             })
-            .try_fold(scenario.render().len(), |sum, node| {
+            .try_fold(scenario_bytes, |sum, node| {
                 sum.checked_add(node.render().len())
             })
             .ok_or_else(|| {
@@ -1082,7 +1361,10 @@ fn lower(document: &VerifiedDocument) -> Result<Lowered<'_>> {
             })?;
     }
     require(
-        receipt_bound <= MAX_RECEIPT_BYTES,
+        receipt_bound <= MAX_RECEIPT_BYTES
+            || (purpose == LoweringPurpose::GovernedOccurrence
+                && (crate::ordered_rows::complete_roster(document)
+                    || crate::ordered_rows::compact_inference_roster(document))),
         "REALIZATION_RECEIPT_LIMIT",
         "complete qualification receipt exceeds the preflight serialization envelope",
     )?;
@@ -1352,14 +1634,14 @@ fn method_receipt(
 /// Reuse the complete numerical capability/resource/source-edge preflight
 /// without creating a registry, generating words, or evaluating candidates.
 pub(crate) fn preflight_candidate_profile(document: &VerifiedDocument) -> Result<()> {
-    lower(document).map(|_| ())
+    lower(document, LoweringPurpose::GovernedOccurrence).map(|_| ())
 }
 
 /// Realize the complete bounded roster as qualification candidates. The complete
 /// capability/resource/source-edge preflight occurs before creating a registry.
 /// All packets are generated internally; caller-constructed packets are unused.
 pub fn qualification_realize(document: &VerifiedDocument) -> Result<QualificationReceipt> {
-    let lower = lower(document)?;
+    let lower = lower(document, LoweringPurpose::QualificationReceipt)?;
     for scenario in &lower.scenarios {
         require(
             text(field(scenario, "generator")?, "law")? == "Normal",
@@ -1653,4 +1935,166 @@ pub fn qualification_realize(document: &VerifiedDocument) -> Result<Qualificatio
         methods: lower.methods,
         ports: lower.ports,
     })
+}
+
+#[cfg(test)]
+mod governed_roster_bounds {
+    use super::{LoweringPurpose, lower, preflight_candidate_profile};
+
+    #[test]
+    fn registered_governed_roster_uses_separate_record_resources() {
+        let source = include_bytes!("../../../../qualification/p6-m1-s3d2/RosterProjection.sl");
+        let checked = crate::checked::check_and_plan(source, "roster.sl", None).unwrap();
+
+        assert_eq!(checked.plan().unit_count(), 32);
+        assert!(preflight_candidate_profile(&checked).is_ok());
+        let refusal = lower(&checked, LoweringPurpose::QualificationReceipt)
+            .err()
+            .expect("the monolithic receipt remains outside its bounded profile");
+        assert_eq!(refusal.code, "REALIZATION_RECEIPT_LIMIT");
+    }
+}
+
+#[cfg(test)]
+mod family_case_dispatch {
+    use super::{Exact, Json, Value, eval};
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn guard_checks_the_committed_selector_before_evaluating_the_selected_operand() {
+        let expression = Json::object(vec![
+            ("tag", Json::string("registered_family_case")),
+            ("selector", Json::string("model")),
+            ("required_model", Json::number(2)),
+            ("selected", Json::Bool(true)),
+            (
+                "selected_expression",
+                Json::object(vec![
+                    ("tag", Json::string("name")),
+                    ("name", Json::string("selected_operand")),
+                ]),
+            ),
+        ]);
+        assert_eq!(
+            eval(&expression, &BTreeMap::new()).unwrap_err().code,
+            "CONDITIONAL_DISPATCH"
+        );
+        let wrong = BTreeMap::from([(
+            "model".to_owned(),
+            Ok(Value::Exact(Exact::integer(1).unwrap())),
+        )]);
+        assert_eq!(
+            eval(&expression, &wrong).unwrap_err().code,
+            "CONDITIONAL_DISPATCH"
+        );
+        let selected = BTreeMap::from([(
+            "model".to_owned(),
+            Ok(Value::Exact(Exact::integer(2).unwrap())),
+        )]);
+        assert_eq!(
+            eval(&expression, &selected).unwrap_err().code,
+            "REALIZATION_BINDING"
+        );
+    }
+}
+
+#[cfg(test)]
+mod source_authorized_likelihood_controls {
+    use super::*;
+    use crate::regression::{Family, Model};
+
+    fn supplied(response: [f64; 2], probability: f64) -> BTreeMap<String, Result<Value>> {
+        let term = Coefficient::Estimated {
+            value: 0.0,
+            standard_error: Some(1.0),
+        };
+        let fit = |model| {
+            Value::RegressionFit(registered_fit::FitValue {
+                family: Family::PoissonLog,
+                model,
+                rows: 20,
+                result: Ok([term, term]),
+            })
+        };
+        BTreeMap::from([
+            ("full".into(), Ok(fit(Model::Full))),
+            ("restricted".into(), Ok(fit(Model::InterceptOnly))),
+            (
+                "y".into(),
+                Ok(Value::Vector(
+                    [vec![response[0]; 10], vec![response[1]; 10]].concat(),
+                )),
+            ),
+            ("p".into(), Ok(Value::Rounded(probability))),
+        ])
+    }
+
+    fn decision_node() -> Json {
+        Json::object(vec![
+            ("procedure", Json::string("poisson_likelihood_ratio")),
+            ("probability", Json::string("p")),
+            ("full", Json::string("full")),
+            ("restricted", Json::string("restricted")),
+            ("response", Json::string("y")),
+        ])
+    }
+
+    #[test]
+    fn certified_likelihood_agrees_with_represented_tail_and_keeps_structural_zero() {
+        let node = decision_node();
+        assert!(matches!(
+            eval_fit_decision(&node, &supplied([1.0, 5.0], 0.01)),
+            Ok(Value::Boolean(true))
+        ));
+        assert_eq!(
+            eval_fit_decision(&node, &supplied([1.0, 5.0], 0.5))
+                .unwrap_err()
+                .code,
+            "FIT_LIKELIHOOD_ORDER_UNRESOLVED"
+        );
+        assert!(matches!(
+            eval_fit_decision(&node, &supplied([2.0, 2.0], 1.0)),
+            Ok(Value::Boolean(false))
+        ));
+    }
+
+    #[test]
+    fn checked_a4_inference_method_passes_native_expression_preflight() {
+        let original = include_str!("../../../../qualification/a4/A4_StatisticalInference.siml");
+        let start = original.find("    evaluate {").unwrap();
+        let end = original.find("    replication {").unwrap();
+        let fixture = format!(
+            "{}    evaluate {{ WaldCoverage = coverage(Inference.wald_interval, uncertainty = none) }}\n{}",
+            &original[..start],
+            &original[end..],
+        );
+        let table = fixture.find("    table(").unwrap();
+        let fixture = format!("{}    table(WaldCoverage)\n}}", &fixture[..table]);
+        let document = crate::source::check_and_plan(
+            fixture.as_bytes(),
+            "a4-inference-method-preflight.sl",
+            None,
+        )
+        .unwrap();
+        preflight_candidate_profile(&document).unwrap();
+        let smaller = fixture.replace("replicates = 4", "replicates = 1");
+        let smaller = crate::source::check_and_plan(
+            smaller.as_bytes(),
+            "a4-bounded-inference-preflight.sl",
+            None,
+        )
+        .unwrap();
+        assert!(crate::ordered_rows::compact_inference_roster(&smaller));
+        preflight_candidate_profile(&smaller).unwrap();
+    }
+
+    #[test]
+    fn equal_rounded_tails_do_not_authorize_wrong_fit_role() {
+        let mut env = supplied([1.0, 5.0], 0.01);
+        env.insert("restricted".into(), env["full"].clone());
+        assert_eq!(
+            eval_fit_decision(&decision_node(), &env).unwrap_err().code,
+            "FIT_LIKELIHOOD_ASSOCIATION"
+        );
+    }
 }

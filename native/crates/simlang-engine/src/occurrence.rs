@@ -35,6 +35,8 @@ pub const REGISTRATION_FILE: &str = "REGISTRATION.json";
 pub const BEGIN_FILE: &str = "BEGIN.json";
 pub const MAX_TASKS: usize = 4096;
 pub const MAX_REGISTRATION_BYTES: usize = 2 * 1024 * 1024;
+const COMPACT_PROFILE: &str = "balanced-regression-compact-registration-v1";
+const COMPACT_CONSTRUCTION_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_BEGIN_BYTES: usize = 1024 * 1024;
 pub const MAX_PATH_BYTES: usize = 4096;
 pub const MAX_STORE_COMPONENTS: usize = 32;
@@ -500,6 +502,13 @@ pub fn prepare_occurrence(
     options: OccurrenceOptions,
 ) -> Result<PreparedOccurrence> {
     options.validate()?;
+    prepare_checked_occurrence(document, options)
+}
+
+fn prepare_checked_occurrence(
+    document: &VerifiedDocument,
+    options: OccurrenceOptions,
+) -> Result<PreparedOccurrence> {
     realization::preflight_candidate_profile(document)
         .map_err(|e| OccurrenceError::new(e.code, e.message))?;
     let request = field(document.execution_descriptor(), "request")?;
@@ -510,12 +519,32 @@ pub fn prepare_occurrence(
     )?;
     let source_store = text(request, "store")?.to_owned();
     validate_store_request(&source_store)?;
+    let inference_compact = crate::ordered_rows::compact_inference_roster(document);
+    let compact = crate::ordered_rows::complete_roster(document) || inference_compact;
     let checked_json = document.to_json();
+    let construction_limit = if compact {
+        COMPACT_CONSTRUCTION_BYTES
+    } else {
+        MAX_REGISTRATION_BYTES
+    };
+    let checked_limit = if inference_compact {
+        construction_limit - 65536
+    } else {
+        construction_limit / 2
+    };
     need(
-        checked_json.len() < MAX_REGISTRATION_BYTES / 2,
+        checked_json.len() < checked_limit,
         "OCCURRENCE_RESOURCE_LIMIT",
         "checked source exceeds the registration envelope",
     )?;
+    let checked_bytes = checked_json.len();
+    let checked_document = if compact {
+        let digest = identity::sha256_hex(checked_json.as_bytes());
+        drop(checked_json);
+        ("checked_document_sha256", Json::string(digest))
+    } else {
+        ("checked_document_json", Json::string(checked_json))
+    };
     let descriptor = field(document.scientific_descriptor(), "descriptor")?;
     let replication = field(descriptor, "replication")?;
     let exact_count = |name| -> Result<u64> {
@@ -608,7 +637,15 @@ pub fn prepare_occurrence(
     .map_err(|e| OccurrenceError::new(e.code, e.message))?
     .registry;
     let mut tasks = Vec::new();
-    let mut serialized_budget = checked_json.len() + 32768;
+    // In the inference profile, the separately bounded checked rendering is
+    // released after hashing and before any per-task evidence is constructed.
+    // Legacy profiles keep their original aggregate accounting.
+    let retained_checked_bytes = if inference_compact {
+        checked_document.1.render().len()
+    } else {
+        checked_bytes
+    };
+    let mut serialized_budget = retained_checked_bytes + 32768;
     for (scenario_index, scenario) in scenarios.iter().enumerate() {
         let generator = field(scenario, "generator")?;
         for replicate in 1..=replicates {
@@ -737,7 +774,7 @@ pub fn prepare_occurrence(
                             )
                         })?;
                 need(
-                    serialized_budget <= MAX_REGISTRATION_BYTES - 32768,
+                    serialized_budget <= construction_limit - 32768,
                     "OCCURRENCE_RESOURCE_LIMIT",
                     "complete registration evidence exceeds the byte envelope",
                 )?;
@@ -755,7 +792,10 @@ pub fn prepare_occurrence(
     }
     let preparation = Json::object(vec![
         ("schema", Json::string("SimLang-Occurrence-Preparation-v1")),
-        ("profile", Json::string(PROFILE_ID)),
+        (
+            "profile",
+            Json::string(if compact { COMPACT_PROFILE } else { PROFILE_ID }),
+        ),
         ("occurrence_label", Json::string(&options.occurrence_id)),
         ("epoch", Json::number(1)),
         ("generation", Json::number(1)),
@@ -794,13 +834,34 @@ pub fn prepare_occurrence(
             "conversion_profile",
             Json::string(realization::CONVERSION_PROFILE),
         ),
-        ("checked_document_json", Json::string(checked_json)),
+        checked_document,
         ("unit_count", Json::number(requests.len())),
         ("registered_assignment_count", Json::number(requests.len())),
         ("task_count", Json::number(tasks.len())),
         (
             "tasks",
-            Json::Array(tasks.iter().map(|t| t.evidence.clone()).collect()),
+            Json::Array(
+                tasks
+                    .iter()
+                    .map(|task| {
+                        if compact {
+                            // Exact recovery re-derives every task from the same source,
+                            // graph and allocations, and compares these ordered digests.
+                            Json::object(vec![
+                                ("identity", Json::string(&task.identity)),
+                                (
+                                    "evidence_sha256",
+                                    Json::string(identity::sha256_hex(
+                                        task.evidence.render().as_bytes(),
+                                    )),
+                                ),
+                            ])
+                        } else {
+                            task.evidence.clone()
+                        }
+                    })
+                    .collect(),
+            ),
         ),
         ("primitive_words_consumed", Json::number(0)),
         ("numeric_candidates", Json::number(0)),
@@ -3410,6 +3471,67 @@ mod tests {
         assert_eq!(before, retained_tree(&root.0));
         fs::remove_file(key).unwrap();
         assert!(reopen(&source, &root.0).is_ok());
+    }
+
+    #[test]
+    fn registered_a4_inference_uses_existing_compact_registration_bounds() {
+        let authority = include_str!("../../../../qualification/a4/A4_StatisticalInference.siml");
+        let start = authority.find("    evaluate {").unwrap();
+        let stop = authority.find("    replication {").unwrap();
+        let fixture = format!(
+            "{}    evaluate {{ WaldCoverage = coverage(Inference.wald_interval, uncertainty = none) }}\n{}",
+            &authority[..start],
+            &authority[stop..],
+        );
+        let start = fixture.find("    table(").unwrap();
+        let fixture = format!("{}    table(WaldCoverage)\n}}", &fixture[..start]);
+        for (reps, units) in [(1, 8), (4, 32)] {
+            let fixture = fixture.replace("replicates = 4", &format!("replicates = {reps}"));
+            let document = crate::source::check_and_plan(
+                fixture.as_bytes(),
+                "a4-compact-registration-fixture.sl",
+                None,
+            )
+            .unwrap();
+            let prepared = prepare_checked_occurrence(
+                &document,
+                OccurrenceOptions::new("a4-compact-registration-fixture"),
+            )
+            .unwrap();
+            assert_eq!(prepared.document().plan().unit_count(), units);
+            assert_eq!(
+                text(field(prepared.evidence(), "descriptor").unwrap(), "profile").unwrap(),
+                COMPACT_PROFILE,
+            );
+        }
+    }
+
+    #[test]
+    fn frozen_a4_reports_admit_the_original_32_unit_compact_registration() {
+        let authority = include_str!("../../../../qualification/a4/A4_StatisticalInference.siml");
+        let document = crate::source::check_and_plan(
+            authority.as_bytes(),
+            "A4_StatisticalInference.siml",
+            None,
+        )
+        .unwrap();
+        let prepared = prepare_checked_occurrence(
+            &document,
+            OccurrenceOptions::new("frozen-a4-registration-preflight"),
+        )
+        .unwrap();
+        assert_eq!(prepared.document().plan().unit_count(), 32);
+        assert_eq!(
+            prepared
+                .tasks()
+                .iter()
+                .filter(|task| task.begin_eligible())
+                .count(),
+            32
+        );
+        let descriptor = field(prepared.evidence(), "descriptor").unwrap();
+        assert_eq!(text(descriptor, "profile").unwrap(), COMPACT_PROFILE);
+        assert_eq!(number(descriptor, "primitive_words_consumed").unwrap(), 0);
     }
 
     #[test]

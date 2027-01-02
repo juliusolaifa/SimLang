@@ -288,13 +288,28 @@ fn derive_tasks_from(
                 "source-derived node is not registered for exact unit",
             )
         })?;
+        let registered_task = roster
+            .iter()
+            .find(|task| task.identity() == id)
+            .expect("retained registered task");
+        if registered_task.operation() == "conditional.not_applicable" {
+            let expression = expression.as_ref().ok_or_else(|| {
+                ConsumerError::new(
+                    "CONDITIONAL_PLAN",
+                    "inactive role requires its checked expression",
+                )
+            })?;
+            require(
+                text(expression, "tag")? == "registered_family_case"
+                    && field(expression, "selected")? == &Json::Bool(false)
+                    && field(expression, "selected_expression")? == &Json::Null,
+                "CONDITIONAL_PLAN",
+                "inactive role has an inconsistent execution plan",
+            )?;
+            return Ok(());
+        }
         tasks.push(Task {
-            registered: roster
-                .iter()
-                .find(|t| t.identity() == id)
-                .expect("retained registered task")
-                .evidence()
-                .clone(),
+            registered: registered_task.evidence().clone(),
             kind,
             name: name.to_owned(),
             ty,
@@ -743,6 +758,9 @@ fn decode_retained_result(result: &Json, output_type: &Json) -> Result<Numeric> 
                 .iter()
                 .map(|n| crate::recovery::decode_binary64(n).ok_or_else(invalid))
                 .collect::<Result<_>>()?,
+        ),
+        "registered_coefficient_standard_errors" => Value::RegressionStandardErrors(
+            crate::registered_fit::CoefficientStandardErrors::decode(value).ok_or_else(invalid)?,
         ),
         "registered_regression_fit" => Value::RegressionFit(
             crate::registered_fit::FitValue::decode(value).ok_or_else(invalid)?,
@@ -1602,7 +1620,38 @@ impl OccurrenceStore {
                 )
             })?;
         let result = field(field(&retained, "descriptor")?, "result")?;
-        let value = decode_retained_result(result, &context.task.ty)?;
+        let value = if text(result, "status")? == "NumericalUnavailable"
+            && context.task.expression.as_ref().is_some_and(|expression| {
+                let active = expression.get("selected_expression").unwrap_or(expression);
+                !crate::registered_fit::is_fit(active)
+                    && match result.get("code").and_then(Json::as_str) {
+                        Some("FIT_NO_FINITE_POISSON_MLE" | "FIT_STANDARD_ERROR_UNAVAILABLE") => {
+                            true
+                        }
+                        Some(
+                            "FIT_LIKELIHOOD_ORDER_UNRESOLVED"
+                            | "FIT_LIKELIHOOD_NUMERICS"
+                            | "FIT_INTERVAL_UNAVAILABLE",
+                        ) => {
+                            context.task.declaration.get("inference_contract").is_some()
+                                || active.get("tag").and_then(Json::as_str)
+                                    == Some("registered_likelihood_ratio")
+                        }
+                        _ => false,
+                    }
+            }) {
+            // Reconcile only checked projection and inference failure evidence
+            // using the original committed inputs. No fit or new task can run.
+            let original = context.evaluate();
+            require(
+                numeric_json(&original) == *result,
+                "RECOVERY_CONSUMER_OUTCOME",
+                "retained scientific failure lacks its exact original fitted provenance",
+            )?;
+            original
+        } else {
+            decode_retained_result(result, &context.task.ty)?
+        };
         let plan = plan(&context, &value)?;
         require(
             self.retained_record_bytes(&begin_name)? == context.begin.render()

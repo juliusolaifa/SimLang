@@ -22,6 +22,10 @@ pub const MAX_UNITS: usize = 16;
 pub const MAX_EXECUTABLE_TASKS: usize = 256;
 pub const MAX_RETAINED_RECORDS: usize = 3 + 3 * MAX_EXECUTABLE_TASKS + MAX_UNITS + 2;
 pub const MAX_HISTORY_BYTES: usize = 3 * 1024 * 1024 * 1024;
+pub(crate) const REGRESSION_UNITS: usize = 32;
+pub(crate) const REGRESSION_EXECUTABLE_TASKS: usize = 1024;
+const REGRESSION_MAX_HISTORY_BYTES: usize = 6 * 1024 * 1024 * 1024;
+const REGRESSION_PROFILE_ID: &str = "bounded-balanced-regression-serial-32-v1";
 pub const TRANSIENT_DESCRIPTOR_RESERVE: usize = 16;
 pub const SCHEDULE_FILE: &str = "SCHEDULE.json";
 pub const RECONCILIATION_FILE: &str = "SERIAL-RECONCILIATION.json";
@@ -207,8 +211,56 @@ impl TaskRole {
         ])
     }
 }
+#[derive(Copy, Clone, Debug)]
+enum ResourceProfile {
+    Baseline,
+    BalancedRegression,
+}
+impl ResourceProfile {
+    fn for_document(document: &VerifiedDocument) -> Result<Self> {
+        if document.plan().unit_count() <= MAX_UNITS as u64 {
+            Ok(Self::Baseline)
+        } else if crate::ordered_rows::complete_roster(document) {
+            Ok(Self::BalancedRegression)
+        } else {
+            Err(SerialError::new(
+                "SERIAL_UNIT_LIMIT",
+                "complete roster must fit the original 16 units or the registered 32-unit regression profile",
+            ))
+        }
+    }
+    fn id(self) -> &'static str {
+        match self {
+            Self::Baseline => PROFILE_ID,
+            Self::BalancedRegression => REGRESSION_PROFILE_ID,
+        }
+    }
+    fn units(self) -> usize {
+        match self {
+            Self::Baseline => MAX_UNITS,
+            Self::BalancedRegression => REGRESSION_UNITS,
+        }
+    }
+    fn tasks(self) -> usize {
+        match self {
+            Self::Baseline => MAX_EXECUTABLE_TASKS,
+            Self::BalancedRegression => REGRESSION_EXECUTABLE_TASKS,
+        }
+    }
+    fn records(self) -> usize {
+        3 + 3 * self.tasks() + self.units() + 2
+    }
+    fn bytes(self) -> usize {
+        match self {
+            Self::Baseline => MAX_HISTORY_BYTES,
+            Self::BalancedRegression => REGRESSION_MAX_HISTORY_BYTES,
+        }
+    }
+}
+
 #[derive(Debug)]
 struct ResourcePlan {
+    profile: ResourceProfile,
     records: usize,
     directories: usize,
     history: usize,
@@ -216,10 +268,10 @@ struct ResourcePlan {
 impl ResourcePlan {
     fn json(&self) -> Json {
         Json::object(vec![
-            ("max_units", Json::number(MAX_UNITS)),
-            ("max_executable_tasks", Json::number(MAX_EXECUTABLE_TASKS)),
-            ("max_retained_records", Json::number(MAX_RETAINED_RECORDS)),
-            ("max_history_bytes", Json::number(MAX_HISTORY_BYTES)),
+            ("max_units", Json::number(self.profile.units())),
+            ("max_executable_tasks", Json::number(self.profile.tasks())),
+            ("max_retained_records", Json::number(self.profile.records())),
+            ("max_history_bytes", Json::number(self.profile.bytes())),
             (
                 "metadata_record_ceiling",
                 Json::number(occurrence::MAX_REGISTRATION_BYTES),
@@ -371,6 +423,7 @@ pub struct PreparedSerial {
     resources: ResourcePlan,
 }
 pub fn prepare(document: &VerifiedDocument, options: OccurrenceOptions) -> Result<PreparedSerial> {
+    let profile = ResourceProfile::for_document(document)?;
     let prepared = occurrence::prepare_occurrence(document, options)?;
     let mut generators: Vec<_> = prepared
         .tasks()
@@ -379,9 +432,9 @@ pub fn prepare(document: &VerifiedDocument, options: OccurrenceOptions) -> Resul
         .collect();
     generators.sort_by(|a, b| (a.scenario(), a.replicate()).cmp(&(b.scenario(), b.replicate())));
     require(
-        !generators.is_empty() && generators.len() <= MAX_UNITS,
+        !generators.is_empty() && generators.len() <= profile.units(),
         "SERIAL_UNIT_LIMIT",
-        "complete registered unit roster exceeds 16 units",
+        "complete registered unit roster exceeds its selected serial resource profile",
     )?;
     require(
         desc(prepared.evidence())
@@ -422,6 +475,8 @@ pub fn prepare(document: &VerifiedDocument, options: OccurrenceOptions) -> Resul
                 "design_literal" | "target_definition" | "exact_literal"
             ) {
                 "Declaration"
+            } else if task.operation() == "conditional.not_applicable" {
+                "NotApplicable"
             } else if task.operation().starts_with("metric.") {
                 "Evaluation"
             } else {
@@ -464,9 +519,9 @@ pub fn prepare(document: &VerifiedDocument, options: OccurrenceOptions) -> Resul
         "complete original registration must be partitioned before dispatch",
     )?;
     require(
-        execution.len() <= MAX_EXECUTABLE_TASKS,
+        execution.len() <= profile.tasks(),
         "SERIAL_TASK_LIMIT",
-        "complete registered generator and consumer roster exceeds 256 tasks",
+        "complete registered generator and consumer roster exceeds the selected profile",
     )?;
     let records = 3 + 3 * execution.len() + units.len() + 2;
     // Every actual consumer record is covered by the inherited per-cell history
@@ -480,11 +535,12 @@ pub fn prepare(document: &VerifiedDocument, options: OccurrenceOptions) -> Resul
                 + occurrence::MAX_REGISTRATION_BYTES)
         + 2 * occurrence::MAX_REGISTRATION_BYTES;
     require(
-        records <= MAX_RETAINED_RECORDS && history <= MAX_HISTORY_BYTES,
+        records <= profile.records() && history <= profile.bytes(),
         "SERIAL_HISTORY_LIMIT",
         "complete record or byte demand exceeds serial retention bounds",
     )?;
     let resources = ResourcePlan {
+        profile,
         records,
         directories: 1 + prepared.source_store().split('/').count(),
         history,
@@ -545,11 +601,12 @@ impl PreparedSerial {
                 SerialError::new("EVALUATION_RESOURCE_LIMIT", "history reservation overflow")
             })?;
         require(
-            history <= MAX_HISTORY_BYTES,
+            history <= self.resources.profile.bytes(),
             "EVALUATION_RESOURCE_LIMIT",
             "producer and evaluation history exceed the complete profile ceiling",
         )?;
         let resources = ResourcePlan {
+            profile: self.resources.profile,
             records,
             history,
             directories: self.resources.directories,
@@ -594,7 +651,7 @@ impl PreparedSerial {
             "simlang/serial/schedule/v1",
             Json::object(vec![
                 ("schema", Json::string("SimLang-Serial-Schedule-v1")),
-                ("profile", Json::string(PROFILE_ID)),
+                ("profile", Json::string(self.resources.profile.id())),
                 (
                     "preparation_identity",
                     Json::string(self.prepared.identity()),
@@ -699,7 +756,7 @@ impl PreparedSerial {
             "simlang/serial/schedule/v1",
             Json::object(vec![
                 ("schema", Json::string("SimLang-Serial-Schedule-v1")),
-                ("profile", Json::string(PROFILE_ID)),
+                ("profile", Json::string(resources.profile.id())),
                 ("preparation_identity", Json::string(preparation_identity)),
                 (
                     "registration_identity",
@@ -1334,6 +1391,14 @@ impl SerialStudy {
                             Json::Null,
                             Json::Null,
                         )
+                    } else if r.role == "NotApplicable" {
+                        (
+                            "VerifiedNonapplicability",
+                            Json::string("NotApplicable"),
+                            "NoScientificResult",
+                            Json::string("RegisteredFamilyNotSelected"),
+                            Json::Null,
+                        )
                     } else if r.role == "Evaluation" {
                         (
                             "DeferredEvaluation",
@@ -1533,7 +1598,7 @@ impl SerialStudy {
                     "schema",
                     Json::string("SimLang-Serial-UnitReconciliation-v1"),
                 ),
-                ("profile", Json::string(PROFILE_ID)),
+                ("profile", Json::string(self.resources.profile.id())),
                 ("schedule_identity", Json::string(id(&self.schedule))),
                 (
                     "registration_identity",
@@ -1590,7 +1655,7 @@ impl SerialStudy {
             "simlang/serial/reconciliation/v1",
             Json::object(vec![
                 ("schema", Json::string("SimLang-Serial-Reconciliation-v1")),
-                ("profile", Json::string(PROFILE_ID)),
+                ("profile", Json::string(self.resources.profile.id())),
                 ("schedule_identity", Json::string(id(&self.schedule))),
                 (
                     "registration_identity",
@@ -1653,7 +1718,7 @@ impl SerialStudy {
         };
         Json::object(vec![
             ("schema", Json::string("SimLang-Serial-Audit-v1")),
-            ("profile", Json::string(PROFILE_ID)),
+            ("profile", Json::string(self.resources.profile.id())),
             ("schedule_identity", Json::string(id(&self.schedule))),
             ("current_access_verified", Json::Bool(verified)),
             ("event_ordinal", Json::number(self.ordinal)),

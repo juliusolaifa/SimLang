@@ -16,6 +16,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+mod inference_metrics;
+mod regression_metrics;
+
 pub const PROFILE_ID: &str = "complete-cohort-scalar-evaluation-snapshots-reports-v1";
 pub const NUMERICAL_PROFILE: &str = "exact-represented-mean-scaled-error-rmse-closed-membership-v1";
 pub const MAX_EVALUATION_TASKS: usize = 128;
@@ -124,12 +127,24 @@ fn canonical(j: &Json) -> CanonicalValue {
         }
     }
 }
+fn closure_reference(unit: usize, identity: &str, digest: &str) -> Json {
+    Json::object(vec![
+        ("unit_index", Json::number(unit)),
+        ("identity", Json::string(identity)),
+        ("sha256", Json::string(digest)),
+    ])
+}
+
 fn bounded(j: &Json) -> Result<String> {
     let bytes = j.render();
     require(
         bytes.len() <= occurrence::MAX_REGISTRATION_BYTES,
         "EVALUATION_RECORD_LIMIT",
-        "complete evaluation metadata exceeds its registered record ceiling",
+        &format!(
+            "complete evaluation metadata requires {} bytes against its {}-byte record ceiling",
+            bytes.len(),
+            occurrence::MAX_REGISTRATION_BYTES
+        ),
     )?;
     Ok(bytes)
 }
@@ -191,9 +206,8 @@ fn numeric_json(value: &Numeric) -> Json {
         ]),
     }
 }
-fn reference(target: &Json) -> Result<Numeric> {
-    let x = Exact::parse(text(target, "definition_value")?)
-        .map_err(|e| EvaluationError::new(e.code, e.message))?;
+fn exact_reference(value: &str) -> Result<Numeric> {
+    let x = Exact::parse(value).map_err(|e| EvaluationError::new(e.code, e.message))?;
     let n = x.numerator().unsigned_abs();
     let d = x.denominator() as u128;
     let exactly_representable =
@@ -206,6 +220,43 @@ fn reference(target: &Json) -> Result<Numeric> {
             "source reference has no exact binary64 representation in this profile".to_owned(),
         ))
     })
+}
+
+fn reference(target: &Json) -> Result<Numeric> {
+    if let Json::Bool(truth) = field(target, "definition_value")? {
+        require(
+            text(field(target, "type")?, "domain")? == "Hypothesis"
+                && text(field(target, "statistical_contract")?, "role")? == "regression_slope_null",
+            "EVALUATION_REFERENCE",
+            "only the source-bound zero-slope truth carrier is applicable",
+        )?;
+        return Ok(Ok(Value::Boolean(*truth)));
+    }
+    if let Some(values) = field(target, "definition_value")?.as_array() {
+        require(
+            values.len() == 2
+                && text(field(target, "statistical_contract")?, "role")?
+                    == "regression_coefficients",
+            "EVALUATION_REFERENCE",
+            "only the registered ordered two-coordinate reference is supported",
+        )?;
+        let mut coordinates = Vec::new();
+        for item in values {
+            let exact = item.as_str().ok_or_else(|| {
+                EvaluationError::new(
+                    "EVALUATION_REFERENCE",
+                    "exact registered target coordinate required",
+                )
+            })?;
+            match exact_reference(exact)? {
+                Ok(value) => coordinates.push(as_scalar(&value)),
+                Err(error) => return Ok(Err(error)),
+            }
+        }
+        Ok(Ok(Value::Vector(coordinates)))
+    } else {
+        exact_reference(text(target, "definition_value")?)
+    }
 }
 
 // Exact summation of finite represented binary64 values at the common dyadic
@@ -438,8 +489,284 @@ impl Task {
     }
 }
 #[derive(Debug)]
+struct ReductionRequest {
+    scenario: String,
+    definition: Json,
+}
+impl ReductionRequest {
+    fn name(&self) -> &str {
+        self.definition
+            .get("name")
+            .and_then(Json::as_str)
+            .expect("checked request name")
+    }
+}
+
+impl EvaluationStudy {
+    fn coefficient_cells(&self) -> Result<Vec<Json>> {
+        use regression_metrics::{Estimator, calculate, failure_rate};
+
+        let mut cohorts: BTreeMap<(&str, &str), Vec<(usize, &Task)>> = BTreeMap::new();
+        for (cursor, task) in self.plan.tasks.iter().enumerate() {
+            cohorts
+                .entry((&task.scenario, task.name()))
+                .or_default()
+                .push((cursor, task));
+        }
+        let mut cells = Vec::new();
+        for request in &self.plan.coefficient_requests {
+            let definition = &request.definition;
+            let operation = text(definition, "operation")?;
+            let target = text(definition, "target")?;
+            let names = list(definition, "materializations")?;
+            let selected = names
+                .iter()
+                .map(|name| {
+                    let label = name.as_str().ok_or_else(|| {
+                        EvaluationError::new(
+                            "EVALUATION_DEPENDENCY",
+                            "exact materialization label required",
+                        )
+                    })?;
+                    cohorts
+                        .get(&(request.scenario.as_str(), label))
+                        .ok_or_else(|| {
+                            EvaluationError::new(
+                                "EVALUATION_DEPENDENCY",
+                                "original coefficient cohort absent",
+                            )
+                        })
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let first = selected.first().ok_or_else(|| {
+                EvaluationError::new(
+                    "EVALUATION_DEPENDENCY",
+                    "coefficient operand cohort required",
+                )
+            })?;
+            let declared = first.len();
+            let original = first[0].1;
+            for group in &selected {
+                require(
+                    group.len() == declared
+                        && group.iter().zip(*first).all(|((_, other), (_, primary))| {
+                            other.unit == primary.unit
+                                && other.replicate == primary.replicate
+                                && other.target.get("identity").and_then(Json::as_str)
+                                    == Some(target)
+                        }),
+                    "EVALUATION_PAIRED_COHORT",
+                    "original coefficient cohorts differ in unit or target identity",
+                )?;
+            }
+            let available_at = |index: usize, require_operand: bool| {
+                selected.iter().all(|group| {
+                    self.accepted
+                        .get(group[index].0)
+                        .is_some_and(|accept| !require_operand || accept.contribution.is_ok())
+                })
+            };
+            let committed = (0..declared)
+                .filter(|index| available_at(*index, false))
+                .count();
+            let available = (0..declared)
+                .filter(|index| available_at(*index, true))
+                .count();
+            let complete = committed == declared;
+            let gaussian =
+                text(field(&original.target, "statistical_contract")?, "family")? == "Gaussian";
+            let mut value = Json::Null;
+            let mut uncertainty = Json::Null;
+            let mut risk = Json::Null;
+            let mut reason = "CompleteDeclaredEligibleCohort";
+            let mut available_result = false;
+            let mcse = operation == "mcse";
+            if !complete {
+                reason = "PendingEvaluation";
+            } else if operation == "failure_rate" {
+                let indicators = first
+                    .iter()
+                    .map(|(cursor, _)| match &self.accepted[*cursor].contribution {
+                        Ok(_) => Some(0.0),
+                        Err(("FIT_NO_FINITE_POISSON_MLE", _)) => Some(1.0),
+                        Err(_) => None,
+                    })
+                    .collect::<Option<Vec<_>>>();
+                match indicators.and_then(|values| failure_rate(&values).ok()) {
+                    Some(rate) => {
+                        available_result = true;
+                        value = rate.json();
+                    }
+                    None => reason = "UnresolvedFailureClassification",
+                }
+            } else if !gaussian {
+                reason = if mcse {
+                    "no_registered_structured_uncertainty_model"
+                } else {
+                    "unconditional_finite_estimator_not_defined"
+                };
+            } else {
+                let values = |group: &[(usize, &Task)]| {
+                    group
+                        .iter()
+                        .map(|(cursor, _)| match &self.accepted[*cursor].contribution {
+                            Ok(Value::Vector(v)) => <[f64; 2]>::try_from(v.as_slice()).ok(),
+                            _ => None,
+                        })
+                        .collect::<Option<Vec<_>>>()
+                };
+                let groups = selected
+                    .iter()
+                    .map(|group| values(group))
+                    .collect::<Option<Vec<_>>>();
+                if let Some(groups) = groups {
+                    let estimator = Estimator::parse(text(definition, "base_operation")?)
+                        .ok_or_else(|| {
+                            EvaluationError::new(
+                                "EVALUATION_OPERATION",
+                                "unregistered coefficient reduction",
+                            )
+                        })?;
+                    match calculate(
+                        estimator,
+                        &groups[0],
+                        groups.get(1).map(Vec::as_slice),
+                        mcse,
+                    ) {
+                        Ok(result) => {
+                            available_result = true;
+                            value = result.value;
+                            uncertainty = result.uncertainty;
+                            risk = result.risk;
+                        }
+                        Err((code, _)) => reason = code,
+                    }
+                    let reductions = if self.validating_history {
+                        &self.verified_snapshot_reductions
+                    } else {
+                        &self.snapshot_aggregate_reductions
+                    };
+                    reductions.set(reductions.get() + 1);
+                } else {
+                    reason = "UnavailableMandatoryContribution";
+                }
+            }
+            let contributions = selected
+                .iter()
+                .map(|group| {
+                    Json::Array(
+                        group
+                            .iter()
+                            .map(|(cursor, task)| {
+                                let commit =
+                                    self.accepted.get(*cursor).map(|value| id(&value.commit));
+                                Json::object(vec![
+                                    ("unit_index", Json::number(task.unit)),
+                                    ("task_identity", Json::string(task.id())),
+                                    ("commit_identity", commit.map_or(Json::Null, Json::string)),
+                                ])
+                            })
+                            .collect(),
+                    )
+                })
+                .collect();
+            let revision = identity::identify(
+                "simlang/evaluation/coefficient-reduction/v1",
+                &canonical(&Json::object(vec![
+                    ("scenario", Json::string(&request.scenario)),
+                    ("source", self.plan.report.clone()),
+                    ("definition", definition.clone()),
+                ])),
+            )
+            .map_err(|error| EvaluationError::new(error.code, error.message))?;
+            cells.push(Json::object(vec![
+                ("scenario", Json::string(&request.scenario)),
+                ("evaluation_name", Json::string(request.name())),
+                ("evaluation_revision", Json::string(revision.sha256)),
+                ("operation", Json::string(operation)),
+                ("population", Json::string("eligible")),
+                (
+                    "denominator_policy",
+                    Json::string("complete_declared_eligible_cohort"),
+                ),
+                ("missing_operands", Json::string("withhold_point_estimate")),
+                ("declared_units", Json::number(declared)),
+                ("known_eligible", Json::number(declared)),
+                ("known_ineligible", Json::number(0)),
+                ("unknown_eligibility", Json::number(0)),
+                ("available_operands", Json::number(available)),
+                ("available_references", Json::number(declared)),
+                ("committed_evaluations", Json::number(committed)),
+                ("available_contributions", Json::number(available)),
+                ("pending_evaluations", Json::number(declared - committed)),
+                (
+                    "unavailable_contributions",
+                    Json::number(committed - available),
+                ),
+                (
+                    "missing_mandatory_contributions",
+                    Json::number(declared - available),
+                ),
+                (
+                    "status",
+                    Json::string(if available_result {
+                        "Available"
+                    } else {
+                        "Withheld"
+                    }),
+                ),
+                ("reason", Json::string(reason)),
+                (
+                    "denominator",
+                    if available_result {
+                        Json::number(declared)
+                    } else {
+                        Json::Null
+                    },
+                ),
+                ("value", value.clone()),
+                (
+                    "uncertainty",
+                    if mcse && available_result {
+                        uncertainty
+                    } else {
+                        Json::string(if mcse { "Withheld" } else { "NotRequested" })
+                    },
+                ),
+                ("mcse", if mcse { value } else { Json::Null }),
+                ("nominal_calibration_qualified", Json::Bool(false)),
+                ("target", Json::string(target)),
+                (
+                    "method_producers",
+                    Json::Array(
+                        selected
+                            .iter()
+                            .map(|group| {
+                                child_identity(&group[0].1.definition, "producer_identity")
+                            })
+                            .collect(),
+                    ),
+                ),
+                ("contribution_commits", Json::Array(contributions)),
+                ("quadratic_risk", risk),
+            ]));
+        }
+        Ok(cells)
+    }
+}
+
+fn child_identity(descriptor: &Json, field: &str) -> Json {
+    descriptor
+        .get(field)
+        .expect("checked producer identity")
+        .clone()
+}
+
+#[derive(Debug)]
 struct Plan {
     tasks: Vec<Task>,
+    coefficient_requests: Vec<ReductionRequest>,
+    inference_requests: Vec<ReductionRequest>,
     units: usize,
     report: Json,
     report_identity: String,
@@ -468,6 +795,26 @@ fn derive(prepared: &PreparedSerial) -> Result<Plan> {
         .collect();
     generators.sort_by(|a, b| (a.scenario(), a.replicate()).cmp(&(b.scenario(), b.replicate())));
     let mut tasks = Vec::new();
+    let mut coefficient_requests = Vec::new();
+    let mut inference_requests = Vec::new();
+    for scenario in list(scientific, "scenarios")? {
+        for (key, requests) in [
+            ("coefficient_reports", &mut coefficient_requests),
+            ("inference_reports", &mut inference_requests),
+        ] {
+            if let Some(definitions) = scenario.get(key) {
+                let definitions = definitions.as_array().ok_or_else(|| {
+                    EvaluationError::new("EVALUATION_OPERATION", "source requests must form a list")
+                })?;
+                for definition in definitions {
+                    requests.push(ReductionRequest {
+                        scenario: text(scenario, "identity")?.to_owned(),
+                        definition: definition.clone(),
+                    });
+                }
+            }
+        }
+    }
     let mut seen = BTreeSet::new();
     for (unit, generator) in generators.iter().enumerate() {
         let scenario = list(scientific, "scenarios")?
@@ -488,9 +835,17 @@ fn derive(prepared: &PreparedSerial) -> Result<Plan> {
             )?;
             let operation = text(definition, "operation")?;
             require(
-                matches!(operation, "bias" | "rmse" | "coverage"),
+                matches!(
+                    operation,
+                    "bias"
+                        | "rmse"
+                        | "coverage"
+                        | "coefficient_error"
+                        | "inference_interval"
+                        | "inference_decision"
+                ),
                 "EVALUATION_OPERATION",
-                "only registered scalar metrics are supported",
+                "only registered scalar metrics and ordered coefficient contributions are supported",
             )?;
             let logical = key(
                 "evaluation",
@@ -566,14 +921,24 @@ fn derive(prepared: &PreparedSerial) -> Result<Plan> {
             require(
                 field(operand_type, "target")? == field(target, "identity")?
                     && text(operand_type, "kind")?
-                        == if operation == "coverage" {
-                            "confidence_set"
-                        } else {
-                            "estimate"
+                        == match operation {
+                            "coverage" | "inference_interval" => "confidence_set",
+                            "inference_decision" => "test_decision",
+                            _ => "estimate",
                         },
                 "EVALUATION_ROLE",
                 "exact role and nominal target required",
             )?;
+            if operation == "coefficient_error" {
+                require(
+                    text(operand_type, "domain")? == "Real"
+                        && list(operand_type, "shape")? == [Json::number(2)]
+                        && text(field(target, "statistical_contract")?, "role")?
+                            == "regression_coefficients",
+                    "EVALUATION_COEFFICIENT_CARRIER",
+                    "exact ordered coefficient target and estimate carrier required",
+                )?;
+            }
             require(
                 text(reference, "producer")?
                     == key("target", &[generator.scenario(), text(target, "name")?])
@@ -625,7 +990,17 @@ fn derive(prepared: &PreparedSerial) -> Result<Plan> {
             )?;
             let contribution_key = key(
                 "contribution",
-                &[id(&revision), generator.identity(), "scalar_metric"],
+                &[
+                    id(&revision),
+                    generator.identity(),
+                    if matches!(operation, "inference_interval" | "inference_decision") {
+                        "registered_inference_contribution"
+                    } else if operation == "coefficient_error" {
+                        "ordered_coefficient_error"
+                    } else {
+                        "scalar_metric"
+                    },
+                ],
             );
             tasks.push(Task {
                 registered: registered.evidence().clone(),
@@ -757,6 +1132,8 @@ fn derive(prepared: &PreparedSerial) -> Result<Plan> {
     )?;
     Ok(Plan {
         tasks,
+        coefficient_requests,
+        inference_requests,
         units: generators.len(),
         report,
         report_identity: document.report_request_identity().to_owned(),
@@ -778,7 +1155,13 @@ pub fn prepare(
     options: OccurrenceOptions,
 ) -> Result<PreparedEvaluation> {
     let producer = serial::prepare(document, options)?;
-    let plan = derive(&producer)?;
+    let plan = derive(&producer).map_err(|error| {
+        if error.code == "EVALUATION_RECORD_LIMIT" {
+            EvaluationError::new(error.code, format!("evaluation plan: {}", error.message))
+        } else {
+            error
+        }
+    })?;
     producer.evaluation_resource_admission(plan.additional_records, plan.additional_history)?;
     let metadata_admission = metadata_preflight(&producer, &plan)?;
     Ok(PreparedEvaluation {
@@ -1023,11 +1406,19 @@ impl OriginalEvaluationHistory {
                 .retain_metadata(name)
                 .map_err(serial::SerialError::from)?)
         }
-        fn ordinal(record: &Json) -> Result<usize> {
+        let ordinal = |record: &Json| -> Result<usize> {
             // At most one two-event recovery transition can follow each
             // original event. Bounds include initial and producer metadata.
-            let original_events = 2 * (serial::MAX_EXECUTABLE_TASKS + MAX_EVALUATION_TASKS)
-                + 2 * serial::MAX_UNITS
+            let (producer_tasks, units) = if plan.units == serial::REGRESSION_UNITS {
+                (
+                    serial::REGRESSION_EXECUTABLE_TASKS,
+                    serial::REGRESSION_UNITS,
+                )
+            } else {
+                (serial::MAX_EXECUTABLE_TASKS, serial::MAX_UNITS)
+            };
+            let original_events = 2 * (producer_tasks + MAX_EVALUATION_TASKS)
+                + 2 * units
                 + MAX_SNAPSHOTS
                 + MAX_REPORTS
                 + 2;
@@ -1040,7 +1431,7 @@ impl OriginalEvaluationHistory {
                         "original evaluation event ordinal is outside the bounded native profile",
                     )
                 })
-        }
+        };
         fn retain_pair(
             original: &mut crate::occurrence::OriginalRegistration,
             predecessor: usize,
@@ -1670,10 +2061,13 @@ impl EvaluationStudy {
                 ("contribution_key", Json::string(&task.contribution_key)),
                 (
                     "contribution_role",
-                    Json::string(if task.operation() == "coverage" {
-                        "closed_interval_membership"
-                    } else {
-                        "signed_error_factor"
+                    Json::string(match task.operation() {
+                        "coverage" => "closed_interval_membership",
+                        "coefficient_error" => "ordered_coefficient_error",
+                        "inference_interval" | "inference_decision" => {
+                            "registered_inference_contribution"
+                        }
+                        _ => "signed_error_factor",
                     }),
                 ),
                 ("selection", selection),
@@ -1863,11 +2257,23 @@ impl EvaluationStudy {
             let operand = self.producer.evaluation_operand(&task.operand_task)?;
             let reference = reference(&task.target)?;
             let accepted = self.accepted.get(i);
-            rows.push(binding_row(task, &operand, &reference, accepted));
+            rows.push(binding_row(
+                task,
+                &operand,
+                &reference,
+                accepted,
+                !self.plan.inference_requests.is_empty(),
+            )?);
         }
         Ok(rows)
     }
     fn cells(&self) -> Result<Vec<Json>> {
+        if !self.plan.inference_requests.is_empty() {
+            return inference_metrics::cells(self);
+        }
+        if !self.plan.coefficient_requests.is_empty() {
+            return self.coefficient_cells();
+        }
         let mut groups: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
         for (i, t) in self.plan.tasks.iter().enumerate() {
             groups.entry(id(&t.revision)).or_default().push(i);
@@ -2028,6 +2434,28 @@ impl EvaluationStudy {
             "registered snapshot ceiling reached",
         )?;
         let version = self.snapshots.len() + 1;
+        let closure_evidence = if self.plan.units == serial::REGRESSION_UNITS
+            || !self.plan.inference_requests.is_empty()
+        {
+            (
+                "unit_closure_references_v1",
+                Json::Array(
+                    self.closures
+                        .iter()
+                        .enumerate()
+                        .map(|(index, closure)| {
+                            closure_reference(
+                                index + 1,
+                                id(closure),
+                                &identity::sha256_hex(closure.render().as_bytes()),
+                            )
+                        })
+                        .collect(),
+                ),
+            )
+        } else {
+            ("unit_closures", Json::Array(self.closures.clone()))
+        };
         let record = self.event(
             "ImmutableSnapshot",
             vec![
@@ -2061,7 +2489,7 @@ impl EvaluationStudy {
                 ("operand_map", Json::Array(self.operand_map()?)),
                 ("selection", Json::Array(self.selection()?)),
                 ("cells", Json::Array(self.cells()?)),
-                ("unit_closures", Json::Array(self.closures.clone())),
+                closure_evidence,
                 ("registered_units", Json::number(self.plan.units)),
                 (
                     "scientific_units_completed",
@@ -2439,6 +2867,26 @@ fn contribution_value(
 ) -> Numeric {
     let value = value?;
     let truth = reference.as_ref().map_err(Clone::clone)?;
+    if matches!(operation, "inference_interval" | "inference_decision") {
+        return inference_metrics::contribution(operation, value, truth);
+    }
+    if operation == "coefficient_error" {
+        if let (Value::Vector(point), Value::Vector(reference)) = (value, truth)
+            && point.len() == 2
+            && reference.len() == 2
+        {
+            let errors = point
+                .iter()
+                .zip(reference)
+                .map(|(point, reference)| scalar(point - reference).map(|value| as_scalar(&value)))
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            return Ok(Value::Vector(errors));
+        }
+        return Err((
+            "EVALUATION_COEFFICIENT_CARRIER",
+            "exact ordered vector and target required".to_owned(),
+        ));
+    }
     let truth = as_scalar(truth);
     if operation == "coverage" {
         match value {
@@ -2490,11 +2938,26 @@ fn public_cell(cell: &Json) -> Json {
         "mcse",
         "nominal_calibration_qualified",
     ];
-    Json::object(
-        keys.iter()
-            .map(|k| (*k, cell.get(k).expect("sealed cell field").clone()))
-            .collect(),
-    )
+    let mut fields: Vec<_> = keys
+        .iter()
+        .map(|k| (*k, cell.get(k).expect("sealed cell field").clone()))
+        .collect();
+    for key in [
+        "target",
+        "method_producers",
+        "contribution_commits",
+        "hypothesis_truth",
+        "population_status",
+        "inference_eligibility",
+        "descriptive_complete_cohort_rate",
+        "descriptive_denominator",
+        "quadratic_risk",
+    ] {
+        if let Some(value) = cell.get(key) {
+            fields.push((key, value.clone()));
+        }
+    }
+    Json::object(fields)
 }
 
 /// Deterministic typed component controls. These do not admit or execute a unit.
@@ -2695,6 +3158,50 @@ impl EvaluationStudy {
         Ok(map.into_values().collect())
     }
 }
+fn reduction_cell_reservation(
+    plan: &Plan,
+    request: &ReductionRequest,
+    inference: bool,
+) -> Result<Json> {
+    if inference {
+        return inference_metrics::reserve_cell(plan, request);
+    }
+    let mut inputs = Vec::new();
+    for name in list(&request.definition, "materializations")? {
+        for task in plan
+            .tasks
+            .iter()
+            .filter(|task| task.scenario == request.scenario && Some(task.name()) == name.as_str())
+        {
+            inputs.push(Json::object(vec![
+                (
+                    "operand",
+                    field(&task.definition, "producer_identity")?.clone(),
+                ),
+                ("task_identity", Json::string(task.id())),
+                ("commit_identity", Json::string("0".repeat(64))),
+                ("unit_index", Json::number(task.unit)),
+            ]));
+        }
+    }
+    require(
+        !inputs.is_empty(),
+        "EVALUATION_DEPENDENCY",
+        "report has no original eligible contributions",
+    )?;
+    Ok(Json::object(vec![
+        ("scenario", Json::string(&request.scenario)),
+        ("source_request", request.definition.clone()),
+        ("input_reservation", Json::Array(inputs)),
+        // Bounded result, status, and covariance fields have at most nine
+        // represented entries each, all using 16 hexadecimal digits.
+        (
+            "fixed_result_and_custody_fields",
+            Json::string("x".repeat(4096)),
+        ),
+    ]))
+}
+
 fn metadata_preflight(producer: &PreparedSerial, plan: &Plan) -> Result<Json> {
     let request = field(&plan.report, "request")?;
     let tables = list(request, "tables")?;
@@ -2706,6 +3213,17 @@ fn metadata_preflight(producer: &PreparedSerial, plan: &Plan) -> Result<Json> {
     let scenarios: BTreeSet<_> = plan.tasks.iter().map(|t| t.scenario.as_str()).collect();
     let mut projections = Vec::new();
     let mut projected_cells = 0usize;
+    let inference = !plan.inference_requests.is_empty();
+    let max_cells = if inference {
+        inference_metrics::MAX_CELLS
+    } else {
+        MAX_REPORT_CELLS
+    };
+    let reductions = if inference {
+        &plan.inference_requests
+    } else {
+        &plan.coefficient_requests
+    };
     for (i, columns) in tables.iter().enumerate() {
         let columns = columns.as_array().ok_or_else(|| {
             EvaluationError::new("EVALUATION_REPORT_REQUEST", "source table columns required")
@@ -2716,7 +3234,7 @@ fn metadata_preflight(producer: &PreparedSerial, plan: &Plan) -> Result<Json> {
                 EvaluationError::new("EVALUATION_REPORT_CELL_LIMIT", "report cell count overflow")
             })?;
         require(
-            projected_cells <= MAX_REPORT_CELLS,
+            projected_cells <= max_cells,
             "EVALUATION_REPORT_CELL_LIMIT",
             "complete source report cell count exceeds the bounded profile",
         )?;
@@ -2724,6 +3242,22 @@ fn metadata_preflight(producer: &PreparedSerial, plan: &Plan) -> Result<Json> {
         for scenario in &scenarios {
             let mut cells = Vec::new();
             for column in columns {
+                if !reductions.is_empty() {
+                    let request = reductions
+                        .iter()
+                        .find(|request| {
+                            request.scenario.as_str() == *scenario
+                                && Some(request.name()) == column.as_str()
+                        })
+                        .ok_or_else(|| {
+                            EvaluationError::new(
+                                "EVALUATION_REPORT_PROJECTION",
+                                "source requested coefficient report cell is absent",
+                            )
+                        })?;
+                    cells.push(reduction_cell_reservation(plan, request, inference)?);
+                    continue;
+                }
                 let task = plan
                     .tasks
                     .iter()
@@ -2788,11 +3322,27 @@ fn metadata_preflight(producer: &PreparedSerial, plan: &Plan) -> Result<Json> {
         ("source_request", plan.report.clone()),
         ("envelope_reservation", Json::string("x".repeat(16384))),
     ]);
-    let report_bytes = bounded(&report_reservation)?.len();
-    let snapshot_bytes = snapshot_reservation(producer, plan)?;
+    let report_bytes = bounded(&report_reservation)
+        .map_err(|error| {
+            EvaluationError::new(
+                error.code,
+                format!("public report reservation: {}", error.message),
+            )
+        })?
+        .len();
+    let snapshot_bytes = snapshot_reservation(producer, plan).map_err(|error| {
+        if error.code == "EVALUATION_RECORD_LIMIT" {
+            EvaluationError::new(
+                error.code,
+                format!("immutable snapshot reservation: {}", error.message),
+            )
+        } else {
+            error
+        }
+    })?;
     Ok(Json::object(vec![
         ("max_report_tables", Json::number(MAX_REPORT_TABLES)),
-        ("max_report_cells", Json::number(MAX_REPORT_CELLS)),
+        ("max_report_cells", Json::number(max_cells)),
         ("source_report_tables", Json::number(tables.len())),
         ("source_report_cells", Json::number(projected_cells)),
         (
@@ -2821,8 +3371,22 @@ fn binding_row(
     operand: &EvaluationOperand,
     reference: &Numeric,
     accepted: Option<&Accepted>,
-) -> Json {
-    Json::object(vec![
+    compact: bool,
+) -> Result<Json> {
+    let selection = operand_selection(task, operand, reference);
+    let selection = if compact {
+        (
+            "selection_identity",
+            Json::string(
+                identity::identify("simlang/evaluation/selection/v1", &canonical(&selection))
+                    .map_err(|e| EvaluationError::new(e.code, e.message))?
+                    .sha256,
+            ),
+        )
+    } else {
+        ("selection", selection)
+    };
+    Ok(Json::object(vec![
         (
             "selection_key",
             Json::string(key(
@@ -2841,7 +3405,7 @@ fn binding_row(
         ("evaluation_name", Json::string(task.name())),
         ("operation", Json::string(task.operation())),
         ("eligibility", Json::string("Eligible")),
-        ("selection", operand_selection(task, operand, reference)),
+        selection,
         (
             "disposition",
             Json::string(if accepted.is_none() {
@@ -2864,7 +3428,7 @@ fn binding_row(
             "contribution",
             accepted.map_or(Json::Null, |a| numeric_json(&a.contribution)),
         ),
-    ])
+    ]))
 }
 
 fn canonical_rows(
@@ -2948,6 +3512,8 @@ fn snapshot_reservation(producer: &PreparedSerial, plan: &Plan) -> Result<usize>
     let mut canonical = BTreeMap::new();
     let mut commits = BTreeMap::new();
     let mut groups: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    let inference = !plan.inference_requests.is_empty();
+    let closure_references = plan.units == serial::REGRESSION_UNITS || inference;
     for (i, task) in plan.tasks.iter().enumerate() {
         let operand = EvaluationOperand {
             value: Err(realization::RealizationError {
@@ -2974,7 +3540,13 @@ fn snapshot_reservation(producer: &PreparedSerial, plan: &Plan) -> Result<usize>
             commit: stub.clone(),
             contribution: unavailable.clone(),
         };
-        selected.push(binding_row(task, &operand, &unavailable, Some(&accepted)));
+        selected.push(binding_row(
+            task,
+            &operand,
+            &unavailable,
+            Some(&accepted),
+            inference,
+        )?);
         for (key, row) in canonical_rows(task, &operand, &unavailable)? {
             canonical.insert(key, row);
         }
@@ -3025,7 +3597,7 @@ fn snapshot_reservation(producer: &PreparedSerial, plan: &Plan) -> Result<usize>
             .filter(|(_, t)| t.unit == unit)
             .map(|(i, _)| commits.get(&i).expect("reserved commit").clone())
             .collect();
-        closures.push(reservation_event(
+        let closure = reservation_event(
             "UnitEvaluationClosure",
             vec![
                 ("unit_index", Json::number(unit)),
@@ -3042,7 +3614,15 @@ fn snapshot_reservation(producer: &PreparedSerial, plan: &Plan) -> Result<usize>
                 ("materialization_revision", Json::number(usize::MAX)),
                 ("scientific_units_completed", Json::number(unit)),
             ],
-        ));
+        );
+        if closure_references {
+            // Check the individual original record before reserving its fixed-size
+            // reference in the snapshot. Recovery authenticates both records.
+            bounded(&closure)?;
+            closures.push(closure_reference(unit, &"0".repeat(64), &"0".repeat(64)));
+        } else {
+            closures.push(closure);
+        }
     }
     let mut cells = Vec::new();
     for (revision, indices) in groups {
@@ -3095,6 +3675,17 @@ fn snapshot_reservation(producer: &PreparedSerial, plan: &Plan) -> Result<usize>
         fields.push(("unit_dispositions", Json::Array(dispositions)));
         cells.push(Json::object(fields));
     }
+    let reductions = if inference {
+        &plan.inference_requests
+    } else {
+        &plan.coefficient_requests
+    };
+    if !reductions.is_empty() {
+        cells = reductions
+            .iter()
+            .map(|request| reduction_cell_reservation(plan, request, inference))
+            .collect::<Result<_>>()?;
+    }
     let record = Json::object(vec![
         (
             "operand_map",
@@ -3102,7 +3693,14 @@ fn snapshot_reservation(producer: &PreparedSerial, plan: &Plan) -> Result<usize>
         ),
         ("selection", Json::Array(selected)),
         ("cells", Json::Array(cells)),
-        ("unit_closures", Json::Array(closures)),
+        (
+            if closure_references {
+                "unit_closure_references_v1"
+            } else {
+                "unit_closures"
+            },
+            Json::Array(closures),
+        ),
         ("source_request", plan.report.clone()),
         (
             "envelope_and_other_fixed_metadata_reservation",

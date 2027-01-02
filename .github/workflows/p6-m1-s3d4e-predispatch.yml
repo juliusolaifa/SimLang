@@ -1,0 +1,86 @@
+name: SimLang M1 S3D4E original-study nondispatch preflight
+on:
+  push:
+    branches: ['phase6/m1-s3d4e-predispatch']
+permissions:
+  contents: read
+concurrency:
+  group: simlang-m1-s3d4e-predispatch
+  cancel-in-progress: false
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CARGO_TERM_COLOR: never
+      RUSTUP_TOOLCHAIN: '1.101.0'
+      SIMLANG_BUILD_COMMIT: cb04f6e53e53657cd881d8a7515f128ca41ae21a
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the already-qualified native tree and frozen programs
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/m1-s3d4e-predispatch"
+          mkdir -p "$out"
+          test "$GITHUB_REF" = refs/heads/phase6/m1-s3d4e-predispatch
+          test "$(uname -sm)" = "Linux x86_64"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code "$SIMLANG_BUILD_COMMIT" HEAD -- native SimLang
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          a3=qualification/a3-r1/A3_RegressionAndCountModel.siml
+          a4=qualification/a4/A4_StatisticalInference.siml
+          git diff --exit-code ee38b7f630baa7f152c7fde92af88762432a3879 HEAD -- "$a3" "$a4"
+          sha256sum "$a3" "$a4" .github/workflows/p6-m1-s3d4e-predispatch.yml | tee "$out/SOURCE.sha256"
+      - name: Nondispatch source, task and resource preflight for both original studies
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/m1-s3d4e-predispatch"
+          rustup toolchain install 1.101.0 --profile minimal --component rustfmt
+          (cd native && cargo fmt --all -- --check && cargo build --workspace --locked --offline && cargo build -p simlang-engine --example regression_roster_custody --locked --offline)
+          cli="$PWD/native/target/debug/simlang"
+          driver="$PWD/native/target/debug/examples/regression_roster_custody"
+          "$cli" --version | tee "$out/native-version.txt"
+          for study in A3 A4; do
+            if test "$study" = A3; then
+              source="$PWD/qualification/a3-r1/A3_RegressionAndCountModel.siml"
+            else
+              source="$PWD/qualification/a4/A4_StatisticalInference.siml"
+            fi
+            "$cli" plan "$source" > "$out/$study-plan.json"
+            "$driver" "$source" "$out/$study-held" "m1-original-$study-resource-only" admission | tee "$out/$study-resource.json"
+            test ! -e "$out/$study-held"
+          done
+          python3 - "$out" <<'PY'
+          import json, pathlib, sys
+          out = pathlib.Path(sys.argv[1])
+          for study, report_field, cells, tasks in (
+              ("A3", "coefficient_reports", 128, 64), ("A4", "inference_reports", 352, 112)):
+              plan = json.loads((out / f"{study}-plan.json").read_bytes())
+              resource = json.loads((out / f"{study}-resource.json").read_bytes())
+              scenarios = plan["scientific"]["descriptor"]["scenarios"]
+              assert plan["counts"]["scenarios"] == 8
+              assert plan["counts"]["replicates"] == 4
+              assert plan["counts"]["units"] == 32
+              assert plan["counts"]["primitive_word_obligations"] == "1440"
+              assert sum(len(s[report_field]) for s in scenarios) == cells
+              assert sum(len(s["evaluations"]) for s in scenarios) * 4 == tasks
+              assert not plan["dispatch_authorized"] and not plan["scientific_work_started"]
+              assert plan["randomization_words_consumed"] == 0 and not plan["store_accessed"]
+              assert not resource["physical_resource_reservation"] and not (out / f"{study}-held").exists()
+              print(f"{study} nondispatch PASS 9 assertions; 32 declared units; {tasks} contributions; {cells} cells; zero executed units")
+          PY
+      - name: Fingerprint and preserve nondispatch evidence
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/m1-s3d4e-predispatch"
+          find . -type f ! -name EVIDENCE.sha256 -print0 | sort -z | xargs -0 sha256sum > EVIDENCE.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: simlang-m1-s3d4e-predispatch-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/m1-s3d4e-predispatch/
+          if-no-files-found: error
+          retention-days: 90

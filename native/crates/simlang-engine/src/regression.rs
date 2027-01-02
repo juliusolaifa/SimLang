@@ -289,6 +289,8 @@ pub(crate) fn slope_with_se(
     }
 }
 
+pub(crate) const WALD95_CRITICAL: f64 = 1.959_963_984_540_054;
+
 pub(crate) fn slope95_endpoints(
     value: f64,
     se: f64,
@@ -298,7 +300,7 @@ pub(crate) fn slope95_endpoints(
     let critical = match procedure {
         IntervalProcedure::Student95 => numerics::student_t_quantile(residual_df as f64, 0.975)
             .map_err(|_| InferenceRefusal::UnresolvedNumerics)?,
-        IntervalProcedure::Wald95 => 1.959_963_984_540_054,
+        IntervalProcedure::Wald95 => WALD95_CRITICAL,
     };
     let halfwidth = se * critical;
     let endpoints = [value - halfwidth, value + halfwidth];
@@ -344,7 +346,12 @@ pub fn poisson_likelihood_ratio(
     full: &SuppliedFit<'_, '_>,
     restricted: &SuppliedFit<'_, '_>,
 ) -> Result<PoissonLikelihoodRatio, InferenceRefusal> {
-    let [left, right] = matched_poisson_totals(full, restricted)?;
+    poisson_likelihood_from_totals(matched_poisson_totals(full, restricted)?)
+}
+
+pub(crate) fn poisson_likelihood_from_totals(
+    [left, right]: [u64; 2],
+) -> Result<PoissonLikelihoodRatio, InferenceRefusal> {
     if left == right {
         return Ok(PoissonLikelihoodRatio::StructuralZero);
     }

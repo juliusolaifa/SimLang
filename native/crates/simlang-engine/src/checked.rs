@@ -60,6 +60,8 @@ pub enum ScientificKind {
     Estimate,
     StandardError,
     ConfidenceSet,
+    PValue,
+    TestDecision,
     Metric,
 }
 
@@ -71,6 +73,7 @@ pub enum Carrier {
     Law,
     Interval,
     RegisteredFit,
+    RegressionStandardErrors,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,9 +96,19 @@ impl PortType {
                 self.domain.as_str(),
                 "Real" | "PositiveReal" | "NonnegativeReal" | "Rational" | "Probability"
             ),
-            Carrier::Boolean => self.domain == "Boolean",
+            Carrier::Boolean => {
+                self.domain == "Boolean"
+                    || (self.domain == "Hypothesis"
+                        && self.kind == ScientificKind::Target
+                        && self.shape.is_empty())
+            }
             Carrier::Law => matches!(self.domain.as_str(), "Normal" | "StudentT"),
             Carrier::Interval => self.domain == "Interval",
+            Carrier::RegressionStandardErrors => {
+                self.domain == crate::registered_fit::STANDARD_ERRORS_DOMAIN
+                    && self.kind == ScientificKind::StandardError
+                    && self.shape == [2]
+            }
             Carrier::RegisteredFit => {
                 self.domain == crate::registered_fit::DOMAIN
                     && self.kind == ScientificKind::Ordinary
@@ -130,10 +143,24 @@ impl PortType {
             ScientificKind::Estimate | ScientificKind::StandardError | ScientificKind::Metric
         ) {
             need(
-                matches!(self.carrier, Carrier::Real | Carrier::ExactInteger),
+                matches!(self.carrier, Carrier::Real | Carrier::ExactInteger)
+                    || self.carrier == Carrier::RegressionStandardErrors,
                 "PLAN_TYPE_ROLE",
                 "numeric scientific role requires a numeric carrier",
             )?;
+        }
+        match self.kind {
+            ScientificKind::PValue => need(
+                self.domain == "Probability" && self.shape.is_empty(),
+                "PLAN_TYPE_ROLE",
+                "a p-value requires a scalar probability carrier",
+            )?,
+            ScientificKind::TestDecision => need(
+                self.domain == "Boolean" && self.shape.is_empty(),
+                "PLAN_TYPE_ROLE",
+                "a test decision requires a scalar Boolean carrier",
+            )?,
+            _ => {}
         }
         if matches!(self.carrier, Carrier::Law | Carrier::Interval) {
             need(
@@ -428,6 +455,8 @@ fn port_type(value: &Json) -> Result<PortType> {
         "estimate" => ScientificKind::Estimate,
         "standard_error" => ScientificKind::StandardError,
         "confidence_set" => ScientificKind::ConfidenceSet,
+        "p_value" => ScientificKind::PValue,
+        "test_decision" => ScientificKind::TestDecision,
         "metric" => ScientificKind::Metric,
         _ => {
             return Err(diagnostic(
@@ -444,6 +473,7 @@ fn port_type(value: &Json) -> Result<PortType> {
         "law" => Carrier::Law,
         "interval" => Carrier::Interval,
         "registered_fit" => Carrier::RegisteredFit,
+        "registered_regression_standard_errors" => Carrier::RegressionStandardErrors,
         _ => {
             return Err(diagnostic(
                 "plan",
@@ -680,6 +710,37 @@ impl VerifiedDocument {
     }
 }
 
+/// Inspect checked target definitions and invocation inputs without authorizing
+/// outputs, evaluation, registration or dispatch.
+pub fn check_targets(bytes: &[u8], locator: &str, study: Option<&str>) -> Result<String> {
+    need(
+        locator.len() <= MAX_ID_BYTES && !locator.contains('\0'),
+        "SOURCE_LOCATOR",
+        "source locator exceeds inspection profile",
+    )?;
+    let parsed = frontend::inspect(bytes)?;
+    let source_digest = identity::sha256_hex(bytes);
+    let bound = crate::source::bind(
+        parsed.ast(),
+        "simlang.native",
+        "1",
+        study,
+        true,
+        &source_digest,
+    )?;
+    verify_graph(&decode_graph(field(&bound.scientific, "graph")?)?)?;
+    Ok(Json::object(vec![
+        ("schema", Json::string("SimLang-Native-TargetInspection-v1")),
+        ("locator", Json::string(locator)),
+        ("source_sha256", Json::string(source_digest)),
+        ("inspection_only", Json::Bool(true)),
+        ("dispatch_authorized", Json::Bool(false)),
+        ("scientific_admission", Json::Bool(false)),
+        ("descriptor", bound.scientific),
+    ])
+    .render())
+}
+
 /// Check one combined source module and a selected study without host I/O or draws.
 pub fn check_and_plan(
     bytes: &[u8],
@@ -692,7 +753,14 @@ pub fn check_and_plan(
         "source locator exceeds inspection profile",
     )?;
     let parsed = frontend::inspect(bytes)?;
-    let bound = crate::source::bind(parsed.ast(), "simlang.native", "1", study)?;
+    let bound = crate::source::bind(
+        parsed.ast(),
+        "simlang.native",
+        "1",
+        study,
+        false,
+        &identity::sha256_hex(bytes),
+    )?;
     need(
         bound.scenario_count > 0 && bound.scenario_count <= MAX_SCENARIOS,
         "PLAN_POPULATION",

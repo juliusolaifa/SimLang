@@ -90,6 +90,108 @@ impl RowLaw {
     }
 }
 
+/// The complete registered balanced roster, including each length, model and
+/// slope combination exactly once with four replicates.
+pub(crate) fn complete_roster(document: &crate::checked::VerifiedDocument) -> bool {
+    const REPLICATIONS: u64 = 4;
+    if document.plan().unit_count() != 8 * REPLICATIONS {
+        return false;
+    }
+    let Some(study) = document.scientific_descriptor().get("descriptor") else {
+        return false;
+    };
+    let replication = study.get("replication");
+    if replication
+        .and_then(|r| r.get("replicates"))
+        .and_then(Json::as_str)
+        != Some("4/1")
+    {
+        return false;
+    }
+    let Some(scenarios) = study.get("scenarios").and_then(Json::as_array) else {
+        return false;
+    };
+    let expected = [
+        (20, "1/1", "0/1"),
+        (40, "1/1", "0/1"),
+        (20, "2/1", "0/1"),
+        (40, "2/1", "0/1"),
+        (20, "1/1", "1/2"),
+        (40, "1/1", "1/2"),
+        (20, "2/1", "1/2"),
+        (40, "2/1", "1/2"),
+    ];
+    scenarios.len() == expected.len()
+        && scenarios
+            .iter()
+            .zip(expected)
+            .all(|(scenario, (n, model, slope))| {
+                scenario.get("generator").is_some_and(|generator| {
+                    RowLaw::decode(generator).is_some()
+                        && generator.get("count").and_then(Json::as_number) == Some(n)
+                        && generator.get("row_model").and_then(Json::as_str) == Some(model)
+                        && generator.get("row_slope").and_then(Json::as_str) == Some(slope)
+                })
+            })
+}
+
+/// Compact custody for a bounded subset of the same registered inference
+/// roster. This changes only the registration representation. It does not
+/// grant the expanded serial resource profile or add a scientific case.
+pub(crate) fn compact_inference_roster(document: &crate::checked::VerifiedDocument) -> bool {
+    let Some(study) = document.scientific_descriptor().get("descriptor") else {
+        return false;
+    };
+    let replicates = study
+        .get("replication")
+        .and_then(|r| r.get("replicates"))
+        .and_then(Json::as_str)
+        .and_then(|n| Exact::parse(n).ok())
+        .and_then(|n| n.to_u64());
+    let Some(replicates @ 1..=4) = replicates else {
+        return false;
+    };
+    let Some(scenarios) = study.get("scenarios").and_then(Json::as_array) else {
+        return false;
+    };
+    if !(1..=8).contains(&scenarios.len())
+        || document.plan().unit_count() != scenarios.len() as u64 * replicates
+    {
+        return false;
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    scenarios.iter().all(|scenario| {
+        let Some(generator) = scenario.get("generator") else {
+            return false;
+        };
+        let case = || {
+            Some((
+                generator.get("count")?.as_number()?,
+                generator.get("row_model")?.as_str()?,
+                generator.get("row_slope")?.as_str()?,
+            ))
+        };
+        RowLaw::decode(generator).is_some()
+            && case().is_some_and(|case| seen.insert(case))
+            && scenario
+                .get("methods")
+                .and_then(Json::as_array)
+                .is_some_and(|methods| {
+                    methods.iter().any(|method| {
+                        method
+                            .get("ports")
+                            .and_then(Json::as_array)
+                            .is_some_and(|ports| {
+                                ports.iter().any(|port| {
+                                    port.get("role").and_then(Json::as_str) == Some("TestDecision")
+                                        && port.get("inference_contract").is_some()
+                                })
+                            })
+                    })
+                })
+    })
+}
+
 pub(crate) fn predictor(n: usize) -> Vec<f64> {
     (0..n)
         .map(|row| if row < n / 2 { -1.0 } else { 1.0 })
