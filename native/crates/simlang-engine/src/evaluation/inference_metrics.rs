@@ -417,6 +417,143 @@ fn cell(
     ]))
 }
 
+/// Reserve the actual bounded public projection. The aggregate cells contain
+/// hashes and short represented values. Source expressions and complete
+/// producer witnesses are retained in the plan and original event records.
+pub(super) fn reserve_cell(plan: &Plan, request: &ReductionRequest) -> Result<Json> {
+    let definition = &request.definition;
+    let operation = text(definition, "operation")?;
+    let mcse = operation == "mcse";
+    let mut groups = Vec::new();
+    for name in list(definition, "materializations")? {
+        let links = plan
+            .tasks
+            .iter()
+            .filter(|task| task.scenario == request.scenario && Some(task.name()) == name.as_str())
+            .map(|task| {
+                Json::object(vec![
+                    ("unit_index", Json::number(task.unit)),
+                    ("task_identity", Json::string(task.id())),
+                    ("commit_identity", Json::string("0".repeat(64))),
+                ])
+            })
+            .collect::<Vec<_>>();
+        require(
+            !links.is_empty(),
+            "EVALUATION_DEPENDENCY",
+            "source report contribution roster absent",
+        )?;
+        groups.push(Json::Array(links));
+    }
+    require(
+        !groups.is_empty() || !truth_flag(definition, "eligible")?,
+        "EVALUATION_DEPENDENCY",
+        "eligible source report has no original contributions",
+    )?;
+    // The longest signed finite binary64 decimal display is bounded by
+    // one sign, up to 324 fractional digits and the decimal separator/zero.
+    let scalar = Json::object(vec![
+        ("kind", Json::string("scalar")),
+        ("bits", Json::string("0".repeat(16))),
+        ("display", Json::string("x".repeat(328))),
+        ("exact", Json::Null),
+    ]);
+    let target = field(definition, "target")?;
+    let uncertainty = if mcse {
+        Json::object(vec![
+            ("status", Json::string("ModelBasedMCSEAvailable")),
+            (
+                "source_point_request",
+                field(definition, "point_request")?.clone(),
+            ),
+            (
+                "variance_convention",
+                Json::string("sample_variance_over_replication_count"),
+            ),
+            (
+                "model",
+                Json::object(vec![
+                    (
+                        "profile",
+                        Json::string("registered_fixed_iid_gaussian_regression"),
+                    ),
+                    (
+                        "cohort_rule",
+                        Json::string("complete_declared_eligible_cohort"),
+                    ),
+                    ("target", target.clone()),
+                ]),
+            ),
+            ("population_zero_variance_established", Json::Bool(false)),
+            ("observed_zero_variation", Json::Bool(false)),
+            ("paired_same_logical_unit", Json::Bool(false)),
+        ])
+    } else {
+        Json::string("NotRequested")
+    };
+    let descriptive = !mcse
+        && matches!(text(definition, "base_operation")?, "size" | "power")
+        && !truth_flag(definition, "gaussian")?;
+    let count = Json::number(serial::REGRESSION_UNITS);
+    Ok(Json::object(vec![
+        ("scenario", Json::string(&request.scenario)),
+        ("evaluation_name", Json::string(request.name())),
+        ("evaluation_revision", Json::string("0".repeat(64))),
+        ("operation", Json::string(operation)),
+        ("population", Json::string("eligible")),
+        (
+            "population_status",
+            Json::string("unconditional_inference_not_total"),
+        ),
+        (
+            "inference_eligibility",
+            Json::string("HypothesisStratumExcluded"),
+        ),
+        (
+            "denominator_policy",
+            Json::string("complete_declared_eligible_cohort"),
+        ),
+        ("missing_operands", Json::string("withhold_point_estimate")),
+        ("declared_units", count.clone()),
+        ("known_eligible", count.clone()),
+        ("known_ineligible", count.clone()),
+        ("unknown_eligibility", count.clone()),
+        ("available_operands", count.clone()),
+        ("available_references", count.clone()),
+        ("committed_evaluations", count.clone()),
+        ("available_contributions", count.clone()),
+        ("pending_evaluations", count.clone()),
+        ("unavailable_contributions", count.clone()),
+        ("missing_mandatory_contributions", count),
+        ("status", Json::string("ModelBasedMCSEAvailable")),
+        (
+            "reason",
+            Json::string("inferential_replication_or_population_unestablished"),
+        ),
+        ("denominator", Json::Null),
+        (
+            "value",
+            if descriptive {
+                Json::Null
+            } else {
+                scalar.clone()
+            },
+        ),
+        ("uncertainty", uncertainty),
+        ("mcse", if mcse { scalar.clone() } else { Json::Null }),
+        ("nominal_calibration_qualified", Json::Bool(false)),
+        ("target", target.clone()),
+        ("method_producers", field(definition, "producers")?.clone()),
+        ("contribution_commits", Json::Array(groups)),
+        ("hypothesis_truth", Json::Bool(false)),
+        (
+            "descriptive_complete_cohort_rate",
+            if descriptive { scalar } else { Json::Null },
+        ),
+        ("descriptive_denominator", Json::Null),
+    ]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

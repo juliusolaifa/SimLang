@@ -3163,6 +3163,9 @@ fn reduction_cell_reservation(
     request: &ReductionRequest,
     inference: bool,
 ) -> Result<Json> {
+    if inference {
+        return inference_metrics::reserve_cell(plan, request);
+    }
     let mut inputs = Vec::new();
     for name in list(&request.definition, "materializations")? {
         for task in plan
@@ -3182,8 +3185,7 @@ fn reduction_cell_reservation(
         }
     }
     require(
-        !inputs.is_empty()
-            || (inference && field(&request.definition, "eligible")? == &Json::Bool(false)),
+        !inputs.is_empty(),
         "EVALUATION_DEPENDENCY",
         "report has no original eligible contributions",
     )?;
@@ -3195,7 +3197,7 @@ fn reduction_cell_reservation(
         // represented entries each, all using 16 hexadecimal digits.
         (
             "fixed_result_and_custody_fields",
-            Json::string("x".repeat(if inference { 2300 } else { 4096 })),
+            Json::string("x".repeat(4096)),
         ),
     ]))
 }
