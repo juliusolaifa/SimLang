@@ -475,6 +475,8 @@ pub fn prepare(document: &VerifiedDocument, options: OccurrenceOptions) -> Resul
                 "design_literal" | "target_definition" | "exact_literal"
             ) {
                 "Declaration"
+            } else if task.operation() == "conditional.not_applicable" {
+                "NotApplicable"
             } else if task.operation().starts_with("metric.") {
                 "Evaluation"
             } else {
@@ -1387,6 +1389,14 @@ impl SerialStudy {
                             Json::Null,
                             "DeclarationOnly",
                             Json::Null,
+                            Json::Null,
+                        )
+                    } else if r.role == "NotApplicable" {
+                        (
+                            "VerifiedNonapplicability",
+                            Json::string("NotApplicable"),
+                            "NoScientificResult",
+                            Json::string("RegisteredFamilyNotSelected"),
                             Json::Null,
                         )
                     } else if r.role == "Evaluation" {

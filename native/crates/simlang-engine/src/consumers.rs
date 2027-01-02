@@ -288,13 +288,28 @@ fn derive_tasks_from(
                 "source-derived node is not registered for exact unit",
             )
         })?;
+        let registered_task = roster
+            .iter()
+            .find(|task| task.identity() == id)
+            .expect("retained registered task");
+        if registered_task.operation() == "conditional.not_applicable" {
+            let expression = expression.as_ref().ok_or_else(|| {
+                ConsumerError::new(
+                    "CONDITIONAL_PLAN",
+                    "inactive role requires its checked expression",
+                )
+            })?;
+            require(
+                text(expression, "tag")? == "registered_family_case"
+                    && field(expression, "selected")? == &Json::Bool(false)
+                    && field(expression, "selected_expression")? == &Json::Null,
+                "CONDITIONAL_PLAN",
+                "inactive role has an inconsistent execution plan",
+            )?;
+            return Ok(());
+        }
         tasks.push(Task {
-            registered: roster
-                .iter()
-                .find(|t| t.identity() == id)
-                .expect("retained registered task")
-                .evidence()
-                .clone(),
+            registered: registered_task.evidence().clone(),
             kind,
             name: name.to_owned(),
             ty,

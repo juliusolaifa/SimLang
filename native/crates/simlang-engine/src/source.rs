@@ -2030,6 +2030,124 @@ fn fitted_bound<'a>(
     Ok((estimate.fit, procedure))
 }
 
+/// One admitted conditional form: equality of the verified public model
+/// formal to a registered family code, with a null scientific alternative.
+#[derive(Clone, Copy)]
+struct FamilyGuard<'a> {
+    selector: &'a str,
+    required: u64,
+    selected: bool,
+}
+impl FamilyGuard<'_> {
+    fn expression(self, source: &Json, selected_expression: Json) -> Json {
+        Json::object(vec![
+            ("tag", Json::string("registered_family_case")),
+            ("selector", Json::string(self.selector)),
+            ("required_model", Json::number(self.required as usize)),
+            ("selected", Json::Bool(self.selected)),
+            ("source_expression", payload(source)),
+            (
+                "selected_expression",
+                if self.selected {
+                    selected_expression
+                } else {
+                    Json::Null
+                },
+            ),
+        ])
+    }
+}
+
+fn named_call(node: &Json, name: &str) -> bool {
+    let node = ungroup(node);
+    let callee = ungroup(child(node, "callee"));
+    tag(node) == "call" && tag(callee) == "name" && text(callee, "name") == name
+}
+
+fn family_case<'a>(
+    expression: &'a Json,
+    env: &BTreeMap<String, Value>,
+    origins: &BTreeMap<String, (Json, &str)>,
+    model_factor: Option<&str>,
+) -> Result<(Option<FamilyGuard<'a>>, &'a Json)> {
+    if !named_call(expression, "if") {
+        return Ok((None, expression));
+    }
+    need(
+        !env.contains_key("if"),
+        expression,
+        "SHADOWED_OPERATION",
+        "a scoped value shadows the conditional operation",
+    )?;
+    let expression = ungroup(expression);
+    let args = arguments(expression, &["condition", "yes", "no"])?;
+    let condition = ungroup(args[0]);
+    let left = ungroup(child(condition, "left"));
+    let right = ungroup(child(condition, "right"));
+    let selector = text(left, "name");
+    need(
+        tag(condition) == "binary"
+            && text(condition, "operator") == "=="
+            && tag(left) == "name"
+            && tag(right) == "number",
+        condition,
+        "CONDITIONAL_CONDITION",
+        "registered family selection requires equality of a formal to a literal code",
+    )?;
+    need(
+        model_factor.is_some_and(|model| {
+            origins.get(selector).is_some_and(|(source, _)| {
+                text(source, "form") == "context" && text(source, "name") == model
+            })
+        }),
+        condition,
+        "CONDITIONAL_SELECTOR",
+        "conditional selector must be the exact authorized public model input",
+    )?;
+    let required = literal(right)?
+        .exact
+        .as_ref()
+        .and_then(Exact::to_u64)
+        .filter(|code| registered_fit::family(*code).is_some())
+        .ok_or_else(|| {
+            error(
+                right,
+                "CONDITIONAL_FAMILY",
+                "expected registered family code 1 or 2",
+            )
+        })?;
+    let actual = env
+        .get(selector)
+        .filter(|v| v.ty == Type::scalar("PositiveInteger"))
+        .and_then(|value| value.exact.as_ref())
+        .and_then(Exact::to_u64)
+        .filter(|code| registered_fit::family(*code).is_some())
+        .ok_or_else(|| {
+            error(
+                left,
+                "CONDITIONAL_SELECTOR",
+                "selector must bind an exact registered integer model",
+            )
+        })?;
+    let alternative = ungroup(args[2]);
+    need(
+        named_call(alternative, "not_applicable")
+            && array(alternative, "arguments").is_empty()
+            && !env.contains_key("not_applicable"),
+        alternative,
+        "CONDITIONAL_ALTERNATIVE",
+        "registered conditional alternative must be the unshadowed nullary not_applicable()",
+    )?;
+    Ok((
+        Some(FamilyGuard {
+            selector,
+            required,
+            selected: actual == required,
+        }),
+        args[1],
+    ))
+}
+
 struct MethodResult {
     descriptor: Json,
     ports: BTreeMap<String, (Port, String, String)>,
@@ -2370,6 +2488,7 @@ fn method(
     let mut port_descriptors = Vec::new();
     let mut ports: BTreeMap<String, (Port, String, String)> = BTreeMap::new();
     let mut local_fit_projections = BTreeMap::new();
+    let mut inactive_locals: BTreeMap<String, FamilyGuard<'_>> = BTreeMap::new();
     let mut estimate_fit_projections = BTreeMap::new();
     let mut fit_dependent = BTreeSet::new();
     let mut fit_models = BTreeMap::new();
@@ -2414,8 +2533,23 @@ fn method(
                 "scientific output ports must have unique names",
             )?;
         }
-        let expression = child(entry, "expression");
-        reject_target_values(expression, &target_names)?;
+        let source_expression = child(entry, "expression");
+        reject_target_values(source_expression, &target_names)?;
+        let (guard, expression) = family_case(
+            source_expression,
+            &env,
+            &origins,
+            row_scope.map(|(_, _, model, _)| model),
+        )?;
+        // An identity projection may carry a declared nonapplicability.
+        // An arithmetic or fitting expression cannot consume it as a value.
+        let guard = guard.or_else(|| {
+            let name = ungroup(expression);
+            (tag(name) == "name")
+                .then(|| inactive_locals.get(text(name, "name")).copied())
+                .flatten()
+        });
+        let inactive = guard.is_some_and(|case| !case.selected);
         let is_fit = registered_fit::is_fit(expression);
         let value = if is_fit {
             need(
@@ -2427,6 +2561,16 @@ fn method(
             let scoped = row_scope.map(|(x, y, family, _)| (x, y, family));
             let result = bind_fit(expression, &input_descriptors, &env, scoped)?;
             let fit = FitCall::parse(expression).expect("validated fit");
+            if let Some(case) = guard {
+                need(
+                    case.required == 2
+                        && fit.model == Model::InterceptOnly
+                        && case.selector == fit.family_formal,
+                    expression,
+                    "CONDITIONAL_FIT_FAMILY",
+                    "conditional fitting is scoped to the registered restricted Poisson fit",
+                )?;
+            }
             let family = env[fit.family_formal]
                 .exact
                 .as_ref()
@@ -2442,8 +2586,40 @@ fn method(
             fit_models.insert(name.to_owned(), (fit.model, family));
             result
         } else {
+            if let Some(case) = guard
+                && named_call(expression, "quantile")
+            {
+                let args = arguments(ungroup(expression), &["D", "p"])?;
+                if named_call(args[0], "StudentT") {
+                    let df = arguments(ungroup(args[0]), &["df"])?[0];
+                    need(
+                        case.required == 1
+                            && fit_projection(df, &local_fit_projections).is_some_and(
+                                |projection| {
+                                    projection.kind == Projection::ResidualDf
+                                        && fit_models
+                                            .get(projection.fit)
+                                            .is_some_and(|(model, _)| *model == Model::Full)
+                                },
+                            ),
+                        expression,
+                        "CONDITIONAL_STUDENT_FAMILY",
+                        "conditional Student quantile requires a Gaussian guard and full-fit residual rank",
+                    )?;
+                }
+            }
             infer(expression, &env, builder, scope)?
         };
+        need(
+            inactive
+                || value
+                    .dependencies
+                    .keys()
+                    .all(|name| !inactive_locals.contains_key(name)),
+            expression,
+            "CONDITIONAL_DEPENDENCY",
+            "an active expression cannot use a nonapplicable local as a numerical operand",
+        )?;
         let depends_on_fit = is_fit
             || value
                 .dependencies
@@ -2473,21 +2649,38 @@ fn method(
             if let Some(projection) = projection {
                 local_fit_projections.insert(name.to_owned(), projection);
             }
+            let mut inputs = if inactive {
+                vec![]
+            } else {
+                dependencies(&value, "internal")
+            };
+            let mut executable = payload(expression);
+            if let Some(case) = guard {
+                if !inputs.iter().any(|(name, _, _)| name == case.selector) {
+                    inputs.extend(dependencies(&env[case.selector], "internal"));
+                }
+                executable = case.expression(source_expression, executable);
+                if inactive {
+                    inactive_locals.insert(name.to_owned(), case);
+                }
+            }
             let port = builder.node(
                 &key("local", &[scope, name]),
-                if is_fit {
+                if inactive {
+                    "conditional.not_applicable"
+                } else if is_fit {
                     "stats.regression"
                 } else {
                     "typed_expression"
                 },
                 "value",
                 value.ty.graph("ordinary", None),
-                dependencies(&value, "internal"),
+                inputs,
             )?;
             locals.push(Json::object(vec![
                 ("name", Json::string(name)),
                 ("type", value.ty.json()),
-                ("expression", payload(expression)),
+                ("expression", executable),
                 ("value", Json::Null),
             ]));
             env.insert(name.to_owned(), value.with_port(name, port));
@@ -2675,13 +2868,24 @@ fn method(
             }
             _ => unreachable!(),
         };
-        let mut inputs = dependencies(&value, "internal");
-        if let Some(fit) = interval_fit
+        let mut inputs = if inactive {
+            vec![]
+        } else {
+            dependencies(&value, "internal")
+        };
+        if let Some(case) = guard {
+            if !inputs.iter().any(|(name, _, _)| name == case.selector) {
+                inputs.extend(dependencies(&env[case.selector], "internal"));
+            }
+            lowered_expression = case.expression(source_expression, lowered_expression);
+        }
+        if !inactive
+            && let Some(fit) = interval_fit
             && !value.dependencies.contains_key(fit)
         {
             inputs.extend(dependencies(&env[fit], "internal"));
         }
-        if let Some(estimate) = associated_estimate {
+        if !inactive && let Some(estimate) = associated_estimate {
             inputs.push(("@estimated_output".to_owned(), estimate, "internal"));
         }
         inputs.push((
@@ -2689,9 +2893,14 @@ fn method(
             target.port.clone(),
             "reference",
         ));
+        let operation = if inactive {
+            "conditional.not_applicable".to_owned()
+        } else {
+            format!("role.{role_name}")
+        };
         let port = builder.node(
             &key("output", &[scope, name]),
-            &format!("role.{role_name}"),
+            &operation,
             name,
             value.ty.graph(kind, Some(&target.identity)),
             inputs,

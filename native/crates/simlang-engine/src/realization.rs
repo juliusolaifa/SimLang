@@ -597,10 +597,44 @@ fn eval_fit_interval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Resu
     Ok(Value::Interval(lo, hi))
 }
 
+fn family_case(node: &Json) -> Result<(u64, bool)> {
+    let required = count(node, "required_model")? as u64;
+    let selected = match field(node, "selected")? {
+        Json::Bool(value) => *value,
+        _ => {
+            return Err(RealizationError::new(
+                "CONDITIONAL_PLAN",
+                "missing checked family selection",
+            ));
+        }
+    };
+    require(
+        crate::registered_fit::family(required).is_some()
+            && !text(node, "selector")?.is_empty()
+            && selected != matches!(field(node, "selected_expression")?, Json::Null),
+        "CONDITIONAL_PLAN",
+        "invalid checked family branch",
+    )?;
+    Ok((required, selected))
+}
+
 pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
     let node = ungroup(node)?;
     match text(node, "tag")? {
         "registered_fit_interval" => eval_fit_interval(node, env),
+        "registered_family_case" => {
+            let (required, selected) = family_case(node)?;
+            let selector = env
+                .get(text(node, "selector")?)
+                .and_then(|value| value.as_ref().ok());
+            require(
+                selected
+                    && matches!(selector, Some(Value::Exact(value)) if value.to_u64() == Some(required)),
+                "CONDITIONAL_DISPATCH",
+                "only the authorized selected family expression can dispatch",
+            )?;
+            eval(field(node, "selected_expression")?, env)
+        }
         "number" => Ok(Value::Exact(Exact::parse(text(node, "value")?)?)),
         "boolean" => match field(node, "value")? {
             Json::Bool(b) => Ok(Value::Boolean(*b)),
@@ -752,6 +786,11 @@ fn inspect_expression(node: &Json, budget: &mut usize) -> Result<()> {
     )?;
     let node = ungroup(node)?;
     match text(node, "tag")? {
+        "registered_family_case" => {
+            if family_case(node)?.1 {
+                inspect_expression(field(node, "selected_expression")?, budget)?;
+            }
+        }
         "registered_fit_interval" => {
             fit_interval_procedure(node)?;
             require(
@@ -1710,5 +1749,48 @@ mod governed_roster_bounds {
             .err()
             .expect("the monolithic receipt remains outside its bounded profile");
         assert_eq!(refusal.code, "REALIZATION_RECEIPT_LIMIT");
+    }
+}
+
+#[cfg(test)]
+mod family_case_dispatch {
+    use super::{Exact, Json, Value, eval};
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn guard_checks_the_committed_selector_before_evaluating_the_selected_operand() {
+        let expression = Json::object(vec![
+            ("tag", Json::string("registered_family_case")),
+            ("selector", Json::string("model")),
+            ("required_model", Json::number(2)),
+            ("selected", Json::Bool(true)),
+            (
+                "selected_expression",
+                Json::object(vec![
+                    ("tag", Json::string("name")),
+                    ("name", Json::string("selected_operand")),
+                ]),
+            ),
+        ]);
+        assert_eq!(
+            eval(&expression, &BTreeMap::new()).unwrap_err().code,
+            "CONDITIONAL_DISPATCH"
+        );
+        let wrong = BTreeMap::from([(
+            "model".to_owned(),
+            Ok(Value::Exact(Exact::integer(1).unwrap())),
+        )]);
+        assert_eq!(
+            eval(&expression, &wrong).unwrap_err().code,
+            "CONDITIONAL_DISPATCH"
+        );
+        let selected = BTreeMap::from([(
+            "model".to_owned(),
+            Ok(Value::Exact(Exact::integer(2).unwrap())),
+        )]);
+        assert_eq!(
+            eval(&expression, &selected).unwrap_err().code,
+            "REALIZATION_BINDING"
+        );
     }
 }
