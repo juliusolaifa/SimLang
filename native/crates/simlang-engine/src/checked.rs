@@ -102,7 +102,10 @@ impl PortType {
                         && self.kind == ScientificKind::Target
                         && self.shape.is_empty())
             }
-            Carrier::Law => matches!(self.domain.as_str(), "Normal" | "StudentT"),
+            Carrier::Law => matches!(
+                self.domain.as_str(),
+                "Normal" | "StudentT" | "PointMass" | "Bernoulli"
+            ),
             Carrier::Interval => self.domain == "Interval",
             Carrier::RegressionStandardErrors => {
                 self.domain == crate::registered_fit::STANDARD_ERRORS_DOMAIN

@@ -66,7 +66,7 @@ impl Type {
         match self.domain.as_str() {
             "Integer" | "Natural" | "PositiveInteger" => "exact_integer",
             "Boolean" | "Hypothesis" => "boolean",
-            "StudentT" | "Normal" => "law",
+            "StudentT" | "Normal" | "PointMass" | "Bernoulli" => "law",
             "Interval" => "interval",
             registered_fit::DOMAIN => "registered_fit",
             registered_fit::STANDARD_ERRORS_DOMAIN => "registered_regression_standard_errors",
@@ -1153,9 +1153,31 @@ fn infer(
                         dependencies: fitted.dependencies.clone(),
                     })
                 }
-                "mean" | "sd" => {
+                "mean" | "sd" | "variance" => {
                     let args = arguments(node, &["x"])?;
                     let input = infer(args[0], env, builder, scope)?;
+                    if let Some(family) = crate::probability::Family::named(&input.ty.domain)
+                        && matches!(op, "mean" | "variance")
+                    {
+                        return Ok(Value {
+                            ty: Type::scalar(if op == "variance" {
+                                "NonnegativeReal"
+                            } else if family == crate::probability::Family::Bernoulli {
+                                "Probability"
+                            } else {
+                                "Real"
+                            }),
+                            exact: None,
+                            boolean: None,
+                            dependencies: input.dependencies,
+                        });
+                    }
+                    need(
+                        op != "variance",
+                        node,
+                        "LAW_QUERY_PROFILE",
+                        "variance currently requires a registered atom descriptor",
+                    )?;
                     need(
                         input.ty.numeric() && input.ty.shape.len() == 1,
                         node,
@@ -1208,6 +1230,49 @@ fn infer(
                         dependencies: input.dependencies,
                     })
                 }
+                "PointMass" | "Bernoulli" => {
+                    let family = crate::probability::Family::named(op).expect("registered atom");
+                    let args = arguments(node, &[family.parameter()])?;
+                    let input = infer(args[0], env, builder, scope)?;
+                    let exact = input.exact.ok_or_else(|| {
+                        error(
+                            node,
+                            "LAW_PARAMETER_TYPE",
+                            "the bounded atom query profile requires an exact numeric parameter",
+                        )
+                    })?;
+                    crate::probability::ScalarLaw::new(family, exact).map_err(|code| {
+                        error(
+                            node,
+                            code,
+                            "parameter lies outside the registered exact or represented law domain",
+                        )
+                    })?;
+                    Ok(Value {
+                        ty: Type::scalar(op),
+                        exact: None,
+                        boolean: None,
+                        dependencies: input.dependencies,
+                    })
+                }
+                "mass" | "cdf" => {
+                    let args = arguments(node, &["D", "x"])?;
+                    let distribution = infer(args[0], env, builder, scope)?;
+                    let threshold = infer(args[1], env, builder, scope)?;
+                    need(
+                        crate::probability::Family::named(&distribution.ty.domain).is_some()
+                            && threshold.exact.is_some(),
+                        node,
+                        "LAW_QUERY_PROFILE",
+                        "a registered atom and an exact scalar threshold are required",
+                    )?;
+                    Ok(Value {
+                        ty: Type::scalar("Probability"),
+                        exact: None,
+                        boolean: None,
+                        dependencies: combine(&distribution, &threshold),
+                    })
+                }
                 "StudentT" => {
                     let args = arguments(node, &["df"])?;
                     let input = infer(args[0], env, builder, scope)?;
@@ -1250,10 +1315,13 @@ fn infer(
                     let args = arguments(node, &["D", "p"])?;
                     let distribution = infer(args[0], env, builder, scope)?;
                     need(
-                        matches!(distribution.ty.domain.as_str(), "StudentT" | "Normal"),
+                        matches!(
+                            distribution.ty.domain.as_str(),
+                            "StudentT" | "Normal" | "Bernoulli" | "PointMass"
+                        ),
                         node,
                         "QUANTILE_LAW",
-                        "a scoped scalar Normal or StudentT descriptor is required",
+                        "a registered scalar law descriptor is required",
                     )?;
                     let probability = infer(args[1], env, builder, scope)?;
                     requirement(
@@ -1287,7 +1355,11 @@ fn infer(
                         node,
                     )?;
                     Ok(Value {
-                        ty: Type::scalar("Real"),
+                        ty: Type::scalar(if distribution.ty.domain == "Bernoulli" {
+                            "Natural"
+                        } else {
+                            "Real"
+                        }),
                         exact: None,
                         boolean: None,
                         dependencies: combine(&distribution, &probability),
@@ -2967,10 +3039,13 @@ fn method(
 
         if tag(entry) == "binding" {
             need(
-                value.ty.scalar_numeric() || value.ty.domain == "Boolean" || is_fit,
+                value.ty.scalar_numeric()
+                    || value.ty.domain == "Boolean"
+                    || is_fit
+                    || crate::probability::Family::named(&value.ty.domain).is_some(),
                 entry,
                 "LOCAL_PROFILE",
-                "the checked method profile permits ordinary scalar locals",
+                "the checked method profile permits ordinary scalar locals and registered atom descriptors",
             )?;
             if !matches!(child(entry, "type"), Json::Null) {
                 let annotation = parse_type(child(entry, "type"), &dimensions, builder, scope)?;

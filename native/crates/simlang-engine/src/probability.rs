@@ -19,6 +19,12 @@ impl Family {
             _ => None,
         }
     }
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::PointMass => "PointMass",
+            Self::Bernoulli => "Bernoulli",
+        }
+    }
     pub(crate) fn parameter(self) -> &'static str {
         match self {
             Self::PointMass => "x",
@@ -87,6 +93,95 @@ impl ScalarLaw {
     pub(crate) fn represented_bits(&self) -> String {
         format!("{:016x}", self.represented().to_bits())
     }
+    pub(crate) fn law_json(&self) -> Json {
+        Json::object(vec![
+            ("kind", Json::string("law")),
+            ("name", Json::string(self.family.name())),
+            ("revision", Json::string("r1")),
+            ("source_parameter", Json::string(self.parameter.canonical())),
+            (
+                "represented_parameter",
+                Json::string(self.represented_bits()),
+            ),
+            (
+                "evaluation_profile",
+                Json::string("represented-atom-query-r1"),
+            ),
+        ])
+    }
+    pub(crate) fn decode_value(json: &Json) -> Option<Self> {
+        let family = Family::named(json.get("name")?.as_str()?)?;
+        let exact = Exact::parse(json.get("source_parameter")?.as_str()?).ok()?;
+        let law = Self::new(family, exact).ok()?;
+        (law.law_json() == *json).then_some(law)
+    }
+    pub(crate) fn mean(&self) -> f64 {
+        self.represented()
+    }
+    pub(crate) fn variance(&self) -> f64 {
+        match self.family {
+            Family::PointMass => 0.0,
+            Family::Bernoulli => self.represented() * (1.0 - self.represented()),
+        }
+    }
+    pub(crate) fn mass_or_cdf(&self, threshold: &Exact, mass: bool) -> Result<f64, &'static str> {
+        let x = realization::exact_to_binary64(threshold);
+        let p = self.represented();
+        match self.family {
+            Family::PointMass => {
+                if x == p && threshold != &self.parameter {
+                    return Err("LAW_COMPARISON_UNRESOLVED");
+                }
+                Ok(if (mass && x == p) || (!mass && x >= p) {
+                    1.0
+                } else {
+                    0.0
+                })
+            }
+            Family::Bernoulli => {
+                if (x == 0.0 || x == 1.0) && !threshold.is_integer() {
+                    return Err("LAW_COMPARISON_UNRESOLVED");
+                }
+                Ok(if mass {
+                    if x == 0.0 {
+                        1.0 - p
+                    } else if x == 1.0 {
+                        p
+                    } else {
+                        0.0
+                    }
+                } else if x < 0.0 {
+                    0.0
+                } else if x < 1.0 {
+                    1.0 - p
+                } else {
+                    1.0
+                })
+            }
+        }
+    }
+    pub(crate) fn quantile(&self, probability: &Exact) -> Result<f64, &'static str> {
+        let u = realization::exact_to_binary64(probability);
+        if !(u > 0.0 && u < 1.0) {
+            return Err("FINITE_INTERIOR_QUANTILE");
+        }
+        if self.family == Family::PointMass {
+            return Ok(self.represented());
+        }
+        // For Bernoulli evaluate u + p <= 1 on the represented operands.
+        // If rounded addition lands on the discontinuity, TwoSum recovers
+        // the exact sign of the IEEE binary64 addition residual.
+        let p = self.represented();
+        let sum = u + p;
+        let y = sum - u;
+        let residual = (u - (sum - y)) + (p - y);
+        Ok(if sum > 1.0 || (sum == 1.0 && residual > 0.0) {
+            1.0
+        } else {
+            0.0
+        })
+    }
+
     pub(crate) fn sample(&self, numerator: Option<u32>) -> Result<f64, &'static str> {
         match (self.words_per_observation(), numerator) {
             (0, None) => Ok(self.represented()),
@@ -139,6 +234,28 @@ mod tests {
         assert_eq!(half.sample(Some(boundary)), Ok(0.0));
         assert_eq!(half.sample(None), Err("LAW_PRIMITIVE_SPAN"));
         assert_eq!(half.sample(Some(0)), Err("LAW_PRIMITIVE_SPAN"));
+    }
+
+    #[test]
+    fn represented_atom_queries_preserve_support_and_do_not_promote_a_rounded_tie() {
+        let atom = ScalarLaw::new(Family::PointMass, Exact::parse("1/2").unwrap()).unwrap();
+        let almost_atom = Exact::parse("0.500000000000000001").unwrap();
+        assert_eq!(
+            atom.mass_or_cdf(&almost_atom, true),
+            Err("LAW_COMPARISON_UNRESOLVED")
+        );
+        assert_eq!(
+            atom.mass_or_cdf(&Exact::parse("1/2").unwrap(), false),
+            Ok(1.0)
+        );
+        let law = ScalarLaw::new(Family::Bernoulli, Exact::parse("1/4").unwrap()).unwrap();
+        assert_eq!(law.quantile(&Exact::parse("3/4").unwrap()), Ok(0.0));
+        assert_eq!(
+            law.quantile(&Exact::parse("0.7500000000000001").unwrap()),
+            Ok(1.0)
+        );
+        assert_eq!(law.variance(), 0.1875);
+        assert_eq!(ScalarLaw::decode_value(&law.law_json()), Some(law));
     }
 
     #[test]
