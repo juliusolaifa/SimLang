@@ -1,0 +1,71 @@
+name: SimLang S3D4E retained original A3 independent verification
+on:
+  push:
+    branches: ['phase6/m1-s3d4e-a3-retained']
+    paths:
+      - .github/workflows/p6-m1-s3d4e-a3-retained.yml
+      - qualification/p6-m1-s3d4e/A3_RETAINED_EVIDENCE.json
+      - qualification/p6-m1-s3d4e/verify_archive.py
+      - qualification/p6-m1-s3d4e/verify_a3.py
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify-retained:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Authenticate exact failed original run and its immutable evidence
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/s3d4e-a3-retained"
+          mkdir -p "$out"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          git diff --exit-code cb04f6e53e53657cd881d8a7515f128ca41ae21a HEAD -- native SimLang qualification/a3-r1/A3_RegressionAndCountModel.siml qualification/a4/A4_StatisticalInference.siml
+          dir=qualification/p6-m1-s3d4e
+          original=53327576059
+          git diff --name-only 5f7b55ff830e7ae4d3f253e0056b19c9179176c7 HEAD |
+            while IFS= read -r path; do sha256sum -- "$path"; done | tee "$out/SOURCE.sha256"
+          registration="$dir/WORKLOAD_RUNNER_REGISTRATION.json"
+          test "$(sha256sum "$registration" | cut -d ' ' -f1)" = 19b649a0753c8d3bdf8a22210e175ae7fe163ae778791082cd7dd33c35f9f865
+          ssh-keygen -Y verify -f "$dir/WORKLOAD_RUNNER_ALLOWED_SIGNERS" -I simlang-s3d4e-registration-preparer -n simlang-s3d4e -s "$registration.sig" < "$registration"
+          artifact=$(jq -r '.artifact_id' "$dir/A3_RETAINED_EVIDENCE.json")
+          digest=$(jq -r '.artifact_sha256' "$dir/A3_RETAINED_EVIDENCE.json")
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$original" > "$out/original-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/165150385975" > "$out/original-job.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact" > "$out/original-artifact.json"
+          jq -e '.head_sha=="5f7b55ff830e7ae4d3f253e0056b19c9179176c7" and .status=="completed" and .conclusion=="failure"' "$out/original-run.json"
+          jq -e '.run_id==53327576059 and .status=="completed" and .conclusion=="failure"' "$out/original-job.json"
+          jq -e --arg digest "sha256:$digest" '.digest==$digest and .workflow_run.id==53327576059 and .expired==false' "$out/original-artifact.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$RUNNER_TEMP/s3d4e-a3-original.zip"
+          test "$(sha256sum "$RUNNER_TEMP/s3d4e-a3-original.zip" | cut -d ' ' -f1)" = "$digest"
+      - name: Independently verify every retained original A3 result without a scientific executable
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/s3d4e-a3-retained"
+          dir=qualification/p6-m1-s3d4e
+          digest=$(jq -r '.artifact_sha256' "$dir/A3_RETAINED_EVIDENCE.json")
+          /usr/bin/prlimit --as=4294967296 -- /usr/bin/time -v -o "$out/read-only.time" \
+            python3 -B "$dir/verify_archive.py" --study A3 --artifact "$RUNNER_TEMP/s3d4e-a3-original.zip" \
+            --sha256 "$digest" --output "$out" | tee "$out/qualification.log"
+      - name: Fingerprint read-only qualification evidence
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/s3d4e-a3-retained"
+          find . -type f ! -name EVIDENCE.sha256 ! -path './original-artifact/*' -print0 | sort -z | xargs -0 sha256sum > EVIDENCE.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: simlang-s3d4e-a3-read-only-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/s3d4e-a3-retained/
+            !${{ runner.temp }}/s3d4e-a3-retained/original-artifact/**
+          if-no-files-found: error
+          retention-days: 90

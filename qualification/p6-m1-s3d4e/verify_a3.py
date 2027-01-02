@@ -177,7 +177,7 @@ def verify_report(desc, cohorts, errors, failures, reference_scenarios, commits)
             actual = metrics.components(cell['value'])
             compare_components(actual, expected[name], label)
             reference = [float(x) for x in frozen['value'].split(',')]
-            if name.endswith('MSE'):
+            if name in ('FullMSE','RestrictedMSE'):
                 q.require(reference[1] == reference[2], 'R reference matrix symmetry')
                 reference = [reference[0], reference[1], reference[3]]
             compare_components(actual, reference, label+' frozen R')
@@ -190,7 +190,7 @@ def verify_report(desc, cohorts, errors, failures, reference_scenarios, commits)
                 if name == 'BiasDifferenceMCSE':
                     vectors = [tuple(a-b for a,b in zip(u,v,strict=True))
                                for u,v in zip(values['Full'],values['Restricted'],strict=True)]
-                if name.endswith('MSEMCSE'):
+                if name in ('FullMSEMCSE','RestrictedMSEMCSE'):
                     vectors = [(a*a,a*b,b*b) for a,b in vectors]
                 if name.endswith('RMSEMCSE'):
                     variance = joint_covariance([(a*a+b*b,) for a,b in vectors])[0][0]
