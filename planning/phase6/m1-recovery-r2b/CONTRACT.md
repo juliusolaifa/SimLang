@@ -20,3 +20,17 @@ custody handle retains the locks for its lifetime and offers custody verificatio
 and the registration identity. It has no dispatch operations. Event-history
 reconstruction, recovery publication and scientific continuation have separate
 qualification gates. The original CLI capability boundary remains in force.
+
+## R2B2 recovery transition on the verified no-attempt cut
+
+The native writer records original-frontier-bound intent and commit records in
+the original store using the existing synced staging and atomic publication
+service. The attempt identity is derived from the original registration, root,
+source binding, build, ordinal and tip. The intent and commit occupy successor
+ordinals and link to the original tip and exact intent respectively. No
+scientific work is performed. Reacquisition recognizes only exact native bytes
+under both original locks. A pending record holds the store. If an exact
+final intent or commit survived publication before acknowledgement, the
+reacquired owner synchronizes those same bytes and directory before use. The
+protocol never rewrites the original evidence or publishes an accepted event
+twice for the same frontier.
