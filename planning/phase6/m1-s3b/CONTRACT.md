@@ -14,6 +14,8 @@ rank and fit disposition. An available typed failure receipt supplies no
 estimated coordinates. A scalar statistical SE port checks the exact
 fit and coordinate of the corresponding estimate in the same method.
 Only the estimated intercept has an SE in the restricted fit.
+A fit-dependent confidence-set declaration is refused pending the
+registered native inference gate.
 [Book IV fitting contract](https://github.com/juliusolaifa/SimLang-Execution/blob/4bf25f870b01f627a5acda1436beddf816824083/review/phase6-authority/12-bounded-native-fitting.md)
 [Frozen native-source A3 model declaration](https://github.com/juliusolaifa/SimLang/blob/ee38b7f630baa7f152c7fde92af88762432a3879/qualification/a3-r1/A3_RegressionAndCountModel.siml)
 

@@ -2367,6 +2367,12 @@ fn method(
             }
             "ConfidenceSet" => {
                 need(
+                    !depends_on_fit,
+                    entry,
+                    "FIT_INFERENCE_PROFILE",
+                    "fitted confidence sets require the registered A4 inference procedure",
+                )?;
+                need(
                     value.ty.domain == "Interval"
                         && target.ty.domain == "Real"
                         && tag(ungroup(expression)) == "call"

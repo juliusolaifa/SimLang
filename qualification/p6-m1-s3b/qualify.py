@@ -157,6 +157,10 @@ def main():
             'standard_error_coordinate(restricted, "slope")',"FIT_SE_ASSOCIATION"),
         ("wrong-SE-axis",'standard_error_coordinate(full, "slope")',
             'standard_error_coordinate(full, "intercept")',"FIT_SE_ASSOCIATION"),
+        ("unregistered-fit-confidence", '    output full_slope_se :',
+            '    output unchecked : ConfidenceSet(FullSlope) = interval(coefficient_coordinate(full, "slope") - 1, '
+            'coefficient_coordinate(full, "slope") + 1)\n    output full_slope_se :',
+            "FIT_INFERENCE_PROFILE"),
     ]:
         q.require(old in frozen,"negative control does not change the fixture")
         source = evidence/f"refuse-{key}.sl"
