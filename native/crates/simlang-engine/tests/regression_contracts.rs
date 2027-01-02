@@ -359,7 +359,7 @@ fn supplied_a4_slope_probabilities_use_the_associated_fit_and_residual_rank() {
 }
 
 #[test]
-fn supplied_poisson_likelihood_tail_stays_separate_from_decision_admission() {
+fn supplied_poisson_likelihood_tail_and_certified_decision_match_reference() {
     const REFERENCE: &str =
         include_str!("../../../../qualification/p6-m1-supplied-fitting/a4/chisq-reference.tsv");
     let moderate = [2.0; 10].into_iter().chain([4.0; 10]).collect::<Vec<_>>();
@@ -386,7 +386,58 @@ fn supplied_poisson_likelihood_tail_stays_separate_from_decision_admission() {
             };
             close(positive / statistic, 1.0, ANALYTIC_TOLERANCE);
             close(result.probability / probability, 1.0, ANALYTIC_TOLERANCE);
-            assert_eq!(result.reject, None);
+            assert_eq!(result.reject, Some(probability < 0.05));
         }
     }
+}
+
+#[test]
+fn matched_poisson_decisions_include_certified_near_threshold_ordering_and_safe_underflow() {
+    use simlang_engine::regression::{
+        poisson_likelihood_decision_evidence, poisson_likelihood_ratio_test,
+    };
+    let x = predictor(40);
+    let group =
+        |total: usize| (0..20).map(move |i| (total / 20 + usize::from(i < total % 20)) as f64);
+    for (left, right, reference, reject) in [
+        (40393, 40952, 3.841_458_718_732_040_4, false),
+        (31645, 32140, 3.841_458_955_517_641_7, true),
+    ] {
+        let y = group(left).chain(group(right)).collect::<Vec<_>>();
+        let rows = SuppliedRows::new(&x, &y);
+        let full = rows.fit(Family::PoissonLog, Model::Full).unwrap();
+        let restricted = rows.fit(Family::PoissonLog, Model::InterceptOnly).unwrap();
+        let bounds = poisson_likelihood_decision_evidence(&full, &restricted).unwrap();
+        let [lower, upper] = bounds.endpoints();
+        assert!(lower <= reference && reference <= upper);
+        assert_eq!(bounds.decision(), Some(reject));
+        assert_eq!(
+            poisson_likelihood_ratio_test(&full, &restricted)
+                .unwrap()
+                .reject,
+            Some(reject)
+        );
+        let foreign = SuppliedRows::new(&x, &y);
+        let other_fit = foreign
+            .fit(Family::PoissonLog, Model::InterceptOnly)
+            .unwrap();
+        assert_eq!(
+            poisson_likelihood_decision_evidence(&full, &other_fit),
+            Err(InferenceRefusal::MismatchedObservedOperands)
+        );
+    }
+    let y = group(1).chain(group(81920)).collect::<Vec<_>>();
+    let rows = SuppliedRows::new(&x, &y);
+    let full = rows.fit(Family::PoissonLog, Model::Full).unwrap();
+    let restricted = rows.fit(Family::PoissonLog, Model::InterceptOnly).unwrap();
+    assert_eq!(
+        poisson_likelihood_decision_evidence(&full, &restricted)
+            .unwrap()
+            .decision(),
+        Some(true)
+    );
+    assert_eq!(
+        poisson_likelihood_ratio_test(&full, &restricted),
+        Err(InferenceRefusal::UnresolvedNumerics)
+    );
 }

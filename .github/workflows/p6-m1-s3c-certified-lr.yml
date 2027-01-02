@@ -1,0 +1,49 @@
+name: SimLang M1 S3C certified supplied Poisson LR
+on:
+  push:
+    branches:
+      - 'phase6/m1-s3c-certified-lr'
+permissions:
+  contents: read
+concurrency:
+  group: simlang-m1-s3c-certified-lr
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CARGO_TERM_COLOR: never
+      RUSTUP_TOOLCHAIN: '1.101.0'
+      SIMLANG_BUILD_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify source and prove the registered LR decision threshold
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/m1-s3c"
+          test "$(git rev-parse HEAD)" = "$SIMLANG_BUILD_COMMIT"
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          git diff --name-only 5cd1bb91fa8a9bf3518b252c8961eda8f895f310 HEAD | tee "$RUNNER_TEMP/m1-s3c/changed-paths.txt"
+          while IFS= read -r path; do sha256sum -- "$path"; done < "$RUNNER_TEMP/m1-s3c/changed-paths.txt" | tee "$RUNNER_TEMP/m1-s3c/SOURCE.sha256"
+          python3 -B qualification/p6-m1-s3c/certify-lr-threshold.py | tee "$RUNNER_TEMP/m1-s3c/lr-proof.log"
+      - name: Qualify supplied LR decisions and native workspace regressions
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.101.0 --profile minimal --component rustfmt --component clippy
+          cd native
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+          cargo test --workspace --all-targets --locked --offline -- --show-output | tee "$RUNNER_TEMP/m1-s3c/native.log"
+          cargo build --workspace --release --locked --offline
+      - name: Preserve threshold proof and actual qualification logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-m1-s3c-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/m1-s3c/
+          if-no-files-found: warn
+          retention-days: 90
