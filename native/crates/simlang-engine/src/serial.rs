@@ -35,6 +35,9 @@ pub struct SerialError {
     upstream: Option<String>,
 }
 impl SerialError {
+    pub(crate) fn evaluation_store_accessed(&self) -> bool {
+        self.store_accessed
+    }
     fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,
@@ -460,6 +463,58 @@ pub fn prepare(document: &VerifiedDocument, options: OccurrenceOptions) -> Resul
     Ok(result)
 }
 impl PreparedSerial {
+    pub(crate) fn evaluation_role_rows(&self) -> Vec<Json> {
+        self.roles.iter().map(TaskRole::json).collect()
+    }
+    pub(crate) fn evaluation_preparation(&self) -> &PreparedOccurrence {
+        &self.prepared
+    }
+    pub(crate) fn evaluation_resource_admission(
+        &self,
+        additional_records: usize,
+        additional_history: usize,
+    ) -> Result<Json> {
+        let records = self
+            .resources
+            .records
+            .checked_add(additional_records)
+            .ok_or_else(|| {
+                SerialError::new("EVALUATION_RESOURCE_LIMIT", "record reservation overflow")
+            })?;
+        let history = self
+            .resources
+            .history
+            .checked_add(additional_history)
+            .ok_or_else(|| {
+                SerialError::new("EVALUATION_RESOURCE_LIMIT", "history reservation overflow")
+            })?;
+        require(
+            history <= MAX_HISTORY_BYTES,
+            "EVALUATION_RESOURCE_LIMIT",
+            "producer and evaluation history exceed the complete profile ceiling",
+        )?;
+        let resources = ResourcePlan {
+            records,
+            history,
+            directories: self.resources.directories,
+        };
+        Ok(Json::object(vec![
+            ("producer_resource_plan", self.resources.json()),
+            (
+                "additional_retained_records",
+                Json::number(additional_records),
+            ),
+            ("additional_history_bytes", Json::number(additional_history)),
+            ("complete_retained_records", Json::number(records)),
+            ("complete_history_byte_upper_bound", Json::number(history)),
+            (
+                "complete_directory_handles",
+                Json::number(resources.directories),
+            ),
+            ("descriptor_admission", resources.descriptors()?),
+            ("physical_resource_reservation", Json::Bool(false)),
+        ]))
+    }
     pub fn to_json(&self) -> String {
         self.prepared.to_json()
     }
@@ -1312,6 +1367,74 @@ impl SerialStudy {
             ("recovered_executions", Json::number(0)),
             ("resume_authorized", Json::Bool(false)),
         ])
+    }
+}
+
+impl SerialStudy {
+    pub(crate) fn evaluation_owner_identity(&self) -> &str {
+        self.store.serial_registration_identity()
+    }
+    pub(crate) fn evaluation_document(&self) -> &VerifiedDocument {
+        self.store.consumer_document()
+    }
+    pub(crate) fn evaluation_base(&self) -> Result<(Json, usize, String)> {
+        self.checked()?;
+        let cut = self.final_cut.as_ref().ok_or_else(|| {
+            self.bind(SerialError::new(
+                "EVALUATION_PRODUCERS_INCOMPLETE",
+                "complete original producer reconciliation is required",
+            ))
+        })?;
+        require(
+            self.active_step.is_none() && self.accepted.len() == self.execution.len(),
+            "EVALUATION_PRODUCERS_INCOMPLETE",
+            "all original producer dispositions must be acknowledged",
+        )?;
+        Ok((cut.clone(), self.ordinal, self.tip.clone()))
+    }
+    pub(crate) fn evaluation_check(&self) -> Result<()> {
+        self.checked()
+    }
+    pub(crate) fn evaluation_publish(
+        &mut self,
+        name: &str,
+        bytes: String,
+        fault: u8,
+    ) -> Result<()> {
+        self.store
+            .serial_publish_at_fault(name, bytes, fault)
+            .map_err(|e| self.bind(e.into()))
+    }
+    pub(crate) fn evaluation_hold(&self, reason: &str) {
+        self.store.serial_hold(reason);
+    }
+    pub(crate) fn evaluation_history_bytes(&self) -> usize {
+        self.store.serial_history_bytes()
+    }
+    pub(crate) fn evaluation_operand(&self, task: &str) -> Result<consumers::EvaluationOperand> {
+        self.evaluation_base()?;
+        let accepted = self
+            .accepted
+            .iter()
+            .find(|a| a.selection.task == task && matches!(a.request, NativeRequest::Consumer(_)))
+            .ok_or_else(|| {
+                self.bind(SerialError::new(
+                    "EVALUATION_OPERAND",
+                    "original acknowledged consumer is required",
+                ))
+            })?;
+        let operand = self.store.evaluation_operand(task)?.ok_or_else(|| {
+            self.bind(SerialError::new(
+                "EVALUATION_OPERAND",
+                "original typed operand is absent",
+            ))
+        })?;
+        require(
+            id(&operand.cut) == id(&accepted.disposition),
+            "EVALUATION_OPERAND",
+            "typed result differs from the acknowledged original disposition",
+        )?;
+        Ok(operand)
     }
 }
 

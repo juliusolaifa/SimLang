@@ -10,12 +10,12 @@ This register creates no additional scientific scope or milestone gate.
 
 ## Adopted integration boundary
 
-The adopted M1 integration is qualified PR #13 at
-`5d48ca2e725fa9471b6123dca3ac5678c45fe005`. The exact adoption receipts are in
-`adoptions/`. The current candidate is based on main
-`127f5d9a3b773f02cee935cc1efcd735e3736e0b`, which also retains the separately
-adopted NB0 notebook architecture contract. Its three documentation and scope
-verification files change no native implementation and add no dependency for M1.
+The adopted M1 integration is qualified PR #15 at
+`6f6bd8bbaf141624875a7d4de0aa9062e2b6b13e`. The exact adoption receipts are in
+`adoptions/`. The current evaluation/report candidate is based on that main
+integration and preserves the separately adopted NB0 notebook architecture
+contract. Those three documentation and scope-verification files add no M1
+prerequisite.
 
 | Initial M1 path | Implementation state at this candidate |
 | --- | --- |
@@ -26,8 +26,8 @@ verification files change no native implementation and add no dependency for M1.
 | Governed generator invocation and eligibility | Adopted PR #11 |
 | Generator admission, commitment and exact-request resolution | Adopted PR #12 |
 | Governed observation and declared-method task execution | Adopted PR #13 |
-| Complete serial study scheduling and task reconciliation | Current dev.8 candidate; qualification and adoption recorded separately |
-| Evaluation, immutable snapshots and scientific reports | Remaining implementation |
+| Complete serial study scheduling and task reconciliation | Adopted PR #15 |
+| Evaluation, immutable snapshots and scientific reports | Current dev.9 candidate; qualification and adoption recorded separately |
 | Same-binding recovery and integrated public CLI acceptance | Remaining implementation |
 
 The remaining rows are delivery groups, not a promise of one PR per row. Their
@@ -39,9 +39,13 @@ before advancement. Main moves at adopted, qualified boundaries.
 ## Milestone gates still open
 
 Initial M1 requires the adopted bounded A1-shaped standalone source-to-report
-execution and recovered report. Completing the producer tasks across a registered
-study does not close that gate while evaluation tasks, scientific selections and
-reports remain deferred. Public `simLang run FILE` remains gated in this candidate.
+execution and recovered report. This candidate implements the existing checked
+metric obligations, contribution selection, immutable snapshots and governed
+reports through native library/development-driver interfaces. It must qualify
+their complete source-bound lifecycle and scoped unit closure separately from
+producer completion. Same-binding recovery and integrated public
+`simLang run FILE` remain the following delivery group; initial M1 acceptance
+is still open.
 
 Complete M1 additionally requires every mandatory serial capability row,
 including actual bounded native Gaussian and Poisson fitting and the associated

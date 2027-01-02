@@ -611,6 +611,10 @@ impl VerifiedDocument {
         &self.execution_request
     }
 
+    pub(crate) fn report_descriptor(&self) -> &Json {
+        &self.report_request
+    }
+
     pub fn plan(&self) -> &VerifiedPlan {
         &self.plan
     }

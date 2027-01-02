@@ -216,6 +216,9 @@ pub struct ConsumerTask {
     task: Task,
 }
 impl ConsumerTask {
+    pub(crate) fn evaluation_descriptor(&self) -> Json {
+        self.task.json()
+    }
     pub fn identity(&self) -> &str {
         self.task.id()
     }
@@ -952,6 +955,16 @@ struct Accepted {
     value: Numeric,
     plan: Plan,
 }
+
+/// Original typed result and provenance for a distinct, source-granted evaluator.
+/// This crate-private carrier is never constructed from exported evidence.
+#[derive(Debug, Clone)]
+pub(crate) struct EvaluationOperand {
+    pub(crate) value: std::result::Result<Value, RealizationError>,
+    pub(crate) task: Json,
+    pub(crate) candidate: Json,
+    pub(crate) cut: Json,
+}
 #[derive(Debug, Default)]
 pub(crate) struct State {
     records: BTreeMap<String, Record>,
@@ -969,6 +982,18 @@ pub(crate) struct State {
     resolutions: usize,
 }
 impl State {
+    pub(crate) fn evaluation_operand(&self, task: &str) -> Option<EvaluationOperand> {
+        self.accepted
+            .values()
+            .find(|a| a.context.task.id() == task)
+            .map(|a| EvaluationOperand {
+                value: a.value.clone(),
+                task: a.context.task.json(),
+                candidate: a.plan.candidate.clone(),
+                cut: a.plan.cut.clone(),
+            })
+    }
+
     pub(crate) fn retained_bytes(&self) -> usize {
         self.records.values().map(|r| r.bytes.len()).sum()
     }
