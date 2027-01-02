@@ -30,7 +30,7 @@ def verify_registered_rows(q, rows, store, source_plan, seed):
         accepted = rows.read(store / (prefix + "COMMIT.json"))
         reconciliation = rows.read(store / (prefix + "RECONCILIATION.json"))
         q.require(begin["attempt"] == accepted["attempt"]["attempt"] == 1
-                  and accepted["payload"]["identity"] == candidate["identity"]
+                  and accepted["payload"]["candidate_identity"] == candidate["identity"]
                   and accepted["payload"]["sha256"] == q.sha(file.read_bytes())
                   and not accepted["attempt"]["unresolved"]
                   and reconciliation["all_executable_unit_tasks_reconciled"],
