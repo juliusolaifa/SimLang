@@ -1,13 +1,14 @@
-# SimLang native engine — governed observation and method consumers
+# SimLang native engine — evaluation, immutable snapshots and reports
 
 This Rust workspace implements the adopted Phase 6 M1 foundations and the next
 checked plans, bounded numerical candidate realization, occurrence registration,
 durable BEGIN, governed generator invocation, and one generator-task admission
 and durable commitment with exact-request resolution, followed by governed
-observation and declared-method tasks for that same selected unit. It contains
+observation and declared-method tasks across complete fixed studies, source-bound
+scalar evaluations, immutable selections and scientific table reports. It contains
 one engine library and a standalone CLI,
 with no third-party Rust dependencies. The native development version is
-`0.1.0-dev.8`; the frozen R reference remains `0.0.0.9214` at
+`0.1.0-dev.9`; the frozen R reference remains `0.0.0.9214` at
 `ee38b7f630baa7f152c7fde92af88762432a3879`.
 
 ## Build and check an example
@@ -66,7 +67,7 @@ The bounded evaluation profile includes bias, RMSE and coverage with
 execution request and explicit table reports. Pending domain checks and
 procedure/calibration evidence appear as obligations. A confidence-set type or
 an output named `interval95` supplies no nominal-level or coverage qualification
-witness. No mean, standard error, interval or metric value is realized.
+witness. Inspection does not realize any mean, standard error, interval or metric value.
 
 `NormalLocationAndVariance.sl` is a byte-exact copy of the frozen R example.
 Its two scenarios, four replications per scenario and two methods produce a
@@ -360,8 +361,9 @@ history, process exits and semantic corruption. See the
 [consumer contract](../planning/phase6/m1-governed-consumers/CONTRACT.md) and
 [M1 progress register](../planning/phase6/M1_PROGRESS.md).
 
-Public `run FILE` remains unavailable. Evaluation, scientific snapshots,
-recovery and reporting remain M1 work.
+Public `run FILE` remains unavailable. Evaluation, immutable scientific snapshots
+and reports are now available through the bounded library interface described below.
+Writable recovery and public command acceptance remain M1 work.
 Initial M1 acceptance still requires the adopted A1-shaped source-to-report and
 recovery path; complete M1 retains the full mandatory capability matrix, including
 the bounded A3/A4 fitting and inference rows.
@@ -410,3 +412,101 @@ reopening and process recovery remain separate M1 work.
 
 See [the serial study contract](../planning/phase6/m1-serial-study/CONTRACT.md)
 and [qualification registration](../qualification/p6-m1-serial-study/qualification_profile.json).
+
+
+## Evaluation, immutable snapshots and scientific reports
+
+The `evaluation` library owns the original `serial` controller and its original
+open record handles. Before creating ROOT it derives every metric task, exact
+operand/reference grant and source report request, and admits the combined
+producer/evaluation record, retained byte and current descriptor budget. The
+bounded library requires complete original producer reconciliation before
+starting evaluation or sealing a snapshot. It supports partial evaluation
+prefixes; arbitrary incomplete-producer selections are outside this profile.
+
+The source-matched metrics are bias, RMSE and closed-interval coverage with
+`uncertainty = none`. Each original evaluation task publishes a durable BEGIN,
+a typed contribution candidate and a COMMIT in the original event chain. It
+consumes an authenticated same-unit accepted producer value and the exact
+reference permitted by the evaluator grant. It does not reinvoke the method,
+consume random words or grant method access to numeric truth. Unsupported exact
+reference representation or numerical failure stays a reasoned unavailable
+contribution. A metric retains the entire declared eligible roster and withholds
+both value and denominator if any mandatory contribution is pending or unavailable.
+Uncertainty is `NotRequested`, with `mcse = null`; nominal interval calibration
+is not inferred from empirical coverage or the output role.
+
+A separate durable unit closure records all original producer and declaration
+dispositions plus all committed metric tasks. The distinct `CompletedAvailable`
+and `CompletedWithUnavailable` statuses both account for completed execution.
+Only these original acknowledged closures increase `scientific_units_completed`.
+No generic whole-unit admission transition is claimed. Historical producer-only
+receipts retain their original counters and explicitly deferred evaluation scope.
+
+The evaluator has its own named numerical profile and leaves the source-method
+`numerics::ordered_mean` unchanged. Per-unit errors use binary64 subtraction of
+the represented estimate and an exactly represented source reference. Bias then
+uses a bounded exact accumulator for the mean of those represented errors.
+Separate positive/negative 34-limb accumulators at scale `2^-1074` hold at most
+16 finite inputs: the maximum cohort sum needs 2,102 bits, below the 2,176-bit
+capacity. Exact integer division and guard/sticky bits round once to nearest
+even, including subnormal ties; zero is canonical positive zero. Built-in RMSE
+retains signed error factors and computes `a * sqrt(mean((error/a)^2))`, where
+`a = max(abs(error))`, with zero handled directly. Coverage compares represented
+closed endpoints exactly and reduces integer membership indicators. This profile
+is qualified directly against an independent exact represented-value oracle;
+ill-conditioned differences from the frozen R mean are retained explicitly.
+It makes no blanket claim of bitwise or tolerance equivalence to every R reducer.
+
+An opaque `Snapshot` seals all registered selections and dispositions, cohort
+counts, closure state and aggregate cells at one materialization revision. It
+uses the exact source snapshot label with immutable sequence versions. A partial
+snapshot can be retained while the same owner commits further evaluations;
+the original bytes and counts remain unchanged. Repeating a seal at the same
+scientific materialization revision returns the original version. A `Report`
+projects only the exact requested table columns, aggregate values, cohort/status
+counts and provenance identifiers. Raw samples, individual estimates, reference
+values and private design factors remain outside that public projection.
+
+`verify_report` rechecks whole-store current custody and distinguishes `Current`
+from `Historical` by the original snapshot revision. Exported report bytes are
+immutable descriptive evidence, never a current-access or recovery credential.
+The original opaque request, snapshot and report objects cannot be recreated
+from JSON. Any uncertain publication or custody failure holds the owner and
+preserves actual work and retained historical records. Exact replay adds no
+scientific effects, contributions or completed units. Each actual aggregate
+reducer invocation during a new seal increments `snapshot_aggregate_reductions`,
+including reductions completed before a later publication failure. Reports
+project the sealed values and retain `report_aggregate_reductions = 0`.
+
+The finite extension admits at most 128 metric tasks, 16 snapshots and 16
+reports, with each new record bounded by the existing 2 MiB metadata ceiling.
+A source report may contain at most 16 explicit tables and 128 projected
+scenario/table cells. The full source-derived public projection and complete
+selection, canonical operand map and unit-closure templates must fit before
+ROOT creation. Requests beyond any bound refuse without reducing their scope.
+Combined producer/evaluation history remains below the existing 3 GiB ceiling;
+the resource check observes actual process descriptor capacity and does not
+claim physical reservation. The complete primary sources contain 12 units and
+32 metric tasks. The CLI capability `evaluation_report_library = true` names
+this library boundary; public CLI execution/admission/readiness flags remain
+false until their separate acceptance.
+
+```sh
+cd native
+cargo build --release --examples --locked --offline
+simlang_evaluation_root="$(mktemp -d)"
+./target/release/examples/evaluation_vectors partial-and-final \
+  examples/SampleMeanDemo.sl "$simlang_evaluation_root" evaluation-example-1 \
+  --evaluations 1
+```
+
+`evaluation_vectors` is a qualification interface. It includes complete runs,
+partial/final retention, exact replay, typed refusals, actual process exits and
+newline-held custody boundaries. Its `reduce OPERATION TRUTH_BITS VALUES_BITS`
+mode exercises the same typed contribution and reducer helpers without creating
+an occurrence or claiming scientific work. The mode accepts `NA`, closed
+`lower:upper` endpoint pairs and an optional `--recorded N` prefix.
+
+See the [evaluation contract](../planning/phase6/m1-evaluation-reports/CONTRACT.md)
+and [qualification profile](../qualification/p6-m1-evaluation-reports/qualification_profile.json).

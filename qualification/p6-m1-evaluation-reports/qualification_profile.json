@@ -1,0 +1,171 @@
+{
+  "schema": "SimLang-M1-EvaluationReports-QualificationProfile-v1",
+  "native_version": "0.1.0-dev.9",
+  "purpose": "Evaluate the complete original fixed roster with source-bound typed roles, seal immutable evaluation-prefix snapshots, and project exact source-requested scientific tables.",
+  "adopted_integration": "6f6bd8bbaf141624875a7d4de0aa9062e2b6b13e",
+  "reference_commit": "ee38b7f630baa7f152c7fde92af88762432a3879",
+  "book_commit": "4bf25f870b01f627a5acda1436beddf816824083",
+  "primary_sources": [
+    "native/examples/SampleMeanDemo.sl",
+    "native/examples/NormalLocationAndVariance.sl"
+  ],
+  "primary_counts": {
+    "studies": 2,
+    "units": 12,
+    "registered_tasks": 272,
+    "declaration_tasks": 56,
+    "generator_tasks": 12,
+    "consumer_tasks": 172,
+    "evaluation_tasks": 32,
+    "evaluation_contributions": 32,
+    "unit_evaluation_closures": 12,
+    "scenario_metric_cells": 8,
+    "sampled_scalars": 64,
+    "primitive_words": 128,
+    "declared_method_invocations": 20,
+    "role_outputs": 44,
+    "scalar_and_interval_endpoint_comparisons": 52
+  },
+  "evaluation_scope": {
+    "operations": [
+      "bias",
+      "rmse",
+      "coverage"
+    ],
+    "uncertainty": "none",
+    "uncertainty_status": "NotRequested",
+    "mcse": null,
+    "population": "eligible",
+    "denominator_policy": "complete_declared_eligible_cohort",
+    "missing_operands": "withhold_point_estimate",
+    "reference": "available_exactly_represented_source_target",
+    "coverage": "inclusive_exact_represented_membership_not_nominal_calibration",
+    "rmse": "scaled_error_factors_not_staged_rounded_squares",
+    "eligibility": "all_registered_outer_units_in_the_source_scenario",
+    "pending_evaluation_is_unknown_eligibility": false
+  },
+  "independent_reference": {
+    "mode": "unchanged_frozen_R_reducers_over_original_current_run_R_realization_operands",
+    "source_primary_cells": 8,
+    "source_primary_contributions": 32,
+    "component_control_cases": 33,
+    "new_generator_invocations": 0,
+    "new_primitive_words": 0,
+    "new_method_invocations": 0,
+    "full_frozen_R_lifecycle_or_report_custody_claimed": false,
+    "r_dependencies": {
+      "digest": "0.6.39"
+    }
+  },
+  "source_observation_comparison": {
+    "absolute": 1e-13,
+    "relative": 1e-13,
+    "additional_scale": "max(abs(mean),sqrt(variance))"
+  },
+  "source_output_comparison": {
+    "absolute": 1e-10,
+    "relative": 5e-10
+  },
+  "source_metric_comparison": {
+    "absolute": 1e-10,
+    "relative": 5e-10,
+    "relative_scale": "abs(frozen_R_reference_value)"
+  },
+  "component_numeric_comparison": {
+    "native_mean": "bit_exact_correct_rounding_of_Fraction_sum_of_represented_errors_divided_by_declared_count",
+    "native_rmse": "bit_exact_registered_scale_then_rounded_ratio_square_then_correctly_rounded_mean_then_sqrt_and_scale",
+    "frozen_R": {
+      "absolute": 0.0,
+      "relative": 5e-12,
+      "relative_scale": "abs(frozen_R_reference_value)"
+    },
+    "coverage_indicators": "exact_integer_no_tolerance",
+    "status_reason_denominator": "exact within each typed protocol; layer-specific status/reason strings are not conflated",
+    "frozen_R_characterization_only": [
+      {
+        "id": "control.bias_ordered_cancellation",
+        "expected_native_bits": "3fd5555555555555",
+        "observed_R_4_5_2_bits": "3fd55aaaaaaaaaab",
+        "disposition": "NumericallyDifferent",
+        "counts_as_R_numeric_parity": false,
+        "reason": "frozen base R mean correction differs from the correctly rounded exact sum of already represented error factors"
+      }
+    ],
+    "typed_protocol_correspondence": {
+      "available": "same complete eligible cohort and point functional; native result additionally passes exact represented arithmetic",
+      "missing_or_pending": "both withhold value and denominator; native private row retains each role disposition",
+      "nonfinite_represented_error": "frozen numeric reducer reports NumericalUnavailable; native typed contribution is NumericalUnavailable and the incomplete mandatory contribution cohort is Withheld",
+      "nonfinite_fixture_operand": "native finite-carrier input refusal EVALUATION_REDUCTION_INPUT; the frozen numeric guard outcome is separately retained"
+    }
+  },
+  "required_invariants": [
+    "Every original source task, unit, role, port, target, exact reference and assignment remains authenticated by the original opaque live occurrence.",
+    "Complete producer reconciliation precedes metric dispatch or sealing; partial producer sealing is an explicit typed refusal.",
+    "A contribution key is the evaluation revision, original unit and role, never an invocation count or retry arrival.",
+    "The sealed operand map includes every registered operand key and one selected authenticated version or reasoned disposition.",
+    "Fixed source eligibility is separate from pending contribution evaluation; no eligible unit is silently dropped.",
+    "Unavailable or pending required operands withhold the primary point value and denominator; no surviving-cohort average or zero imputation is accepted.",
+    "Per-unit closure requires the complete original declaration, generator, consumer and metric terminal set with no unresolved attempt; availability is distinct from admission.",
+    "Partial snapshots and reports retain identical bytes after later contributions, closures and final seals; current and historical authority remain distinct.",
+    "Reports bind the exact immutable snapshot and original source report request, disclose only the requested public projection, and perform no scientific dispatch.",
+    "Exact replay has no additional generator, consumer, evaluation or publication effects; diagnostics retain all positive work after refusal or interruption.",
+    "Current custody checks reject corruption and byte-identical object replacement; rehashed semantic evidence cannot supply native authority.",
+    "All retained component predicates, registered source procedures and operation-specific numerical gates remain unchanged."
+  ],
+  "resource_limits": {
+    "qualification_timeout_seconds": 900,
+    "child_timeout_seconds": 120,
+    "maximum_processes": 100,
+    "child_output_bytes": 268435456,
+    "retained_regular_file_bytes": 268435456
+  },
+  "claim_scope": {
+    "original_scientific_campaign": false,
+    "public_run": false,
+    "general_recovery": false,
+    "nominal_confidence_or_coverage_calibration": false,
+    "mcse_or_new_uncertainty": false,
+    "power_loss_durability": false
+  },
+  "zero_added_report_effects": {
+    "sampling": 0,
+    "primitive_words": 0,
+    "method_invocations": 0,
+    "metric_invocations": 0,
+    "aggregate_reductions": 0
+  },
+  "retained_failure_policy": "Save raw stdout, stderr, durable inventory and actual positive work before checking expected outcome; failures never erase or zero completed work.",
+  "control_inventory": {
+    "primary_studies": 2,
+    "typed_numeric_controls": 33,
+    "immutable_snapshot_controls": 3,
+    "custody_controls": 8,
+    "semantic_mutations": 36,
+    "process_exit_controls": 3,
+    "reopen_after_exit_controls": 3,
+    "replay_controls": 1,
+    "scope_refusal_controls": 12,
+    "registration_controls": 1,
+    "source_controls": 5,
+    "native_processes": 71
+  },
+  "native_scope_limits": {
+    "registered_units": 16,
+    "evaluation_tasks": 128,
+    "contributions_per_cell": 16,
+    "immutable_snapshots": 16,
+    "scientific_reports": 16,
+    "source_report_tables": 16,
+    "source_report_cells": 128,
+    "metadata_record_bytes": 2097152,
+    "whole_history_bytes": 3221225472,
+    "complete_metadata_and_descriptor_admission_before_ROOT": true
+  },
+  "work_counter_contract": {
+    "evaluation_invocations": "per-unit original contribution evaluation calls",
+    "snapshot_aggregate_reductions": "actual aggregate reducer calls while sealing, including calls before a subsequently failed publication",
+    "report_aggregate_reductions": 0,
+    "pure_numerical_fixture_work": "separate numerical_component_case_work and numerical_component_work counters",
+    "failed_child_work": "retain actual independently verified prefix plus raw durable inventory; do not infer zero from a refusal"
+  }
+}

@@ -1286,6 +1286,21 @@ impl OccurrenceStore {
         }
         None
     }
+    pub(crate) fn evaluation_operand(
+        &self,
+        task: &str,
+    ) -> Result<Option<crate::consumers::EvaluationOperand>> {
+        self.checked_live()?;
+        if let Some(value) = self.consumers.evaluation_operand(task) {
+            return Ok(Some(value));
+        }
+        for frame in &self.serial_frames {
+            if let Some(value) = frame.consumers.evaluation_operand(task) {
+                return Ok(Some(value));
+            }
+        }
+        Ok(None)
+    }
     pub(crate) fn serial_progress(&self) -> Json {
         let frame_json = |context: &SerialFrameContext,
                           begin: &Option<Record>,
