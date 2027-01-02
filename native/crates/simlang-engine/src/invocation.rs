@@ -6,7 +6,7 @@ use crate::exact::Exact;
 use crate::frontend::Json;
 use crate::identity::{self, CanonicalValue};
 use crate::occurrence::{DurableBegin, OccurrenceError, OccurrenceStore};
-use crate::{BUILD_COMMIT, VERSION, numerics, realization, rng};
+use crate::{BUILD_COMMIT, VERSION, numerics, ordered_rows, realization, rng};
 use std::cell::{Cell, RefCell};
 
 pub const PROFILE_ID: &str = "source-bound-generator-invocation-qualification-v1";
@@ -52,6 +52,7 @@ pub(crate) struct Progress {
     words: Cell<Option<usize>>,
     invocations: Cell<usize>,
     transforms: Cell<usize>,
+    poisson: Cell<bool>,
     candidates: Cell<usize>,
     verification_steps: Cell<usize>,
     committed: Cell<bool>,
@@ -68,6 +69,7 @@ impl Default for Progress {
             words: Cell::new(Some(0)),
             invocations: Cell::new(0),
             transforms: Cell::new(0),
+            poisson: Cell::new(false),
             candidates: Cell::new(0),
             verification_steps: Cell::new(0),
             committed: Cell::new(false),
@@ -111,7 +113,7 @@ impl Progress {
         }
     }
     pub(crate) fn json(&self) -> Json {
-        Json::object(vec![
+        let mut fields = vec![
             ("schema", Json::string("SimLang-Invocation-Progress-v1")),
             (
                 "phase",
@@ -141,7 +143,11 @@ impl Progress {
             ),
             (
                 "normal_transform_calls",
-                Json::number(self.transforms.get()),
+                Json::number(if self.poisson.get() {
+                    0
+                } else {
+                    self.transforms.get()
+                }),
             ),
             (
                 "numeric_candidates_returned",
@@ -175,7 +181,16 @@ impl Progress {
             ),
             ("production_dispatch_authorized", Json::Bool(false)),
             ("resume_authorized", Json::Bool(false)),
-        ])
+        ];
+        fields.push((
+            "poisson_inverse_cdf_calls",
+            Json::number(if self.poisson.get() {
+                self.transforms.get()
+            } else {
+                0
+            }),
+        ));
+        Json::object(fields)
     }
 }
 
@@ -331,18 +346,67 @@ pub(crate) struct Source {
     pub(crate) record_prefix: String,
     pub(crate) serial_context: Option<Json>,
 }
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Sampling {
+    Normal { mean: Exact, variance: Exact },
+    Rows(ordered_rows::RowLaw),
+}
+
+impl Sampling {
+    fn words_per_row(&self) -> usize {
+        match self {
+            Self::Normal { .. } => 2,
+            Self::Rows(law) => law.words_per_row(),
+        }
+    }
+
+    fn contract(&self) -> &'static str {
+        match self {
+            Self::Normal { .. } => TRANSFORM,
+            Self::Rows(_) => ordered_rows::EFFECT,
+        }
+    }
+
+    fn profile(&self) -> (&'static str, &'static str) {
+        match self {
+            Self::Normal { .. } => ("normal_profile", numerics::NORMAL_PROFILE_ID),
+            Self::Rows(_) => ("row_sampling_profile", ordered_rows::PROFILE),
+        }
+    }
+
+    fn sample(
+        &self,
+        n: usize,
+        row: usize,
+        batch: &rng::PrimitiveBatch,
+    ) -> std::result::Result<f64, &'static str> {
+        let start = row * self.words_per_row();
+        match self {
+            Self::Normal { mean, variance } => numerics::normal(
+                realization::exact_to_binary64(mean),
+                realization::exact_to_binary64(variance),
+                batch.uniforms[start],
+                batch.uniforms[start + 1],
+            )
+            .map_err(|error| error.code),
+            Self::Rows(law) => {
+                law.sample(n, row, &batch.uniforms[start..], &batch.numerators[start..])
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 struct Context {
     source: Source,
     cursor: rng::Cursor,
-    mean: Exact,
-    variance: Exact,
+    sampling: Sampling,
     count: usize,
     identity: String,
     evidence: Json,
 }
 
-fn context_fields(source: &Source) -> Result<(Json, rng::Cursor, Exact, Exact, usize)> {
+fn context_fields(source: &Source) -> Result<(Json, rng::Cursor, Sampling, usize)> {
     let preparation = field(&source.preparation, "descriptor")?;
     let task = field(&source.task, "descriptor")?;
     let begin = field(&source.begin, "descriptor")?;
@@ -350,10 +414,12 @@ fn context_fields(source: &Source) -> Result<(Json, rng::Cursor, Exact, Exact, u
     let effect = field(field(&source.task, "effect")?, "descriptor")?;
     let node = field(task, "node")?;
     require(
-        text(task, "operation")? == "Normal.sample"
-            && field(&source.task, "begin_eligible")? == &Json::Bool(true),
+        matches!(
+            (text(task, "operation")?, text(generator, "law")?),
+            ("Normal.sample", "Normal") | (ordered_rows::OPERATION, ordered_rows::LAW)
+        ) && field(&source.task, "begin_eligible")? == &Json::Bool(true),
         "INVOCATION_TASK_PROFILE",
-        "only the exact eligible Normal generator is supported",
+        "only the exact registered and eligible generator is supported",
     )?;
     require(
         text(begin, "task_identity")? == text(&source.task, "identity")?
@@ -382,16 +448,34 @@ fn context_fields(source: &Source) -> Result<(Json, rng::Cursor, Exact, Exact, u
         "INVOCATION_RESOURCE_LIMIT",
         "generator extent must be in 1..4096",
     )?;
-    let mean = Exact::parse(text(generator, "mean")?)?;
-    let variance = Exact::parse(text(generator, "variance")?)?;
-    let m = realization::exact_to_binary64(&mean);
-    let v = realization::exact_to_binary64(&variance);
+    let sampling = if text(generator, "law")? == ordered_rows::LAW {
+        Sampling::Rows(ordered_rows::RowLaw::decode(generator).ok_or_else(|| {
+            InvocationError::new(
+                "INVOCATION_ROW_PROFILE",
+                "ordered row parameters differ from the approved profile",
+            )
+        })?)
+    } else {
+        let mean = Exact::parse(text(generator, "mean")?)?;
+        let variance = Exact::parse(text(generator, "variance")?)?;
+        let m = realization::exact_to_binary64(&mean);
+        let v = realization::exact_to_binary64(&variance);
+        require(
+            m.is_finite()
+                && m.abs() <= numerics::NORMAL_MAX_ABS_MEAN
+                && (numerics::NORMAL_MIN_VARIANCE..=numerics::NORMAL_MAX_VARIANCE).contains(&v),
+            "INVOCATION_NORMAL_PROFILE",
+            "source parameters exceed the qualified Normal profile",
+        )?;
+        Sampling::Normal { mean, variance }
+    };
+    let words = n * sampling.words_per_row();
+    let contract = sampling.contract();
+    let profile = sampling.profile();
     require(
-        m.is_finite()
-            && m.abs() <= numerics::NORMAL_MAX_ABS_MEAN
-            && (numerics::NORMAL_MIN_VARIANCE..=numerics::NORMAL_MAX_VARIANCE).contains(&v),
-        "INVOCATION_NORMAL_PROFILE",
-        "source parameters exceed the qualified Normal profile",
+        text(generator, "words_per_unit")? == words.to_string(),
+        "INVOCATION_ASSIGNMENT",
+        "primitive budget differs from the source word obligation",
     )?;
     let outputs = array(node, "outputs")?;
     require(
@@ -422,10 +506,10 @@ fn context_fields(source: &Source) -> Result<(Json, rng::Cursor, Exact, Exact, u
     )?;
     require(
         record.slot as usize == slot
-            && record.request.budget as usize == 2 * n
-            && record.request.contract == TRANSFORM
-            && text(effect, "contract")? == TRANSFORM
-            && count(effect, "budget")? == 2 * n
+            && record.request.budget as usize == words
+            && record.request.contract == contract
+            && text(effect, "contract")? == contract
+            && count(effect, "budget")? == words
             && count(effect, "cursor_used")? == 0
             && count(effect, "primitive_words_consumed")? == 0
             && field(effect, "cursor_start")? == &word_array(&cursor.state.words)
@@ -474,10 +558,7 @@ fn context_fields(source: &Source) -> Result<(Json, rng::Cursor, Exact, Exact, u
         ("attempt", Json::number(1)),
         ("begin_event_ordinal", Json::number(source.begin_ordinal)),
         ("result_port", outputs[0].clone()),
-        ("mean_binary64", Json::string(bits(m))),
-        ("variance_binary64", Json::string(bits(v))),
-        ("normal_profile", Json::string(numerics::NORMAL_PROFILE_ID)),
-        ("primitive_budget", Json::number(2 * n)),
+        ("primitive_budget", Json::number(words)),
         ("primitive_words_consumed", Json::number(0)),
         ("scientific_admission", Json::Bool(false)),
         ("scientific_units_committed", Json::number(0)),
@@ -485,6 +566,28 @@ fn context_fields(source: &Source) -> Result<(Json, rng::Cursor, Exact, Exact, u
         ("production_dispatch_authorized", Json::Bool(false)),
         ("resume_authorized", Json::Bool(false)),
     ];
+    let provenance = match &sampling {
+        Sampling::Normal { mean, variance } => vec![
+            (
+                "mean_binary64",
+                Json::string(bits(realization::exact_to_binary64(mean))),
+            ),
+            (
+                "variance_binary64",
+                Json::string(bits(realization::exact_to_binary64(variance))),
+            ),
+            (profile.0, Json::string(profile.1)),
+        ],
+        Sampling::Rows(_) => vec![
+            ("ordered_row_parameters", generator.clone()),
+            (profile.0, Json::string(profile.1)),
+        ],
+    };
+    let budget_position = fields
+        .iter()
+        .position(|(key, _)| *key == "primitive_budget")
+        .expect("budget field");
+    fields.splice(budget_position..budget_position, provenance);
     for name in [
         "source",
         "scientific_plan",
@@ -513,32 +616,32 @@ fn context_fields(source: &Source) -> Result<(Json, rng::Cursor, Exact, Exact, u
             MAX_INVOCATION_BYTES,
         )?,
         cursor,
-        mean,
-        variance,
+        sampling,
         n,
     ))
 }
 impl Context {
+    fn words(&self) -> usize {
+        self.count * self.sampling.words_per_row()
+    }
     fn new(source: Source) -> Result<Self> {
-        let (evidence, cursor, mean, variance, count) = context_fields(&source)?;
+        let (evidence, cursor, sampling, count) = context_fields(&source)?;
         let identity = text(&evidence, "identity")?.to_owned();
         Ok(Self {
             source,
             cursor,
-            mean,
-            variance,
+            sampling,
             count,
             identity,
             evidence,
         })
     }
     fn validate(&self) -> Result<()> {
-        let (evidence, cursor, mean, variance, count) = context_fields(&self.source)?;
+        let (evidence, cursor, sampling, count) = context_fields(&self.source)?;
         require(
             self.evidence == evidence
                 && self.cursor == cursor
-                && self.mean == mean
-                && self.variance == variance
+                && self.sampling == sampling
                 && self.count == count
                 && self.identity == text(&evidence, "identity")?,
             "INVOCATION_SNAPSHOT",
@@ -576,7 +679,7 @@ fn packet(context: &Context, batch: &rng::PrimitiveBatch) -> Result<Json> {
                 "budget",
                 Json::number(context.cursor.record.request.budget as usize),
             ),
-            ("contract", Json::string(TRANSFORM)),
+            ("contract", Json::string(context.sampling.contract())),
             ("backend", Json::string(rng::REFERENCE_BACKEND)),
             ("allocator", Json::string(rng::REFERENCE_ALLOCATOR)),
             ("start", word_array(&context.cursor.state.words)),
@@ -629,8 +732,14 @@ fn candidate_evidence(
             ("code", code),
             ("value_bits", value_bits),
             ("primitive_identity", field(&primitive, "identity")?.clone()),
-            ("normal_profile", Json::string(numerics::NORMAL_PROFILE_ID)),
-            ("transformation_profile", Json::string(TRANSFORM)),
+            (
+                context.sampling.profile().0,
+                Json::string(context.sampling.profile().1),
+            ),
+            (
+                "transformation_profile",
+                Json::string(context.sampling.contract()),
+            ),
             (
                 "source_generator_type",
                 field(field(&context.source.task, "generator_parameters")?, "type")?.clone(),
@@ -665,7 +774,7 @@ fn candidate_evidence(
             ),
             ("primitive_packet", primitive),
             ("outputs", Json::Array(vec![output])),
-            ("primitive_words_consumed", Json::number(2 * context.count)),
+            ("primitive_words_consumed", Json::number(context.words())),
             ("numeric_candidates", Json::number(1)),
             ("method_invocations", Json::number(0)),
             ("scientific_admission", Json::Bool(false)),
@@ -681,10 +790,10 @@ fn candidate_evidence(
 fn make_candidate(context: &Context, payload: &Payload) -> Result<Json> {
     let batch = &payload.batch;
     require(
-        batch.primitive_steps as usize == 2 * context.count
-            && batch.numerators.len() == 2 * context.count
-            && batch.uniforms.len() == 2 * context.count
-            && batch.cursor.used as usize == 2 * context.count
+        batch.primitive_steps as usize == context.words()
+            && batch.numerators.len() == context.words()
+            && batch.uniforms.len() == context.words()
+            && batch.cursor.used as usize == context.words()
             && batch.cursor.record == context.cursor.record
             && batch.cursor.config == context.cursor.config
             && batch.cursor.reference_backend == context.cursor.reference_backend,
@@ -766,7 +875,7 @@ fn eligibility_evidence(context: &Context, candidate: Json) -> Result<Json> {
     )
 }
 fn preflight(context: &Context) -> Result<()> {
-    let count = context.count * 2;
+    let count = context.words();
     let mut successor = context.cursor.clone();
     successor.used = count as u32;
     // Maximum-width byte templates only: never sent to RNG or numerical code.
@@ -888,7 +997,7 @@ impl<'a> ScopedInvocation<'a> {
             rng::check_cursor(&context.source.registry, &context.cursor)?;
             require(
                 context.cursor.used == 0
-                    && context.cursor.record.request.budget as usize == 2 * context.count,
+                    && context.cursor.record.request.budget as usize == context.words(),
                 "INVOCATION_BUDGET",
                 "complete initial primitive reservation is required",
             )?;
@@ -897,6 +1006,7 @@ impl<'a> ScopedInvocation<'a> {
             // Irreversible entry precedes every possible scientific primitive.
             progress.phase.set(Phase::Running);
             progress.invocations.set(1);
+            progress.poisson.set(context.sampling.words_per_row() == 1);
             progress.words.set(None);
             fault(fault_stage, 2)?;
             let batch = rng::draw(
@@ -910,22 +1020,17 @@ impl<'a> ScopedInvocation<'a> {
             fault(fault_stage, 3)?;
             let mut values = Vec::with_capacity(context.count);
             let mut failure = None;
-            for pair in batch.uniforms.as_chunks::<2>().0 {
+            for row in 0..context.count {
                 #[cfg(test)]
                 if fault_stage == 5 && progress.transforms.get() == 1 {
                     failure = Some("TEST_ONLY_NUMERICAL_UNAVAILABILITY".to_owned());
                     break;
                 }
                 progress.transforms.set(progress.transforms.get() + 1);
-                match numerics::normal(
-                    realization::exact_to_binary64(&context.mean),
-                    realization::exact_to_binary64(&context.variance),
-                    pair[0],
-                    pair[1],
-                ) {
-                    Ok(v) => values.push(v),
-                    Err(e) => {
-                        failure = Some(e.code.to_owned());
+                match context.sampling.sample(context.count, row, &batch) {
+                    Ok(value) => values.push(value),
+                    Err(code) => {
+                        failure = Some(code.to_owned());
                         break;
                     }
                 }
@@ -1008,7 +1113,7 @@ impl GeneratorCandidate<'_> {
                     && text(&expected, "identity")? == self.identity
                     && p.packet.borrow().as_ref()
                         == Some(field(field(&expected, "descriptor")?, "primitive_packet")?)
-                    && p.words.get() == Some(2 * context.count)
+                    && p.words.get() == Some(context.words())
                     && p.invocations.get() == 1
                     && p.candidates.get() == 1,
                 "INVOCATION_CANDIDATE_CORRESPONDENCE",
@@ -1102,7 +1207,7 @@ impl AdmissionWitness {
         require(
             make_candidate(&self.context, &self.payload)? == self.candidate
                 && eligibility_evidence(&self.context, self.candidate.clone())? == self.eligibility
-                && progress.words.get() == Some(2 * self.context.count)
+                && progress.words.get() == Some(self.context.words())
                 && progress.invocations.get() == 1
                 && progress.candidates.get() == 1
                 && progress.packet.borrow().as_ref()
@@ -1151,7 +1256,7 @@ pub(crate) fn restore_admitted(
         .iter()
         .map(|n| f64::from(*n) * f64::from_bits(rng::UNIFORM_MULTIPLIER_BITS))
         .collect();
-    let steps = (context.count * 2) as u32;
+    let steps = (context.words()) as u32;
     let cursor = rng::cursor_at(
         &context.source.registry,
         &context.cursor.record.request.address,
@@ -1222,6 +1327,7 @@ pub(crate) fn restore_admitted(
     progress.candidates.set(1);
     progress.words.set(Some(steps as usize));
     progress.transforms.set(context.count);
+    progress.poisson.set(context.sampling.words_per_row() == 1);
     progress.verification_steps.set(steps as usize);
     *progress.invocation_identity.borrow_mut() = Some(context.identity.clone());
     *progress.candidate_identity.borrow_mut() = Some(text(&candidate, "identity")?.to_owned());
@@ -1410,8 +1516,13 @@ mod tests {
         let (_root, mut store, begin, _) = fresh(&source, false);
         let invocation = store.prepare_invocation(begin).unwrap();
         let c = invocation.context.as_ref().unwrap();
-        assert_eq!(c.mean, Exact::integer(1).unwrap());
-        assert_eq!(c.variance, Exact::integer(2).unwrap());
+        assert_eq!(
+            c.sampling,
+            Sampling::Normal {
+                mean: Exact::integer(1).unwrap(),
+                variance: Exact::integer(2).unwrap(),
+            }
+        );
         assert!(invocation.to_json().contains("center"));
         let candidate = invocation.realize().unwrap();
         candidate.check_eligibility().unwrap();
@@ -1588,7 +1699,11 @@ mod tests {
     fn changed_private_parameter_snapshot_refuses_before_effects() {
         let (_root, mut store, begin, _) = fresh(MEAN, false);
         let mut invocation = store.prepare_invocation(begin).unwrap();
-        invocation.context.as_mut().unwrap().mean = Exact::integer(1).unwrap();
+        let Sampling::Normal { mean, .. } = &mut invocation.context.as_mut().unwrap().sampling
+        else {
+            panic!("expected registered Normal parameters");
+        };
+        *mean = Exact::integer(1).unwrap();
         assert_eq!(
             invocation.realize().unwrap_err().code,
             "INVOCATION_SNAPSHOT"

@@ -10,6 +10,8 @@ use crate::exact::Exact;
 use crate::frontend::Json;
 use crate::identity::{self, CanonicalValue};
 use crate::numerics;
+use crate::registered_fit::{self, FitCall, FitValue, Projection};
+use crate::regression::{Coefficient, IntervalProcedure, slope_with_se, slope95_endpoints};
 use crate::rng;
 use std::collections::BTreeMap;
 
@@ -244,6 +246,7 @@ pub(crate) enum Value {
     Vector(Vec<f64>),
     StudentT(f64),
     Interval(f64, f64),
+    RegressionFit(FitValue),
 }
 impl Value {
     fn scalar(&self) -> Result<f64> {
@@ -284,6 +287,7 @@ impl Value {
                 ("name", Json::string("StudentT")),
                 ("df_bits", Json::string(bits(*v))),
             ]),
+            Self::RegressionFit(fit) => fit.json(),
             Self::Interval(a, b) => Json::object(vec![
                 ("kind", Json::string("interval")),
                 ("lower_bits", Json::string(bits(*a))),
@@ -422,9 +426,158 @@ fn numeric_binary(op: &str, a: Value, b: Value) -> Result<Value> {
     };
     scalar(value)
 }
+fn eval_native_fit(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
+    let call = FitCall::parse(node).ok_or_else(|| {
+        RealizationError::new(
+            "FIT_MODEL_PROFILE",
+            "exact registered native formula and row arguments required",
+        )
+    })?;
+    let operand = |formal: &str| {
+        env.get(formal).cloned().ok_or_else(|| {
+            RealizationError::new(
+                "FIT_OBSERVATION_SCOPE",
+                "authenticated model or observed operand is missing",
+            )
+        })?
+    };
+    let Value::Exact(family) = operand(call.family_formal)? else {
+        return Err(RealizationError::new(
+            "FIT_MODEL_PROFILE",
+            "exact model family required",
+        ));
+    };
+    let family = family
+        .to_u64()
+        .and_then(registered_fit::family)
+        .ok_or_else(|| {
+            RealizationError::new("FIT_MODEL_PROFILE", "unsupported regression family")
+        })?;
+    let (Value::Vector(x), Value::Vector(y)) = (
+        operand(call.predictor_formal)?,
+        operand(call.response_formal)?,
+    ) else {
+        return Err(RealizationError::new(
+            "FIT_OBSERVATION_SCOPE",
+            "two admitted ordered row vectors required",
+        ));
+    };
+    Ok(Value::RegressionFit(FitValue::compute(
+        family, call.model, &x, &y,
+    )))
+}
+
+fn eval_fit_projection(
+    node: &Json,
+    op: Projection,
+    env: &BTreeMap<String, Result<Value>>,
+) -> Result<Value> {
+    let (name, axis) = registered_fit::parse_projection(node, op).ok_or_else(|| {
+        RealizationError::new("FIT_PROJECTION", "registered fit coordinate required")
+    })?;
+    let fit = env
+        .get(name)
+        .cloned()
+        .ok_or_else(|| RealizationError::new("FIT_PROJECTION", "fit producer is missing"))??;
+    let Value::RegressionFit(fit) = fit else {
+        return Err(RealizationError::new(
+            "FIT_PROJECTION",
+            "authorized fit carrier required",
+        ));
+    };
+    let terms = fit.result.map_err(|reason| {
+        RealizationError::new(
+            registered_fit::refusal_code(reason),
+            "registered fitted estimates are unavailable",
+        )
+    })?;
+    if op == Projection::ResidualDf {
+        return Ok(Value::Exact(Exact::integer(
+            fit.residual_df().expect("available fit") as i128,
+        )?));
+    }
+    match (op, terms[axis]) {
+        (Projection::Estimate, Coefficient::Estimated { value, .. }) => scalar(value),
+        (Projection::Estimate, Coefficient::StructurallyFixedZero) => {
+            Ok(Value::Exact(Exact::integer(0)?))
+        }
+        (
+            Projection::StandardError,
+            Coefficient::Estimated {
+                standard_error: Some(se),
+                ..
+            },
+        ) => scalar(se),
+        (
+            Projection::StandardError,
+            Coefficient::Estimated {
+                standard_error: None,
+                ..
+            },
+        ) => Err(RealizationError::new(
+            "FIT_STANDARD_ERROR_UNAVAILABLE",
+            "estimated coordinate has no eligible SE",
+        )),
+        (Projection::StandardError, Coefficient::StructurallyFixedZero) => {
+            Err(RealizationError::new(
+                "FIT_STRUCTURALLY_FIXED_COORDINATE",
+                "fixed coordinate has no estimated SE",
+            ))
+        }
+        (Projection::ResidualDf, _) => unreachable!(),
+    }
+}
+
+fn fit_interval_procedure(node: &Json) -> Result<IntervalProcedure> {
+    match text(node, "procedure")? {
+        "student" => Ok(IntervalProcedure::Student95),
+        "wald" => Ok(IntervalProcedure::Wald95),
+        _ => Err(RealizationError::new(
+            "FIT_INFERENCE_PROFILE",
+            "registered slope interval required",
+        )),
+    }
+}
+
+fn eval_fit_interval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
+    let procedure = fit_interval_procedure(node)?;
+    let value = env.get(text(node, "fit")?).cloned().ok_or_else(|| {
+        RealizationError::new("FIT_INFERENCE_PROFILE", "same committed fit required")
+    })??;
+    let Value::RegressionFit(fit) = value else {
+        return Err(RealizationError::new(
+            "FIT_INFERENCE_PROFILE",
+            "typed fit required",
+        ));
+    };
+    let coefficients = fit.result.map_err(|reason| {
+        RealizationError::new(
+            registered_fit::refusal_code(reason),
+            "registered fitted estimates are unavailable",
+        )
+    })?;
+    let unavailable = |_| {
+        RealizationError::new(
+            "FIT_INTERVAL_UNAVAILABLE",
+            "registered fitted slope interval is unavailable",
+        )
+    };
+    let (slope, se) =
+        slope_with_se(fit.family, fit.model, coefficients[1], procedure).map_err(unavailable)?;
+    let [lo, hi] = slope95_endpoints(
+        slope,
+        se,
+        fit.residual_df().expect("available fit"),
+        procedure,
+    )
+    .map_err(unavailable)?;
+    Ok(Value::Interval(lo, hi))
+}
+
 pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
     let node = ungroup(node)?;
     match text(node, "tag")? {
+        "registered_fit_interval" => eval_fit_interval(node, env),
         "number" => Ok(Value::Exact(Exact::parse(text(node, "value")?)?)),
         "boolean" => match field(node, "value")? {
             Json::Bool(b) => Ok(Value::Boolean(*b)),
@@ -463,7 +616,13 @@ pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result
             )
         }
         "call" => {
+            if registered_fit::is_fit(node) {
+                return eval_native_fit(node, env);
+            }
             let name = text(ungroup(field(node, "callee")?)?, "name")?;
+            if let Some(operation) = registered_fit::projection_name(name) {
+                return eval_fit_projection(node, operation, env);
+            }
             match name {
                 "mean" | "sd" => {
                     let args = arguments(node, &["x"])?;
@@ -570,6 +729,14 @@ fn inspect_expression(node: &Json, budget: &mut usize) -> Result<()> {
     )?;
     let node = ungroup(node)?;
     match text(node, "tag")? {
+        "registered_fit_interval" => {
+            fit_interval_procedure(node)?;
+            require(
+                !text(node, "fit")?.is_empty(),
+                "FIT_INFERENCE_PROFILE",
+                "lowered confidence set requires the exact fit binding",
+            )?;
+        }
         "number" => {
             Exact::parse(text(node, "value")?)?;
         }
@@ -581,7 +748,21 @@ fn inspect_expression(node: &Json, budget: &mut usize) -> Result<()> {
         }
         "superscript_power" => inspect_expression(field(node, "base")?, budget)?,
         "call" => {
+            if registered_fit::is_fit(node) {
+                return require(
+                    FitCall::parse(node).is_some(),
+                    "FIT_MODEL_PROFILE",
+                    "unregistered native fit expression",
+                );
+            }
             let operation = text(ungroup(field(node, "callee")?)?, "name")?;
+            if let Some(projection) = registered_fit::projection_name(operation) {
+                return require(
+                    registered_fit::parse_projection(node, projection).is_some(),
+                    "FIT_PROJECTION",
+                    "unregistered fit coordinate expression",
+                );
+            }
             require(
                 matches!(
                     operation,
@@ -663,6 +844,11 @@ pub(crate) fn validate_value(value: Value, ty: &Json) -> Result<Value> {
                 numerics::checked_finite(*v)?;
             }
         }
+        Value::RegressionFit(_) => require(
+            domain == registered_fit::DOMAIN,
+            "FIT_CARRIER",
+            "registered fit has the wrong carrier",
+        )?,
         Value::StudentT(_) => require(
             domain == "StudentT",
             "REALIZATION_CARRIER",
@@ -738,10 +924,12 @@ fn lower(document: &VerifiedDocument) -> Result<Lowered<'_>> {
     let mut operation_ids = BTreeMap::new();
     for scenario in &scenarios {
         let generator = field(scenario, "generator")?;
+        let law = text(generator, "law")?;
+        let ordered = law == crate::ordered_rows::LAW;
         require(
-            text(generator, "law")? == "Normal",
+            law == "Normal" || crate::ordered_rows::RowLaw::decode(generator).is_some(),
             "REALIZATION_LAW_PROFILE",
-            "only source-bound scalar Normal draws are realized",
+            "generator must bind an eligible scalar Normal or ordered row law",
         )?;
         let n = count(generator, "count")?;
         require(
@@ -757,26 +945,28 @@ fn lower(document: &VerifiedDocument) -> Result<Lowered<'_>> {
             "REALIZATION_RESOURCE_LIMIT",
             "qualification sample count exceeds 8192",
         )?;
-        let mu = Exact::parse(text(generator, "mean")?)?;
-        let variance = Exact::parse(text(generator, "variance")?)?;
-        let absolute_mu = Exact::new(mu.numerator().abs(), mu.denominator())?;
+        if !ordered {
+            let mu = Exact::parse(text(generator, "mean")?)?;
+            let variance = Exact::parse(text(generator, "variance")?)?;
+            let absolute_mu = Exact::new(mu.numerator().abs(), mu.denominator())?;
+            require(
+                exact_positive_range(
+                    &absolute_mu,
+                    &Exact::integer(0)?,
+                    &Exact::integer(1_000_000)?,
+                ) && exact_positive_range(
+                    &variance,
+                    &Exact::new(1, 1_i128 << 30)?,
+                    &Exact::integer(1_000_000)?,
+                ),
+                "REALIZATION_NORMAL_PROFILE",
+                "Normal parameters outside bounded candidate profile",
+            )?;
+        }
         require(
-            exact_positive_range(
-                &absolute_mu,
-                &Exact::integer(0)?,
-                &Exact::integer(1_000_000)?,
-            ) && exact_positive_range(
-                &variance,
-                &Exact::new(1, 1_i128 << 30)?,
-                &Exact::integer(1_000_000)?,
-            ),
-            "REALIZATION_NORMAL_PROFILE",
-            "Normal parameters outside bounded candidate profile",
-        )?;
-        require(
-            list(scenario, "observed")?.len() == 1,
+            list(scenario, "observed")?.len() == if ordered { 2 } else { 1 },
             "REALIZATION_OBSERVATION_PROFILE",
-            "one explicitly observed shared vector is required",
+            "the generator requires its full registered observation projection",
         )?;
         for method in list(scenario, "methods")? {
             methods += replicates;
@@ -1170,6 +1360,13 @@ pub(crate) fn preflight_candidate_profile(document: &VerifiedDocument) -> Result
 /// All packets are generated internally; caller-constructed packets are unused.
 pub fn qualification_realize(document: &VerifiedDocument) -> Result<QualificationReceipt> {
     let lower = lower(document)?;
+    for scenario in &lower.scenarios {
+        require(
+            text(field(scenario, "generator")?, "law")? == "Normal",
+            "QUALIFICATION_ENTRY_PROFILE",
+            "ordered row effects require the governed serial occurrence interface",
+        )?;
+    }
     let namespace = text(lower.descriptor, "namespace")?;
     let mut requests = Vec::with_capacity(lower.units);
     for scenario in &lower.scenarios {

@@ -266,7 +266,6 @@ fn derive_tasks_from(
     .iter()
     .find(|s| s.get("identity").and_then(Json::as_str) == Some(sid))
     .ok_or_else(|| ConsumerError::new("CONSUMER_UNIT", "registered scenario is absent"))?;
-    let generator = field(s, "generator")?;
     let replicate = field(pd, "replicate")?;
     let sid = text(s, "identity")?;
     let registered: BTreeMap<_, _> = roster
@@ -309,8 +308,8 @@ fn derive_tasks_from(
         push(
             text(obs, "projection")?.to_owned(),
             "observation",
-            text(generator, "name")?,
-            field(generator, "type")?.clone(),
+            text(obs, "name")?,
+            field(obs, "type")?.clone(),
             None,
             obs.clone(),
             None,
@@ -668,6 +667,31 @@ impl Context {
                 &env,
             )
         };
+        if self
+            .task
+            .descriptor()
+            .get("operation")
+            .and_then(Json::as_str)
+            == Some("observe_fixed_rows")
+        {
+            result = result.and_then(|value| {
+                let n = if let Value::Exact(size) = value {
+                    size.to_u64()
+                } else {
+                    None
+                };
+                match n {
+                    Some(size @ (20 | 40)) => {
+                        Ok(Value::Vector(crate::ordered_rows::predictor(size as usize)))
+                    }
+                    _ => Err(RealizationError {
+                        code: "ROW_DESIGN_EXTENT",
+                        message: "verified predictor requires a registered exact row size"
+                            .to_owned(),
+                    }),
+                }
+            });
+        }
         if let Some(Err(error)) = env.get("@estimated_output")
             && result.is_ok()
         {
@@ -719,6 +743,9 @@ fn decode_retained_result(result: &Json, output_type: &Json) -> Result<Numeric> 
                 .iter()
                 .map(|n| crate::recovery::decode_binary64(n).ok_or_else(invalid))
                 .collect::<Result<_>>()?,
+        ),
+        "registered_regression_fit" => Value::RegressionFit(
+            crate::registered_fit::FitValue::decode(value).ok_or_else(invalid)?,
         ),
         "law" if text(value, "name")? == "StudentT" => Value::StudentT(bits("df_bits")?),
         "interval" => Value::Interval(bits("lower_bits")?, bits("upper_bits")?),
