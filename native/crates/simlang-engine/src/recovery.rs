@@ -90,9 +90,7 @@ fn assessment(next_unstarted: NextUnstarted) -> NonAuthorizingAssessment {
 /// reconstitution constructor are still mandatory before *any* future writes.
 /// An original BEGIN lacking a durable COMMIT fails closed, even when an
 /// apparently valid staged candidate exists. No accepted work is replayed.
-pub fn assess(
-    frontier: &OriginalFrontier,
-) -> Result<NonAuthorizingAssessment, RecoveryRefusal> {
+pub fn assess(frontier: &OriginalFrontier) -> Result<NonAuthorizingAssessment, RecoveryRefusal> {
     if frontier.units.is_empty() || frontier.units.len() > crate::serial::MAX_UNITS {
         return refuse("R2_UNIT_ROSTER");
     }
@@ -107,8 +105,7 @@ pub fn assess(
             || (unit.producer_reconciled
                 && (!unit.generator_committed
                     || unit.consumers_committed != unit.planned_consumers))
-            || (unit.evaluation_closed
-                && unit.evaluations_committed != unit.planned_evaluations)
+            || (unit.evaluation_closed && unit.evaluations_committed != unit.planned_evaluations)
         {
             return refuse("R2_IMPOSSIBLE_COMMIT_FRONTIER");
         }
@@ -329,16 +326,10 @@ mod tests {
         f = original();
         f.units[0].evaluation_closed = false;
         f.units[0].evaluations_committed = 1;
-        assert_eq!(
-            assess(&f).unwrap_err().code,
-            "R2_EVALUATION_PREFIX_GAP"
-        );
+        assert_eq!(assess(&f).unwrap_err().code, "R2_EVALUATION_PREFIX_GAP");
         f = original();
         f.verified_reports = 2;
-        assert_eq!(
-            assess(&f).unwrap_err().code,
-            "R2_SNAPSHOT_REPORT_ORDER"
-        );
+        assert_eq!(assess(&f).unwrap_err().code, "R2_SNAPSHOT_REPORT_ORDER");
     }
 
     #[test]
