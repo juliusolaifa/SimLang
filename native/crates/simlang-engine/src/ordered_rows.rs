@@ -111,16 +111,23 @@ pub(crate) fn complete_roster(document: &crate::checked::VerifiedDocument) -> bo
     let Some(scenarios) = study.get("scenarios").and_then(Json::as_array) else {
         return false;
     };
-    let mut cases = std::collections::BTreeSet::new();
-    scenarios.len() == 8
-        && scenarios.iter().all(|scenario| {
+    let expected = [
+        (20, "1/1", "0/1"),
+        (40, "1/1", "0/1"),
+        (20, "2/1", "0/1"),
+        (40, "2/1", "0/1"),
+        (20, "1/1", "1/2"),
+        (40, "1/1", "1/2"),
+        (20, "2/1", "1/2"),
+        (40, "2/1", "1/2"),
+    ];
+    scenarios.len() == expected.len()
+        && scenarios.iter().zip(expected).all(|(scenario, (n, model, slope))| {
             scenario.get("generator").is_some_and(|generator| {
                 RowLaw::decode(generator).is_some()
-                    && cases.insert((
-                        generator.get("count").and_then(Json::as_number),
-                        generator.get("row_model").and_then(Json::as_str),
-                        generator.get("row_slope").and_then(Json::as_str),
-                    ))
+                    && generator.get("count").and_then(Json::as_number) == Some(n)
+                    && generator.get("row_model").and_then(Json::as_str) == Some(model)
+                    && generator.get("row_slope").and_then(Json::as_str) == Some(slope)
             })
         })
 }

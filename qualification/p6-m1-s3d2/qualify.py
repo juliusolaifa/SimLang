@@ -175,6 +175,12 @@ def main():
             refusal = cli(f"boundary-{count}", custody_run("--fresh", root, case), expected=3)
             q.require(json.loads(refusal.stderr)["code"] == "SERIAL_UNIT_LIMIT" and not root.exists(),
                       "unsupported roster created state")
+    reversed_source = evidence / "reordered-roster.sl"
+    reversed_source.write_text(source.read_text().replace("[20, 40]", "[40, 20]"))
+    reversed_root = evidence / "reordered"
+    reversal = cli("reordered-roster", custody_run("--fresh", reversed_root, reversed_source), expected=3)
+    q.require(json.loads(reversal.stderr)["code"] == "SERIAL_UNIT_LIMIT" and not reversed_root.exists(),
+              "the profile must preserve original allocation order")
     fresh = evidence / "fresh"
     before_science = cli("registered-32-preflight", [driver, source, fresh, LABEL, "admission"])
     q.require(json.loads(before_science.stdout)["producer_resource_plan"]["max_units"] == 32

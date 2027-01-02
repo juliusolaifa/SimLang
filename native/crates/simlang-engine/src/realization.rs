@@ -880,7 +880,13 @@ struct Lowered<'a> {
     ports: usize,
     operation_ids: BTreeMap<String, String>,
 }
-fn lower(document: &VerifiedDocument) -> Result<Lowered<'_>> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LoweringPurpose {
+    QualificationReceipt,
+    GovernedOccurrence,
+}
+
+fn lower(document: &VerifiedDocument, purpose: LoweringPurpose) -> Result<Lowered<'_>> {
     let descriptor = field(document.scientific_descriptor(), "descriptor")?;
     let replication = field(descriptor, "replication")?;
     let replicates = Exact::parse(text(replication, "replicates")?)?
@@ -1040,6 +1046,9 @@ fn lower(document: &VerifiedDocument) -> Result<Lowered<'_>> {
     // Conservative envelope: the complete checked document is retained once;
     // each unit repeats a bounded subset of scenario/graph metadata plus finite
     // payload strings. This is checked before packet allocation or arithmetic.
+    // The expanded governed roster writes separately bounded original records.
+    // It retains the per-unit guard and uses occurrence and serial preflight
+    // for aggregate reservation because it never constructs this receipt.
     let mut receipt_bound = Json::string(document.to_json())
         .render()
         .len()
@@ -1082,7 +1091,9 @@ fn lower(document: &VerifiedDocument) -> Result<Lowered<'_>> {
             })?;
     }
     require(
-        receipt_bound <= MAX_RECEIPT_BYTES,
+        receipt_bound <= MAX_RECEIPT_BYTES
+            || (purpose == LoweringPurpose::GovernedOccurrence
+                && crate::ordered_rows::complete_roster(document)),
         "REALIZATION_RECEIPT_LIMIT",
         "complete qualification receipt exceeds the preflight serialization envelope",
     )?;
@@ -1352,14 +1363,14 @@ fn method_receipt(
 /// Reuse the complete numerical capability/resource/source-edge preflight
 /// without creating a registry, generating words, or evaluating candidates.
 pub(crate) fn preflight_candidate_profile(document: &VerifiedDocument) -> Result<()> {
-    lower(document).map(|_| ())
+    lower(document, LoweringPurpose::GovernedOccurrence).map(|_| ())
 }
 
 /// Realize the complete bounded roster as qualification candidates. The complete
 /// capability/resource/source-edge preflight occurs before creating a registry.
 /// All packets are generated internally; caller-constructed packets are unused.
 pub fn qualification_realize(document: &VerifiedDocument) -> Result<QualificationReceipt> {
-    let lower = lower(document)?;
+    let lower = lower(document, LoweringPurpose::QualificationReceipt)?;
     for scenario in &lower.scenarios {
         require(
             text(field(scenario, "generator")?, "law")? == "Normal",
@@ -1653,4 +1664,22 @@ pub fn qualification_realize(document: &VerifiedDocument) -> Result<Qualificatio
         methods: lower.methods,
         ports: lower.ports,
     })
+}
+
+#[cfg(test)]
+mod governed_roster_bounds {
+    use super::{LoweringPurpose, lower, preflight_candidate_profile};
+
+    #[test]
+    fn registered_governed_roster_uses_separate_record_resources() {
+        let source = include_bytes!("../../../../qualification/p6-m1-s3d2/RosterProjection.sl");
+        let checked = crate::checked::check_and_plan(source, "roster.sl", None).unwrap();
+
+        assert_eq!(checked.plan().unit_count(), 32);
+        assert!(preflight_candidate_profile(&checked).is_ok());
+        let refusal = lower(&checked, LoweringPurpose::QualificationReceipt)
+            .err()
+            .expect("the monolithic receipt remains outside its bounded profile");
+        assert_eq!(refusal.code, "REALIZATION_RECEIPT_LIMIT");
+    }
 }
