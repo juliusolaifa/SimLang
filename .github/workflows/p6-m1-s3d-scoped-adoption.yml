@@ -87,6 +87,7 @@ jobs:
               need(len(names)==len(set(names)),'A3 read-only archive duplicate member')
               for line in z.read('EVIDENCE.sha256').decode().splitlines():
                   digest,path=line.split(maxsplit=1)
+                  path=path.removeprefix('./')
                   need(path in names and hashlib.sha256(z.read(path)).hexdigest()==digest,f'A3 retained checksum mismatch {path}')
               prior=json.loads(z.read('original-accounting.json'))
               need(prior['report_sha256']==result['A3']['report_sha256'] and prior['independent_assertions']==11576 and prior['zero_new_scientific_work'] is True,'A3 independent retained authority differs')
