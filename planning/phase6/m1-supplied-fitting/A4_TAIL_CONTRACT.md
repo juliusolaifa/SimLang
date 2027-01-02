@@ -19,8 +19,8 @@ directly. For Normal, compute the positive tail integral after scaling
 by the greater of one and the absolute standardized statistic. Use
 16-point Gauss–Legendre quadrature on half-unit panels over [0,48].
 For |z| ≤ 1 the scaled exponent is −|z|u−u²/2. For |z| ≥ 1 it is
-−u−u²/(2z²). The omitted normalized integral is bounded by exp(−48)
-or the much smaller Gaussian tail bound, respectively. Within complex
+−u−u²/(2z²). The omitted normalized integral is bounded by the Gaussian tail
+bound for the first case and exp(−48) for the second. Within complex
 radius one of each panel midpoint, the integrand modulus is ≤ exp(1.5).
 The Taylor remainder beyond degree 31 within that panel is therefore
 at most exp(1.5)×(1/4)^32/(1−1/4). The positive quadrature weights sum

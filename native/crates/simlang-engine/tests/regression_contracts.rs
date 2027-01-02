@@ -313,3 +313,80 @@ fn scientific_invalidity_nonexistence_and_unavailable_se_are_distinct() {
         FitRefusal::NonexistentFinitePoissonMle
     );
 }
+
+#[test]
+fn supplied_a4_slope_probabilities_use_the_associated_fit_and_residual_rank() {
+    const REFERENCE: &str =
+        include_str!("../../../../qualification/p6-m1-supplied-fitting/a4/slope-reference.tsv");
+    for line in REFERENCE.lines().skip(1) {
+        let fields: Vec<_> = line.split('\t').collect();
+        let n: usize = fields[1].parse().unwrap();
+        let x = predictor(n);
+        let (family, y) = if fields[0] == "1" {
+            let y = x
+                .iter()
+                .enumerate()
+                .map(|(i, x)| 0.75 + 0.25 * x + if i % 2 == 0 { 0.5 } else { -0.5 })
+                .collect::<Vec<_>>();
+            (Family::GaussianIdentity, y)
+        } else {
+            (
+                Family::PoissonLog,
+                [2.0; 10].into_iter().chain([4.0; 10]).collect(),
+            )
+        };
+        let rows = SuppliedRows::new(&x, &y);
+        let fit = rows.fit(family, Model::Full).unwrap();
+        let statistic: f64 = fields[2].parse().unwrap();
+        let wald: f64 = fields[3].parse().unwrap();
+        let result = fit.slope_test(IntervalProcedure::Wald95).unwrap();
+        close(result.statistic(), statistic, ANALYTIC_TOLERANCE);
+        close(result.probability() / wald, 1.0, ANALYTIC_TOLERANCE);
+        assert_eq!(result.reject(), wald < 0.05);
+        if family == Family::GaussianIdentity {
+            let student: f64 = fields[4].parse().unwrap();
+            let result = fit.slope_test(IntervalProcedure::Student95).unwrap();
+            close(result.statistic(), statistic, ANALYTIC_TOLERANCE);
+            close(result.probability() / student, 1.0, ANALYTIC_TOLERANCE);
+            assert_eq!(result.reject(), student < 0.05);
+        } else {
+            assert_eq!(
+                fit.slope_test(IntervalProcedure::Student95),
+                Err(InferenceRefusal::InapplicableModel)
+            );
+        }
+    }
+}
+
+#[test]
+fn supplied_poisson_likelihood_tail_stays_separate_from_decision_admission() {
+    const REFERENCE: &str =
+        include_str!("../../../../qualification/p6-m1-supplied-fitting/a4/chisq-reference.tsv");
+    let moderate = [2.0; 10].into_iter().chain([4.0; 10]).collect::<Vec<_>>();
+    let mut near = vec![4096.0; 40];
+    near[0] -= 1.0;
+    let equal = vec![4096.0; 40];
+    for (line, y) in REFERENCE.lines().skip(1).zip([equal, near, moderate]) {
+        let (statistic, probability) = line.split_once('\t').unwrap();
+        let statistic: f64 = statistic.parse().unwrap();
+        let probability: f64 = probability.parse().unwrap();
+        let x = predictor(y.len());
+        let rows = SuppliedRows::new(&x, &y);
+        let full = rows.fit(Family::PoissonLog, Model::Full).unwrap();
+        let restricted = rows.fit(Family::PoissonLog, Model::InterceptOnly).unwrap();
+        let result =
+            simlang_engine::regression::poisson_likelihood_ratio_test(&full, &restricted).unwrap();
+        if statistic == 0.0 {
+            assert_eq!(result.statistic, PoissonLikelihoodRatio::StructuralZero);
+            assert_eq!(result.probability, 1.0);
+            assert_eq!(result.reject, Some(false));
+        } else {
+            let PoissonLikelihoodRatio::Positive(positive) = result.statistic else {
+                panic!("nonzero group difference requires a positive statistic");
+            };
+            close(positive / statistic, 1.0, ANALYTIC_TOLERANCE);
+            close(result.probability / probability, 1.0, ANALYTIC_TOLERANCE);
+            assert_eq!(result.reject, None);
+        }
+    }
+}

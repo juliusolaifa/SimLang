@@ -343,6 +343,79 @@ fn student_probability(t: f64, df: f64, central: bool, log_beta: f64) -> Numeric
     }
 }
 
+// Positive abscissae and weights of the 16-point Gauss–Legendre rule.
+const NORMAL_TAIL_QUADRATURE: [(f64, f64); 8] = [
+    (0.095_012_509_837_637_44, 0.189_450_610_455_068_5),
+    (0.281_603_550_779_258_9, 0.182_603_415_044_923_6),
+    (0.458_016_777_657_227_4, 0.169_156_519_395_002_54),
+    (0.617_876_244_402_643_8, 0.149_595_988_816_576_73),
+    (0.755_404_408_355_003, 0.124_628_971_255_533_87),
+    (0.865_631_202_387_831_8, 0.095_158_511_682_492_78),
+    (0.944_575_023_073_232_6, 0.062_253_523_938_647_89),
+    (0.989_400_934_991_649_9, 0.027_152_459_411_754_095),
+];
+
+fn representable_tail(value: f64) -> NumericResult<f64> {
+    if !(f64::MIN_POSITIVE..=1.0).contains(&value) {
+        return Err(error(
+            "TAIL_NUMERICAL_SCOPE",
+            "tail leaves normal binary64 probability range",
+        ));
+    }
+    Ok(value)
+}
+
+/// Two-sided Normal probability from a positive, bounded quadrature.
+pub(crate) fn normal_two_sided(statistic: f64) -> NumericResult<f64> {
+    finite_inputs(&[statistic])?;
+    let z = statistic.abs();
+    if z == 0.0 {
+        return Ok(1.0);
+    }
+    // For z >= 38 the two-sided tail is smaller than the minimum
+    // normal binary64 number, using the Normal Mills upper bound.
+    if z >= 38.0 {
+        return Err(error(
+            "TAIL_NUMERICAL_SCOPE",
+            "Normal tail is smaller than the numerical envelope",
+        ));
+    }
+    let scale = z.max(1.0);
+    let linear = z / scale;
+    let quadratic = 0.5 / (scale * scale);
+    let integrand = |u: f64| (-linear * u - quadratic * u * u).exp();
+    let integral = compensated_sum((0..96).map(|index| {
+        let midpoint = (f64::from(index) + 0.5) * 0.5;
+        let panel: f64 = NORMAL_TAIL_QUADRATURE
+            .iter()
+            .map(|&(node, weight)| {
+                let shift = 0.25 * node;
+                weight * (integrand(midpoint - shift) + integrand(midpoint + shift))
+            })
+            .sum();
+        0.25 * panel
+    }));
+    let tail = std::f64::consts::FRAC_2_SQRT_PI
+        * std::f64::consts::FRAC_1_SQRT_2
+        * (-0.5 * z * z).exp()
+        * (integral / scale);
+    representable_tail(tail)
+}
+
+/// Two-sided Student probability through the existing direct beta tail.
+pub(crate) fn student_two_sided(statistic: f64, df: f64) -> NumericResult<f64> {
+    finite_inputs(&[statistic, df])?;
+    if !(STUDENT_MIN_DF..=STUDENT_MAX_DF).contains(&df) {
+        return Err(error(
+            "TAIL_NUMERICAL_SCOPE",
+            "Student degrees of freedom leave the numerical profile",
+        ));
+    }
+    representable_tail(
+        2.0 * student_probability(statistic.abs(), df, false, log_beta_half(df / 2.0))?,
+    )
+}
+
 /// Bounded Student quantile from a symmetric incomplete-beta inversion.
 ///
 /// The bracket and continued fraction have explicit finite iteration budgets.

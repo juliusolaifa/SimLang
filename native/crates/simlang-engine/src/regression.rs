@@ -238,11 +238,7 @@ impl SuppliedFit<'_, '_> {
         self.residual_df
     }
 
-    /// Candidate slope interval at the registered 95% level.
-    pub fn slope_interval(
-        &self,
-        procedure: IntervalProcedure,
-    ) -> Result<[f64; 2], InferenceRefusal> {
+    fn slope_with_se(&self, procedure: IntervalProcedure) -> Result<(f64, f64), InferenceRefusal> {
         if self.model != Model::Full
             || (procedure == IntervalProcedure::Student95
                 && self.family != Family::GaussianIdentity)
@@ -256,6 +252,15 @@ impl SuppliedFit<'_, '_> {
         else {
             return Err(InferenceRefusal::UnavailableStandardError);
         };
+        Ok((value, se))
+    }
+
+    /// Candidate slope interval at the registered 95% level.
+    pub fn slope_interval(
+        &self,
+        procedure: IntervalProcedure,
+    ) -> Result<[f64; 2], InferenceRefusal> {
+        let (value, se) = self.slope_with_se(procedure)?;
         let critical = match procedure {
             IntervalProcedure::Student95 => {
                 numerics::student_t_quantile(self.residual_df as f64, 0.975)
@@ -269,6 +274,49 @@ impl SuppliedFit<'_, '_> {
             return Err(InferenceRefusal::UnresolvedNumerics);
         }
         Ok(endpoints)
+    }
+
+    /// Candidate two-sided test of a zero slope under the supplying fit.
+    pub fn slope_test(
+        &self,
+        procedure: IntervalProcedure,
+    ) -> Result<SuppliedSlopeTest, InferenceRefusal> {
+        let (slope, se) = self.slope_with_se(procedure)?;
+        let statistic = slope / se;
+        let probability = match procedure {
+            IntervalProcedure::Student95 => {
+                numerics::student_two_sided(statistic, self.residual_df as f64)
+            }
+            IntervalProcedure::Wald95 => numerics::normal_two_sided(statistic),
+        }
+        .map_err(|_| InferenceRefusal::UnresolvedNumerics)?;
+        Ok(SuppliedSlopeTest {
+            statistic,
+            probability,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SuppliedSlopeTest {
+    statistic: f64,
+    probability: f64,
+}
+
+impl SuppliedSlopeTest {
+    pub fn statistic(&self) -> f64 {
+        self.statistic
+    }
+
+    pub fn probability(&self) -> f64 {
+        self.probability
+    }
+
+    /// Compare the represented value to the registered exact 0.05 level.
+    /// Binary64 0.05 rounds upward and its immediate predecessor is below
+    /// the exact decimal. The strict binary64 cut selects the same values.
+    pub fn reject(&self) -> bool {
+        self.probability < 0.05
     }
 }
 
@@ -321,4 +369,87 @@ pub fn poisson_likelihood_ratio(
         return Err(InferenceRefusal::UnresolvedNumerics);
     }
     Ok(PoissonLikelihoodRatio::Positive(value))
+}
+
+/// Asymptotic chi-square-one probability candidate for matched supplied fits.
+/// For a positive statistic the decision still requires certified likelihood
+/// ordering at the registered level.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SuppliedLikelihoodRatioTest {
+    pub statistic: PoissonLikelihoodRatio,
+    pub probability: f64,
+    pub reject: Option<bool>,
+}
+
+pub fn poisson_likelihood_ratio_test(
+    full: &SuppliedFit<'_, '_>,
+    restricted: &SuppliedFit<'_, '_>,
+) -> Result<SuppliedLikelihoodRatioTest, InferenceRefusal> {
+    let statistic = poisson_likelihood_ratio(full, restricted)?;
+    let (probability, reject) = match statistic {
+        PoissonLikelihoodRatio::StructuralZero => (1.0, Some(false)),
+        PoissonLikelihoodRatio::Positive(value) => (
+            numerics::normal_two_sided(value.sqrt())
+                .map_err(|_| InferenceRefusal::UnresolvedNumerics)?,
+            None,
+        ),
+    };
+    Ok(SuppliedLikelihoodRatioTest {
+        statistic,
+        probability,
+        reject,
+    })
+}
+
+#[cfg(test)]
+mod tail_controls {
+    use super::*;
+
+    #[test]
+    fn strict_cut_keeps_equality_and_distinguishes_adjacent_probabilities() {
+        for (probability, reject) in [
+            (0.05_f64.next_down(), true),
+            (0.05, false),
+            (0.05_f64.next_up(), false),
+        ] {
+            assert_eq!(
+                SuppliedSlopeTest {
+                    statistic: 2.0,
+                    probability
+                }
+                .reject(),
+                reject
+            );
+        }
+    }
+
+    #[test]
+    fn tails_match_independent_base_r_references_and_refuse_underflow() {
+        const TSV: &str =
+            include_str!("../../../../qualification/p6-m1-supplied-fitting/a4/reference.tsv");
+        for line in TSV.lines().skip(1) {
+            let [z, normal, t18, t38]: [f64; 4] = line
+                .split('\t')
+                .map(|field| field.parse().unwrap())
+                .collect::<Vec<_>>()
+                .try_into()
+                .unwrap();
+            let bounds = |actual: f64, expected: f64| {
+                assert!(
+                    (actual / expected - 1.0).abs() <= 3e-12,
+                    "z={z}: actual {actual}, reference {expected}"
+                );
+            };
+            for sign in [-1.0, 1.0] {
+                bounds(numerics::normal_two_sided(sign * z).unwrap(), normal);
+                bounds(numerics::student_two_sided(sign * z, 18.0).unwrap(), t18);
+                bounds(numerics::student_two_sided(sign * z, 38.0).unwrap(), t38);
+            }
+        }
+        assert_eq!(numerics::normal_two_sided(0.0).unwrap(), 1.0);
+        assert_eq!(numerics::student_two_sided(0.0, 18.0).unwrap(), 1.0);
+        assert!(numerics::normal_two_sided(38.0).is_err());
+        assert!(numerics::normal_two_sided(f64::NAN).is_err());
+        assert!(numerics::student_two_sided(1.0, 0.0).is_err());
+    }
 }

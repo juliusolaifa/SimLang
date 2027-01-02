@@ -3,10 +3,11 @@ on:
   push:
     branches:
       - 'phase6/m1-supplied-fitting'
+      - 'phase6/m1-supplied-inference'
 permissions:
   contents: read
 concurrency:
-  group: simlang-p6-m1-supplied-fitting
+  group: simlang-p6-m1-supplied-fitting-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   qualify:
