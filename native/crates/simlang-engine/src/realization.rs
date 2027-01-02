@@ -11,7 +11,7 @@ use crate::frontend::Json;
 use crate::identity::{self, CanonicalValue};
 use crate::numerics;
 use crate::registered_fit::{self, FitCall, FitValue, Projection};
-use crate::regression::Coefficient;
+use crate::regression::{Coefficient, IntervalProcedure, slope_with_se, slope95_endpoints};
 use crate::rng;
 use std::collections::BTreeMap;
 
@@ -528,9 +528,56 @@ fn eval_fit_projection(
     }
 }
 
+fn fit_interval_procedure(node: &Json) -> Result<IntervalProcedure> {
+    match text(node, "procedure")? {
+        "student" => Ok(IntervalProcedure::Student95),
+        "wald" => Ok(IntervalProcedure::Wald95),
+        _ => Err(RealizationError::new(
+            "FIT_INFERENCE_PROFILE",
+            "registered slope interval required",
+        )),
+    }
+}
+
+fn eval_fit_interval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
+    let procedure = fit_interval_procedure(node)?;
+    let value = env.get(text(node, "fit")?).cloned().ok_or_else(|| {
+        RealizationError::new("FIT_INFERENCE_PROFILE", "same committed fit required")
+    })??;
+    let Value::RegressionFit(fit) = value else {
+        return Err(RealizationError::new(
+            "FIT_INFERENCE_PROFILE",
+            "typed fit required",
+        ));
+    };
+    let coefficients = fit.result.map_err(|reason| {
+        RealizationError::new(
+            registered_fit::refusal_code(reason),
+            "registered fitted estimates are unavailable",
+        )
+    })?;
+    let unavailable = |_| {
+        RealizationError::new(
+            "FIT_INTERVAL_UNAVAILABLE",
+            "registered fitted slope interval is unavailable",
+        )
+    };
+    let (slope, se) =
+        slope_with_se(fit.family, fit.model, coefficients[1], procedure).map_err(unavailable)?;
+    let [lo, hi] = slope95_endpoints(
+        slope,
+        se,
+        fit.residual_df().expect("available fit"),
+        procedure,
+    )
+    .map_err(unavailable)?;
+    Ok(Value::Interval(lo, hi))
+}
+
 pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
     let node = ungroup(node)?;
     match text(node, "tag")? {
+        "registered_fit_interval" => eval_fit_interval(node, env),
         "number" => Ok(Value::Exact(Exact::parse(text(node, "value")?)?)),
         "boolean" => match field(node, "value")? {
             Json::Bool(b) => Ok(Value::Boolean(*b)),
@@ -682,6 +729,14 @@ fn inspect_expression(node: &Json, budget: &mut usize) -> Result<()> {
     )?;
     let node = ungroup(node)?;
     match text(node, "tag")? {
+        "registered_fit_interval" => {
+            fit_interval_procedure(node)?;
+            require(
+                !text(node, "fit")?.is_empty(),
+                "FIT_INFERENCE_PROFILE",
+                "lowered confidence set requires the exact fit binding",
+            )?;
+        }
         "number" => {
             Exact::parse(text(node, "value")?)?;
         }

@@ -7,6 +7,7 @@ use crate::exact::Exact;
 use crate::frontend::{Diagnostic, Json, Span};
 use crate::ordered_rows;
 use crate::registered_fit::{self, FitCall, Projection};
+use crate::regression::{Family, Model};
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::checked::{
@@ -152,6 +153,7 @@ struct Target {
     identity: String,
     ty: Type,
     port: Port,
+    definition_name: Option<String>,
 }
 
 #[derive(Default)]
@@ -1927,6 +1929,88 @@ fn fit_projection<'a>(
     })
 }
 
+fn fitted_bound<'a>(
+    bound: &'a Json,
+    sign: &str,
+    env: &BTreeMap<String, Value>,
+    locals: &BTreeMap<String, FitProjection<'a>>,
+    builder: &mut Builder,
+    scope: &str,
+) -> Result<(&'a str, &'static str)> {
+    let refuse = || {
+        error(
+            bound,
+            "FIT_INFERENCE_PROFILE",
+            "expected a registered 95% Student or Wald bound on the slope of one full fit",
+        )
+    };
+    let node = ungroup(bound);
+    need(
+        tag(node) == "binary" && text(node, "operator") == sign,
+        node,
+        "FIT_INFERENCE_PROFILE",
+        "opposite registered confidence bound signs required",
+    )?;
+    let estimate = fit_projection(child(node, "left"), locals).ok_or_else(refuse)?;
+    let product = ungroup(child(node, "right"));
+    let se = fit_projection(child(product, "right"), locals).ok_or_else(refuse)?;
+    need(
+        tag(product) == "binary"
+            && text(product, "operator") == "*"
+            && estimate.kind == Projection::Estimate
+            && se.kind == Projection::StandardError
+            && estimate.fit == se.fit
+            && estimate.coordinate == 1
+            && se.coordinate == 1,
+        bound,
+        "FIT_INFERENCE_PROFILE",
+        "fit, estimated slope and SE must match the registered bound",
+    )?;
+    let q = ungroup(child(product, "left"));
+    need(
+        text(child(q, "callee"), "name") == "quantile",
+        q,
+        "FIT_INFERENCE_PROFILE",
+        "registered confidence bound requires a quantile",
+    )?;
+    let args = arguments(q, &["D", "p"])?;
+    let probability = infer(args[1], env, builder, scope)?;
+    need(
+        probability.exact == Some(exact(q, "39/40")?),
+        q,
+        "FIT_INFERENCE_PROFILE",
+        "registered slope confidence requires the exact 0.975 quantile",
+    )?;
+    let law = ungroup(args[0]);
+    let procedure = match text(child(law, "callee"), "name") {
+        "Normal" => {
+            let args = arguments(law, &["mean", "variance"])?;
+            let mean = infer(args[0], env, builder, scope)?;
+            let variance = infer(args[1], env, builder, scope)?;
+            need(
+                mean.exact == Some(exact(q, "0")?) && variance.exact == Some(exact(q, "1")?),
+                law,
+                "FIT_INFERENCE_PROFILE",
+                "Wald slope inference requires the standard Normal law",
+            )?;
+            "wald"
+        }
+        "StudentT" => {
+            let args = arguments(law, &["df"])?;
+            let df = fit_projection(args[0], locals).ok_or_else(refuse)?;
+            need(
+                df.fit == estimate.fit && df.kind == Projection::ResidualDf,
+                law,
+                "FIT_INFERENCE_PROFILE",
+                "Student law must consume the same fit's residual rank information",
+            )?;
+            "student"
+        }
+        _ => return Err(refuse()),
+    };
+    Ok((estimate.fit, procedure))
+}
+
 struct MethodResult {
     descriptor: Json,
     ports: BTreeMap<String, (Port, String, String)>,
@@ -1942,7 +2026,7 @@ fn method(
     observed: &BTreeMap<String, Value>,
     targets: &BTreeMap<String, Target>,
     truth_sources: &BTreeSet<String>,
-    row_scope: Option<(&str, &str, &str)>,
+    row_scope: Option<(&str, &str, &str, &str)>,
     builder: &mut Builder,
 ) -> Result<MethodResult> {
     let call = ungroup(child(invocation, "expression"));
@@ -2164,6 +2248,7 @@ fn method(
     let mut local_fit_projections = BTreeMap::new();
     let mut estimate_fit_projections = BTreeMap::new();
     let mut fit_dependent = BTreeSet::new();
+    let mut fit_models = BTreeMap::new();
     let mut estimate_ports: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut estimate_totals: BTreeMap<String, usize> = BTreeMap::new();
     for entry in array(definition, "body") {
@@ -2215,7 +2300,23 @@ fn method(
                 "FIT_MODEL_PROFILE",
                 "a native fit must be a committed local producer",
             )?;
-            bind_fit(expression, &input_descriptors, &env, row_scope)?
+            let scoped = row_scope.map(|(x, y, family, _)| (x, y, family));
+            let result = bind_fit(expression, &input_descriptors, &env, scoped)?;
+            let fit = FitCall::parse(expression).expect("validated fit");
+            let family = env[fit.family_formal]
+                .exact
+                .as_ref()
+                .and_then(Exact::to_u64)
+                .and_then(registered_fit::family)
+                .ok_or_else(|| {
+                    error(
+                        expression,
+                        "FIT_MODEL_PROFILE",
+                        "exact registered model at the fit boundary required",
+                    )
+                })?;
+            fit_models.insert(name.to_owned(), (fit.model, family));
+            result
         } else {
             infer(expression, &env, builder, scope)?
         };
@@ -2305,6 +2406,9 @@ fn method(
                 "scientific output must bind an exact declared formal target",
             )
         })?;
+        let mut lowered_expression = payload(expression);
+        let mut interval_fit = None;
+        let mut level = Json::Null;
         let mut association = Json::Null;
         let mut associated_estimate = None;
         let kind = match role_name {
@@ -2367,12 +2471,6 @@ fn method(
             }
             "ConfidenceSet" => {
                 need(
-                    !depends_on_fit,
-                    entry,
-                    "FIT_INFERENCE_PROFILE",
-                    "fitted confidence sets require the registered A4 inference procedure",
-                )?;
-                need(
                     value.ty.domain == "Interval"
                         && target.ty.domain == "Real"
                         && tag(ungroup(expression)) == "call"
@@ -2381,6 +2479,46 @@ fn method(
                     "CONFIDENCE_CARRIER",
                     "a scalar Real target and direct closed interval constructor are required",
                 )?;
+                if depends_on_fit {
+                    let (.., slope) = row_scope.ok_or_else(|| {
+                        error(
+                            entry,
+                            "FIT_INFERENCE_PROFILE",
+                            "fitted slope confidence requires the registered row source",
+                        )
+                    })?;
+                    need(
+                        target.definition_name.as_deref() == Some(slope),
+                        entry,
+                        "FIT_INFERENCE_PROFILE",
+                        "confidence must target the exact declared slope",
+                    )?;
+                    let bounds = arguments(ungroup(expression), &["a", "b"])?;
+                    let low =
+                        fitted_bound(bounds[0], "-", &env, &local_fit_projections, builder, scope)?;
+                    let high =
+                        fitted_bound(bounds[1], "+", &env, &local_fit_projections, builder, scope)?;
+                    need(
+                        low == high
+                            && fit_models.get(low.0).is_some_and(|&(model, family)| {
+                                model == Model::Full
+                                    && (low.1 == "wald" || family == Family::GaussianIdentity)
+                            }),
+                        entry,
+                        "FIT_INFERENCE_PROFILE",
+                        "both bounds require the same registered full fit and applicable reference family",
+                    )?;
+                    // The execution IR invokes the qualified combined numerical procedure
+                    // from the exact admitted fit, with the original expression retained.
+                    lowered_expression = Json::object(vec![
+                        ("tag", Json::string("registered_fit_interval")),
+                        ("fit", Json::string(low.0)),
+                        ("procedure", Json::string(low.1)),
+                        ("source_expression", payload(expression)),
+                    ]);
+                    level = Json::string("19/20");
+                    interval_fit = Some(low.0);
+                }
                 builder.obligation(
                     scope,
                     "CONFIDENCE_PROCEDURE_AND_NOMINAL_LEVEL",
@@ -2392,6 +2530,11 @@ fn method(
             _ => unreachable!(),
         };
         let mut inputs = dependencies(&value, "internal");
+        if let Some(fit) = interval_fit
+            && !value.dependencies.contains_key(fit)
+        {
+            inputs.extend(dependencies(&env[fit], "internal"));
+        }
         if let Some(estimate) = associated_estimate {
             inputs.push(("@estimated_output".to_owned(), estimate, "internal"));
         }
@@ -2418,9 +2561,9 @@ fn method(
             ("target", Json::string(&target.identity)),
             ("target_name", Json::string(&target.name)),
             ("formal_target", Json::string(target_name)),
-            ("expression", payload(expression)),
+            ("expression", lowered_expression),
             ("standard_error_for", association),
-            ("nominal_level", Json::Null),
+            ("nominal_level", level),
             (
                 "qualification",
                 Json::string("pending_scientific_role_qualification"),
@@ -3033,6 +3176,10 @@ pub(crate) fn bind(
                     identity,
                     ty,
                     port,
+                    definition_name: {
+                        let expression = ungroup(child(declaration, "expression"));
+                        (tag(expression) == "name").then(|| text(expression, "name").to_owned())
+                    },
                 },
             );
         }
@@ -3057,9 +3204,14 @@ pub(crate) fn bind(
                 &observed,
                 &targets,
                 &truth_sources,
-                row_source
-                    .as_ref()
-                    .map(|source| (source.predictors, draw_name, text(source.model, "name"))),
+                row_source.as_ref().map(|source| {
+                    (
+                        source.predictors,
+                        draw_name,
+                        text(source.model, "name"),
+                        text(source.slope, "name"),
+                    )
+                }),
                 &mut builder,
             )?;
             method_descriptors.push(result.descriptor.clone());

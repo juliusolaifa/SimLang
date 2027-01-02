@@ -238,42 +238,13 @@ impl SuppliedFit<'_, '_> {
         self.residual_df
     }
 
-    fn slope_with_se(&self, procedure: IntervalProcedure) -> Result<(f64, f64), InferenceRefusal> {
-        if self.model != Model::Full
-            || (procedure == IntervalProcedure::Student95
-                && self.family != Family::GaussianIdentity)
-        {
-            return Err(InferenceRefusal::InapplicableModel);
-        }
-        let Coefficient::Estimated {
-            value,
-            standard_error: Some(se),
-        } = self.coefficients[1]
-        else {
-            return Err(InferenceRefusal::UnavailableStandardError);
-        };
-        Ok((value, se))
-    }
-
     /// Candidate slope interval at the registered 95% level.
     pub fn slope_interval(
         &self,
         procedure: IntervalProcedure,
     ) -> Result<[f64; 2], InferenceRefusal> {
-        let (value, se) = self.slope_with_se(procedure)?;
-        let critical = match procedure {
-            IntervalProcedure::Student95 => {
-                numerics::student_t_quantile(self.residual_df as f64, 0.975)
-                    .map_err(|_| InferenceRefusal::UnresolvedNumerics)?
-            }
-            IntervalProcedure::Wald95 => 1.959_963_984_540_054,
-        };
-        let halfwidth = se * critical;
-        let endpoints = [value - halfwidth, value + halfwidth];
-        if !endpoints.iter().all(|v| v.is_finite()) || endpoints[0] >= endpoints[1] {
-            return Err(InferenceRefusal::UnresolvedNumerics);
-        }
-        Ok(endpoints)
+        let (value, se) = slope_with_se(self.family, self.model, self.coefficients[1], procedure)?;
+        slope95_endpoints(value, se, self.residual_df, procedure)
     }
 
     /// Candidate two-sided test of a zero slope under the supplying fit.
@@ -281,7 +252,7 @@ impl SuppliedFit<'_, '_> {
         &self,
         procedure: IntervalProcedure,
     ) -> Result<SuppliedSlopeTest, InferenceRefusal> {
-        let (slope, se) = self.slope_with_se(procedure)?;
+        let (slope, se) = slope_with_se(self.family, self.model, self.coefficients[1], procedure)?;
         let statistic = slope / se;
         let probability = match procedure {
             IntervalProcedure::Student95 => {
@@ -295,6 +266,45 @@ impl SuppliedFit<'_, '_> {
             probability,
         })
     }
+}
+
+pub(crate) fn slope_with_se(
+    family: Family,
+    model: Model,
+    slope: Coefficient,
+    procedure: IntervalProcedure,
+) -> Result<(f64, f64), InferenceRefusal> {
+    if model != Model::Full
+        || (procedure == IntervalProcedure::Student95 && family != Family::GaussianIdentity)
+    {
+        return Err(InferenceRefusal::InapplicableModel);
+    }
+    match slope {
+        Coefficient::Estimated {
+            value,
+            standard_error: Some(se),
+        } => Ok((value, se)),
+        _ => Err(InferenceRefusal::UnavailableStandardError),
+    }
+}
+
+pub(crate) fn slope95_endpoints(
+    value: f64,
+    se: f64,
+    residual_df: usize,
+    procedure: IntervalProcedure,
+) -> Result<[f64; 2], InferenceRefusal> {
+    let critical = match procedure {
+        IntervalProcedure::Student95 => numerics::student_t_quantile(residual_df as f64, 0.975)
+            .map_err(|_| InferenceRefusal::UnresolvedNumerics)?,
+        IntervalProcedure::Wald95 => 1.959_963_984_540_054,
+    };
+    let halfwidth = se * critical;
+    let endpoints = [value - halfwidth, value + halfwidth];
+    if !endpoints.iter().all(|v| v.is_finite()) || endpoints[0] >= endpoints[1] {
+        return Err(InferenceRefusal::UnresolvedNumerics);
+    }
+    Ok(endpoints)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
