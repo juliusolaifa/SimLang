@@ -1,0 +1,57 @@
+scenario	method	metric	coordinate	native	independent
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full	Bias	vector_bias:1	0.168739795889688	0.168739795889688
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full	Bias	vector_bias:2	0.150281527777493	0.150281527777493
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full	MSE	vector_mse:1,1	0.0313280104034479	0.0313280104034479
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full	MSE	vector_mse:1,2	0.0539436226254296	0.0539436226254296
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full	MSE	vector_mse:2,2	0.0968373250146533	0.0968373250146533
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full	RMSE	vector_rmse:quadratic_risk	0.109982724603504	0.109982724603504
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Restricted	Bias	vector_bias:1	0.168739795889688	0.168739795889688
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Restricted	Bias	vector_bias:2	0	0
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Restricted	MSE	vector_mse:1,1	0.0313280104034479	0.0313280104034479
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Restricted	MSE	vector_mse:1,2	0	0
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Restricted	MSE	vector_mse:2,2	0	0
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Restricted	RMSE	vector_rmse:quadratic_risk	0.0509635660179935	0.0509635660179935
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full minus restricted	PairedBias	intercept	0	0
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full minus restricted	PairedBias	slope	0.150281527777493	0.150281527777493
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full	Bias	vector_bias:1	0.0885482022846086	0.0885482022846086
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full	Bias	vector_bias:2	0.0244756929965118	0.0244756929965118
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full	MSE	vector_mse:1,1	0.025120961689414	0.025120961689414
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full	MSE	vector_mse:1,2	0.010253140118923	0.010253140118923
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full	MSE	vector_mse:2,2	0.00600973898742379	0.00600973898742379
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full	RMSE	vector_rmse:quadratic_risk	0.0538751079344275	0.0538751079344276
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Restricted	Bias	vector_bias:1	0.0885482022846086	0.0885482022846086
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Restricted	Bias	vector_bias:2	0	0
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Restricted	MSE	vector_mse:1,1	0.025120961689414	0.025120961689414
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Restricted	MSE	vector_mse:1,2	0	0
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Restricted	MSE	vector_mse:2,2	0	0
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Restricted	RMSE	vector_rmse:quadratic_risk	0.0714385268304018	0.0714385268304018
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full minus restricted	PairedBias	intercept	0	0
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:01:01:05:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full minus restricted	PairedBias	slope	0.0244756929965118	0.0244756929965118
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full	Bias	vector_bias:1	0.150392394226347	0.150392394226347
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full	Bias	vector_bias:2	0.104446219345702	0.104446219345702
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full	MSE	vector_mse:1,1	0.0331248313272444	0.0331248313272444
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full	MSE	vector_mse:1,2	0.015135387857485	0.015135387857485
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full	MSE	vector_mse:2,2	0.00714675931807996	0.00714675931807996
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full	RMSE	vector_rmse:quadratic_risk	0.0576302648875316	0.0576302648875316
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Restricted	Bias	vector_bias:1	0.150392394226347	0.150392394226347
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Restricted	Bias	vector_bias:2	0	0
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Restricted	MSE	vector_mse:1,1	0.0331248313272444	0.0331248313272444
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Restricted	MSE	vector_mse:1,2	0.0751961971131736	0.0751961971131736
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Restricted	MSE	vector_mse:2,2	0	0
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Restricted	RMSE	vector_rmse:quadratic_risk	0.0293606248275731	0.0293606248275731
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full minus restricted	PairedBias	intercept	0	0
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:21:1	Full minus restricted	PairedBias	slope	0.104446219345702	0.104446219345702
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full	Bias	vector_bias:1	0.0481202208114218	0.0481202208114218
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full	Bias	vector_bias:2	0.037718183842921	0.037718183842921
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full	MSE	vector_mse:1,1	0.00851485926729707	0.00851485926729707
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full	MSE	vector_mse:1,2	0.00629429200711573	0.00629429200711573
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full	MSE	vector_mse:2,2	0.0047213409036497	0.0047213409036497
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full	RMSE	vector_rmse:quadratic_risk	0.0329043095785725	0.0329043095785725
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Restricted	Bias	vector_bias:1	0.0481202208114218	0.0481202208114218
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Restricted	Bias	vector_bias:2	0	0
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Restricted	MSE	vector_mse:1,1	0.00851485926729707	0.00851485926729707
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Restricted	MSE	vector_mse:1,2	0.0240601104057109	0.0240601104057109
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Restricted	MSE	vector_mse:2,2	0	0
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Restricted	RMSE	vector_rmse:quadratic_risk	0.00815900462365941	0.00815900462365941
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full minus restricted	PairedBias	intercept	0	0
+8:scenario5:beta04:Real1:11:52:-15:beta14:Real1:11:52:-15:model15:PositiveInteger1:11:11:01:n15:PositiveInteger1:11:41:1	Full minus restricted	PairedBias	slope	0.037718183842921	0.037718183842921
