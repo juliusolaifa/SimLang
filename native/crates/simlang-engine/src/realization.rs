@@ -1352,7 +1352,8 @@ fn lower(document: &VerifiedDocument, purpose: LoweringPurpose) -> Result<Lowere
     require(
         receipt_bound <= MAX_RECEIPT_BYTES
             || (purpose == LoweringPurpose::GovernedOccurrence
-                && crate::ordered_rows::complete_roster(document)),
+                && (crate::ordered_rows::complete_roster(document)
+                    || crate::ordered_rows::compact_inference_roster(document))),
         "REALIZATION_RECEIPT_LIMIT",
         "complete qualification receipt exceeds the preflight serialization envelope",
     )?;
@@ -2065,6 +2066,15 @@ mod source_authorized_likelihood_controls {
         )
         .unwrap();
         preflight_candidate_profile(&document).unwrap();
+        let smaller = fixture.replace("replicates = 4", "replicates = 1");
+        let smaller = crate::source::check_and_plan(
+            smaller.as_bytes(),
+            "a4-bounded-inference-preflight.sl",
+            None,
+        )
+        .unwrap();
+        assert!(crate::ordered_rows::compact_inference_roster(&smaller));
+        preflight_candidate_profile(&smaller).unwrap();
     }
 
     #[test]

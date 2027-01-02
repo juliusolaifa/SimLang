@@ -303,16 +303,30 @@ def inspect(*,source: Path,root: Path,engine: Path,occurrence: str,study: str | 
              and prep_desc['engine_build'] in version.stdout,
              'RECOVERY_ENGINE_VERSION','original engine and build binding mismatch')
         checked_json=p.stdout.rstrip('\n')
+        checked=json.loads(checked_json)
         compact=prep_desc['profile']=='balanced-regression-compact-registration-v1'
+        expanded=schedule['descriptor']['profile']=='bounded-balanced-regression-serial-32-v1'
         if compact:
-            need(schedule['descriptor']['profile']=='bounded-balanced-regression-serial-32-v1'
-                 and prep_desc['unit_count']==32
+            scenarios=checked['scientific']['descriptor']['scenarios']
+            cases=set()
+            inference_subset=1<=len(scenarios)<=8 and 1<=checked['counts']['replicates']<=4
+            for scenario in scenarios:
+                g=scenario['generator']
+                case=(g.get('count'),g.get('row_model'),g.get('row_slope'))
+                inference_subset=inference_subset and (g.get('law')=='IndependentRows'
+                    and case[0] in (20,40) and case[1] in ('1/1','2/1') and case[2] in ('0/1','1/2')
+                    and g.get('row_intercept')=='1/2' and case not in cases
+                    and any(p['role']=='TestDecision' and 'inference_contract' in p
+                            for m in scenario['methods'] for p in m['ports']))
+                cases.add(case)
+            need(((expanded and prep_desc['unit_count']==32)
+                  or (inference_subset and schedule['descriptor']['profile']=='bounded-complete-serial-producers-v1'
+                      and prep_desc['unit_count']==checked['counts']['units']<=16))
                  and hashlib.sha256(checked_json.encode()).hexdigest()==prep_desc['checked_document_sha256'],
                  'RECOVERY_SOURCE_BINDING','compact source or resource profile differs from original')
         else:
             need(checked_json==prep_desc['checked_document_json'],'RECOVERY_SOURCE_BINDING',
                  'source, path, study, reference/build or checked plan differs from original')
-        checked=json.loads(checked_json)
         ids=checked['identities']
         for key,prepkey in [('source','source'),('scientific','scientific_plan'),
                             ('execution_request','execution_request'),('report_request','report_request'),
@@ -404,7 +418,7 @@ def inspect(*,source: Path,root: Path,engine: Path,occurrence: str,study: str | 
                      and item['contribution_key']==cd['contribution_key']
                      and item['contribution']==cd['result'],
                      'RECOVERY_SELECTION_LINK',f'selection disagrees with {filename}')
-            if compact:
+            if expanded:
                 links=sd['unit_closure_references_v1']
                 need('unit_closures' not in sd and len(links)==sd['scientific_units_completed'],
                      'RECOVERY_CLOSURE_LINK','invalid compact snapshot closure membership')
