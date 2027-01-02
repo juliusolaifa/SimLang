@@ -738,10 +738,12 @@ fn lower(document: &VerifiedDocument) -> Result<Lowered<'_>> {
     let mut operation_ids = BTreeMap::new();
     for scenario in &scenarios {
         let generator = field(scenario, "generator")?;
+        let law = text(generator, "law")?;
+        let ordered = law == crate::ordered_rows::LAW;
         require(
-            text(generator, "law")? == "Normal",
+            law == "Normal" || crate::ordered_rows::RowLaw::decode(generator).is_some(),
             "REALIZATION_LAW_PROFILE",
-            "only source-bound scalar Normal draws are realized",
+            "generator must bind an eligible scalar Normal or ordered row law",
         )?;
         let n = count(generator, "count")?;
         require(
@@ -757,26 +759,28 @@ fn lower(document: &VerifiedDocument) -> Result<Lowered<'_>> {
             "REALIZATION_RESOURCE_LIMIT",
             "qualification sample count exceeds 8192",
         )?;
-        let mu = Exact::parse(text(generator, "mean")?)?;
-        let variance = Exact::parse(text(generator, "variance")?)?;
-        let absolute_mu = Exact::new(mu.numerator().abs(), mu.denominator())?;
+        if !ordered {
+            let mu = Exact::parse(text(generator, "mean")?)?;
+            let variance = Exact::parse(text(generator, "variance")?)?;
+            let absolute_mu = Exact::new(mu.numerator().abs(), mu.denominator())?;
+            require(
+                exact_positive_range(
+                    &absolute_mu,
+                    &Exact::integer(0)?,
+                    &Exact::integer(1_000_000)?,
+                ) && exact_positive_range(
+                    &variance,
+                    &Exact::new(1, 1_i128 << 30)?,
+                    &Exact::integer(1_000_000)?,
+                ),
+                "REALIZATION_NORMAL_PROFILE",
+                "Normal parameters outside bounded candidate profile",
+            )?;
+        }
         require(
-            exact_positive_range(
-                &absolute_mu,
-                &Exact::integer(0)?,
-                &Exact::integer(1_000_000)?,
-            ) && exact_positive_range(
-                &variance,
-                &Exact::new(1, 1_i128 << 30)?,
-                &Exact::integer(1_000_000)?,
-            ),
-            "REALIZATION_NORMAL_PROFILE",
-            "Normal parameters outside bounded candidate profile",
-        )?;
-        require(
-            list(scenario, "observed")?.len() == 1,
+            list(scenario, "observed")?.len() == if ordered { 2 } else { 1 },
             "REALIZATION_OBSERVATION_PROFILE",
-            "one explicitly observed shared vector is required",
+            "the generator requires its full registered observation projection",
         )?;
         for method in list(scenario, "methods")? {
             methods += replicates;
@@ -1170,6 +1174,13 @@ pub(crate) fn preflight_candidate_profile(document: &VerifiedDocument) -> Result
 /// All packets are generated internally; caller-constructed packets are unused.
 pub fn qualification_realize(document: &VerifiedDocument) -> Result<QualificationReceipt> {
     let lower = lower(document)?;
+    for scenario in &lower.scenarios {
+        require(
+            text(field(scenario, "generator")?, "law")? == "Normal",
+            "QUALIFICATION_ENTRY_PROFILE",
+            "ordered row effects require the governed serial occurrence interface",
+        )?;
+    }
     let namespace = text(lower.descriptor, "namespace")?;
     let mut requests = Vec::with_capacity(lower.units);
     for scenario in &lower.scenarios {

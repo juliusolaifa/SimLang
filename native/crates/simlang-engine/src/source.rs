@@ -5,6 +5,7 @@
 
 use crate::exact::Exact;
 use crate::frontend::{Diagnostic, Json, Span};
+use crate::ordered_rows;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::checked::{
@@ -356,6 +357,8 @@ fn error(node: &Json, code: &'static str, message: impl Into<String>) -> Diagnos
             | "METHOD_LIMIT"
             | "GENERATOR_PROFILE"
             | "SAMPLER_PROFILE"
+            | "ROW_SOURCE_SHAPE"
+            | "ROW_PARAMETER_PROFILE"
             | "METHOD_BODY_PROFILE"
             | "TYPE_PROFILE"
             | "OUTPUT_ROLE_PROFILE"
@@ -569,6 +572,254 @@ fn arguments<'a>(call: &'a Json, parameters: &[&str]) -> Result<Vec<&'a Json>> {
         "missing required argument",
     )?;
     Ok(bound.into_iter().map(Option::unwrap).collect())
+}
+
+/// Binding shape of the adopted balanced product law, with names resolved
+/// from the source instead of the study label or the operand values.
+struct OrderedRowSource<'a> {
+    predictors: &'a str,
+    count: &'a Json,
+    model: &'a Json,
+    intercept: &'a Json,
+    slope: &'a Json,
+}
+
+fn balanced_row_source<'a>(
+    law: &'a Json,
+    draw: &'a Json,
+    bindings: &[&'a Json],
+    observed: &BTreeSet<String>,
+    factors: &[Factor],
+) -> Result<OrderedRowSource<'a>> {
+    need(
+        bindings.len() == 2 && matches!(child(draw, "count"), Json::Null),
+        law,
+        "ROW_SOURCE_SHAPE",
+        "ordered responses require two preceding bindings and an implicit row extent",
+    )?;
+    let predictor = text(bindings[0], "name");
+    let eta = text(bindings[1], "name");
+    let response = text(draw, "name");
+    need(
+        [predictor, eta, response]
+            .into_iter()
+            .collect::<BTreeSet<_>>()
+            .len()
+            == 3
+            && !factors.iter().any(|f| {
+                [predictor, eta, response, "repeat_blocks", ordered_rows::LAW]
+                    .contains(&f.name.as_str())
+            })
+            && bindings
+                .iter()
+                .all(|b| matches!(child(b, "type"), Json::Null))
+            && observed.len() == 2
+            && observed.contains(predictor)
+            && observed.contains(response),
+        law,
+        "ROW_SOURCE_SHAPE",
+        "the registered effect must observe its distinct ordered predictor and response only",
+    )?;
+    let repeats = ungroup(child(bindings[0], "expression"));
+    need(
+        tag(child(repeats, "callee")) == "name"
+            && text(child(repeats, "callee"), "name") == "repeat_blocks",
+        repeats,
+        "ROW_SOURCE_SHAPE",
+        "expected the registered repeat_blocks predictor",
+    )?;
+    let repeat = arguments(repeats, &["n", "left", "right"])?;
+    let left = ungroup(repeat[1]);
+    let right = ungroup(repeat[2]);
+    need(
+        tag(left) == "unary"
+            && text(left, "operator") == "-"
+            && tag(ungroup(child(left, "operand"))) == "number"
+            && Exact::parse(text(ungroup(child(left, "operand")), "value"))
+                .ok()
+                .and_then(|v| v.to_u64())
+                == Some(1)
+            && tag(right) == "number"
+            && Exact::parse(text(right, "value"))
+                .ok()
+                .and_then(|v| v.to_u64())
+                == Some(1),
+        repeats,
+        "ROW_SOURCE_SHAPE",
+        "predictor blocks must contain minus one followed by plus one",
+    )?;
+    let expression = ungroup(child(bindings[1], "expression"));
+    let product = ungroup(child(expression, "right"));
+    let design = ungroup(child(product, "right"));
+    let args = arguments(law, &["model", "mean", "variance"])?;
+    let eta_arg = ungroup(args[1]);
+    let variance = ungroup(args[2]);
+    need(
+        tag(expression) == "binary"
+            && text(expression, "operator") == "+"
+            && tag(product) == "binary"
+            && text(product, "operator") == "*"
+            && tag(design) == "name"
+            && text(design, "name") == predictor
+            && tag(eta_arg) == "name"
+            && text(eta_arg, "name") == eta
+            && tag(variance) == "number"
+            && Exact::parse(text(variance, "value"))
+                .ok()
+                .and_then(|v| v.to_u64())
+                == Some(1),
+        law,
+        "ROW_SOURCE_SHAPE",
+        "expected intercept plus slope times the exact predictor and a unit configuration",
+    )?;
+    let count = ungroup(repeat[0]);
+    let model = ungroup(args[0]);
+    let intercept = ungroup(child(expression, "left"));
+    let slope = ungroup(child(product, "left"));
+    let dependencies = [count, model, intercept, slope];
+    need(
+        dependencies.iter().all(|d| tag(d) == "name")
+            && dependencies
+                .iter()
+                .map(|d| text(d, "name"))
+                .collect::<BTreeSet<_>>()
+                .len()
+                == 4
+            && dependencies.iter().enumerate().all(|(i, d)| {
+                factors
+                    .iter()
+                    .any(|f| f.name == text(d, "name") && f.public == (i < 2))
+            }),
+        law,
+        "ROW_INFORMATION_SCOPE",
+        "ordered regression requires public size and model and protected intercept and slope factors",
+    )?;
+    Ok(OrderedRowSource {
+        predictors: predictor,
+        count,
+        model,
+        intercept,
+        slope,
+    })
+}
+
+struct BoundGenerator {
+    descriptor: Json,
+    observed: BTreeMap<String, Value>,
+    observations: Vec<Json>,
+    words: u64,
+}
+
+fn bind_ordered_rows(
+    source: &OrderedRowSource<'_>,
+    draw: &Json,
+    row: &BTreeMap<String, Value>,
+    builder: &mut Builder,
+    scenario_id: &str,
+) -> Result<BoundGenerator> {
+    let count = infer(source.count, row, builder, scenario_id)?;
+    let model = infer(source.model, row, builder, scenario_id)?;
+    let intercept = infer(source.intercept, row, builder, scenario_id)?;
+    let slope = infer(source.slope, row, builder, scenario_id)?;
+    let n = count.exact.as_ref().and_then(Exact::to_u64).unwrap_or(0) as usize;
+    let exact = |value: &Value| {
+        value.exact.clone().ok_or_else(|| {
+            error(
+                draw,
+                "ROW_PARAMETER_PROFILE",
+                "row parameters require exact scalar declarations",
+            )
+        })
+    };
+    let law = ordered_rows::RowLaw::new(n, &exact(&model)?, &exact(&intercept)?, &exact(&slope)?)
+        .ok_or_else(|| {
+        error(
+            draw,
+            "ROW_PARAMETER_PROFILE",
+            "outside the adopted A3/A4 size, model or parameter domain",
+        )
+    })?;
+    let words = (n * law.words_per_row()) as u64;
+    let name = text(draw, "name");
+    let draw_id = key("draw", &[scenario_id, name]);
+    let ty = Type {
+        domain: "Real".to_owned(),
+        shape: vec![n],
+    };
+    let mut inputs = dependencies(&count, "internal");
+    for value in [&model, &intercept, &slope] {
+        inputs.extend(dependencies(value, "internal"));
+    }
+    let raw = builder.node(
+        &draw_id,
+        ordered_rows::OPERATION,
+        name,
+        ty.graph("ordinary", None),
+        inputs,
+    )?;
+    let mut observed = BTreeMap::new();
+    let mut declarations = Vec::new();
+    for (name, operation, producer, inputs) in [
+        (
+            source.predictors,
+            "observe_fixed_rows",
+            key("observed", &[scenario_id, source.predictors]),
+            dependencies(&count, "internal"),
+        ),
+        (
+            name,
+            "observe_projection",
+            raw.producer.clone(),
+            vec![("draw".to_owned(), raw.clone(), "internal")],
+        ),
+    ] {
+        let projection = builder.node(
+            &key("observed", &[scenario_id, name]),
+            operation,
+            name,
+            ty.graph("ordinary", None),
+            inputs,
+        )?;
+        declarations.push(Json::object(vec![
+            ("name", Json::string(name)),
+            ("type", ty.json()),
+            ("producer", Json::string(producer)),
+            ("projection", Json::string(&projection.producer)),
+            ("raw_parameter_access", Json::Bool(false)),
+            ("realized", Json::Bool(false)),
+        ]));
+        observed.insert(
+            name.to_owned(),
+            Value::typed(ty.clone()).with_port(name, projection),
+        );
+    }
+    builder.obligation(
+        scenario_id,
+        "ORDERED_ROW_NUMERICAL_SAMPLER",
+        "pending_native_realization_qualification",
+        draw,
+    )?;
+    let descriptor = Json::object(vec![
+        ("name", Json::string(name)),
+        ("producer", Json::string(draw_id)),
+        ("law", Json::string(ordered_rows::LAW)),
+        ("law_revision", Json::string("r1")),
+        ("row_model", model.value_json()),
+        ("row_intercept", intercept.value_json()),
+        ("row_slope", slope.value_json()),
+        ("predictors", Json::string(source.predictors)),
+        ("count", Json::number(n)),
+        ("type", ty.json()),
+        ("words_per_unit", Json::string(words.to_string())),
+        ("words_consumed", Json::number(0)),
+        ("realization", Json::string("pending")),
+    ]);
+    Ok(BoundGenerator {
+        descriptor,
+        observed,
+        observations: declarations,
+        words,
+    })
 }
 
 fn combine(left: &Value, right: &Value) -> BTreeMap<String, Port> {
@@ -2215,10 +2466,12 @@ pub(crate) fn bind(
 
     let generator = sections["generate"];
     let mut draws = Vec::new();
+    let mut bindings = Vec::new();
     let mut observations = BTreeSet::new();
     for entry in array(generator, "body") {
         match tag(entry) {
             "draw" => draws.push(entry),
+            "binding" if draws.is_empty() && observations.is_empty() => bindings.push(entry),
             "observe" => {
                 for name in array(entry, "names") {
                     need(
@@ -2233,7 +2486,7 @@ pub(crate) fn bind(
                 return Err(error(
                     entry,
                     "GENERATOR_PROFILE",
-                    "the checked generator profile supports one direct Normal draw and explicit observe projections",
+                    "the checked generator profile supports one declared draw and explicit observe projections",
                 ));
             }
         }
@@ -2242,7 +2495,7 @@ pub(crate) fn bind(
         draws.len() == 1,
         generator,
         "GENERATOR_PROFILE",
-        "one direct shared Normal draw is required by this bounded planning profile",
+        "one declared draw is required by this bounded planning profile",
     )?;
     let draw = draws[0];
     let draw_name = text(draw, "name");
@@ -2252,28 +2505,52 @@ pub(crate) fn bind(
         "GENERATOR_PROFILE",
         "explicit dependent draw parents are outside the shared Normal profile",
     )?;
-    need(
-        observations.iter().all(|name| name == draw_name),
-        generator,
-        "OBSERVATION_SOURCE",
-        "observe(...) must name the declared draw",
-    )?;
     let law = ungroup(child(draw, "law"));
+    let law_name = text(child(law, "callee"), "name");
     need(
-        tag(law) == "call"
-            && tag(child(law, "callee")) == "name"
-            && text(child(law, "callee"), "name") == "Normal",
+        tag(law) == "call" && tag(child(law, "callee")) == "name",
         law,
         "SAMPLER_PROFILE",
-        "only source-declared scalar Normal sampling is planned in this increment",
+        "a direct registered generator law is required",
     )?;
-    let law_args = arguments(law, &["mean", "variance"])?;
-    need(
-        !factors.iter().any(|factor| factor.name == "Normal"),
-        law,
-        "SHADOWED_OPERATION",
-        "a design factor shadows the registered Normal law constructor",
-    )?;
+    let (law_args, row_source) = if law_name == ordered_rows::LAW {
+        (
+            vec![],
+            Some(balanced_row_source(
+                law,
+                draw,
+                &bindings,
+                &observations,
+                &factors,
+            )?),
+        )
+    } else {
+        need(
+            bindings.is_empty(),
+            generator,
+            "GENERATOR_PROFILE",
+            "generator bindings are restricted to the ordered row profile",
+        )?;
+        need(
+            observations.iter().all(|name| name == draw_name),
+            generator,
+            "OBSERVATION_SOURCE",
+            "observe(...) must name the declared draw",
+        )?;
+        need(
+            law_name == "Normal",
+            law,
+            "SAMPLER_PROFILE",
+            "only registered scalar Normal and ordered regression laws are planned",
+        )?;
+        need(
+            !factors.iter().any(|factor| factor.name == "Normal"),
+            law,
+            "SHADOWED_OPERATION",
+            "a design factor shadows the registered Normal law constructor",
+        )?;
+        (arguments(law, &["mean", "variance"])?, None)
+    };
 
     let target_block = sections["targets"];
     let mut target_names = BTreeSet::new();
@@ -2399,104 +2676,139 @@ pub(crate) fn bind(
             ]));
             row.insert(factor.name.clone(), value.with_port(&factor.name, port));
         }
-        let mean = infer(law_args[0], &row, &mut builder, &scenario_id)?;
-        let variance = infer(law_args[1], &row, &mut builder, &scenario_id)?;
-        requirement(
-            &mut builder,
-            &scenario_id,
-            "NORMAL_MEAN",
-            "Real",
-            &mean,
-            law,
-        )?;
-        requirement(
-            &mut builder,
-            &scenario_id,
-            "NORMAL_VARIANCE",
-            "PositiveReal",
-            &variance,
-            law,
-        )?;
-        need(
-            mean.exact.is_some() && variance.exact.is_some(),
-            law,
-            "GENERATOR_PREMISE",
-            "Normal parameters require resolved exact deterministic design premises",
-        )?;
-        let mut generator_inputs = combine(&mean, &variance);
-        let explicit_count = !matches!(child(draw, "count"), Json::Null);
-        let count = if explicit_count {
-            let value = infer(child(draw, "count"), &row, &mut builder, &scenario_id)?;
-            let count = value
-                .exact
-                .as_ref()
-                .and_then(Exact::to_u64)
-                .ok_or_else(|| {
-                    error(
-                        child(draw, "count"),
-                        "DRAW_COUNT",
-                        "draw count must be a resolved exact nonnegative integer",
-                    )
-                })?;
-            generator_inputs.extend(value.dependencies);
-            count
+        let BoundGenerator {
+            descriptor: generator_descriptor,
+            observed,
+            observations: observed_descriptors,
+            words,
+        } = if let Some(row_source) = &row_source {
+            bind_ordered_rows(row_source, draw, &row, &mut builder, &scenario_id)?
         } else {
-            1
-        };
-        need(
-            count <= MAX_DRAW_COUNT,
-            draw,
-            "DRAW_COUNT_LIMIT",
-            "Normal draw count exceeds 4096",
-        )?;
-        let draw_type = Type {
-            domain: "Real".to_owned(),
-            shape: if explicit_count {
-                vec![count as usize]
+            let mean = infer(law_args[0], &row, &mut builder, &scenario_id)?;
+            let variance = infer(law_args[1], &row, &mut builder, &scenario_id)?;
+            requirement(
+                &mut builder,
+                &scenario_id,
+                "NORMAL_MEAN",
+                "Real",
+                &mean,
+                law,
+            )?;
+            requirement(
+                &mut builder,
+                &scenario_id,
+                "NORMAL_VARIANCE",
+                "PositiveReal",
+                &variance,
+                law,
+            )?;
+            need(
+                mean.exact.is_some() && variance.exact.is_some(),
+                law,
+                "GENERATOR_PREMISE",
+                "Normal parameters require resolved exact deterministic design premises",
+            )?;
+            let mut generator_inputs = combine(&mean, &variance);
+            let explicit_count = !matches!(child(draw, "count"), Json::Null);
+            let count = if explicit_count {
+                let value = infer(child(draw, "count"), &row, &mut builder, &scenario_id)?;
+                let count = value
+                    .exact
+                    .as_ref()
+                    .and_then(Exact::to_u64)
+                    .ok_or_else(|| {
+                        error(
+                            child(draw, "count"),
+                            "DRAW_COUNT",
+                            "draw count must be a resolved exact nonnegative integer",
+                        )
+                    })?;
+                generator_inputs.extend(value.dependencies);
+                count
             } else {
-                vec![]
-            },
-        };
-        let draw_id = key("draw", &[&scenario_id, draw_name]);
-        let raw_port = builder.node(
-            &draw_id,
-            "Normal.sample",
-            draw_name,
-            draw_type.graph("ordinary", None),
-            generator_inputs
-                .iter()
-                .map(|(name, port)| (name.clone(), port.clone(), "internal"))
-                .collect(),
-        )?;
-        builder.obligation(
-            &scenario_id,
-            "NORMAL_NUMERICAL_SAMPLER",
-            "pending_native_realization_qualification",
-            law,
-        )?;
-        let mut observed = BTreeMap::new();
-        let mut observed_descriptors = Vec::new();
-        if observations.contains(draw_name) {
-            let projection = builder.node(
-                &key("observed", &[&scenario_id, draw_name]),
-                "observe_projection",
+                1
+            };
+            need(
+                count <= MAX_DRAW_COUNT,
+                draw,
+                "DRAW_COUNT_LIMIT",
+                "Normal draw count exceeds 4096",
+            )?;
+            let draw_type = Type {
+                domain: "Real".to_owned(),
+                shape: if explicit_count {
+                    vec![count as usize]
+                } else {
+                    vec![]
+                },
+            };
+            let draw_id = key("draw", &[&scenario_id, draw_name]);
+            let raw_port = builder.node(
+                &draw_id,
+                "Normal.sample",
                 draw_name,
                 draw_type.graph("ordinary", None),
-                vec![("draw".to_owned(), raw_port.clone(), "internal")],
+                generator_inputs
+                    .iter()
+                    .map(|(name, port)| (name.clone(), port.clone(), "internal"))
+                    .collect(),
             )?;
-            observed_descriptors.push(Json::object(vec![
+            builder.obligation(
+                &scenario_id,
+                "NORMAL_NUMERICAL_SAMPLER",
+                "pending_native_realization_qualification",
+                law,
+            )?;
+            let mut observed = BTreeMap::new();
+            let mut observed_descriptors = Vec::new();
+            if observations.contains(draw_name) {
+                let projection = builder.node(
+                    &key("observed", &[&scenario_id, draw_name]),
+                    "observe_projection",
+                    draw_name,
+                    draw_type.graph("ordinary", None),
+                    vec![("draw".to_owned(), raw_port.clone(), "internal")],
+                )?;
+                observed_descriptors.push(Json::object(vec![
+                    ("name", Json::string(draw_name)),
+                    ("type", draw_type.json()),
+                    ("producer", Json::string(&raw_port.producer)),
+                    ("projection", Json::string(&projection.producer)),
+                    ("raw_parameter_access", Json::Bool(false)),
+                    ("realized", Json::Bool(false)),
+                ]));
+                observed.insert(
+                    draw_name.to_owned(),
+                    Value::typed(draw_type.clone()).with_port(draw_name, projection),
+                );
+            }
+            let words = count.checked_mul(2).ok_or_else(|| {
+                error(
+                    draw,
+                    "RNG_BUDGET",
+                    "Normal primitive-word obligation overflow",
+                )
+            })?;
+            let descriptor = Json::object(vec![
                 ("name", Json::string(draw_name)),
+                ("producer", Json::string(draw_id)),
+                ("law", Json::string("Normal")),
+                ("law_revision", Json::string("r1")),
+                ("mean", mean.value_json()),
+                ("variance", variance.value_json()),
+                ("count", Json::number(count as usize)),
                 ("type", draw_type.json()),
-                ("producer", Json::string(&raw_port.producer)),
-                ("projection", Json::string(&projection.producer)),
-                ("raw_parameter_access", Json::Bool(false)),
-                ("realized", Json::Bool(false)),
-            ]));
-            observed.insert(
-                draw_name.to_owned(),
-                Value::typed(draw_type.clone()).with_port(draw_name, projection),
-            );
-        }
+                ("words_per_unit", Json::string(words.to_string())),
+                ("words_consumed", Json::number(0)),
+                ("realization", Json::string("pending")),
+            ]);
+            BoundGenerator {
+                descriptor,
+                observed,
+                observations: observed_descriptors,
+                words,
+            }
+        };
         let mut targets = BTreeMap::new();
         let mut target_descriptors = Vec::new();
         for declaration in array(target_block, "body") {
@@ -2692,34 +3004,12 @@ pub(crate) fn bind(
                 ("scientific_admission", Json::Bool(false)),
             ]));
         }
-        let words = count.checked_mul(2).ok_or_else(|| {
-            error(
-                draw,
-                "RNG_BUDGET",
-                "Normal primitive-word obligation overflow",
-            )
-        })?;
         words_per_scenario.push(words);
         scenarios.push(Json::object(vec![
             ("name", Json::string(scenario_label)),
             ("identity", Json::string(scenario_id)),
             ("factors", Json::Array(factor_descriptors)),
-            (
-                "generator",
-                Json::object(vec![
-                    ("name", Json::string(draw_name)),
-                    ("producer", Json::string(draw_id)),
-                    ("law", Json::string("Normal")),
-                    ("law_revision", Json::string("r1")),
-                    ("mean", mean.value_json()),
-                    ("variance", variance.value_json()),
-                    ("count", Json::number(count as usize)),
-                    ("type", draw_type.json()),
-                    ("words_per_unit", Json::string(words.to_string())),
-                    ("words_consumed", Json::number(0)),
-                    ("realization", Json::string("pending")),
-                ]),
-            ),
+            ("generator", generator_descriptor),
             ("observed", Json::Array(observed_descriptors)),
             ("targets", Json::Array(target_descriptors)),
             ("methods", Json::Array(method_descriptors)),
@@ -2761,7 +3051,11 @@ pub(crate) fn bind(
             ("schema", Json::string("SimLang-Native-CheckedStudy-v0.1")),
             (
                 "profile",
-                Json::string("M1-scalar-shared-Normal-prospective-v1"),
+                Json::string(if row_source.is_some() {
+                    "M1-balanced-ordered-regression-prospective-v1"
+                } else {
+                    "M1-scalar-shared-Normal-prospective-v1"
+                }),
             ),
             ("namespace", Json::string(namespace)),
             ("revision", Json::string(revision)),

@@ -568,6 +568,17 @@ pub fn prepare_occurrence(
             "local",
             &[text(generator, "producer")?, text(generator, "name")?],
         );
+        let (contract, words) = if let Some(law) = crate::ordered_rows::RowLaw::decode(generator) {
+            (
+                crate::ordered_rows::EFFECT,
+                law.words_per_row() * number(generator, "count")?,
+            )
+        } else {
+            (
+                "normal-cosine-two-word-candidate-v1",
+                2 * number(generator, "count")?,
+            )
+        };
         for replicate in 1..=replicates {
             let address = rng::Address::new(
                 namespace,
@@ -579,12 +590,8 @@ pub fn prepare_occurrence(
             )
             .map_err(|e| OccurrenceError::new(e.code, e.message))?;
             requests.push(
-                rng::Request::new(
-                    address,
-                    "normal-cosine-two-word-candidate-v1",
-                    (2 * number(generator, "count")?) as u32,
-                )
-                .map_err(|e| OccurrenceError::new(e.code, e.message))?,
+                rng::Request::new(address, contract, words as u32)
+                    .map_err(|e| OccurrenceError::new(e.code, e.message))?,
             );
         }
     }
@@ -676,7 +683,8 @@ pub fn prepare_occurrence(
                     ("node", node.clone()),
                 ]);
                 let task_id = identify("simlang/occurrence/task/v1", &task_descriptor)?;
-                let eligible = id == text(generator, "producer")? && operation == "Normal.sample";
+                let eligible = id == text(generator, "producer")?
+                    && matches!(operation, "Normal.sample" | crate::ordered_rows::OPERATION);
                 let witnesses = if eligible {
                     declaration_witnesses(
                         document, scenario, replicate, &task_id, node, &nodes, &grants,

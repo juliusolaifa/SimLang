@@ -10,6 +10,7 @@ pub mod identity;
 pub mod invocation;
 pub mod numerics;
 pub mod occurrence;
+mod ordered_rows;
 pub mod realization;
 pub mod recovery;
 pub mod regression;

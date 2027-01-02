@@ -1682,6 +1682,10 @@ impl SerialStudy {
                 sum("invocation_progress", "normal_transform_calls"),
             ),
             (
+                "poisson_inverse_cdf_calls",
+                sum("invocation_progress", "poisson_inverse_cdf_calls"),
+            ),
+            (
                 "generator_invocations",
                 sum("invocation_progress", "invocations_started"),
             ),
