@@ -97,7 +97,7 @@ pub fn assess(frontier: &OriginalFrontier) -> Result<NonAuthorizingAssessment, R
     let mut producer_tasks = 0usize;
     let mut evaluation_tasks = 0usize;
     for unit in &frontier.units {
-        producer_tasks = producer_tasks.saturating_add(1 + unit.planned_consumers);
+        producer_tasks = producer_tasks.saturating_add(unit.planned_consumers.saturating_add(1));
         evaluation_tasks = evaluation_tasks.saturating_add(unit.planned_evaluations);
         if unit.consumers_committed > unit.planned_consumers
             || unit.evaluations_committed > unit.planned_evaluations
@@ -247,6 +247,8 @@ mod tests {
             evaluation_closed: false,
             planned_consumers: 2,
         };
+        f.units[0].evaluations_committed = 0;
+        f.units[0].evaluation_closed = false;
         f.verified_snapshots = 0;
         f.verified_reports = 0;
         assert_eq!(
