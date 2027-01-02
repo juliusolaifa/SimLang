@@ -61,6 +61,7 @@ fn standalone_discovery_keeps_execution_unavailable() {
     assert!(text(&out.stdout).contains("\"governed_generator_invocation_library\":true"));
     assert!(text(&out.stdout).contains("\"generator_commitment_library\":true"));
     assert!(text(&out.stdout).contains("\"governed_consumer_library\":true"));
+    assert!(text(&out.stdout).contains("\"serial_study_library\":true"));
     assert!(text(&out.stdout).contains("\"qualification_driver_only\":true"));
     assert!(text(&out.stdout).contains("\"unicode_profile\":\"15.1.0\""));
     assert!(dir.run(&["--help"]).status.success());

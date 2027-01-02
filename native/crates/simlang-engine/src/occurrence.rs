@@ -278,6 +278,9 @@ pub struct RegisteredTask {
     evidence: Json,
 }
 impl RegisteredTask {
+    pub(crate) fn evidence(&self) -> &Json {
+        &self.evidence
+    }
     pub fn identity(&self) -> &str {
         &self.identity
     }
@@ -322,6 +325,18 @@ impl PreparedOccurrence {
     }
     pub fn identity(&self) -> &str {
         &self.identity
+    }
+    pub(crate) fn document(&self) -> &VerifiedDocument {
+        &self.document
+    }
+    pub(crate) fn evidence(&self) -> &Json {
+        &self.evidence
+    }
+    pub(crate) fn task_evidence(&self, id: &str) -> Option<Json> {
+        self.tasks
+            .iter()
+            .find(|t| t.identity == id)
+            .map(|t| t.evidence.clone())
     }
     pub fn source_store(&self) -> &str {
         &self.source_store
@@ -875,7 +890,7 @@ impl Directory {
 }
 #[derive(Debug)]
 struct Record {
-    name: &'static str,
+    name: String,
     bytes: String,
     stamp: Stamp,
     // Retaining the original open object prevents inode reuse after unlink.
@@ -912,7 +927,7 @@ fn create_file(path: &Path) -> Result<File> {
         .open(path)
         .map_err(io_error)
 }
-fn write_record(directory: &Directory, name: &'static str, bytes: String) -> Result<Record> {
+fn write_record(directory: &Directory, name: &str, bytes: String) -> Result<Record> {
     let path = directory.path.join(name);
     let mut file = create_file(&path)?;
     file.write_all(bytes.as_bytes()).map_err(io_error)?;
@@ -921,7 +936,7 @@ fn write_record(directory: &Directory, name: &'static str, bytes: String) -> Res
     let meta = file.metadata().map_err(io_error)?;
     check_regular(&meta)?;
     let record = Record {
-        name,
+        name: name.to_owned(),
         bytes,
         stamp: Stamp::from(&meta),
         file,
@@ -931,7 +946,7 @@ fn write_record(directory: &Directory, name: &'static str, bytes: String) -> Res
 }
 fn check_record(directory: &Directory, record: &Record) -> Result<()> {
     record.verify_held()?;
-    let path = directory.path.join(record.name);
+    let path = directory.path.join(&record.name);
     let before = fs::symlink_metadata(&path).map_err(io_error)?;
     check_regular(&before)?;
     need(
@@ -1135,17 +1150,246 @@ pub struct OccurrenceStore {
     pub(crate) invocation_progress: invocation::Progress,
     pub(crate) commitment: commitment::State,
     pub(crate) consumers: crate::consumers::State,
+    serial_context: Option<SerialFrameContext>,
+    serial_frames: Vec<ExecutionFrame>,
+    serial_records: BTreeMap<String, Record>,
+    serial_held: Cell<bool>,
+}
+
+/// Private scheduling context supplied only by the full-roster coordinator.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SerialFrameContext {
+    pub(crate) prefix: String,
+    pub(crate) begin_ordinal: usize,
+    pub(crate) generator: String,
+    pub(crate) binding: Json,
+}
+#[derive(Debug)]
+struct ExecutionFrame {
+    begin: Option<Record>,
+    invocation: invocation::Progress,
+    commitment: commitment::State,
+    consumers: crate::consumers::State,
+    context: SerialFrameContext,
 }
 impl OccurrenceStore {
+    /// Only the serial coordinator can advance the private execution cell. No
+    /// historical cell is ever installed again, including for exact resolution.
+    pub(crate) fn serial_start_frame(
+        &mut self,
+        context: SerialFrameContext,
+        previous_consumers: usize,
+    ) -> Result<()> {
+        self.checked_live()?;
+        if let Some(previous) = self.serial_context.take() {
+            if self.state.get() != State::Committed
+                || !self.commitment.is_durable()
+                || !self.consumers.is_idle()
+                || self.consumers.accepted_count() != previous_consumers
+            {
+                self.serial_context = Some(previous);
+                return Err(OccurrenceError::new(
+                    "SERIAL_OPEN_ATTEMPT",
+                    "the preceding complete producer cell has not resolved",
+                ));
+            }
+            self.serial_frames.push(ExecutionFrame {
+                begin: self.begin.take(),
+                invocation: std::mem::take(&mut self.invocation_progress),
+                commitment: std::mem::take(&mut self.commitment),
+                consumers: std::mem::take(&mut self.consumers),
+                context: previous,
+            });
+        } else {
+            need(
+                self.state.get() == State::Registered && self.begin.is_none(),
+                "SERIAL_ALREADY_STARTED",
+                "serial binding precedes every BEGIN",
+            )?;
+        }
+        self.commitment = commitment::State::with_prefix(&context.prefix);
+        self.serial_context = Some(context);
+        self.state.set(State::Registered);
+        self.checked_live()
+    }
+    pub(crate) fn serial_registration_identity(&self) -> &str {
+        &self.registration_id
+    }
+    pub(crate) fn serial_root_identity(&self) -> &str {
+        &self.root_identity
+    }
+    pub(crate) fn serial_current_resolved(&self, consumers: usize) -> bool {
+        self.state.get() == State::Committed
+            && self.commitment.is_durable()
+            && self.consumers.is_idle()
+            && self.consumers.accepted_count() == consumers
+    }
+    pub(crate) fn serial_check(&self) -> Result<()> {
+        self.checked_live()
+    }
+    pub(crate) fn serial_hold(&self, reason: &str) {
+        self.serial_held.set(true);
+        self.state.set(State::Poisoned);
+        self.commitment.hold_integrity(reason);
+        self.consumers.hold(reason);
+        if self.invocation_progress.issued() {
+            self.invocation_progress.hold(reason);
+        }
+        for frame in &self.serial_frames {
+            frame.commitment.hold_integrity(reason);
+            frame.consumers.hold(reason);
+            if frame.invocation.issued() {
+                frame.invocation.hold(reason);
+            }
+        }
+    }
+    pub(crate) fn serial_history_bytes(&self) -> usize {
+        self.root_record.bytes.len()
+            + self.owner.bytes.len()
+            + self.registration.bytes.len()
+            + self.begin.as_ref().map_or(0, |r| r.bytes.len())
+            + self.commitment.retained_bytes()
+            + self.consumers.retained_bytes()
+            + self
+                .serial_records
+                .values()
+                .map(|r| r.bytes.len())
+                .sum::<usize>()
+            + self
+                .serial_frames
+                .iter()
+                .map(|f| {
+                    f.begin.as_ref().map_or(0, |r| r.bytes.len())
+                        + f.commitment.retained_bytes()
+                        + f.consumers.retained_bytes()
+                })
+                .sum::<usize>()
+    }
+    pub(crate) fn serial_recorded_cut(&self, task: &str) -> Option<&Json> {
+        if self
+            .serial_context
+            .as_ref()
+            .is_some_and(|c| c.generator == task)
+        {
+            return self.commitment.recorded_cut();
+        }
+        if let Some(cut) = self.consumers.recorded_cut(task) {
+            return Some(cut);
+        }
+        for frame in &self.serial_frames {
+            if frame.context.generator == task {
+                return frame.commitment.recorded_cut();
+            }
+            if let Some(cut) = frame.consumers.recorded_cut(task) {
+                return Some(cut);
+            }
+        }
+        None
+    }
+    pub(crate) fn serial_progress(&self) -> Json {
+        let frame_json = |context: &SerialFrameContext,
+                          begin: &Option<Record>,
+                          invocation: &invocation::Progress,
+                          commitment: &commitment::State,
+                          consumers: &crate::consumers::State| {
+            Json::object(vec![
+                ("serial_context", context.binding.clone()),
+                ("begin_ordinal", Json::number(context.begin_ordinal)),
+                ("generator_task", Json::string(&context.generator)),
+                ("begin_records", Json::number(usize::from(begin.is_some()))),
+                ("invocation_progress", invocation.json()),
+                ("commitment_progress", commitment.json()),
+                ("consumer_progress", consumers.json()),
+            ])
+        };
+        let mut frames: Vec<_> = self
+            .serial_frames
+            .iter()
+            .map(|f| {
+                frame_json(
+                    &f.context,
+                    &f.begin,
+                    &f.invocation,
+                    &f.commitment,
+                    &f.consumers,
+                )
+            })
+            .collect();
+        if let Some(context) = &self.serial_context {
+            frames.push(frame_json(
+                context,
+                &self.begin,
+                &self.invocation_progress,
+                &self.commitment,
+                &self.consumers,
+            ));
+        }
+        Json::Array(frames)
+    }
+    /// Complete synchronized metadata is staged and atomically published. Every
+    /// attempted mutation latches the whole owner until it is acknowledged.
+    pub(crate) fn serial_publish(&mut self, name: &str, bytes: String) -> Result<()> {
+        self.serial_publish_at_fault(name, bytes, 0)
+    }
+    pub(crate) fn serial_publish_at_fault(
+        &mut self,
+        name: &str,
+        bytes: String,
+        fault_stage: u8,
+    ) -> Result<()> {
+        self.checked_live()?;
+        if let Some(record) = self.serial_records.get(name) {
+            return need(
+                record.bytes == bytes,
+                "SERIAL_RECONCILIATION_CONFLICT",
+                "exact metadata retransmission differs",
+            );
+        }
+        need(
+            bytes.len() <= MAX_REGISTRATION_BYTES,
+            "SERIAL_RECORD_LIMIT",
+            "complete serial metadata exceeds its registered record ceiling",
+        )?;
+        need(
+            !name.contains('/') && name.ends_with(".json"),
+            "SERIAL_RECORD_NAME",
+            "serial metadata name is not a flat JSON record",
+        )?;
+        let pending = format!("{}.pending.json", name.trim_end_matches(".json"));
+        self.serial_held.set(true);
+        let result: Result<()> = (|| {
+            let record = write_record(self.directory(), &pending, bytes)?;
+            self.serial_records.insert(pending.clone(), record);
+            serial_metadata_fault(fault_stage, 1)?;
+            self.verify_live_inner(true)?;
+            need(
+                fs::symlink_metadata(self.path().join(name))
+                    .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound),
+                "SERIAL_DESTINATION_EXISTS",
+                "serial metadata destination must be absent",
+            )?;
+            fs::rename(self.path().join(&pending), self.path().join(name)).map_err(io_error)?;
+            let mut record = self
+                .serial_records
+                .remove(&pending)
+                .expect("original staged record retained");
+            record.name = name.to_owned();
+            self.serial_records.insert(name.to_owned(), record);
+            serial_metadata_fault(fault_stage, 2)?;
+            self.verify_live_inner(true)?;
+            self.directory().sync()?;
+            serial_metadata_fault(fault_stage, 3)?;
+            Ok(())
+        })();
+        if let Err(error) = result {
+            self.serial_hold(error.code);
+            return Err(error.store(true));
+        }
+        self.serial_held.set(false);
+        self.checked_live()
+    }
     pub(crate) fn consumer_document(&self) -> &VerifiedDocument {
         &self.prepared.document
-    }
-    pub(crate) fn consumer_task_evidence(&self, id: &str) -> Option<Json> {
-        self.prepared
-            .tasks
-            .iter()
-            .find(|task| task.identity == id)
-            .map(|task| task.evidence.clone())
     }
     pub fn path(&self) -> &Path {
         &self
@@ -1236,12 +1480,18 @@ impl OccurrenceStore {
             "BEGIN no longer matches its exact eligible task",
         )?;
         Ok(invocation::Source {
-            preparation: self.prepared.evidence.clone(),
+            preparation: std::sync::Arc::new(self.prepared.evidence.clone()),
             registration_identity: self.registration_id.clone(),
             root_identity: self.root_identity.clone(),
             begin: begin.evidence.clone(),
             task: task.evidence.clone(),
             registry: self.prepared.registry.clone(),
+            begin_ordinal: self.serial_context.as_ref().map_or(1, |c| c.begin_ordinal),
+            record_prefix: self
+                .serial_context
+                .as_ref()
+                .map_or_else(String::new, |c| c.prefix.clone()),
+            serial_context: self.serial_context.as_ref().map(|c| c.binding.clone()),
         })
     }
     pub(crate) fn recheck_invocation(&self, source: &invocation::Source) -> Result<()> {
@@ -1254,10 +1504,18 @@ impl OccurrenceStore {
         self.checked_live()?;
         need(
             (self.state.get() == State::Open || (accepted && self.state.get() == State::Committed))
-                && source.preparation == self.prepared.evidence
+                && *source.preparation == self.prepared.evidence
                 && source.registration_identity == self.registration_id
                 && source.root_identity == self.root_identity
                 && source.registry == self.prepared.registry
+                && source.begin_ordinal
+                    == self.serial_context.as_ref().map_or(1, |c| c.begin_ordinal)
+                && source.record_prefix
+                    == self
+                        .serial_context
+                        .as_ref()
+                        .map_or("", |c| c.prefix.as_str())
+                && source.serial_context == self.serial_context.as_ref().map(|c| c.binding.clone())
                 && self
                     .begin
                     .as_ref()
@@ -1281,8 +1539,11 @@ impl OccurrenceStore {
             .expect("store construction retains its directory")
     }
     fn verify_live(&self) -> Result<()> {
+        self.verify_live_inner(false)
+    }
+    fn verify_live_inner(&self, serial_staging: bool) -> Result<()> {
         need(
-            self.state.get() != State::Poisoned,
+            self.state.get() != State::Poisoned && (!self.serial_held.get() || serial_staging),
             "OCCURRENCE_STORE_POISONED",
             "an uncertain or inconsistent store cannot authorize another operation",
         )?;
@@ -1314,7 +1575,7 @@ impl OccurrenceStore {
         let mut expected = BTreeSet::from([OWNER_FILE.to_owned(), REGISTRATION_FILE.to_owned()]);
         if let Some(begin) = &self.begin {
             check_record(self.directory(), begin)?;
-            expected.insert(BEGIN_FILE.to_owned());
+            expected.insert(begin.name.clone());
         }
         self.commitment
             .verify_records(self.path())
@@ -1324,16 +1585,31 @@ impl OccurrenceStore {
             .verify_records(self.path())
             .map_err(|e| OccurrenceError::new(e.code, e.message))?;
         expected.extend(self.consumers.expected_names());
+        for frame in &self.serial_frames {
+            if let Some(begin) = &frame.begin {
+                check_record(self.directory(), begin)?;
+                expected.insert(begin.name.clone());
+            }
+            frame
+                .commitment
+                .verify_records(self.path())
+                .map_err(|e| OccurrenceError::new(e.code, e.message))?;
+            expected.extend(frame.commitment.expected_names());
+            frame
+                .consumers
+                .verify_records(self.path())
+                .map_err(|e| OccurrenceError::new(e.code, e.message))?;
+            expected.extend(frame.consumers.expected_names());
+        }
+        for record in self.serial_records.values() {
+            check_record(self.directory(), record)?;
+            expected.insert(record.name.clone());
+        }
         check_inventory(self.directory(), &expected)
     }
     fn checked_live(&self) -> Result<()> {
         self.verify_live().map_err(|e| {
-            self.state.set(State::Poisoned);
-            self.commitment.hold_integrity(e.code);
-            self.consumers.hold(e.code);
-            if self.invocation_progress.issued() {
-                self.invocation_progress.hold(e.code);
-            }
+            self.serial_hold(e.code);
             self.bind_invocation_error(e.store(true))
         })
     }
@@ -1470,7 +1746,21 @@ impl OccurrenceStore {
                 .store(false)
             })?;
         need(task.eligible,"OCCURRENCE_TASK_DEPENDENCY","only registered generator tasks with exact declaration inputs are eligible; admitted parents for other tasks are unavailable").map_err(|e|e.store(false))?;
-        let descriptor = Json::object(vec![
+        need(
+            self.serial_context
+                .as_ref()
+                .is_none_or(|c| c.generator == task_identity),
+            "SERIAL_TASK_ORDER",
+            "only the current scheduled generator may begin",
+        )?;
+        let begin_name = format!(
+            "{}{}",
+            self.serial_context
+                .as_ref()
+                .map_or("", |c| c.prefix.as_str()),
+            BEGIN_FILE
+        );
+        let mut descriptor = Json::object(vec![
             ("schema", Json::string("SimLang-Occurrence-BEGIN-v1")),
             ("event", Json::string("BEGIN")),
             ("profile", Json::string(PROFILE_ID)),
@@ -1485,7 +1775,10 @@ impl OccurrenceStore {
             ),
             ("generation", Json::number(1)),
             ("epoch", Json::number(1)),
-            ("event_ordinal", Json::number(1)),
+            (
+                "event_ordinal",
+                Json::number(self.serial_context.as_ref().map_or(1, |c| c.begin_ordinal)),
+            ),
             ("attempt", Json::number(1)),
             ("task_identity", Json::string(&task.identity)),
             ("task", task.evidence.clone()),
@@ -1504,6 +1797,9 @@ impl OccurrenceStore {
             ("numeric_candidates", Json::number(0)),
             ("public_release_authorized", Json::Bool(false)),
         ]);
+        if let (Some(context), Json::Object(fields)) = (&self.serial_context, &mut descriptor) {
+            fields.push(("serial_context".to_owned(), context.binding.clone()));
+        }
         let event = envelope("simlang/occurrence/begin/v1", descriptor)?;
         let bytes = bounded_json(&event, MAX_BEGIN_BYTES)?;
         let event_identity = text(&event, "identity")?.to_owned();
@@ -1511,7 +1807,7 @@ impl OccurrenceStore {
         // as indeterminate. Neither the lock nor partial bytes are removed.
         self.state.set(State::Poisoned);
         let result = (|| -> Result<Record> {
-            let mut file = create_file(&self.path().join(BEGIN_FILE))?;
+            let mut file = create_file(&self.path().join(&begin_name))?;
             fault(fault_stage, 1)?;
             file.write_all(bytes.as_bytes()).map_err(io_error)?;
             fault(fault_stage, 2)?;
@@ -1522,7 +1818,7 @@ impl OccurrenceStore {
             let meta = file.metadata().map_err(io_error)?;
             check_regular(&meta)?;
             let record = Record {
-                name: BEGIN_FILE,
+                name: begin_name.clone(),
                 bytes: bytes.clone(),
                 stamp: Stamp::from(&meta),
                 file,
@@ -1571,6 +1867,18 @@ impl DurableBegin {
         self.evidence.render()
     }
 }
+fn serial_metadata_fault(selected: u8, point: u8) -> Result<()> {
+    #[cfg(test)]
+    if selected == point {
+        return Err(OccurrenceError::new(
+            "SERIAL_METADATA_TEST_FAULT",
+            "test-only interruption of serial metadata publication",
+        ));
+    }
+    let _ = (selected, point);
+    Ok(())
+}
+
 fn fault(selected: u8, point: u8) -> Result<()> {
     #[cfg(test)]
     if selected == point {
@@ -1863,7 +2171,7 @@ fn create_store_inner(
     root_fault(fault_stage, 2)?;
     let root_stamp = Stamp::from(&root_file.metadata().map_err(|e| io_error(e).store(false))?);
     let root_record = Record {
-        name: ROOT_FILE,
+        name: ROOT_FILE.to_owned(),
         bytes: root_bytes,
         stamp: root_stamp,
         file: root_file,
@@ -1939,7 +2247,7 @@ fn create_store_inner(
             .map_err(|e| io_error(e).store(false))?,
     );
     let owner = Record {
-        name: OWNER_FILE,
+        name: OWNER_FILE.to_owned(),
         bytes: owner_bytes,
         stamp: owner_stamp,
         file: owner_file,
@@ -1972,6 +2280,10 @@ fn create_store_inner(
         invocation_progress: invocation::Progress::default(),
         commitment: commitment::State::default(),
         consumers: crate::consumers::State::default(),
+        serial_context: None,
+        serial_frames: Vec::new(),
+        serial_records: BTreeMap::new(),
+        serial_held: Cell::new(false),
     };
     store.checked_live()?;
     Ok(store)

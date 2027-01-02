@@ -316,12 +316,15 @@ fn envelope(domain: &str, descriptor: Json, limit: usize) -> Result<Json> {
 /// Constructed only by the live occurrence gate, never by an evidence importer.
 #[derive(Debug, Clone)]
 pub(crate) struct Source {
-    pub(crate) preparation: Json,
+    pub(crate) preparation: std::sync::Arc<Json>,
     pub(crate) registration_identity: String,
     pub(crate) root_identity: String,
     pub(crate) begin: Json,
     pub(crate) task: Json,
     pub(crate) registry: rng::Registry,
+    pub(crate) begin_ordinal: usize,
+    pub(crate) record_prefix: String,
+    pub(crate) serial_context: Option<Json>,
 }
 #[derive(Debug, Clone)]
 struct Context {
@@ -355,7 +358,8 @@ fn context_fields(source: &Source) -> Result<(Json, rng::Cursor, Exact, Exact, u
             && count(begin, "epoch")? == 1
             && count(begin, "generation")? == 1
             && count(begin, "attempt")? == 1
-            && count(begin, "event_ordinal")? == 1,
+            && count(begin, "event_ordinal")? == source.begin_ordinal
+            && begin.get("serial_context") == source.serial_context.as_ref(),
         "INVOCATION_BEGIN_BINDING",
         "exact BEGIN task, registration and initial attempt must match",
     )?;
@@ -463,7 +467,7 @@ fn context_fields(source: &Source) -> Result<(Json, rng::Cursor, Exact, Exact, u
         ("epoch", Json::number(1)),
         ("generation", Json::number(1)),
         ("attempt", Json::number(1)),
-        ("begin_event_ordinal", Json::number(1)),
+        ("begin_event_ordinal", Json::number(source.begin_ordinal)),
         ("result_port", outputs[0].clone()),
         ("mean_binary64", Json::string(bits(m))),
         ("variance_binary64", Json::string(bits(v))),
@@ -729,7 +733,10 @@ fn eligibility_evidence(context: &Context, candidate: Json) -> Result<Json> {
                 "root_reservation_identity",
                 Json::string(&context.source.root_identity),
             ),
-            ("checked_event_ordinal", Json::number(1)),
+            (
+                "checked_event_ordinal",
+                Json::number(context.source.begin_ordinal),
+            ),
             (
                 "eligibility_basis",
                 Json::string(

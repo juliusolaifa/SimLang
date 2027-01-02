@@ -1,0 +1,141 @@
+{
+  "schema": "SimLang-M1-SerialStudy-QualificationProfile-v1",
+  "purpose": "One original live occurrence governs all supported producer tasks across its complete fixed registered study roster and reconciles every registered task, including deferred evaluation.",
+  "native_version": "0.1.0-dev.8",
+  "target": "Linux x86_64 under the retained trusted local cooperating process-loss store profile",
+  "reference_commit": "ee38b7f630baa7f152c7fde92af88762432a3879",
+  "adopted_consumer_candidate": "1fc9b271dda68d345b926eb0ff9ee3f767bbe6c1",
+  "adopted_integration": "5d48ca2e725fa9471b6123dca3ac5678c45fe005",
+  "book_commit": "4bf25f870b01f627a5acda1436beddf816824083",
+  "primary_sources": [
+    "native/examples/SampleMeanDemo.sl",
+    "native/examples/NormalLocationAndVariance.sl"
+  ],
+  "primary_counts": {
+    "studies": 2,
+    "units": 12,
+    "registered_tasks": 272,
+    "declaration_tasks": 56,
+    "generator_tasks": 12,
+    "consumer_tasks": 172,
+    "deferred_evaluation_tasks": 32,
+    "sampled_scalars": 64,
+    "primitive_words": 128,
+    "declared_method_invocations": 20,
+    "role_outputs": 44,
+    "scalar_and_interval_endpoint_comparisons": 52
+  },
+  "required_invariants": [
+    "One opaque live coordinator preserves the complete original occurrence registration, fixed source roster, exact task identities and original random assignments; unrelated one-unit occurrences cannot supply this authority.",
+    "Canonical serial traversal is registered as an implementation order; physical order, attempts and replay cannot choose or alter scientific units or primitive assignments.",
+    "At most one scientific task attempt is active in the occurrence. Each executable task retains durable BEGIN before invocation and current exact dependency, grant, custody and version checks before admission.",
+    "Accepted generator and consumer versions, original descriptors and retained open objects remain immutable across later units; exact historical resolution returns the original disposition without new effects.",
+    "Every registered task appears exactly once in the reconciliation partition. Source declarations, committed available/unavailable task outcomes, unresolved producer work and deferred evaluation remain distinct.",
+    "Completing every supported producer task is not scientific-unit completion, contribution admission, study closure or report release while evaluation remains deferred.",
+    "Aggregate source/task/record/history/handle admission is checked before scientific dispatch; no roster truncation or partial silent execution satisfies full-study readiness.",
+    "Consumers preserve original sample bits and add no primitive words or Normal transforms. Source-matched arithmetic uses retained operation-specific numerical comparison gates.",
+    "Numerical unavailability propagates only along exact dependent edges; independent sibling outputs and unrelated registered units retain their eligible work.",
+    "Actual interruption, discarded acknowledgements, corruption and uncertain publication preserve attributed positive work and cannot manufacture a scientific failure, replacement attempt or recovered owner.",
+    "Evidence JSON is inspection only. Rehashed or internally self-consistent substituted metadata cannot become native authority or erase missing/unresolved registered tasks."
+  ],
+  "source_observation_comparison": {
+    "rule": "retained serial numerical normal gate",
+    "absolute": 1e-13,
+    "relative": 1e-13,
+    "additional_scale": "max(abs(mean),sqrt(variance))"
+  },
+  "source_output_comparison": {
+    "profile": "qualification/p6-m1-serial-realization/numerical_profile.json",
+    "source_scalar_output": {
+      "absolute": 1e-10,
+      "relative": 5e-10
+    },
+    "source_interval_endpoint": {
+      "absolute": 1e-10,
+      "relative": 5e-10
+    },
+    "unchanged_primary_source_only": true
+  },
+  "resource_limits": {
+    "qualification_timeout_seconds": 600,
+    "child_timeout_seconds": 120,
+    "child_output_bytes": 268435456,
+    "retained_regular_file_bytes": 268435456,
+    "maximum_processes": 100
+  },
+  "fault_claim": {
+    "actual_child_process_exit_evidence": true,
+    "actual_process_exit_cuts": [
+      "after_completed_registered_task",
+      "after_completed_unit_reconciliation"
+    ],
+    "discarded_returned_acknowledgement_control": true,
+    "internal_publication_faults": "separate native cfg(test) controls; their work is excluded from development-driver totals",
+    "host_power_loss_proven": false,
+    "reopen_or_recovery_qualified": false,
+    "serial_replay_scope": "acknowledged original serial ledger dispositions only",
+    "native_unacknowledged_transition": "held or unresolved; no serial reconstruction, retry or recovery",
+    "external_operational_controls": "acknowledged task and unit boundaries, including full producer prefixes without final reconciliation"
+  },
+  "excluded_effects": {
+    "consumer_primitive_words": 0,
+    "consumer_normal_transformations": 0,
+    "evaluation_invocations": 0,
+    "scientific_units_completed": 0,
+    "reports": 0,
+    "recovered_executions": 0
+  },
+  "claim_scope": {
+    "original_scientific_campaign": false,
+    "whole_scientific_unit_completion": false,
+    "sealed_evaluation_or_report": false,
+    "nominal_confidence_or_coverage_procedure_admission": false,
+    "public_run": false,
+    "general_recovery": false
+  },
+  "native_scope_limits": {
+    "registered_units": 16,
+    "executable_task_versions": 256,
+    "retained_records": 789,
+    "retained_record_demand_formula": "3 + 3 * executable_task_versions + registered_units + 2",
+    "retained_directory_demand_formula": "1 + source_store_component_count",
+    "transient_descriptor_reserve": 16,
+    "history_byte_limit": 3221225472,
+    "admitted_history_byte_upper_bound_formula": "10 MiB + 137 MiB * registered_units",
+    "metadata_record_bytes": 2097152,
+    "generator_begin_record_bytes": 1048576,
+    "generator_candidate_record_bytes": 4194304,
+    "generator_commit_record_bytes": 2097152,
+    "consumer_record_bytes": 4194304,
+    "consumer_unit_history_bytes": 134217728,
+    "admission_before_store_or_dispatch": true,
+    "file_descriptor_preflight": "observed_open_descriptors + complete_retained_records + retained_directories + 16 <= actual Linux soft open-file limit",
+    "physical_resource_reservation": false,
+    "total_RAM_bound_claimed": false
+  },
+  "exact_repeat_control": {
+    "original_step_cursors": [
+      1,
+      2
+    ],
+    "exact_step_replays": 2,
+    "exact_resolutions": 2,
+    "unit_and_final_reconciliation_replays": 2,
+    "discarded_actually_returned_acknowledgements": 2,
+    "additional_generator_or_consumer_work": 0
+  },
+  "aggregate_evidence_comparison": {
+    "rule": "complete recursive type-sensitive structural equality",
+    "maximum_depth": 256,
+    "identity_records": "each individual envelope independently retains the adopted canonical identity format and 4 MiB encoding ceiling",
+    "aggregate_audit_is_not_new_canonical_identity": true
+  },
+  "source_isolation_control": {
+    "boundary": "after two completed original unit reconciliations",
+    "mutation": "change external source pathname method arithmetic by +100",
+    "retained_before_and_after_bytes": true,
+    "expected_behavior": "complete original immutable checked source and original outputs unchanged",
+    "runtime_path_reread_required": false,
+    "wrong_source_task_schedule_operand_substitution": "independent rehashed semantic refusal controls"
+  }
+}

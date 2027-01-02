@@ -249,14 +249,24 @@ fn scenario<'a>(store: &'a OccurrenceStore, parent: &ConsumerParent) -> Result<&
     .find(|s| s.get("identity").and_then(Json::as_str) == Some(sid))
     .ok_or_else(|| ConsumerError::new("CONSUMER_UNIT", "committed scenario is absent"))
 }
-fn derive_tasks(store: &OccurrenceStore, parent: &ConsumerParent) -> Result<Vec<Task>> {
-    let s = scenario(store, parent)?;
+fn derive_tasks_from(
+    document: &crate::checked::VerifiedDocument,
+    roster: &[crate::occurrence::RegisteredTask],
+    generator_task: &Json,
+) -> Result<Vec<Task>> {
+    let pd = field(generator_task, "descriptor")?;
+    let sid = text(pd, "scenario")?;
+    let s = list(
+        field(document.scientific_descriptor(), "descriptor")?,
+        "scenarios",
+    )?
+    .iter()
+    .find(|s| s.get("identity").and_then(Json::as_str) == Some(sid))
+    .ok_or_else(|| ConsumerError::new("CONSUMER_UNIT", "registered scenario is absent"))?;
     let generator = field(s, "generator")?;
-    let pd = field(&parent.witness.source().task, "descriptor")?;
     let replicate = field(pd, "replicate")?;
     let sid = text(s, "identity")?;
-    let registered: BTreeMap<_, _> = store
-        .tasks()
+    let registered: BTreeMap<_, _> = roster
         .iter()
         .filter(|t| t.scenario() == sid && Json::number(t.replicate() as usize) == *replicate)
         .map(|t| (t.logical_node().to_owned(), t.identity().to_owned()))
@@ -277,9 +287,12 @@ fn derive_tasks(store: &OccurrenceStore, parent: &ConsumerParent) -> Result<Vec<
             )
         })?;
         tasks.push(Task {
-            registered: store
-                .consumer_task_evidence(id)
-                .expect("retained registered task"),
+            registered: roster
+                .iter()
+                .find(|t| t.identity() == id)
+                .expect("retained registered task")
+                .evidence()
+                .clone(),
             kind,
             name: name.to_owned(),
             ty,
@@ -345,6 +358,28 @@ fn derive_tasks(store: &OccurrenceStore, parent: &ConsumerParent) -> Result<Vec<
         "selected complete unit consumer roster exceeds 256 nodes",
     )?;
     Ok(tasks)
+}
+
+fn derive_tasks(store: &OccurrenceStore, parent: &ConsumerParent) -> Result<Vec<Task>> {
+    derive_tasks_from(
+        store.consumer_document(),
+        store.tasks(),
+        &parent.witness.source().task,
+    )
+}
+pub(crate) fn planned_tasks(
+    prepared: &crate::occurrence::PreparedOccurrence,
+    generator: &str,
+) -> Result<Vec<ConsumerTask>> {
+    let task = prepared.task_evidence(generator).ok_or_else(|| {
+        ConsumerError::new("CONSUMER_TASK_BINDING", "generator is not registered")
+    })?;
+    derive_tasks_from(prepared.document(), prepared.tasks(), &task).map(|tasks| {
+        tasks
+            .into_iter()
+            .map(|task| ConsumerTask { task })
+            .collect()
+    })
 }
 
 #[derive(Debug, Clone)]
@@ -559,6 +594,13 @@ struct Context {
     index: usize,
 }
 impl Context {
+    fn filename(&self, suffix: &str) -> String {
+        format!(
+            "{}{}",
+            self.parent.witness.source().record_prefix,
+            filename(self.index, suffix)
+        )
+    }
     fn validate(&self, store: &OccurrenceStore) -> Result<()> {
         commitment::recheck_consumer_parent(store, &self.parent)?;
         let actual = derive_tasks(store, &self.parent)?
@@ -677,7 +719,10 @@ fn plan(context: &Context, value: &Numeric) -> Result<Plan> {
             ("schema", Json::string("SimLang-ConsumerCommitCut-v1")),
             ("profile", Json::string(PROFILE_ID)),
             ("event", Json::string("COMMIT")),
-            ("event_ordinal", Json::number(2 + 2 * context.index)),
+            (
+                "event_ordinal",
+                Json::number(context.parent.witness.source().begin_ordinal + 1 + 2 * context.index),
+            ),
             ("predecessor", field(&context.begin, "identity")?.clone()),
             ("request", request.clone()),
             ("task_identity", Json::string(context.task.id())),
@@ -688,7 +733,7 @@ fn plan(context: &Context, value: &Numeric) -> Result<Plan> {
             (
                 "payload",
                 Json::object(vec![
-                    ("file", Json::string(filename(context.index, "CANDIDATE"))),
+                    ("file", Json::string(context.filename("CANDIDATE"))),
                     (
                         "sha256",
                         Json::string(identity::sha256_hex(c.render().as_bytes())),
@@ -924,6 +969,21 @@ pub(crate) struct State {
     resolutions: usize,
 }
 impl State {
+    pub(crate) fn retained_bytes(&self) -> usize {
+        self.records.values().map(|r| r.bytes.len()).sum()
+    }
+    pub(crate) fn is_idle(&self) -> bool {
+        self.active.is_none() && !self.held.get()
+    }
+    pub(crate) fn accepted_count(&self) -> usize {
+        self.accepted.len()
+    }
+    pub(crate) fn recorded_cut(&self, task: &str) -> Option<&Json> {
+        self.accepted
+            .values()
+            .find(|a| a.context.task.id() == task)
+            .map(|a| &a.plan.cut)
+    }
     pub(crate) fn started(&self) -> bool {
         self.begin_count > 0 || !self.attempted.is_empty()
     }
@@ -1207,6 +1267,9 @@ pub struct ConsumerDisposition {
     evidence: Json,
 }
 impl ConsumerDisposition {
+    pub(crate) fn evidence(&self) -> &Json {
+        &self.evidence
+    }
     pub fn identity(&self) -> &str {
         self.evidence
             .get("identity")
@@ -1352,7 +1415,10 @@ impl OccurrenceStore {
                 ("schema", Json::string("SimLang-Consumer-BEGIN-v1")),
                 ("profile", Json::string(PROFILE_ID)),
                 ("event", Json::string("BEGIN")),
-                ("event_ordinal", Json::number(1 + 2 * index)),
+                (
+                    "event_ordinal",
+                    Json::number(parent.witness.source().begin_ordinal + 2 * index),
+                ),
                 ("predecessor", predecessor.clone()),
                 (
                     "registration_identity",
@@ -1415,7 +1481,7 @@ impl OccurrenceStore {
         });
         let result = write_record(
             self,
-            filename(index, "BEGIN"),
+            context.filename("BEGIN"),
             &context.begin,
             fault_stage,
             1,
@@ -1541,21 +1607,21 @@ impl OccurrenceStore {
         let result: Result<_> = (|| {
             write_record(
                 self,
-                filename(request.context.index, "CANDIDATE"),
+                request.context.filename("CANDIDATE"),
                 &request.plan.candidate,
                 fault_stage,
                 1,
             )?;
             write_record(
                 self,
-                filename(request.context.index, "COMMIT.pending"),
+                request.context.filename("COMMIT.pending"),
                 &request.plan.cut,
                 fault_stage,
                 5,
             )?;
             request.validate(self)?;
-            let pending = filename(request.context.index, "COMMIT.pending");
-            let committed = filename(request.context.index, "COMMIT");
+            let pending = request.context.filename("COMMIT.pending");
+            let committed = request.context.filename("COMMIT");
             require(
                 fs::symlink_metadata(self.path().join(&committed))
                     .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound),

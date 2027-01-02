@@ -1,0 +1,42 @@
+name: SimLang P6 M1 serial study scheduling and reconciliation
+
+on:
+  push:
+    branches:
+      - 'phase6/m1-serial-study'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simlang-p6-m1-serial-study
+  cancel-in-progress: false
+
+jobs:
+  serial-study:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.101.0 --profile minimal --component rustfmt --component clippy
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: false
+      - name: Qualify complete fixed-study scheduling and reconciliation with adopted regressions
+        env:
+          RUSTUP_TOOLCHAIN: '1.101.0'
+          SIMLANG_BUILD_COMMIT: ${{ github.sha }}
+        run: python3 -B tools/run_p6_m1_serial_study_qualification.py --evidence-dir "$RUNNER_TEMP/p6-m1-serial-study"
+      - name: Preserve serial study, task reconciliation, oracle and custody evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p6-m1-serial-study-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/p6-m1-serial-study/
+          if-no-files-found: error
+          retention-days: 90
