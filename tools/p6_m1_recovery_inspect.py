@@ -106,6 +106,8 @@ def domain(name, d):
         (r'UNIT-\d{6}-CONSUMER-\d{6}-CANDIDATE.json','simlang/consumer/candidate/v1'),
         (r'UNIT-\d{6}-CONSUMER-\d{6}-COMMIT.json','simlang/consumer/commit/v1'),
         (r'EVALUATION-\d{6}-CANDIDATE.json','simlang/evaluation/candidate/v1'),
+        (r'RECOVERY-\d{6}-INTENT.json','simlang/recovery/intent/v1'),
+        (r'RECOVERY-\d{6}-COMMIT.json','simlang/recovery/commit/v1'),
     ]
     for pattern,label in matches:
         if re.fullmatch(pattern,name):return label
