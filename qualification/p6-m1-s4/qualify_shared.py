@@ -1,6 +1,8 @@
 """Verify a two-unit native shared-operation study through the public report."""
 import argparse
 from collections import defaultdict
+from copy import deepcopy
+import hashlib
 import importlib.util
 import json
 import math
@@ -8,8 +10,10 @@ from pathlib import Path
 import select
 import signal
 import statistics
+import stat
 import subprocess
 import sys
+import zipfile
 
 HERE = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location('ordered_reference', HERE.parent/'p6-m1-s3a/qualify.py')
@@ -46,10 +50,29 @@ def verify_rng(unit, candidate, start, slot):
     return observed
 
 
-def verify_release(store, stdout):
+def verify_release(store, stdout, plan):
     published, = store.glob('REPORT-*.json')
     q.require(published.read_bytes() + b'\n' == stdout, 'native public report is the immutable stored report')
-    report = rows.read(published)
+    native_report = rows.envelope(published)
+    report = native_report['descriptor']
+    path, = store.glob('SNAPSHOT-*.json')
+    snapshot = rows.envelope(path)
+    snapshot_desc = snapshot['descriptor']
+    verify_projection = q.INSPECT['verify_report']
+    report_request = plan['identities']['report_request']['sha256']
+    q.require(verify_projection(native_report,snapshot,plan['report_request'],report_request)==3,
+              'public report is the exact projection of the source-bound sealed snapshot')
+    mutated = deepcopy(native_report)
+    mutated['descriptor']['tables'][0]['rows'][0]['cells'][0]['denominator'] = 1
+    try:
+        verify_projection(mutated,snapshot,plan['report_request'],report_request)
+    except q.INSPECT['Refusal'] as error:
+        q.require(error.code == 'RECOVERY_REPORT_PROJECTION', 'wrong scientific denominator refused')
+    else:
+        raise AssertionError('corrupted report projection accepted')
+    q.require(report['source_identity'] == snapshot_desc['source_identity'] == plan['identities']['source']['sha256']
+              and report['binding_identity'] == snapshot_desc['binding_identity'] == plan['identities']['binding']['sha256'],
+              'original report, snapshot and plan preserve source and build binding')
     schedule = rows.read(store/'SCHEDULE.json')
     q.require(report['scientific_units_completed'] == 2 and report['evaluation_tasks_completed'] == 6,
               'both scientific units and all six contributions closed')
@@ -120,18 +143,33 @@ def verify_release(store, stdout):
         q.require(closure['status'] == 'CompletedWithUnavailable', 'cohort preserves completed failure')
     paths = sorted(store.glob('EVALUATION-*-COMMIT.json'))
     contributions = {}
+    original_commits = {}
     for path in paths:
-        committed = rows.read(path)
+        receipt = rows.envelope(path)
+        committed = receipt['descriptor']
         candidate = rows.envelope(path.with_name(path.name.replace('-COMMIT','-CANDIDATE')))
         q.require(committed['candidate_identity'] == candidate['identity']
                   and committed['result'] == candidate['descriptor']['result'], 'exact committed contribution evidence')
         contributions[committed['task_identity']] = candidate['descriptor']
-    q.require(len(contributions)==6, 'exact contribution count')
+        original_commits[committed['task_identity']] = receipt
+    q.require(len(contributions)==6 and len(snapshot_desc['selection'])==6, 'exact contribution count')
+    for selection in snapshot_desc['selection']:
+        receipt = original_commits[selection['task_identity']]
+        committed = receipt['descriptor']
+        q.require(selection['commit_identity']==receipt['identity']
+                  and selection['candidate_identity']==committed['candidate_identity']
+                  and selection['contribution']==committed['result'], 'sealed selection preserves exact contribution custody')
+    for unit,closure in enumerate(snapshot_desc['unit_closures'],1):
+        q.require(rows.envelope(store/f'UNIT-{unit:06}-EVALUATION-CLOSURE.json')==closure,
+                  'sealed snapshot preserves its exact two original unit closure records')
     row, = report['tables'][0]['rows']
     received = {c['evaluation_name']:c for c in row['cells']}
+    selections = {c['evaluation_name']:c for c in snapshot_desc['cells']}
+    q.require(set(received) == set(selections) == {'CenterBias','ContrastBias','AffectedBias'},
+              'exact report and sealed snapshot cell roster')
     for name, owner, role in [('CenterBias','Center','estimate'),('ContrastBias','Contrast','estimate'),('AffectedBias','Contrast','affected')]:
         cell = received[name]
-        members = cell['unit_dispositions']
+        members = selections[name]['unit_dispositions']
         q.require([ref['unit_index'] for ref in members] == [1,2], 'report cohort order')
         for ref in members:
             contribution = contributions[ref['task_identity']]
@@ -154,11 +192,67 @@ def verify_release(store, stdout):
             'scientific_replays':0,'report_cells':3,'report_sha256':q.sha(published.read_bytes()), 'events':event_count,'tip':tip}
 
 
+def verify_retained(artifact, digest, out):
+    out.mkdir(exist_ok=True)
+    with artifact.open('rb') as incoming:
+        q.require(hashlib.file_digest(incoming,'sha256').hexdigest()==digest, 'exact original Actions archive')
+    original=out/'original'
+    with zipfile.ZipFile(artifact) as archive:
+        names=set()
+        for item in archive.infolist():
+            path=Path(item.filename)
+            q.require(not path.is_absolute() and '..' not in path.parts and path not in names
+                      and not stat.S_ISLNK(item.external_attr>>16), 'bounded unique portable artifact path')
+            names.add(path)
+        archive.extractall(original)
+    expected={}
+    manifest=original/'EVIDENCE.sha256'
+    for line in manifest.read_text().splitlines():
+        checksum,member=line.split('  ',1)
+        path=Path(member)
+        q.require(not path.is_absolute() and '..' not in path.parts and path not in expected, 'valid evidence manifest member')
+        expected[path]=checksum
+    files={p.relative_to(original) for p in original.rglob('*') if p.is_file() and p != manifest}
+    q.require(set(expected)==files, 'complete archived scientific evidence manifest')
+    for path,checksum in expected.items():
+        q.require(q.sha((original/path).read_bytes())==checksum, f'original file custody: {path}')
+    original=original/'shared'
+    q.require((original/'killed-producer.stdout').read_bytes()==b'DURABLE producer\n'
+              and (original/'same-store-recovery.exit').read_text().strip()=='0',
+              'verified original durable cut and successful native public recovery')
+    for label,code in [('wrong-producer','SOURCE_PROFILE'),('wrong-port','SHARED_OPERATION_PORT'),
+                       ('private-truth','UNBOUND_NAME'),('source-cycle','UNBOUND_NAME'),('duplicate-draw','GENERATOR_PROFILE'),
+                       ('wrong-role','SE_ASSOCIATION'),('wrong-target','TARGET_BINDING'),('wrong-type','INPUT_SHAPE')]:
+        q.require(json.loads((original/(label+'.stderr')).read_bytes())['code']==code
+                  and not (original/(label+'.stdout')).read_bytes(), 'exact original refusal: '+label)
+    root=original/'occurrence'
+    prefix=json.loads((original/'retained-prefix.json').read_bytes())
+    q.require(bool(prefix) and all(q.sha((root/path).read_bytes())==stamp[1] for path,stamp in prefix.items()),
+              'all originally preserved prefix file bytes agree')
+    report=(original/'same-store-recovery.stdout').read_bytes()
+    plan=json.loads((original/'declared-plan.stdout').read_bytes())
+    accounting=verify_release(root/STORE,report,plan)
+    (out/'verified-native-report.json').write_bytes(report)
+    (out/'accounting.json').write_text(json.dumps(accounting|{'independent_assertions':q.CHECKS,'prefix_records':len(prefix),
+       'archived_evidence_files':len(files),'zero_new_scientific_work':True,'status':'PASS'},indent=2)+'\n')
+    print(f"S4B1 retained PASS: {q.CHECKS} independent assertions; all original shared tasks and three report cells; zero new science")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for field in ('binary','driver','evidence'):
-        parser.add_argument('--'+field, type=Path, required=True)
+    parser.add_argument('--artifact',type=Path)
+    parser.add_argument('--artifact-sha256')
+    parser.add_argument('--evidence',type=Path,required=True)
+    for field in ('binary','driver'):
+        parser.add_argument('--'+field, type=Path)
     args = parser.parse_args()
+    if args.artifact:
+        if not args.artifact_sha256 or args.binary or args.driver:
+            parser.error('archive qualification requires its digest and no execution tools')
+        verify_retained(args.artifact.resolve(),args.artifact_sha256,args.evidence.resolve())
+        return
+    if not args.binary or not args.driver:
+        parser.error('live qualification requires native binary and custody driver')
     binary,driver,out = (p.resolve() for p in (args.binary,args.driver,args.evidence))
     out.mkdir()
     plan = q.cli(binary,out,'plan',str(SOURCE),name='declared-plan')
@@ -207,7 +301,7 @@ def main():
     after=q.inventory(root)
     q.require(all(after.get(path)==stamp for path,stamp in prefix.items()), 'exact resolved prefix bytes and inode identities')
     (out/'retained-prefix.json').write_text(json.dumps(prefix,indent=2)+'\n')
-    accounting=verify_release(root/STORE,execution.stdout)
+    accounting=verify_release(root/STORE,execution.stdout,declaration)
     inspector=HERE.parents[1]/'tools/p6_m1_recovery_inspect.py'
     result=subprocess.run([sys.executable,'-B',inspector,'--source',SOURCE,'--root',root,'--engine',binary,'--occurrence',LABEL],
                           capture_output=True,timeout=80,check=False)
