@@ -8,6 +8,7 @@ pub mod exact;
 pub mod frontend;
 pub mod identity;
 pub mod invocation;
+mod likelihood_order;
 pub mod numerics;
 pub mod occurrence;
 pub mod realization;

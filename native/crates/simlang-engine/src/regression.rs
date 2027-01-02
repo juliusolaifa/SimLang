@@ -2,6 +2,7 @@
 //! carriers do not grant observation authority, scientific admission or
 //! execution outside this numerical library.
 
+pub use crate::likelihood_order::PoissonLikelihoodBounds;
 use crate::numerics;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -333,17 +334,7 @@ pub fn poisson_likelihood_ratio(
     full: &SuppliedFit<'_, '_>,
     restricted: &SuppliedFit<'_, '_>,
 ) -> Result<PoissonLikelihoodRatio, InferenceRefusal> {
-    if full.family != Family::PoissonLog
-        || restricted.family != Family::PoissonLog
-        || full.model != Model::Full
-        || restricted.model != Model::InterceptOnly
-    {
-        return Err(InferenceRefusal::InapplicableModel);
-    }
-    if !std::ptr::eq(full.rows, restricted.rows) || full.totals != restricted.totals {
-        return Err(InferenceRefusal::MismatchedObservedOperands);
-    }
-    let [left, right] = full.totals.ok_or(InferenceRefusal::UnresolvedNumerics)?;
+    let [left, right] = matched_poisson_totals(full, restricted)?;
     if left == right {
         return Ok(PoissonLikelihoodRatio::StructuralZero);
     }
@@ -371,9 +362,35 @@ pub fn poisson_likelihood_ratio(
     Ok(PoissonLikelihoodRatio::Positive(value))
 }
 
+fn matched_poisson_totals(
+    full: &SuppliedFit<'_, '_>,
+    restricted: &SuppliedFit<'_, '_>,
+) -> Result<[u64; 2], InferenceRefusal> {
+    if full.family != Family::PoissonLog
+        || restricted.family != Family::PoissonLog
+        || full.model != Model::Full
+        || restricted.model != Model::InterceptOnly
+    {
+        return Err(InferenceRefusal::InapplicableModel);
+    }
+    if !std::ptr::eq(full.rows, restricted.rows) || full.totals != restricted.totals {
+        return Err(InferenceRefusal::MismatchedObservedOperands);
+    }
+    full.totals.ok_or(InferenceRefusal::UnresolvedNumerics)
+}
+
+/// Decision enclosure for authentic matched supplied fit roles.
+pub fn poisson_likelihood_decision_evidence(
+    full: &SuppliedFit<'_, '_>,
+    restricted: &SuppliedFit<'_, '_>,
+) -> Result<PoissonLikelihoodBounds, InferenceRefusal> {
+    let [left, right] = matched_poisson_totals(full, restricted)?;
+    Ok(crate::likelihood_order::deviance_bounds(left, right))
+}
+
 /// Asymptotic chi-square-one probability candidate for matched supplied fits.
-/// For a positive statistic the decision still requires certified likelihood
-/// ordering at the registered level.
+/// A decision requires certified likelihood ordering at the registered
+/// level and agreement with the represented numerical probability.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SuppliedLikelihoodRatioTest {
     pub statistic: PoissonLikelihoodRatio,
@@ -386,14 +403,15 @@ pub fn poisson_likelihood_ratio_test(
     restricted: &SuppliedFit<'_, '_>,
 ) -> Result<SuppliedLikelihoodRatioTest, InferenceRefusal> {
     let statistic = poisson_likelihood_ratio(full, restricted)?;
-    let (probability, reject) = match statistic {
-        PoissonLikelihoodRatio::StructuralZero => (1.0, Some(false)),
-        PoissonLikelihoodRatio::Positive(value) => (
-            numerics::normal_two_sided(value.sqrt())
-                .map_err(|_| InferenceRefusal::UnresolvedNumerics)?,
-            None,
-        ),
+    let probability = match statistic {
+        PoissonLikelihoodRatio::StructuralZero => 1.0,
+        PoissonLikelihoodRatio::Positive(value) => numerics::normal_two_sided(value.sqrt())
+            .map_err(|_| InferenceRefusal::UnresolvedNumerics)?,
     };
+    let bounds = poisson_likelihood_decision_evidence(full, restricted)?;
+    let reject = bounds
+        .decision()
+        .filter(|decision| *decision == (probability < 0.05));
     Ok(SuppliedLikelihoodRatioTest {
         statistic,
         probability,
