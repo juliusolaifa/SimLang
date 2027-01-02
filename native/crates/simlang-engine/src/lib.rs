@@ -12,6 +12,7 @@ pub mod numerics;
 pub mod occurrence;
 pub mod realization;
 pub mod recovery;
+pub mod regression;
 pub mod rng;
 pub mod serial;
 pub mod source;

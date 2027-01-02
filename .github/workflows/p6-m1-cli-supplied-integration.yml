@@ -1,0 +1,80 @@
+name: SimLang M1 integrated public CLI and supplied inference
+on:
+  push:
+    branches:
+      - 'phase6/m1-cli-supplied-integration'
+permissions:
+  contents: read
+concurrency:
+  group: simlang-m1-cli-supplied-integration
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: never
+      RUSTUP_TOOLCHAIN: '1.101.0'
+      SIMLANG_BUILD_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.101.0 --profile minimal --component rustfmt --component clippy
+      - name: Prove exact qualified source blobs, scope and frozen R
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/m1-integrated"
+          test "$(git rev-parse HEAD)" = "$SIMLANG_BUILD_COMMIT"
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          git diff --name-only 1aacb5ab37cf7954c314faf2194bd1811380c38a HEAD | tee "$RUNNER_TEMP/m1-integrated/changed-paths.txt"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os,subprocess
+          actual=set(Path(os.environ['RUNNER_TEMP'],'m1-integrated','changed-paths.txt').read_text().splitlines())
+          source='542b22e2191a1d8115e8806b6ecf71c081be6ab2'
+          expected=set(subprocess.check_output(['git','diff','--name-only','b26c1798072e521219bc33a29e240a90fd6ca0f8',source],text=True).splitlines())
+          assert len(expected)==24,len(expected)
+          assert actual==expected|{'.github/workflows/p6-m1-cli-supplied-integration.yml'},(actual-expected,expected-actual)
+          def sha(ref,path):return subprocess.check_output(['git','rev-parse',ref+':'+path],text=True).strip()
+          for path in sorted(expected):assert sha('HEAD',path)==sha(source,path),path
+          cli=['.github/workflows/p6-m1-public-cli.yml','native/crates/simlang-cli/src/main.rs','native/crates/simlang-engine/examples/public_recovery_prefix.rs','planning/phase6/m1-public-cli/CONTRACT.md','qualification/p6-m1-public-cli/qualify.py','qualification/p6-m1-public-cli/qualify_recovery.py']
+          for path in cli:assert sha('HEAD',path)==sha('a6f6f8ea399d9ff0c9212f173a9c6d94f3889cd8',path),path
+          print('PASS 24 exact S2b blobs and six exact C2 blobs')
+          PY
+          xargs -d '\n' sha256sum < "$RUNNER_TEMP/m1-integrated/changed-paths.txt" > "$RUNNER_TEMP/m1-integrated/SOURCE.sha256"
+          python3 -c 'import ast,pathlib; [ast.parse(p.read_text(),filename=str(p)) for p in pathlib.Path("qualification/p6-m1-public-cli").glob("qualify*.py")]'
+      - name: Qualify all native code and supplied A3 A4 oracles
+        run: |
+          set -euo pipefail
+          cd native
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+          cargo test --workspace --all-targets --locked --offline -- --show-output | tee "$RUNNER_TEMP/m1-integrated/native.log"
+          cargo build --workspace --release --locked --offline
+      - name: Independent compiled public CLI fresh source-to-report
+        run: |
+          set -euo pipefail
+          python3 -B qualification/p6-m1-public-cli/qualify.py --binary native/target/release/simlang --evidence "$RUNNER_TEMP/m1-integrated/cli" --recovery-enabled
+      - name: Actual SIGKILL public recovery and wrong build refusals
+        run: |
+          set -euo pipefail
+          (cd native && cargo build -p simlang-engine --example public_recovery_prefix --release --locked --offline)
+          adopted=b26c1798072e521219bc33a29e240a90fd6ca0f8
+          git worktree add --detach "$RUNNER_TEMP/m1-adopted" "$adopted"
+          (cd "$RUNNER_TEMP/m1-adopted/native" && SIMLANG_BUILD_COMMIT="$adopted" cargo build --workspace --release --locked --offline)
+          python3 -B qualification/p6-m1-public-cli/qualify_recovery.py \
+            --binary native/target/release/simlang \
+            --driver native/target/release/examples/public_recovery_prefix \
+            --old-binary "$RUNNER_TEMP/m1-adopted/native/target/release/simlang" \
+            --evidence "$RUNNER_TEMP/m1-integrated/recovery"
+      - name: Preserve original and negative qualification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-m1-integrated-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/m1-integrated/
+          if-no-files-found: warn
+          retention-days: 90

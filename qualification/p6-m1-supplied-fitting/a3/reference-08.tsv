@@ -1,0 +1,3 @@
+slot	family	n	method	finite_MLE	intercept	slope	intercept_SE	slope_SE	structural_slope_fixed	fit_sha256	observation_sha256
+8	Poisson	20	Full	TRUE	0.222342910660308	-0.0400213538659581	0.200160192253515	0.200160192253515	FALSE	c62e18243dedb4be5bc62d1b24190bf3d7e435298cd5be2e9fa70e52cfca4c83	faec67b3f24e76f5614dd2ed6c45b444c1e021f2ea85e31f120efd4604a38fec
+8	Poisson	20	Restricted	TRUE	0.223143551321014	0	0.19999999999932		TRUE	8e713c0ffd82e450bc0df6bbdecfbd07ab1b617af12151be620ab8b6352c7f67	faec67b3f24e76f5614dd2ed6c45b444c1e021f2ea85e31f120efd4604a38fec
