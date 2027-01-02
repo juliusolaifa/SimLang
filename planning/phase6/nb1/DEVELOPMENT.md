@@ -30,3 +30,28 @@ Independent source review led to corrections before the first candidate:
 The retained GitHub run, exact candidate commit and artifact contents determine
 qualification status. No native rebuild, scientific campaign or M1 acceptance
 test is part of NB1.
+
+## NB1-R1 source-custody correction
+
+The first published candidate `3f953a1591631dc708513ddcd0259cc5e5ccec31`
+completed GitHub run `53223222352`, attempt `1`, job `164818623928` with
+31 passing cases and 716 assertions. Artifact `18434886488` is preserved with
+ZIP SHA-256 `1e45496f82786f589711bb7c6da4743e86a3702854f79f07bee2ca4951cf3a4c`.
+Independent inspection verified its logs, all 157 evidence payload hashes,
+the installed package, the 17 CLI/notebook response comparisons and preservation
+of all 1,789 baseline entries. This passing run is retained as historical
+evidence; it does not close the subsequent source-review finding.
+
+Independent source review found that a saved native refusal retained its hash
+and diagnostic span but not the exact old source text after the visible cell
+was edited. Early adapter refusals had no submitted-source association. NB1-R1
+retains a bounded exact submitted-cell snapshot before configuration, directive
+and duplicate validation, carries that association through unsuccessful
+outcomes, and explicitly limits oversized or invalid-encoding requests. Focused
+installed-client checks cover error snapshots, duplicate/conflicting payloads,
+interruption and saved historical diagnostics after editing.
+
+The installation instructions also restore the native executable bit after
+artifact extraction. This changes no binary bytes or native authority. NB1-R1
+requires a new exact-commit run of the same isolated interface qualification;
+the original M1 scientific tests and native build remain outside its scope.

@@ -233,12 +233,28 @@ def envelope(ev, record, label):
     return value
 
 
+def retained_source(ev, value, cell, label, *, parsed=True):
+    """Recover the submitted revision from an output, without notebook state."""
+    source = value["source"]
+    ev.require(source["retention"] == "exact_submitted_cell" and
+               source["association"] == "submitted_revision_only", label+": exact historical source scope")
+    ev.require(source["submitted_cell_text"].encode() == cell.encode(), label+": retained exact cell bytes")
+    ev.require(source["submitted_cell_utf8_bytes"] == len(cell.encode()) and
+               source["submitted_cell_sha256"] == sha(cell.encode()), label+": retained cell length/hash")
+    if parsed:
+        _, _, module, _ = split_cell(cell)
+        recovered = source["submitted_cell_text"].encode()[source["header_bytes"]:]
+        ev.require(recovered == module.encode() and sha(recovered) == source["raw_sha256"],
+                   label+": module reconstructed from retained snapshot/source map")
+
+
 def parity(ev, wire, engine, cell, name, expected=0):
     exit_code, reference = direct(ev, engine, name, cell)
     ev.require(exit_code == expected, name+": independent expected CLI status")
     record = wire.execute(cell, name)
     ev.native_kernel_requests += 1
     value = envelope(ev, record, name)
+    retained_source(ev, value, cell, name)
     operation, study, source, lines = split_cell(cell)
     ev.require(value["operation"] == operation, name+": operation")
     ev.require(value["outcome"]["exit_code"] == exit_code, name+": native exit status")
@@ -324,8 +340,13 @@ def native_cases(ev, wire, engine, repo, cwd):
         first = wire.execute(sample, "logical-first", msg_id=identity)
         ev.native_kernel_requests += 1
         ev.require(first["reply"]["status"] == "ok", "first request succeeds")
-        ev.require(wire.execute(sample, "logical-duplicate", msg_id=identity)["reply"]["ename"] == "NB1_DUPLICATE_REQUEST", "logical duplicate refused")
-        ev.require(wire.execute(sample+"\n", "logical-conflict", msg_id=identity)["reply"]["ename"] == "NB1_CONFLICTING_REQUEST", "conflicting request refused")
+        for name, source, expected in (("logical-duplicate", sample, "NB1_DUPLICATE_REQUEST"),
+                                       ("logical-conflict", sample+"\n", "NB1_CONFLICTING_REQUEST")):
+            result = wire.execute(source, name, msg_id=identity)
+            ev.require(result["reply"]["ename"] == expected, name+": request refused")
+            value = envelope(ev, result, name)
+            retained_source(ev, value, source, name, parsed=False)
+            ev.require(value["source"]["raw_sha256"] is None, name+": no unperformed native/module binding")
     with ev.case("silent-inspection"):
         record = wire.execute(sample, "silent", silent=True)
         ev.native_kernel_requests += 1
@@ -333,7 +354,13 @@ def native_cases(ev, wire, engine, repo, cwd):
         visible = ("display_data", "execute_result", "stream", "error")
         ev.require(not any(x["message"]["header"]["msg_type"] in visible for x in record["messages"]), "silent output remains silent")
     with ev.case("host-evaluation-and-run-refusal"):
-        ev.require(wire.execute("%%simlang run\n"+sample, "run-refused")["reply"]["ename"] == "NB1_EXECUTION_UNAVAILABLE", "run unavailable")
+        for name, source, expected in (("run-refused", "%%simlang run\n"+sample, "NB1_EXECUTION_UNAVAILABLE"),
+                                       ("header-refused", "%%simlang plan --unknown SampleMeanDemo\n"+sample, "NB1_HEADER")):
+            result = wire.execute(source, name)
+            ev.require(result["reply"]["ename"] == expected, name+": directive refused")
+            value = envelope(ev, result, name)
+            retained_source(ev, value, source, name, parsed=False)
+            ev.require(value["source"]["raw_sha256"] is None, name+": rejected header has no module binding")
         ev.require(wire.execute(sample, "expressions-refused", expressions={"x": "__import__('pathlib').Path('host-eval-marker').touch()"})["reply"]["ename"] == "NB1_USER_EXPRESSIONS", "host expressions refused")
         for name, source in (("python-refused", "__import__('pathlib').Path('host-eval-marker').touch()"),
                              ("shell-refused", "!touch host-eval-marker")):
@@ -341,7 +368,13 @@ def native_cases(ev, wire, engine, repo, cwd):
             ev.native_kernel_requests += 1
         ev.require(not (cwd/"host-eval-marker").exists(), "foreign code not evaluated")
     with ev.case("source-bound"):
-        ev.require(wire.execute(" "*(1048576+1), "large-source")["reply"]["ename"] == "NB1_SOURCE_LIMIT", "source bound refuses")
+        result = wire.execute(" "*(1048576+1), "large-source")
+        ev.require(result["reply"]["ename"] == "NB1_SOURCE_LIMIT", "source bound refuses")
+        source = envelope(ev, result, "large-source")["source"]
+        ev.require(source["retention"] == "omitted_source_limit" and
+                   source["association"] == "request_identity_only", "oversized source has explicit limited association")
+        ev.require(source["submitted_cell_text"] is None and source["submitted_cell_sha256"] is None and
+                   source["raw_sha256"] is None, "oversized source is not copied or claimed as retained")
     with ev.case("restart-and-no-definition-custody"):
         old_session = values["plain-source"]["kernel_session"]
         wire.restart()
@@ -445,12 +478,22 @@ def synthetic_cases(ev, caps, document, sample, cwd):
             wire.interrupt()
             result = wire.collect([identity], "fixture-interrupted")[identity]
             ev.require(result["reply"]["ename"] == "NB1_INTERRUPTED", "interrupt typed as operational inspection interruption")
+            retained_source(ev, envelope(ev, result, "fixture-interrupted"), "FIXTURE_SLEEP", "interrupted source")
             no_live_child(ev, pid)
             ev.require(wire.execute(sample, "after-interrupt")["reply"]["status"] == "ok", "session usable after interrupt")
         with ev.case("refusals-before-subprocess", "synthetic process fixture"):
             count = len(rows(trace))
             ev.require(wire.execute("%%simlang run\n"+sample, "fixture-run")["reply"]["ename"] == "NB1_EXECUTION_UNAVAILABLE", "run refused")
             ev.require(wire.execute(sample, "fixture-expression", expressions={"x": "1+1"})["reply"]["ename"] == "NB1_USER_EXPRESSIONS", "expression refused")
+            bad_config = Wire(ev, prefix, "simlang-inspection", cwd,
+                              {"SIMLANG_NB1_TIMEOUT_SECONDS": "nan"}, synthetic=True)
+            try:
+                result = bad_config.execute(sample, "fixture-invalid-config")
+                ev.require(result["reply"]["ename"] == "NB1_LIMIT_CONFIG", "configuration refused before subprocess")
+                retained_source(ev, envelope(ev, result, "fixture-invalid-config"), sample,
+                                "configuration refusal", parsed=False)
+            finally:
+                bad_config.close()
             ev.require(len(rows(trace)) == count, "forbidden request starts no native process")
         with ev.case("changed-engine-fingerprint", "synthetic process fixture"):
             original = engine.read_bytes()
@@ -522,6 +565,7 @@ def notebook_case(ev, prefix, name, path, cwd):
             ev.require(len(values) == 1, "exactly one saved envelope per code cell")
             envelopes += 1
             value = values[0]
+            retained_source(ev, value, cell.source, "saved notebook source")
             operation, study, source, lines = split_cell(cell.source)
             ev.require(value["schema"] == "SimLangNotebookInspection/v0.1" and value["purpose"] == "inspection", "saved output inspection scope")
             ev.require(value["operation"] == operation, "saved operation")
@@ -539,7 +583,28 @@ def notebook_case(ev, prefix, name, path, cwd):
         saved = ev.root/"inspection-executed.ipynb"
         nbformat.write(executed, saved)
         ev.require(nbformat.read(saved, as_version=4) == executed, "notebook save/reopen exact roundtrip")
+        # Model a frontend edit with old output still visible. The historical
+        # error must retain recoverable source independently of current text.
+        edited = copy.deepcopy(executed)
+        old_error_cell = next(cell for cell in edited.cells if cell.cell_type == "code" and
+                              "raises-exception" in cell.metadata.get("tags", []))
+        original_source, original_outputs = old_error_cell.source, copy.deepcopy(old_error_cell.outputs)
+        old_error_cell.source = "// Edited after inspection; the diagnostic below is historical.\n"
+        edited_path = ev.root/"inspection-edited-with-historical-error.ipynb"
+        nbformat.write(edited, edited_path)
+        reopened = nbformat.read(edited_path, as_version=4)
+        retained_error_cell = next(cell for cell in reopened.cells if cell.cell_type == "code" and
+                                   "raises-exception" in cell.metadata.get("tags", []))
+        historical = next(out.data["application/json"] for out in retained_error_cell.outputs
+                          if "application/json" in out.get("data", {}))
+        ev.require(retained_error_cell.source != original_source and
+                   retained_error_cell.outputs == original_outputs, "edited cell retains unmodified historical error output")
+        retained_source(ev, historical, original_source, "historical error after edit")
+        ev.require(historical["outcome"]["status"] == "refused" and
+                   historical["source"]["submitted_cell_sha256"] != sha(retained_error_cell.source.encode()),
+                   "saved error remains associated with the submitted revision, not edited text")
         save(ev.root/"notebook-summary.json", {"inspection_envelopes": envelopes, "deliberate_errors": errors,
+                                              "historical_error_source_retained_after_edit": True,
                                               "saved_output_is_execution_authority": False})
 
 

@@ -24,6 +24,7 @@ following commands use example local paths; select your actual paths:
 python3.12 -m venv .venv
 .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r requirements-linux-py312.lock
 .venv/bin/python -m pip install --no-deps simlang_notebook-0.1.0a1-py3-none-any.whl
+chmod +x /absolute/path/to/simlang
 .venv/bin/python -m simlang_kernel.install --user \
   --engine /absolute/path/to/simlang \
   --engine-sha256 e98fa1324ce9c4ca5ab108c1aab73a478295ddc73e6db5f993e47549493a6d1c
@@ -33,7 +34,9 @@ The installer also accepts `--prefix /absolute/path/to/prefix` for an isolated
 installation. The kernelspec uses the installing Python interpreter; keep that
 environment and the native binary available. A client outside that prefix must
 be configured to discover its `share/jupyter` directory. The engine path must
-be absolute. The supplied digest must come from trusted qualification evidence,
+be absolute. Restore the executable bit after extracting the artifact; downloaded
+artifact files may not retain their original permissions. The supplied digest
+must come from trusted qualification evidence,
 not from an unknown binary's own claims. The installer verifies the digest and
 the native version/build/inspection profile; the adapter rechecks them for use.
 
@@ -82,6 +85,13 @@ reported cell positions account for the optional directive and Unicode
 representation. Scientific execution, dispatch and admission flags remain
 false for this interface.
 
+For every bounded valid UTF-8 submission, the result also retains the exact
+submitted cell text and its fingerprint, including unsuccessful outcomes. The
+header-to-body mapping identifies the module inspected by the engine. Editing
+the visible cell therefore does not erase the source behind an old diagnostic.
+Requests outside the source or encoding bounds receive an explicitly limited
+source association instead of embedding an oversized or invalid snapshot.
+
 Outputs describe the source snapshot submitted for that request. If the client
 supplies a cell identifier, observed newer submissions can mark a prior
 association as superseded. Optional metadata is not required for checking and
@@ -100,6 +110,9 @@ a fresh kernel session rather than silently evicting request identities.
 A repeated logical client-session/message identifier is refused before another
 native inspection; a conflicting payload has a separate refusal. Jupyter's
 own authenticated-wire replay handling remains a separate transport layer.
+A request enters that ledger after source-envelope, configuration and request-ID
+validation. Rejected malformed, oversized or invalid-encoding source envelopes
+are unadmitted requests; their limited association grants no native invocation.
 A deliberate new cell request performs a fresh inspection with a new request
 association and still performs no scientific work.
 

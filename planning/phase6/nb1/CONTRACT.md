@@ -75,11 +75,19 @@ never guess a span for an unlocated native diagnostic.
 ## Session and transport bounds
 
 Each output binds the kernel session, client session/message and immutable
-source snapshot. A bounded ledger rejects duplicate logical request identities
+source snapshot. Retain the exact bounded UTF-8 submitted cell text before
+configuration, directive and duplicate checks, including refusal and interrupted
+outcomes. The header-to-body mapping recovers the exact engine module from that
+snapshot. Requests outside the source or encoding bounds retain an explicit
+limited association rather than an unbounded or invalid text payload. A bounded
+ledger rejects duplicate logical request identities
 before another native invocation and distinguishes conflicting payloads. Ledger
 exhaustion refuses further work until a new kernel session; it does not evict
 old identities and silently admit replay. Jupyter's signed-wire replay behavior
 is separate from logical request handling.
+Ledger admission follows source-envelope, configuration and request-ID
+validation. Malformed, oversized and invalid-encoding envelopes refuse before
+admission; the adapter does not claim to record every rejected transport attempt.
 
 The adapter serializes inspection and imposes explicit source, output and
 deadline bounds. Configuration can reduce those bounds, never enlarge them.
@@ -110,6 +118,9 @@ silent requests, restart and saved notebook roundtrip. It compares direct CLI
 and notebook documents/identities exactly, excluding only the explicitly
 noncanonical temporary source locator. It also exercises real notebook
 execution via `nbclient` while retaining expected refusal cells distinctly.
+An edited notebook cell must preserve the exact originating source snapshot in
+its retained old diagnostic output. Early adapter refusals and interruption
+must also retain their bounded submitted-source association.
 
 Separate synthetic transport fixtures exercise bounds, conflicting/duplicate
 IDs, interruption, timeout, process failure and unsupported operations. They

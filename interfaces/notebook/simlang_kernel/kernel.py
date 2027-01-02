@@ -11,7 +11,7 @@ import uuid
 from ipykernel.kernelbase import Kernel
 
 from . import __version__
-from .bridge import EngineConfig, FALSE_CLAIMS, InspectionRequest, Limits, NativeInspector, NotebookRefusal, map_span
+from .bridge import EngineConfig, FALSE_CLAIMS, InspectionRequest, Limits, NativeInspector, NotebookRefusal, SOURCE_BYTES, map_span
 
 
 class SimLangKernel(Kernel):
@@ -79,6 +79,46 @@ class SimLangKernel(Kernel):
         except UnicodeError:
             return False
 
+    @staticmethod
+    def _source_snapshot(code):
+        """Retain bounded incoming source before any adapter refusal can occur.
+
+        A single exact cell string plus the parsed header byte count recovers
+        the native module, including for diagnostics whose native document
+        does not repeat source text. Oversized or malformed input never enters
+        the output as an unbounded or lossy source representation.
+        """
+        source = {
+            "submitted_cell_text": None, "submitted_cell_sha256": None,
+            "submitted_cell_utf8_bytes": None, "retention": "omitted_non_text",
+            "raw_sha256": None, "utf8_bytes": None,
+            "header_lines": None, "header_bytes": None,
+            "requested_study": None, "selected_study": None,
+            "association": "request_identity_only",
+            "client_cell_id": None, "supersedes_source_sha256": None,
+        }
+        if not isinstance(code, str):
+            return source
+        # The optional transport header has the same bounded allowance as
+        # InspectionRequest. Plain modules retain the 1 MiB source ceiling.
+        limit = SOURCE_BYTES + 8192 if code.startswith("%%simlang") else SOURCE_BYTES
+        if len(code) > limit:
+            source["retention"] = "omitted_source_limit"
+            return source
+        try:
+            payload = code.encode("utf-8")
+        except UnicodeError:
+            source["retention"] = "omitted_invalid_utf8"
+            return source
+        source["submitted_cell_utf8_bytes"] = len(payload)
+        if len(payload) > limit:
+            source["retention"] = "omitted_source_limit"
+            return source
+        source.update(submitted_cell_text=code,
+                      submitted_cell_sha256=hashlib.sha256(payload).hexdigest(),
+                      retention="exact_submitted_cell", association="submitted_revision_only")
+        return source
+
     async def do_execute(self, code, silent, store_history=True, user_expressions=None,
                          allow_stdin=False, *, cell_meta=None, cell_id=None):
         # Control requests must never replace the shell request's source binding.
@@ -90,7 +130,7 @@ class SimLangKernel(Kernel):
             "schema": "SimLangNotebookInspection/v0.1", "purpose": "inspection",
             "adapter_version": __version__, "kernel_session": self._kernel_session,
             "request": {"client_session": client_session, "msg_id": msg_id},
-            "source": None, "engine": None, "operation": None,
+            "source": self._source_snapshot(code), "engine": None, "operation": None,
             "diagnostic_positions": None,
             **{name: False for name in FALSE_CLAIMS},
             "randomization_words_consumed": 0,
@@ -98,6 +138,13 @@ class SimLangKernel(Kernel):
         outcome = None
         reply = None
         try:
+            omitted = envelope["source"]["retention"]
+            if omitted == "omitted_non_text":
+                raise NotebookRefusal("NB1_SOURCE_TYPE", "The submitted cell must be text; no source snapshot was retained.")
+            if omitted == "omitted_invalid_utf8":
+                raise NotebookRefusal("NB1_SOURCE_ENCODING", "The cell is not valid UTF-8 text; no lossy source snapshot was retained.")
+            if omitted == "omitted_source_limit":
+                raise NotebookRefusal("NB1_SOURCE_LIMIT", "The cell exceeds the bounded source envelope; its source snapshot was omitted.")
             if self._config_error is not None:
                 raise self._config_error
             if not all(self._bounded_locator(value) for value in (client_session, msg_id)):
@@ -117,14 +164,11 @@ class SimLangKernel(Kernel):
             self._requests[key] = fingerprint
             request = InspectionRequest.from_cell(code)
             envelope["operation"] = request.operation
-            envelope["source"] = {"submitted_cell_sha256": request.cell_sha256,
-                                  "raw_sha256": request.source_sha256,
-                                  "utf8_bytes": len(request.source.encode("utf-8")),
-                                  "header_lines": request.header_lines,
-                                  "header_bytes": request.header_bytes,
-                                  "requested_study": request.study, "selected_study": None,
-                                  "association": "submitted_revision_only",
-                                  "client_cell_id": None, "supersedes_source_sha256": None}
+            envelope["source"].update(raw_sha256=request.source_sha256,
+                                      utf8_bytes=len(request.source.encode("utf-8")),
+                                      header_lines=request.header_lines,
+                                      header_bytes=request.header_bytes,
+                                      requested_study=request.study)
             if cell_id is not None:
                 if not self._bounded_locator(cell_id):
                     raise NotebookRefusal("NB1_CELL_ID", "A supplied cell locator must be bounded nonempty text.")
@@ -172,7 +216,11 @@ class SimLangKernel(Kernel):
                 text = f"SimLang inspection only — {outcome.document['status']}\nStudy: {selected}\nSource SHA-256: {request.source_sha256}\nNo scientific execution or store access."
             else:
                 text = f"SimLang inspection only — {reply['ename']}\n{reply['evalue']}"
-            if envelope["source"] is not None and envelope["source"].get("supersedes_source_sha256"):
+                if envelope["source"]["submitted_cell_sha256"] is not None:
+                    text += f"\nSubmitted cell SHA-256: {envelope['source']['submitted_cell_sha256']}"
+                else:
+                    text += f"\nSource association: request identity only ({envelope['source']['retention']})."
+            if envelope["source"].get("supersedes_source_sha256"):
                 text += f"\nPrevious cell source {envelope['source']['supersedes_source_sha256']} is historical for this submitted revision."
             self.session.send(self.iopub_socket, "display_data", {"data": {"text/plain": text, "application/json": envelope}, "metadata": {}}, parent=parent)
             if reply["status"] == "error":
