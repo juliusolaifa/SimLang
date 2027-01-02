@@ -22,13 +22,15 @@ const HELP: &str = concat!(
     "  simlang check FILE [--study NAME]\n",
     "  simlang check --syntax-only FILE\n",
     "  simlang plan FILE [--study NAME]\n",
+    "  simlang run FILE [--root NEW_ROOT --occurrence ID] [--study NAME]\n",
     "  simlang run --fresh FILE --root NEW_ROOT --occurrence ID [--study NAME]\n",
     "  simlang --help\n",
     "  simlang --version\n\n",
     "check validates the selected scalar scientific planning profile.\n",
     "plan returns its verified inspection descriptor and separate source/request identities.\n",
     "Neither command creates a store, allocates streams, or starts scientific work.\n",
-    "Ordinary run FILE remains gated pending recovered-execution acceptance.\n",
+    "Ordinary run needs a new absolute root and occurrence ID. Set both\n",
+    "SIMLANG_RUN_ROOT and SIMLANG_RUN_OCCURRENCE, or supply both options.\n",
     "Explicit fresh runs require a new root; they never resume earlier work.\n\n",
     "Exit codes: 0 success, 2 command usage, 3 source/static/plan refusal,\n",
     "            4 capability unavailable, 5 input/output failure.\n",
@@ -79,13 +81,14 @@ fn diagnostic(code: &str, stage: &str, message: &str, exit: u8) -> ExitCode {
 
 fn capabilities() -> String {
     format!(
-        "{{\"schema\":\"SimLangNativeCapabilities/v0.2\",\"version\":{},\"build_commit\":{},\"reference_version\":{},\"reference_commit\":{},\"book_commit\":{},\"stage\":\"m1-explicit-fresh-cli\",\"operations\":[\"source.read\",\"source.syntax_inspection\",\"scientific.check\",\"scientific.plan\",\"scientific.run.fresh\"],\"planning_profile\":{},\"source_binding_profile\":\"single-module-explicit-study-v1\",\"randomization_library\":\"MRG32k3a-reference-r1\",\"unicode_profile\":\"15.1.0\",\"bounds\":{{\"source_bytes\":{MAX_SOURCE_BYTES},\"tokens\":{MAX_TOKENS},\"parser_depth\":{MAX_PARSE_DEPTH},\"ast_depth\":{MAX_AST_DEPTH},\"ast_root_depth\":0,\"scenarios\":{MAX_SCENARIOS},\"units\":{MAX_UNITS},\"factors\":{MAX_FACTORS},\"methods\":{MAX_METHODS},\"draw_count\":{MAX_DRAW_COUNT},\"replicates\":{MAX_REPLICATES},\"seed\":{MAX_SEED},\"identity_bytes\":{MAX_ID_BYTES},\"descriptor_bytes\":{MAX_DESCRIPTOR_BYTES},\"canonical_bytes\":{MAX_CANONICAL_BYTES},\"canonical_depth\":{MAX_CANONICAL_DEPTH},\"plan_nodes\":{MAX_NODES},\"plan_edges\":{MAX_EDGES},\"decimal_digits\":{MAX_DECIMAL_DIGITS},\"decimal_exponent_magnitude\":{MAX_DECIMAL_EXPONENT}}},\"numerical_candidate_library\":true,\"occurrence_begin_library\":true,\"governed_generator_invocation_library\":true,\"generator_commitment_library\":true,\"governed_consumer_library\":true,\"serial_study_library\":true,\"evaluation_report_library\":true,\"explicit_fresh_serial_cli\":true,\"same_binding_recovery\":false,\"ordinary_run_enabled\":false,\"capability_interface_scope\":\"public_cli_inspection_and_scoped_fresh_execution\",\"qualification_driver_only\":true,\"scientific_typing\":true,\"plan_verification\":true,\"plan_ready\":false,\"runtime_ready\":false,\"scientific_execution\":false,\"scientific_admission\":false,\"dispatch_authorized\":false}}",
+        "{{\"schema\":\"SimLangNativeCapabilities/v0.2\",\"version\":{},\"build_commit\":{},\"reference_version\":{},\"reference_commit\":{},\"book_commit\":{},\"stage\":\"m1-ordinary-fresh-cli\",\"operations\":[\"source.read\",\"source.syntax_inspection\",\"scientific.check\",\"scientific.plan\",\"scientific.run.fresh\",\"scientific.run.ordinary\"],\"planning_profile\":{},\"source_binding_profile\":\"single-module-explicit-study-v1\",\"randomization_library\":\"MRG32k3a-reference-r1\",\"unicode_profile\":\"15.1.0\",\"bounds\":{{\"source_bytes\":{MAX_SOURCE_BYTES},\"tokens\":{MAX_TOKENS},\"parser_depth\":{MAX_PARSE_DEPTH},\"ast_depth\":{MAX_AST_DEPTH},\"ast_root_depth\":0,\"scenarios\":{MAX_SCENARIOS},\"units\":{MAX_UNITS},\"factors\":{MAX_FACTORS},\"methods\":{MAX_METHODS},\"draw_count\":{MAX_DRAW_COUNT},\"replicates\":{MAX_REPLICATES},\"seed\":{MAX_SEED},\"identity_bytes\":{MAX_ID_BYTES},\"descriptor_bytes\":{MAX_DESCRIPTOR_BYTES},\"canonical_bytes\":{MAX_CANONICAL_BYTES},\"canonical_depth\":{MAX_CANONICAL_DEPTH},\"plan_nodes\":{MAX_NODES},\"plan_edges\":{MAX_EDGES},\"decimal_digits\":{MAX_DECIMAL_DIGITS},\"decimal_exponent_magnitude\":{MAX_DECIMAL_EXPONENT}}},\"numerical_candidate_library\":true,\"occurrence_begin_library\":true,\"governed_generator_invocation_library\":true,\"generator_commitment_library\":true,\"governed_consumer_library\":true,\"serial_study_library\":true,\"evaluation_report_library\":true,\"explicit_fresh_serial_cli\":true,\"same_binding_recovery\":false,\"ordinary_run_enabled\":{},\"capability_interface_scope\":\"public_cli_inspection_and_scoped_fresh_execution\",\"qualification_driver_only\":true,\"scientific_typing\":true,\"plan_verification\":true,\"plan_ready\":false,\"runtime_ready\":false,\"scientific_execution\":false,\"scientific_admission\":false,\"dispatch_authorized\":false}}",
         quote(VERSION),
         quote(BUILD_COMMIT),
         quote(REFERENCE_VERSION),
         quote(REFERENCE_COMMIT),
         quote(BOOK_COMMIT),
-        quote(PROFILE_ID)
+        quote(PROFILE_ID),
+        native_serial_platform()
     )
 }
 
@@ -222,33 +225,31 @@ fn inspect_request(args: &[OsString], plan: bool) -> ExitCode {
     }
 }
 
-fn fresh_run(args: &[OsString]) -> ExitCode {
-    // An unqualified default run must never silently become executable.
-    if args.len() == 1 {
-        return diagnostic(
-            "NATIVE_EXECUTION_UNAVAILABLE",
-            "capability",
-            "Ordinary run requires same-binding recovery and integrated acceptance.",
-            4,
-        );
-    }
+fn native_serial_platform() -> bool {
+    cfg!(all(target_os = "linux", target_arch = "x86_64"))
+}
+
+fn run(args: &[OsString]) -> ExitCode {
     let mut source: Option<&OsString> = None;
     let mut root: Option<&OsString> = None;
     let mut occurrence: Option<&str> = None;
     let mut study: Option<&str> = None;
     let mut explicit = false;
+    let mut positional_only = false;
     let mut i = 0;
     while i < args.len() {
         let arg = &args[i];
-        if arg == "--fresh" && !explicit {
+        if !positional_only && arg == "--" {
+            positional_only = true;
+        } else if !positional_only && arg == "--fresh" && !explicit {
             explicit = true;
-        } else if arg == "--root" && root.is_none() {
+        } else if !positional_only && arg == "--root" && root.is_none() {
             i += 1;
             root = args.get(i).filter(|x| !x.is_empty());
             if root.is_none() {
                 return diagnostic("CLI_ROOT", "cli", "--root requires a path.", 2);
             }
-        } else if arg == "--occurrence" && occurrence.is_none() {
+        } else if !positional_only && arg == "--occurrence" && occurrence.is_none() {
             i += 1;
             occurrence = args
                 .get(i)
@@ -262,7 +263,7 @@ fn fresh_run(args: &[OsString]) -> ExitCode {
                     2,
                 );
             }
-        } else if arg == "--study" && study.is_none() {
+        } else if !positional_only && arg == "--study" && study.is_none() {
             i += 1;
             study = args
                 .get(i)
@@ -271,13 +272,8 @@ fn fresh_run(args: &[OsString]) -> ExitCode {
             if study.is_none() {
                 return diagnostic("CLI_STUDY", "cli", "--study requires a name.", 2);
             }
-        } else if arg.to_string_lossy().starts_with('-') {
-            return diagnostic(
-                "CLI_OPTION",
-                "cli",
-                "Unknown or repeated fresh-run option.",
-                2,
-            );
+        } else if !positional_only && arg.to_string_lossy().starts_with('-') {
+            return diagnostic("CLI_OPTION", "cli", "Unknown or repeated run option.", 2);
         } else if source.replace(arg).is_some() {
             return diagnostic(
                 "CLI_SOURCE",
@@ -288,23 +284,48 @@ fn fresh_run(args: &[OsString]) -> ExitCode {
         }
         i += 1;
     }
-    if !explicit {
+    let Some(source) = source else {
         return diagnostic(
-            "NATIVE_EXECUTION_UNAVAILABLE",
-            "capability",
-            "Only explicit --fresh execution is qualified; recovery is not.",
-            4,
-        );
-    }
-    let (Some(source), Some(root), Some(occurrence)) = (source, root, occurrence) else {
-        return diagnostic(
-            "CLI_FRESH_SCOPE",
+            "CLI_SOURCE",
             "cli",
-            "Usage: run --fresh FILE --root NEW_ROOT --occurrence ID [--study NAME].",
+            "Exactly one source file is required.",
             2,
         );
     };
-    if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+    let configured_root;
+    let configured_occurrence;
+    let (root, occurrence) = match (root, occurrence) {
+        (Some(root), Some(occurrence)) => (root, occurrence),
+        (None, None) if !explicit => {
+            configured_root = env::var_os("SIMLANG_RUN_ROOT");
+            configured_occurrence = env::var("SIMLANG_RUN_OCCURRENCE").ok();
+            match (
+                configured_root.as_ref().filter(|value| !value.is_empty()),
+                configured_occurrence
+                    .as_deref()
+                    .filter(|value| !value.is_empty()),
+            ) {
+                (Some(root), Some(occurrence)) => (root, occurrence),
+                _ => {
+                    return diagnostic(
+                        "NATIVE_EXECUTION_UNAVAILABLE",
+                        "configuration",
+                        "Supply --root NEW_ROOT and --occurrence ID, or set both SIMLANG_RUN_ROOT and SIMLANG_RUN_OCCURRENCE.",
+                        4,
+                    );
+                }
+            }
+        }
+        _ => {
+            return diagnostic(
+                "CLI_FRESH_SCOPE",
+                "cli",
+                "Supply both --root NEW_ROOT and --occurrence ID together.",
+                2,
+            );
+        }
+    };
+    if !native_serial_platform() {
         return diagnostic(
             "CLI_FRESH_PLATFORM",
             "capability",
@@ -312,6 +333,17 @@ fn fresh_run(args: &[OsString]) -> ExitCode {
             4,
         );
     }
+
+    let canonical_source;
+    let source = if explicit {
+        Path::new(source)
+    } else {
+        canonical_source = match std::fs::canonicalize(source) {
+            Ok(path) => path,
+            Err(error) => return diagnostic("SOURCE_IO", "source", &error.to_string(), 5),
+        };
+        &canonical_source
+    };
     let Some(locator) = source.to_str() else {
         return diagnostic(
             "SOURCE_LOCATOR_UTF8",
@@ -320,13 +352,19 @@ fn fresh_run(args: &[OsString]) -> ExitCode {
             3,
         );
     };
-    let bytes = match read_source(Path::new(source)) {
+    let bytes = match read_source(source) {
         Ok(bytes) => bytes,
         Err(exit) => return exit,
     };
     let document = match simlang_engine::source::check_and_plan(&bytes, locator, study) {
         Ok(document) => document,
-        Err(error) => return emit(&error.to_json(), true, 3),
+        Err(error) => {
+            return emit(
+                &error.to_json(),
+                true,
+                if error.stage == "capability" { 4 } else { 3 },
+            );
+        }
     };
     let prepared = match simlang_engine::evaluation::prepare(
         &document,
@@ -336,6 +374,30 @@ fn fresh_run(args: &[OsString]) -> ExitCode {
         Err(error) => return emit(&error.to_json(), true, 3),
     };
     let root = Path::new(root);
+    let Some(parent) = root.parent() else {
+        return diagnostic(
+            "CLI_ROOT",
+            "configuration",
+            "An absolute new child of an existing canonical directory is required.",
+            2,
+        );
+    };
+    let canonical_parent = match parent.canonicalize() {
+        Ok(path) => path,
+        Err(error) => return diagnostic("CLI_ROOT_IO", "storage", &error.to_string(), 5),
+    };
+    if !root.is_absolute()
+        || root
+            .file_name()
+            .is_none_or(|name| root.as_os_str() != canonical_parent.join(name).as_os_str())
+    {
+        return diagnostic(
+            "CLI_ROOT",
+            "configuration",
+            "Use the exact absolute filesystem path for the new root.",
+            2,
+        );
+    }
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     {
@@ -351,26 +413,41 @@ fn fresh_run(args: &[OsString]) -> ExitCode {
         );
     }
     // An error leaves all partial evidence intact. Never overwrite a root.
-    let mut execution = match prepared.create_under_root(root) {
+    let execution = match prepared.create_under_root(root) {
         Ok(execution) => execution,
         Err(error) => return emit(&error.to_json(), true, 5),
     };
+    finish_run(execution)
+}
+
+fn finish_run(mut execution: simlang_engine::evaluation::EvaluationStudy) -> ExitCode {
     let work: Result<String, String> = (|| {
-        {
+        if execution.producer().reconciliation_json().is_none() {
             let mut producer = execution.producer_mut().map_err(|e| e.to_json())?;
-            while let Some(req) = producer.next_request().map_err(|e| e.to_json())? {
-                producer.step(&req).map_err(|e| e.to_json())?;
+            loop {
                 if let Some(unit) = producer.pending_unit_reconciliation() {
                     producer.reconcile_unit(unit).map_err(|e| e.to_json())?;
                 }
+                let Some(request) = producer.next_request().map_err(|e| e.to_json())? else {
+                    break;
+                };
+                producer.step(&request).map_err(|e| e.to_json())?;
             }
             producer.reconcile().map_err(|e| e.to_json())?;
         }
-        while let Some(req) = execution.next_request().map_err(|e| e.to_json())? {
-            execution.evaluate(&req).map_err(|e| e.to_json())?;
+        loop {
             if let Some(unit) = execution.pending_unit_closure() {
                 execution.close_unit(unit).map_err(|e| e.to_json())?;
             }
+            let Some(request) = execution.next_request().map_err(|e| e.to_json())? else {
+                break;
+            };
+            execution.evaluate(&request).map_err(|e| e.to_json())?;
+        }
+        if execution.completed_evaluations() != execution.evaluation_task_count()
+            || execution.completed_units() != execution.producer().completed_units()
+        {
+            return Err(r#"{"schema":"SimLangNativeDiagnostic/v0.1","status":"Incomplete","stage":"execution","code":"CLI_INCOMPLETE_EXECUTION","message":"The complete original roster and unit closures are required."}"#.to_owned());
         }
         let snapshot = execution.seal().map_err(|e| e.to_json())?;
         let report = execution.report(&snapshot).map_err(|e| e.to_json())?;
@@ -403,7 +480,7 @@ fn main() -> ExitCode {
         }
         "check" => inspect_request(&args[1..], false),
         "plan" => inspect_request(&args[1..], true),
-        "run" => fresh_run(&args[1..]),
+        "run" => run(&args[1..]),
         _ => diagnostic(
             "CLI_COMMAND",
             "cli",
