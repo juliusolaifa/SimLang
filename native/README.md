@@ -7,7 +7,7 @@ and durable commitment with exact-request resolution, followed by governed
 observation and declared-method tasks for that same selected unit. It contains
 one engine library and a standalone CLI,
 with no third-party Rust dependencies. The native development version is
-`0.1.0-dev.7`; the frozen R reference remains `0.0.0.9214` at
+`0.1.0-dev.8`; the frozen R reference remains `0.0.0.9214` at
 `ee38b7f630baa7f152c7fde92af88762432a3879`.
 
 ## Build and check an example
@@ -360,10 +360,53 @@ history, process exits and semantic corruption. See the
 [consumer contract](../planning/phase6/m1-governed-consumers/CONTRACT.md) and
 [M1 progress register](../planning/phase6/M1_PROGRESS.md).
 
-Public `run FILE` remains unavailable. Complete serial study scheduling,
-evaluation, scientific snapshots, recovery and reporting remain M1 work.
+Public `run FILE` remains unavailable. Evaluation, scientific snapshots,
+recovery and reporting remain M1 work.
 Initial M1 acceptance still requires the adopted A1-shaped source-to-report and
 recovery path; complete M1 retains the full mandatory capability matrix, including
 the bounded A3/A4 fitting and inference rows.
 
 Unicode-derived data retain their existing notices under `profiles/unicode`.
+
+
+## Complete fixed-study producer scheduling
+
+The `serial` library coordinates the original registered occurrence across the
+complete selected fixed study. The `serial_vectors` qualification driver uses
+that library to execute generator, observation and source-declared method tasks
+through the existing durable lifecycle. It does not construct separate unrelated
+occurrences for individual units.
+
+```sh
+cd native
+cargo build --release --examples --locked --offline
+simlang_serial_root="$(mktemp -d)"
+./target/release/examples/serial_vectors run examples/SampleMeanDemo.sl "$simlang_serial_root" serial-example-1
+```
+
+A source-bound immutable schedule retains every registered unit, task and random
+assignment. Unit traversal follows canonical scenario identity and then replicate
+number; consumer tasks follow the existing declared dependency traversal. Global
+BEGIN, commitment and reconciliation ordinals preserve one event chain. Only one
+scientific attempt is active at a time. Completed unit frames retain the original
+record objects and immutable request/disposition history.
+
+Every registered task remains in the reconciliation: source declarations,
+committed available or unavailable producer tasks, pending or held producer work,
+and deferred evaluation tasks are distinct. Completing the producer phase leaves
+evaluation obligations explicit. It does not supply complete scientific units,
+contributions, a sealed selection, reports, nominal-confidence qualification or
+initial M1 acceptance.
+
+The finite profile admits the complete roster before execution, including its
+aggregate task, record, history and current process descriptor requirements.
+It refuses a request that cannot fit; it never selects a smaller scientific
+cohort. Exact original step/cursor replay and historical disposition lookup add
+no scientific effects for acknowledged ledger steps. Native failures before
+coordinator acknowledgement stay held and unresolved; this serial API does not
+reconstruct or retry them. An operational interruption preserves actual work and
+withholds further dispatch under the same live owner's policy. General writable
+reopening and process recovery remain separate M1 work.
+
+See [the serial study contract](../planning/phase6/m1-serial-study/CONTRACT.md)
+and [qualification registration](../qualification/p6-m1-serial-study/qualification_profile.json).

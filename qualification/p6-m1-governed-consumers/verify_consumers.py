@@ -64,8 +64,8 @@ def scalar_exact(value):
 
 
 class Harness(generator.Harness):
-    def __init__(self, repo, binary, reference, output):
-        invocation.Harness.__init__(self, repo, binary, reference, output, expected_version=VERSION)
+    def __init__(self, repo, binary, reference, output, expected_version=VERSION):
+        invocation.Harness.__init__(self, repo, binary, reference, output, expected_version=expected_version)
         self.profile = loads((HERE / "qualification_profile.json").read_bytes())
         self.numeric_profile = loads((HERE.parent / "p6-m1-serial-realization/numerical_profile.json").read_bytes())
         require(self.reference["schema"] == "SimLang-P6-M1-FrozenSerialRealization-v1" and
@@ -286,7 +286,7 @@ class Harness(generator.Harness):
                     "parent_generator_commit": parent["identity"], "inputs": inputs, "result": result,
                     "primitive_words_consumed": 0, "normal_transformations": 0, "scientific_admission": False,
                     "attempt_unresolved": True, "public_release_authorized": False,
-                    "numerical_profile": "exact-or-ordered-binary64-scalar-v1", "engine_version": VERSION,
+                    "numerical_profile": "exact-or-ordered-binary64-scalar-v1", "engine_version": self.begin_inspector.expected_version,
                     "engine_build": ctx["preparation"]["descriptor"]["engine_build"]}
         self.check_envelope(actual, "simlang/consumer/candidate/v1", expected,
                             "consumer candidate exact invocation, source expression, dependencies and no new randomness")
@@ -845,6 +845,7 @@ def main():
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--r-reference", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--native-version", default=VERSION)
     args = parser.parse_args()
     repo, binary, reference, output = (p.resolve() for p in (args.repo, args.binary, args.r_reference, args.output))
     require(not output.is_relative_to(repo), "qualification evidence is outside source tree")
@@ -852,7 +853,7 @@ def main():
     require(not any(output.iterdir()), "fresh evidence directory; preserve all earlier attempts")
     harness = None
     try:
-        harness = Harness(repo, binary, reference, output)
+        harness = Harness(repo, binary, reference, output, expected_version=args.native_version)
         report = harness.execute()
     except Exception as error:
         report = {"schema": "SimLang-M1-GovernedConsumers-IndependentVerification-v1", "status": "FAIL",

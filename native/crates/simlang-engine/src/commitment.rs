@@ -214,7 +214,10 @@ fn build(witness: &AdmissionWitness, request_limit: usize) -> Result<Plan> {
     )?;
     let payload_bytes = bounded(candidate, MAX_PAYLOAD_BYTES)?;
     let payload = Json::object(vec![
-        ("file", Json::string(CANDIDATE_FILE)),
+        (
+            "file",
+            Json::string(format!("{}{}", source.record_prefix, CANDIDATE_FILE)),
+        ),
         ("candidate_identity", field(candidate, "identity")?.clone()),
         ("bytes", Json::number(payload_bytes.len())),
         (
@@ -262,7 +265,7 @@ fn build(witness: &AdmissionWitness, request_limit: usize) -> Result<Plan> {
             ("epoch", Json::number(1)),
             ("generation", Json::number(1)),
             ("attempt", Json::number(1)),
-            ("expected_event_ordinal", Json::number(1)),
+            ("expected_event_ordinal", Json::number(source.begin_ordinal)),
             (
                 "expected_event_tip",
                 field(&source.begin, "identity")?.clone(),
@@ -319,7 +322,7 @@ fn build(witness: &AdmissionWitness, request_limit: usize) -> Result<Plan> {
             ("schema", Json::string("SimLang-GeneratorCommitEvent-v1")),
             ("event", Json::string("COMMIT")),
             ("profile", Json::string(PROFILE_ID)),
-            ("event_ordinal", Json::number(2)),
+            ("event_ordinal", Json::number(source.begin_ordinal + 1)),
             ("predecessor", field(&source.begin, "identity")?.clone()),
             (
                 "registration_identity",
@@ -351,12 +354,15 @@ fn build(witness: &AdmissionWitness, request_limit: usize) -> Result<Plan> {
                 "durable_point",
                 Json::string("synced_payload_then_synced_cut_atomic_rename_then_directory_sync"),
             ),
-            ("authoritative_record", Json::string(COMMIT_FILE)),
+            (
+                "authoritative_record",
+                Json::string(format!("{}{}", source.record_prefix, COMMIT_FILE)),
+            ),
             ("request", request.clone()),
             ("payload", payload),
             ("receipt", receipt),
             ("event", event),
-            ("event_ordinal", Json::number(2)),
+            ("event_ordinal", Json::number(source.begin_ordinal + 1)),
             ("event_tip", event_id.clone()),
             ("predecessor", field(&source.begin, "identity")?.clone()),
             (
@@ -464,6 +470,9 @@ pub struct CommitDisposition {
     evidence: Json,
 }
 impl CommitDisposition {
+    pub(crate) fn evidence(&self) -> &Json {
+        &self.evidence
+    }
     pub fn identity(&self) -> &str {
         &self.identity
     }
@@ -489,7 +498,7 @@ impl Stamp {
 }
 #[derive(Debug)]
 struct StoredRecord {
-    name: &'static str,
+    name: String,
     bytes: String,
     stamp: Stamp,
     limit: usize,
@@ -497,13 +506,7 @@ struct StoredRecord {
     file: File,
 }
 impl StoredRecord {
-    fn capture(
-        path: &Path,
-        name: &'static str,
-        file: File,
-        bytes: String,
-        limit: usize,
-    ) -> Result<Self> {
+    fn capture(path: &Path, name: &str, file: File, bytes: String, limit: usize) -> Result<Self> {
         require(
             bytes.len() <= limit,
             "COMMITMENT_RESOURCE_LIMIT",
@@ -512,7 +515,7 @@ impl StoredRecord {
         let meta = file.metadata().map_err(io)?;
         regular(&meta)?;
         let record = Self {
-            name,
+            name: name.to_owned(),
             bytes,
             stamp: Stamp::new(&meta),
             limit,
@@ -532,7 +535,7 @@ impl StoredRecord {
     }
     fn verify(&self, path: &Path) -> Result<()> {
         self.verify_held()?;
-        let file_path = path.join(self.name);
+        let file_path = path.join(&self.name);
         let before = fs::symlink_metadata(&file_path).map_err(io)?;
         regular(&before)?;
         require(
@@ -624,6 +627,7 @@ impl Phase {
 /// dropped request/disposition objects only while the original writer lives.
 #[derive(Debug)]
 pub(crate) struct State {
+    prefix: String,
     phase: Cell<Phase>,
     intent: Option<Plan>,
     payload: Option<StoredRecord>,
@@ -647,6 +651,7 @@ pub(crate) struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
+            prefix: String::new(),
             phase: Cell::new(Phase::Dormant),
             intent: None,
             payload: None,
@@ -670,6 +675,26 @@ impl Default for State {
     }
 }
 impl State {
+    pub(crate) fn with_prefix(prefix: &str) -> Self {
+        Self {
+            prefix: prefix.to_owned(),
+            ..Self::default()
+        }
+    }
+    pub(crate) fn retained_bytes(&self) -> usize {
+        self.payload.as_ref().map_or(0, |r| r.bytes.len())
+            + self.transition.as_ref().map_or(0, |r| r.bytes.len())
+    }
+    pub(crate) fn is_durable(&self) -> bool {
+        self.durable.get()
+    }
+    pub(crate) fn recorded_cut(&self) -> Option<&Json> {
+        if self.durable.get() {
+            self.intent.as_ref().map(|i| &i.cut)
+        } else {
+            None
+        }
+    }
     pub(crate) fn started(&self) -> bool {
         self.intent.is_some()
     }
@@ -847,17 +872,18 @@ impl State {
     pub(crate) fn expected_names(&self) -> BTreeSet<String> {
         let mut result = BTreeSet::new();
         if self.payload_attempted {
-            result.insert(CANDIDATE_FILE.to_owned());
+            result.insert(format!("{}{}", self.prefix, CANDIDATE_FILE));
         }
         if self.cut_attempted {
-            result.insert(
+            result.insert(format!(
+                "{}{}",
+                self.prefix,
                 if self.rename_completed {
                     COMMIT_FILE
                 } else {
                     PENDING_FILE
                 }
-                .to_owned(),
-            );
+            ));
         }
         result
     }
@@ -1032,10 +1058,17 @@ fn publish(
     request: &CommitRequest,
     fault_stage: u8,
 ) -> Result<CommitDisposition> {
+    let candidate_name = format!(
+        "{}{}",
+        request.witness.source().record_prefix,
+        CANDIDATE_FILE
+    );
+    let pending_name = format!("{}{}", request.witness.source().record_prefix, PENDING_FILE);
+    let commit_name = format!("{}{}", request.witness.source().record_prefix, COMMIT_FILE);
     store.commitment.publication_attempts += 1;
     store.commitment.phase.set(Phase::WritingPayload);
     store.commitment.payload_attempted = true;
-    let mut payload = create(&store.path().join(CANDIDATE_FILE))?;
+    let mut payload = create(&store.path().join(&candidate_name))?;
     fault(fault_stage, 1)?;
     payload
         .write_all(request.plan.payload_bytes.as_bytes())
@@ -1044,7 +1077,7 @@ fn publish(
     payload.sync_all().map_err(io)?;
     store.commitment.payload = Some(StoredRecord::capture(
         store.path(),
-        CANDIDATE_FILE,
+        &candidate_name,
         payload,
         request.plan.payload_bytes.clone(),
         MAX_PAYLOAD_BYTES,
@@ -1056,7 +1089,7 @@ fn publish(
     fault(fault_stage, 4)?;
     store.commitment.phase.set(Phase::WritingCut);
     store.commitment.cut_attempted = true;
-    let mut pending = create(&store.path().join(PENDING_FILE))?;
+    let mut pending = create(&store.path().join(&pending_name))?;
     fault(fault_stage, 5)?;
     pending
         .write_all(request.plan.cut_bytes.as_bytes())
@@ -1065,7 +1098,7 @@ fn publish(
     pending.sync_all().map_err(io)?;
     store.commitment.transition = Some(StoredRecord::capture(
         store.path(),
-        PENDING_FILE,
+        &pending_name,
         pending,
         request.plan.cut_bytes.clone(),
         MAX_COMMIT_BYTES,
@@ -1079,7 +1112,7 @@ fn publish(
     // inventory/absence check and rename. The protocol is not a generic CAS.
     verify_request(store, request, true)?;
     require(
-        fs::symlink_metadata(store.path().join(COMMIT_FILE))
+        fs::symlink_metadata(store.path().join(&commit_name))
             .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound),
         "COMMITMENT_DESTINATION_EXISTS",
         "the authoritative destination must be absent under the held writer",
@@ -1093,8 +1126,8 @@ fn publish(
     fault(fault_stage, 10)?;
     store.commitment.rename_calls += 1;
     fs::rename(
-        store.path().join(PENDING_FILE),
-        store.path().join(COMMIT_FILE),
+        store.path().join(&pending_name),
+        store.path().join(&commit_name),
     )
     .map_err(io)?;
     store.commitment.rename_completed = true;
@@ -1103,7 +1136,7 @@ fn publish(
         .transition
         .as_mut()
         .expect("complete staged cut")
-        .name = COMMIT_FILE;
+        .name = commit_name;
     store.commitment.phase.set(Phase::PublishedUnconfirmed);
     fault(fault_stage, 8)?;
     store.checked_commitment_live()?;

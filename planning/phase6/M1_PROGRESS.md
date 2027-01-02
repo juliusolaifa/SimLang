@@ -10,8 +10,12 @@ This register creates no additional scientific scope or milestone gate.
 
 ## Adopted integration boundary
 
-Main at `186bb868ae902a51538abf7ace39ff028e968cba` contains qualified PR #12.
-The exact adoption receipts are in `adoptions/`.
+The adopted M1 integration is qualified PR #13 at
+`5d48ca2e725fa9471b6123dca3ac5678c45fe005`. The exact adoption receipts are in
+`adoptions/`. The current candidate is based on main
+`127f5d9a3b773f02cee935cc1efcd735e3736e0b`, which also retains the separately
+adopted NB0 notebook architecture contract. Its three documentation and scope
+verification files change no native implementation and add no dependency for M1.
 
 | Initial M1 path | Implementation state at this candidate |
 | --- | --- |
@@ -21,8 +25,8 @@ The exact adoption receipts are in `adoptions/`.
 | Occurrence registration and durable generator BEGIN | Adopted PR #10 |
 | Governed generator invocation and eligibility | Adopted PR #11 |
 | Generator admission, commitment and exact-request resolution | Adopted PR #12 |
-| Governed observation and declared-method task execution | Current dev.7 candidate; qualification and adoption recorded separately |
-| Complete serial study scheduling and task reconciliation | Remaining implementation |
+| Governed observation and declared-method task execution | Adopted PR #13 |
+| Complete serial study scheduling and task reconciliation | Current dev.8 candidate; qualification and adoption recorded separately |
 | Evaluation, immutable snapshots and scientific reports | Remaining implementation |
 | Same-binding recovery and integrated public CLI acceptance | Remaining implementation |
 
@@ -35,9 +39,9 @@ before advancement. Main moves at adopted, qualified boundaries.
 ## Milestone gates still open
 
 Initial M1 requires the adopted bounded A1-shaped standalone source-to-report
-execution and recovered report. Completing one generator or all methods for one
-unit does not close that gate. Public `simLang run FILE` remains gated in this
-candidate.
+execution and recovered report. Completing the producer tasks across a registered
+study does not close that gate while evaluation tasks, scientific selections and
+reports remain deferred. Public `simLang run FILE` remains gated in this candidate.
 
 Complete M1 additionally requires every mandatory serial capability row,
 including actual bounded native Gaussian and Poisson fitting and the associated
