@@ -1,0 +1,77 @@
+name: SimLang P6 M1 recovery R2B
+on:
+  push:
+    branches:
+      - 'phase6/m1-recovery-r2b'
+permissions:
+  contents: read
+concurrency:
+  group: simlang-p6-m1-recovery-r2b
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CARGO_TERM_COLOR: never
+      RUSTUP_TOOLCHAIN: '1.101.0'
+      SIMLANG_R2B_PROCESS_EVIDENCE_DIR: ${{ github.workspace }}/r2b-process-evidence
+      SIMLANG_BUILD_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.101.0 --profile minimal --component rustfmt --component clippy
+      - name: Qualify exact source and frozen R reference
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SIMLANG_BUILD_COMMIT"
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          git diff --name-only a4d22caa34e7b8c3005f9b8a9b2700521ace26ec HEAD | tee r2b-changed-paths.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          actual=set(Path("r2b-changed-paths.txt").read_text().splitlines())
+          expected={
+              ".github/workflows/p6-m1-recovery-r2b.yml",
+              "native/crates/simlang-engine/src/commitment.rs",
+              "native/crates/simlang-engine/src/consumers.rs",
+              "native/crates/simlang-engine/src/evaluation.rs",
+              "native/crates/simlang-engine/src/invocation.rs",
+              "native/crates/simlang-engine/src/occurrence.rs",
+              "native/crates/simlang-engine/src/recovery.rs",
+              "native/crates/simlang-engine/src/rng.rs",
+              "native/crates/simlang-engine/src/serial.rs",
+              "planning/phase6/m1-recovery-r2b/CONTRACT.md",
+          }
+          assert actual==expected,(actual-expected,expected-actual)
+          PY
+          xargs -d '\n' sha256sum < r2b-changed-paths.txt | tee r2b-source.sha256
+          cd native
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+          cargo test --workspace --all-targets --locked --offline -- --show-output | tee ../r2b-native-tests.log
+          cargo build --workspace --release --locked --offline
+      - name: Verify ordinary run and recovery remain gated in the CLI
+        run: |
+          set -euo pipefail
+          ./native/target/release/simlang capabilities | python3 -c 'import json,sys; x=json.load(sys.stdin); assert x["same_binding_recovery"] is False and x["ordinary_run_enabled"] is False'
+          if ./native/target/release/simlang run native/examples/SampleMeanDemo.sl > r2b-refusal-stdout.json 2> r2b-refusal.json; then
+            exit 1
+          fi
+          python3 -c 'import json; assert json.load(open("r2b-refusal.json"))["code"]=="NATIVE_EXECUTION_UNAVAILABLE"'
+      - name: Retain qualification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-p6-m1-r2b-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            r2b-changed-paths.txt
+            r2b-source.sha256
+            r2b-native-tests.log
+            r2b-refusal.json
+            r2b-refusal-stdout.json
+            r2b-process-evidence/
+          if-no-files-found: warn
+          retention-days: 90

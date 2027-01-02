@@ -53,6 +53,7 @@ pub(crate) struct Progress {
     invocations: Cell<usize>,
     transforms: Cell<usize>,
     candidates: Cell<usize>,
+    verification_steps: Cell<usize>,
     committed: Cell<bool>,
     commitment_unconfirmed: Cell<bool>,
     invocation_identity: RefCell<Option<String>>,
@@ -68,6 +69,7 @@ impl Default for Progress {
             invocations: Cell::new(0),
             transforms: Cell::new(0),
             candidates: Cell::new(0),
+            verification_steps: Cell::new(0),
             committed: Cell::new(false),
             commitment_unconfirmed: Cell::new(false),
             invocation_identity: RefCell::new(None),
@@ -145,7 +147,10 @@ impl Progress {
                 "numeric_candidates_returned",
                 Json::number(self.candidates.get()),
             ),
-            ("verification_primitive_steps", Json::number(0)),
+            (
+                "verification_primitive_steps",
+                Json::number(self.verification_steps.get()),
+            ),
             ("verification_transform_calls", Json::number(0)),
             ("method_invocations", Json::number(0)),
             ("scientific_admissions", self.commitment_count()),
@@ -1117,6 +1122,120 @@ impl AdmissionWitness {
         }
         Ok(())
     }
+}
+
+pub(crate) fn restore_admitted(
+    store: &mut OccurrenceStore,
+    source: Source,
+    retained: &Json,
+) -> Result<(AdmissionWitness, String, String)> {
+    let context = Context::new(source)?;
+    let descriptor = field(retained, "descriptor")?;
+    let packet = field(descriptor, "primitive_packet")?;
+    let pd = field(packet, "descriptor")?;
+    let numerators: Vec<u32> = array(pd, "numerators")?
+        .iter()
+        .map(|x| {
+            x.as_number()
+                .and_then(|n| u32::try_from(n).ok())
+                .filter(|n| *n > 0 && *n <= rng::MODULI[0])
+                .ok_or_else(|| {
+                    InvocationError::new(
+                        "RECOVERY_PRIMITIVE_PACKET",
+                        "invalid retained primitive numerator",
+                    )
+                })
+        })
+        .collect::<Result<_>>()?;
+    let uniforms = numerators
+        .iter()
+        .map(|n| f64::from(*n) * f64::from_bits(rng::UNIFORM_MULTIPLIER_BITS))
+        .collect();
+    let steps = (context.count * 2) as u32;
+    let cursor = rng::cursor_at(
+        &context.source.registry,
+        &context.cursor.record.request.address,
+        &context.cursor.record.request.contract,
+        steps,
+    )?;
+    // Pure verification of retained numerator evidence. No stream is
+    // dispatched or advanced in the recovered execution owner.
+    let mut state = context.cursor.state.clone();
+    for numerator in &numerators {
+        let evidence = rng::step(&state)?;
+        require(
+            evidence.numerator == *numerator,
+            "RECOVERY_PRIMITIVE_PACKET",
+            "retained primitive numerator is inconsistent with the registered stream",
+        )?;
+        state = evidence.state;
+    }
+    require(
+        state == cursor.state,
+        "RECOVERY_PRIMITIVE_PACKET",
+        "retained primitive terminal state differs from the registered successor",
+    )?;
+    let outputs = array(descriptor, "outputs")?;
+    require(
+        outputs.len() == 1,
+        "RECOVERY_GENERATOR_OUTPUT",
+        "expected one retained generator output",
+    )?;
+    let output = field(&outputs[0], "descriptor")?;
+    require(
+        text(output, "status")? == "Available",
+        "RECOVERY_GENERATOR_OUTPUT",
+        "unavailable generator output does not establish this recovered producer cut",
+    )?;
+    let sample = array(output, "value_bits")?
+        .iter()
+        .map(|value| {
+            crate::recovery::decode_binary64(value).ok_or_else(|| {
+                InvocationError::new(
+                    "RECOVERY_GENERATOR_OUTPUT",
+                    "invalid retained generator value",
+                )
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let payload = Payload {
+        batch: rng::PrimitiveBatch {
+            numerators,
+            uniforms,
+            primitive_steps: steps,
+            cursor,
+        },
+        sample: Ok(sample),
+    };
+    let candidate = make_candidate(&context, &payload)?;
+    require(
+        candidate.render() == retained.render(),
+        "RECOVERY_GENERATOR_CORRESPONDENCE",
+        "retained generator evidence differs from its checked source and original stream packet",
+    )?;
+    let eligibility = eligibility_evidence(&context, candidate.clone())?;
+    let invocation_json = context.evidence.render();
+    let eligibility_json = eligibility.render();
+    let progress = &store.invocation_progress;
+    progress.phase.set(Phase::Eligible);
+    progress.invocations.set(1);
+    progress.candidates.set(1);
+    progress.words.set(Some(steps as usize));
+    progress.transforms.set(context.count);
+    progress.verification_steps.set(steps as usize);
+    *progress.invocation_identity.borrow_mut() = Some(context.identity.clone());
+    *progress.candidate_identity.borrow_mut() = Some(text(&candidate, "identity")?.to_owned());
+    *progress.packet.borrow_mut() = Some(packet.clone());
+    Ok((
+        AdmissionWitness {
+            context,
+            payload,
+            candidate,
+            eligibility,
+        },
+        invocation_json,
+        eligibility_json,
+    ))
 }
 
 #[cfg(test)]

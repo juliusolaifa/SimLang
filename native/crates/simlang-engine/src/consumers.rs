@@ -630,6 +630,24 @@ impl Context {
         )?;
         Ok(())
     }
+    fn invocation_json(&self) -> String {
+        Json::object(vec![
+            (
+                "schema",
+                Json::string("SimLang-ScopedConsumerInvocation-v1"),
+            ),
+            ("begin", self.begin.clone()),
+            ("task", self.task.json()),
+            (
+                "inputs",
+                Json::Array(self.inputs.values().map(|i| i.witness.clone()).collect()),
+            ),
+            ("dispatch_authorized", Json::Bool(true)),
+            ("primitive_words_authorized", Json::number(0)),
+        ])
+        .render()
+    }
+
     fn evaluate(&self) -> Numeric {
         let mut env = BTreeMap::new();
         for (name, input) in &self.inputs {
@@ -658,6 +676,59 @@ impl Context {
         result.and_then(|value| realization::validate_value(value, &self.task.ty))
     }
 }
+fn eligibility_evidence(context: &Context, candidate: &Json) -> Result<Json> {
+    envelope(
+        "simlang/consumer/eligibility/v1",
+        Json::object(vec![
+            ("schema", Json::string("SimLang-ConsumerEligibility-v1")),
+            ("candidate_identity", field(candidate, "identity")?.clone()),
+            ("begin_identity", field(&context.begin, "identity")?.clone()),
+            ("task_identity", Json::string(context.task.id())),
+            ("eligible_at_this_cut", Json::Bool(true)),
+            ("scientific_admission", Json::Bool(false)),
+        ]),
+    )
+}
+
+fn decode_retained_result(result: &Json, output_type: &Json) -> Result<Numeric> {
+    let value = field(result, "value")?;
+    let invalid = || {
+        ConsumerError::new(
+            "RECOVERY_CONSUMER_CARRIER",
+            "retained consumer value is outside the recovered carrier profile",
+        )
+    };
+    let bits = |key| crate::recovery::decode_binary64(field(value, key)?).ok_or_else(invalid);
+    require(
+        text(result, "status")? == "Available",
+        "RECOVERY_CONSUMER_OUTCOME",
+        "unavailable consumer value is outside the recovered producer profile",
+    )?;
+    let typed = match text(value, "kind")? {
+        "scalar" => match field(value, "exact")? {
+            Json::Null => Value::Rounded(bits("bits")?),
+            Json::String(exact) => Value::Exact(Exact::parse(exact).map_err(|_| invalid())?),
+            _ => return Err(invalid()),
+        },
+        "boolean" => match field(value, "value")? {
+            Json::Bool(value) => Value::Boolean(*value),
+            _ => return Err(invalid()),
+        },
+        "vector" => Value::Vector(
+            list(value, "value_bits")?
+                .iter()
+                .map(|n| crate::recovery::decode_binary64(n).ok_or_else(invalid))
+                .collect::<Result<_>>()?,
+        ),
+        "law" if text(value, "name")? == "StudentT" => Value::StudentT(bits("df_bits")?),
+        "interval" => Value::Interval(bits("lower_bits")?, bits("upper_bits")?),
+        _ => return Err(invalid()),
+    };
+    let typed = realization::validate_value(typed, output_type)
+        .map_err(|e| ConsumerError::new(e.code, e.message))?;
+    Ok(Ok(typed))
+}
+
 fn candidate(context: &Context, value: &Numeric) -> Result<Json> {
     envelope(
         "simlang/consumer/candidate/v1",
@@ -1147,27 +1218,7 @@ impl ScopedConsumerInvocation<'_> {
             .expect("BEGIN identity")
     }
     pub fn to_json(&self) -> String {
-        Json::object(vec![
-            (
-                "schema",
-                Json::string("SimLang-ScopedConsumerInvocation-v1"),
-            ),
-            ("begin", self.context.begin.clone()),
-            ("task", self.context.task.json()),
-            (
-                "inputs",
-                Json::Array(
-                    self.context
-                        .inputs
-                        .values()
-                        .map(|i| i.witness.clone())
-                        .collect(),
-                ),
-            ),
-            ("dispatch_authorized", Json::Bool(true)),
-            ("primitive_words_authorized", Json::number(0)),
-        ])
-        .render()
+        self.context.invocation_json()
     }
 }
 impl Drop for ScopedConsumerInvocation<'_> {
@@ -1204,23 +1255,7 @@ impl ConsumerCandidate<'_> {
                 "CONSUMER_CANDIDATE_SEAL",
                 "candidate differs from private typed construction",
             )?;
-            let evidence = envelope(
-                "simlang/consumer/eligibility/v1",
-                Json::object(vec![
-                    ("schema", Json::string("SimLang-ConsumerEligibility-v1")),
-                    (
-                        "candidate_identity",
-                        field(&self.evidence, "identity")?.clone(),
-                    ),
-                    (
-                        "begin_identity",
-                        field(&self.context.begin, "identity")?.clone(),
-                    ),
-                    ("task_identity", Json::string(self.context.task.id())),
-                    ("eligible_at_this_cut", Json::Bool(true)),
-                    ("scientific_admission", Json::Bool(false)),
-                ]),
-            )?;
+            let evidence = eligibility_evidence(&self.context, &self.evidence)?;
             store
                 .consumers
                 .active
@@ -1405,6 +1440,50 @@ impl OccurrenceStore {
         task_identity: &str,
         fault_stage: u8,
     ) -> Result<ConsumerBegin> {
+        let context = self.consumer_context(parent, task_identity)?;
+        // Worst supported vector value bounds the scalar/law/interval carriers;
+        // preflight all complete envelopes before BEGIN and numerical work.
+        let template = plan(&context, &Ok(Value::Vector(vec![f64::MAX; 4096])))?;
+        let reservation = context.begin.render().len()
+            + template.candidate.render().len()
+            + template.cut.render().len();
+        let history = self
+            .consumers
+            .records
+            .values()
+            .map(|r| r.bytes.len())
+            .sum::<usize>();
+        require(
+            history
+                .checked_add(reservation)
+                .is_some_and(|n| n <= MAX_HISTORY_BYTES),
+            "CONSUMER_RESOURCE_LIMIT",
+            "complete prospective task records exceed bounded history",
+        )?;
+        self.consumers.active = Some(Active {
+            context: context.clone(),
+            phase: Cell::new(Phase::Begin),
+            intent: None,
+            value: None,
+            rename_attempted: false,
+            rename_completed: false,
+        });
+        let result = write_record(
+            self,
+            context.filename("BEGIN"),
+            &context.begin,
+            fault_stage,
+            1,
+        );
+        if let Err(e) = result {
+            self.consumers.hold(e.code);
+            return Err(e);
+        }
+        self.consumers.begin_count += 1;
+        context.validate(self)?;
+        Ok(ConsumerBegin { context })
+    }
+    fn consumer_context(&self, parent: &CommitRequest, task_identity: &str) -> Result<Context> {
         let parent = commitment::consumer_parent(self, parent)?;
         require(
             self.consumers.active.is_none(),
@@ -1470,55 +1549,88 @@ impl OccurrenceStore {
                 ("attempt_unresolved", Json::Bool(true)),
             ]),
         )?;
-        let context = Context {
+        Ok(Context {
             parent,
             task,
             inputs: values,
             begin,
             index,
-        };
-        // Worst supported vector value bounds the scalar/law/interval carriers;
-        // preflight all complete envelopes before BEGIN and numerical work.
-        let template = plan(&context, &Ok(Value::Vector(vec![f64::MAX; 4096])))?;
-        let reservation = context.begin.render().len()
-            + template.candidate.render().len()
-            + template.cut.render().len();
-        let history = self
-            .consumers
-            .records
-            .values()
-            .map(|r| r.bytes.len())
-            .sum::<usize>();
-        require(
-            history
-                .checked_add(reservation)
-                .is_some_and(|n| n <= MAX_HISTORY_BYTES),
-            "CONSUMER_RESOURCE_LIMIT",
-            "complete prospective task records exceed bounded history",
-        )?;
-        self.consumers.active = Some(Active {
-            context: context.clone(),
-            phase: Cell::new(Phase::Begin),
-            intent: None,
-            value: None,
-            rename_attempted: false,
-            rename_completed: false,
-        });
-        let result = write_record(
-            self,
-            context.filename("BEGIN"),
-            &context.begin,
-            fault_stage,
-            1,
-        );
-        if let Err(e) = result {
-            self.consumers.hold(e.code);
-            return Err(e);
-        }
-        self.consumers.begin_count += 1;
-        context.validate(self)?;
-        Ok(ConsumerBegin { context })
+        })
     }
+
+    pub(crate) fn restore_reconciled_consumer(
+        &mut self,
+        parent: &CommitRequest,
+        task_identity: &str,
+    ) -> Result<(ConsumerCommitRequest, Json, String, String)> {
+        let context = self.consumer_context(parent, task_identity)?;
+        let begin_name = context.filename("BEGIN");
+        let candidate_name = context.filename("CANDIDATE");
+        let commit_name = context.filename("COMMIT");
+        let retained = crate::recovery::decode_record(self.retained_record_bytes(&candidate_name)?)
+            .ok_or_else(|| {
+                ConsumerError::new(
+                    "RECOVERY_CONSUMER_ENCODING",
+                    "invalid original consumer candidate",
+                )
+            })?;
+        let result = field(field(&retained, "descriptor")?, "result")?;
+        let value = decode_retained_result(result, &context.task.ty)?;
+        let plan = plan(&context, &value)?;
+        require(
+            self.retained_record_bytes(&begin_name)? == context.begin.render()
+                && self.retained_record_bytes(&candidate_name)? == plan.candidate.render()
+                && self.retained_record_bytes(&commit_name)? == plan.cut.render(),
+            "RECOVERY_CONSUMER_CUT",
+            "original consumer records differ from the checked task, exact input grants or committed result",
+        )?;
+        let invocation = context.invocation_json();
+        let eligibility = eligibility_evidence(&context, &plan.candidate)?.render();
+        for name in [begin_name, candidate_name, commit_name] {
+            let original = self.take_retained_record(&name)?;
+            let meta = original.file.metadata().map_err(io)?;
+            let record = Record {
+                name: original.name,
+                bytes: original.bytes,
+                stamp: Stamp::from(&meta),
+                file: original.file,
+            };
+            record.verify(self.path())?;
+            self.consumers.attempted.insert(name.clone());
+            self.consumers.records.insert(name, record);
+        }
+        require(
+            self.consumers.retained_bytes() <= MAX_HISTORY_BYTES,
+            "RECOVERY_CONSUMER_LIMIT",
+            "original consumer history exceeds the registered unit bound",
+        )?;
+        self.consumers.begin_count += 1;
+        self.consumers.invocations += 1;
+        self.consumers.candidates += 1;
+        if let Some(owner) = &context.task.method_owner {
+            self.consumers.methods.insert(owner.clone());
+        }
+        if context.task.kind == "observation" {
+            self.consumers.observations += 1;
+        }
+        self.consumers.accepted.insert(
+            context.task.logical().to_owned(),
+            Accepted {
+                context: context.clone(),
+                value: value.clone(),
+                plan: plan.clone(),
+            },
+        );
+        let cut = plan.cut.clone();
+        let request = ConsumerCommitRequest {
+            context,
+            value,
+            plan,
+        };
+        request.validate(self)?;
+        Ok((request, cut, invocation, eligibility))
+    }
+
     pub fn prepare_consumer_invocation(
         &mut self,
         begin: ConsumerBegin,
@@ -1574,6 +1686,14 @@ impl OccurrenceStore {
         self.commit_consumer_inner(request, 0)
             .map_err(|e| e.bind(self))
     }
+    #[cfg(test)]
+    pub(crate) fn stage_consumer_candidate_without_cut(
+        &mut self,
+        request: &ConsumerCommitRequest,
+    ) -> Result<ConsumerDisposition> {
+        self.commit_consumer_inner(request, 4)
+    }
+
     pub fn resolve_consumer(
         &mut self,
         request: &ConsumerCommitRequest,
