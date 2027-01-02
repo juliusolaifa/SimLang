@@ -405,6 +405,8 @@ def inspect(*,source: Path,root: Path,engine: Path,occurrence: str,study: str | 
             need(sd['source_identity']==ids['source']['sha256']
                  and sd['binding_identity']==ids['binding']['sha256'],
                  'RECOVERY_SNAPSHOT_BINDING','snapshot source identity differs')
+            inference_report=all('inference_reports' in scenario
+                                 for scenario in checked['scientific']['descriptor']['scenarios'])
             for item in sd['selection']:
                 idx=item['task_identity']
                 matched=[(n,v[0]) for n,v in records.items()
@@ -420,7 +422,13 @@ def inspect(*,source: Path,root: Path,engine: Path,occurrence: str,study: str | 
                      and item['contribution_key']==cd['contribution_key']
                      and item['contribution']==cd['result'],
                      'RECOVERY_SELECTION_LINK',f'selection disagrees with {filename}')
-            if expanded:
+                if inference_report:
+                    candidate=payloads[filename.replace('-COMMIT.json','-CANDIDATE.json')]
+                    selection=candidate['descriptor']['selection']
+                    need('selection' not in item
+                         and item['selection_identity']==identity('simlang/evaluation/selection/v1', selection),
+                         'RECOVERY_SELECTION_LINK','compact selection differs from original evaluated operands')
+            if expanded or inference_report:
                 links=sd['unit_closure_references_v1']
                 need('unit_closures' not in sd and len(links)==sd['scientific_units_completed'],
                      'RECOVERY_CLOSURE_LINK','invalid compact snapshot closure membership')

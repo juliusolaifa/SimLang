@@ -140,7 +140,11 @@ fn bounded(j: &Json) -> Result<String> {
     require(
         bytes.len() <= occurrence::MAX_REGISTRATION_BYTES,
         "EVALUATION_RECORD_LIMIT",
-        "complete evaluation metadata exceeds its registered record ceiling",
+        &format!(
+            "complete evaluation metadata requires {} bytes against its {}-byte record ceiling",
+            bytes.len(),
+            occurrence::MAX_REGISTRATION_BYTES
+        ),
     )?;
     Ok(bytes)
 }
@@ -1151,7 +1155,13 @@ pub fn prepare(
     options: OccurrenceOptions,
 ) -> Result<PreparedEvaluation> {
     let producer = serial::prepare(document, options)?;
-    let plan = derive(&producer)?;
+    let plan = derive(&producer).map_err(|error| {
+        if error.code == "EVALUATION_RECORD_LIMIT" {
+            EvaluationError::new(error.code, format!("evaluation plan: {}", error.message))
+        } else {
+            error
+        }
+    })?;
     producer.evaluation_resource_admission(plan.additional_records, plan.additional_history)?;
     let metadata_admission = metadata_preflight(&producer, &plan)?;
     Ok(PreparedEvaluation {
@@ -2247,7 +2257,13 @@ impl EvaluationStudy {
             let operand = self.producer.evaluation_operand(&task.operand_task)?;
             let reference = reference(&task.target)?;
             let accepted = self.accepted.get(i);
-            rows.push(binding_row(task, &operand, &reference, accepted));
+            rows.push(binding_row(
+                task,
+                &operand,
+                &reference,
+                accepted,
+                !self.plan.inference_requests.is_empty(),
+            )?);
         }
         Ok(rows)
     }
@@ -2418,7 +2434,9 @@ impl EvaluationStudy {
             "registered snapshot ceiling reached",
         )?;
         let version = self.snapshots.len() + 1;
-        let closure_evidence = if self.plan.units == serial::REGRESSION_UNITS {
+        let closure_evidence = if self.plan.units == serial::REGRESSION_UNITS
+            || !self.plan.inference_requests.is_empty()
+        {
             (
                 "unit_closure_references_v1",
                 Json::Array(
@@ -3302,8 +3320,24 @@ fn metadata_preflight(producer: &PreparedSerial, plan: &Plan) -> Result<Json> {
         ("source_request", plan.report.clone()),
         ("envelope_reservation", Json::string("x".repeat(16384))),
     ]);
-    let report_bytes = bounded(&report_reservation)?.len();
-    let snapshot_bytes = snapshot_reservation(producer, plan)?;
+    let report_bytes = bounded(&report_reservation)
+        .map_err(|error| {
+            EvaluationError::new(
+                error.code,
+                format!("public report reservation: {}", error.message),
+            )
+        })?
+        .len();
+    let snapshot_bytes = snapshot_reservation(producer, plan).map_err(|error| {
+        if error.code == "EVALUATION_RECORD_LIMIT" {
+            EvaluationError::new(
+                error.code,
+                format!("immutable snapshot reservation: {}", error.message),
+            )
+        } else {
+            error
+        }
+    })?;
     Ok(Json::object(vec![
         ("max_report_tables", Json::number(MAX_REPORT_TABLES)),
         ("max_report_cells", Json::number(max_cells)),
@@ -3335,8 +3369,22 @@ fn binding_row(
     operand: &EvaluationOperand,
     reference: &Numeric,
     accepted: Option<&Accepted>,
-) -> Json {
-    Json::object(vec![
+    compact: bool,
+) -> Result<Json> {
+    let selection = operand_selection(task, operand, reference);
+    let selection = if compact {
+        (
+            "selection_identity",
+            Json::string(
+                identity::identify("simlang/evaluation/selection/v1", &canonical(&selection))
+                    .map_err(|e| EvaluationError::new(e.code, e.message))?
+                    .sha256,
+            ),
+        )
+    } else {
+        ("selection", selection)
+    };
+    Ok(Json::object(vec![
         (
             "selection_key",
             Json::string(key(
@@ -3355,7 +3403,7 @@ fn binding_row(
         ("evaluation_name", Json::string(task.name())),
         ("operation", Json::string(task.operation())),
         ("eligibility", Json::string("Eligible")),
-        ("selection", operand_selection(task, operand, reference)),
+        selection,
         (
             "disposition",
             Json::string(if accepted.is_none() {
@@ -3378,7 +3426,7 @@ fn binding_row(
             "contribution",
             accepted.map_or(Json::Null, |a| numeric_json(&a.contribution)),
         ),
-    ])
+    ]))
 }
 
 fn canonical_rows(
@@ -3462,6 +3510,8 @@ fn snapshot_reservation(producer: &PreparedSerial, plan: &Plan) -> Result<usize>
     let mut canonical = BTreeMap::new();
     let mut commits = BTreeMap::new();
     let mut groups: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    let inference = !plan.inference_requests.is_empty();
+    let closure_references = plan.units == serial::REGRESSION_UNITS || inference;
     for (i, task) in plan.tasks.iter().enumerate() {
         let operand = EvaluationOperand {
             value: Err(realization::RealizationError {
@@ -3488,7 +3538,13 @@ fn snapshot_reservation(producer: &PreparedSerial, plan: &Plan) -> Result<usize>
             commit: stub.clone(),
             contribution: unavailable.clone(),
         };
-        selected.push(binding_row(task, &operand, &unavailable, Some(&accepted)));
+        selected.push(binding_row(
+            task,
+            &operand,
+            &unavailable,
+            Some(&accepted),
+            inference,
+        )?);
         for (key, row) in canonical_rows(task, &operand, &unavailable)? {
             canonical.insert(key, row);
         }
@@ -3557,7 +3613,7 @@ fn snapshot_reservation(producer: &PreparedSerial, plan: &Plan) -> Result<usize>
                 ("scientific_units_completed", Json::number(unit)),
             ],
         );
-        if plan.units == serial::REGRESSION_UNITS {
+        if closure_references {
             // Check the individual original record before reserving its fixed-size
             // reference in the snapshot. Recovery authenticates both records.
             bounded(&closure)?;
@@ -3617,7 +3673,6 @@ fn snapshot_reservation(producer: &PreparedSerial, plan: &Plan) -> Result<usize>
         fields.push(("unit_dispositions", Json::Array(dispositions)));
         cells.push(Json::object(fields));
     }
-    let inference = !plan.inference_requests.is_empty();
     let reductions = if inference {
         &plan.inference_requests
     } else {
@@ -3637,7 +3692,7 @@ fn snapshot_reservation(producer: &PreparedSerial, plan: &Plan) -> Result<usize>
         ("selection", Json::Array(selected)),
         ("cells", Json::Array(cells)),
         (
-            if plan.units == serial::REGRESSION_UNITS {
+            if closure_references {
                 "unit_closure_references_v1"
             } else {
                 "unit_closures"
