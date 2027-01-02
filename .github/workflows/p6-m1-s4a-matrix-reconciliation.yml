@@ -1,0 +1,77 @@
+name: SimLang P6 M1 S4A exact Book IV reconciliation
+on:
+  push:
+    branches:
+      - 'phase6/m1-s4a-matrix-reconciliation'
+permissions:
+  contents: read
+concurrency:
+  group: simlang-m1-s4a-matrix-reconciliation
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify base lineage, frozen scientific source and required authority files
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/m1-s4a"
+          mkdir -p "$out"
+          test "$GITHUB_REF" = refs/heads/phase6/m1-s4a-matrix-reconciliation
+          test "$(uname -sm)" = "Linux x86_64"
+          git merge-base --is-ancestor 61c206c079243ba1fa8a651f09d02e5aef3b4b84 HEAD
+          test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
+          git diff --exit-code 61c206c079243ba1fa8a651f09d02e5aef3b4b84 HEAD -- native SimLang qualification/a3-r1/A3_RegressionAndCountModel.siml qualification/a4/A4_StatisticalInference.siml
+          git diff --name-only 61c206c079243ba1fa8a651f09d02e5aef3b4b84 HEAD | tee "$out/changed-paths.txt"
+          while IFS= read -r path; do
+            case "$path" in
+              qualification/p6-m1-s4/*|.github/workflows/p6-m1-s4a-matrix-reconciliation.yml) ;;
+              *) echo "Unregistered S4A path: $path"; exit 1;;
+            esac
+            sha256sum -- "$path"
+          done < "$out/changed-paths.txt" | tee "$out/SOURCE.sha256"
+          test "$(git hash-object qualification/p6-m1-s4/BOOK_IV_NATIVE_CAPABILITY_MATRIX_AUTHORITY.tsv)" = e825b47593224511ddfc696f6fffa681e3b1b7ee
+      - name: Check every original Book IV gate and reject false closure
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/m1-s4a"
+          python3 -B qualification/p6-m1-s4/audit.py --evidence "$out" | tee "$out/qualify.log"
+          python3 -B - <<'PY'
+          import importlib.util, pathlib, tempfile
+          source=pathlib.Path("qualification/p6-m1-s4/audit.py").resolve()
+          spec=importlib.util.spec_from_file_location("m1_s4_audit",source)
+          a=importlib.util.module_from_spec(spec);spec.loader.exec_module(a)
+          auth=a.ROOT/"BOOK_IV_NATIVE_CAPABILITY_MATRIX_AUTHORITY.tsv"
+          original=(a.ROOT/"S4_RECONCILIATION.tsv").read_text()
+          cases=[
+           original.replace("S4-01","S4-02",1),
+           original.replace("Bounded A3 standalone fitting\tCL\tS3D_SCOPED_ADOPTED_REVIEW_FULL_ROW","Bounded A3 standalone fitting\tIN\tS3D_SCOPED_ADOPTED_REVIEW_FULL_ROW",1),
+           original.replace("Prediction\tCL\tUNRECONCILED","Prediction\tCL\tS3D_SCOPED_ADOPTED_REVIEW_FULL_ROW",1)
+          ]
+          assert all(c!=original for c in cases),"missing negative mutation"
+          with tempfile.TemporaryDirectory() as temp:
+              for i,case in enumerate(cases):
+                  candidate=pathlib.Path(temp)/f"case-{i}.tsv";candidate.write_text(case)
+                  try:a.validate(auth,candidate)
+                  except AssertionError: pass
+                  else:raise AssertionError(f"unqualified S4A mutation accepted: {i}")
+          print("S4A PASS: 3 independent negative registration controls")
+          PY
+      - name: Retain exact audit receipt
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/m1-s4a"
+          find . -type f ! -name EVIDENCE.sha256 -print0 | sort -z | xargs -0 sha256sum > EVIDENCE.sha256
+      - name: Publish read-only qualification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simlang-m1-s4a-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/m1-s4a/
+          if-no-files-found: error
+          retention-days: 90
