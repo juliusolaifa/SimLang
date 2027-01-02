@@ -10,6 +10,8 @@ use crate::exact::Exact;
 use crate::frontend::Json;
 use crate::identity::{self, CanonicalValue};
 use crate::numerics;
+use crate::registered_fit::{self, FitCall, FitValue, Projection};
+use crate::regression::Coefficient;
 use crate::rng;
 use std::collections::BTreeMap;
 
@@ -244,6 +246,7 @@ pub(crate) enum Value {
     Vector(Vec<f64>),
     StudentT(f64),
     Interval(f64, f64),
+    RegressionFit(FitValue),
 }
 impl Value {
     fn scalar(&self) -> Result<f64> {
@@ -284,6 +287,7 @@ impl Value {
                 ("name", Json::string("StudentT")),
                 ("df_bits", Json::string(bits(*v))),
             ]),
+            Self::RegressionFit(fit) => fit.json(),
             Self::Interval(a, b) => Json::object(vec![
                 ("kind", Json::string("interval")),
                 ("lower_bits", Json::string(bits(*a))),
@@ -422,6 +426,108 @@ fn numeric_binary(op: &str, a: Value, b: Value) -> Result<Value> {
     };
     scalar(value)
 }
+fn eval_native_fit(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
+    let call = FitCall::parse(node).ok_or_else(|| {
+        RealizationError::new(
+            "FIT_MODEL_PROFILE",
+            "exact registered native formula and row arguments required",
+        )
+    })?;
+    let operand = |formal: &str| {
+        env.get(formal).cloned().ok_or_else(|| {
+            RealizationError::new(
+                "FIT_OBSERVATION_SCOPE",
+                "authenticated model or observed operand is missing",
+            )
+        })?
+    };
+    let Value::Exact(family) = operand(call.family_formal)? else {
+        return Err(RealizationError::new(
+            "FIT_MODEL_PROFILE",
+            "exact model family required",
+        ));
+    };
+    let family = family
+        .to_u64()
+        .and_then(registered_fit::family)
+        .ok_or_else(|| {
+            RealizationError::new("FIT_MODEL_PROFILE", "unsupported regression family")
+        })?;
+    let (Value::Vector(x), Value::Vector(y)) = (
+        operand(call.predictor_formal)?,
+        operand(call.response_formal)?,
+    ) else {
+        return Err(RealizationError::new(
+            "FIT_OBSERVATION_SCOPE",
+            "two admitted ordered row vectors required",
+        ));
+    };
+    Ok(Value::RegressionFit(FitValue::compute(
+        family, call.model, &x, &y,
+    )))
+}
+
+fn eval_fit_projection(
+    node: &Json,
+    op: Projection,
+    env: &BTreeMap<String, Result<Value>>,
+) -> Result<Value> {
+    let (name, axis) = registered_fit::parse_projection(node, op).ok_or_else(|| {
+        RealizationError::new("FIT_PROJECTION", "registered fit coordinate required")
+    })?;
+    let fit = env
+        .get(name)
+        .cloned()
+        .ok_or_else(|| RealizationError::new("FIT_PROJECTION", "fit producer is missing"))??;
+    let Value::RegressionFit(fit) = fit else {
+        return Err(RealizationError::new(
+            "FIT_PROJECTION",
+            "authorized fit carrier required",
+        ));
+    };
+    let terms = fit.result.map_err(|reason| {
+        RealizationError::new(
+            registered_fit::refusal_code(reason),
+            "registered fitted estimates are unavailable",
+        )
+    })?;
+    if op == Projection::ResidualDf {
+        return Ok(Value::Exact(Exact::integer(
+            fit.residual_df().expect("available fit") as i128,
+        )?));
+    }
+    match (op, terms[axis]) {
+        (Projection::Estimate, Coefficient::Estimated { value, .. }) => scalar(value),
+        (Projection::Estimate, Coefficient::StructurallyFixedZero) => {
+            Ok(Value::Exact(Exact::integer(0)?))
+        }
+        (
+            Projection::StandardError,
+            Coefficient::Estimated {
+                standard_error: Some(se),
+                ..
+            },
+        ) => scalar(se),
+        (
+            Projection::StandardError,
+            Coefficient::Estimated {
+                standard_error: None,
+                ..
+            },
+        ) => Err(RealizationError::new(
+            "FIT_STANDARD_ERROR_UNAVAILABLE",
+            "estimated coordinate has no eligible SE",
+        )),
+        (Projection::StandardError, Coefficient::StructurallyFixedZero) => {
+            Err(RealizationError::new(
+                "FIT_STRUCTURALLY_FIXED_COORDINATE",
+                "fixed coordinate has no estimated SE",
+            ))
+        }
+        (Projection::ResidualDf, _) => unreachable!(),
+    }
+}
+
 pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result<Value> {
     let node = ungroup(node)?;
     match text(node, "tag")? {
@@ -463,7 +569,13 @@ pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result
             )
         }
         "call" => {
+            if registered_fit::is_fit(node) {
+                return eval_native_fit(node, env);
+            }
             let name = text(ungroup(field(node, "callee")?)?, "name")?;
+            if let Some(operation) = registered_fit::projection_name(name) {
+                return eval_fit_projection(node, operation, env);
+            }
             match name {
                 "mean" | "sd" => {
                     let args = arguments(node, &["x"])?;
@@ -581,7 +693,21 @@ fn inspect_expression(node: &Json, budget: &mut usize) -> Result<()> {
         }
         "superscript_power" => inspect_expression(field(node, "base")?, budget)?,
         "call" => {
+            if registered_fit::is_fit(node) {
+                return require(
+                    FitCall::parse(node).is_some(),
+                    "FIT_MODEL_PROFILE",
+                    "unregistered native fit expression",
+                );
+            }
             let operation = text(ungroup(field(node, "callee")?)?, "name")?;
+            if let Some(projection) = registered_fit::projection_name(operation) {
+                return require(
+                    registered_fit::parse_projection(node, projection).is_some(),
+                    "FIT_PROJECTION",
+                    "unregistered fit coordinate expression",
+                );
+            }
             require(
                 matches!(
                     operation,
@@ -663,6 +789,11 @@ pub(crate) fn validate_value(value: Value, ty: &Json) -> Result<Value> {
                 numerics::checked_finite(*v)?;
             }
         }
+        Value::RegressionFit(_) => require(
+            domain == registered_fit::DOMAIN,
+            "FIT_CARRIER",
+            "registered fit has the wrong carrier",
+        )?,
         Value::StudentT(_) => require(
             domain == "StudentT",
             "REALIZATION_CARRIER",

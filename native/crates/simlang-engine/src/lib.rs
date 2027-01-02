@@ -13,6 +13,7 @@ pub mod occurrence;
 mod ordered_rows;
 pub mod realization;
 pub mod recovery;
+mod registered_fit;
 pub mod regression;
 pub mod rng;
 pub mod serial;

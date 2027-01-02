@@ -744,6 +744,9 @@ fn decode_retained_result(result: &Json, output_type: &Json) -> Result<Numeric> 
                 .map(|n| crate::recovery::decode_binary64(n).ok_or_else(invalid))
                 .collect::<Result<_>>()?,
         ),
+        "registered_regression_fit" => Value::RegressionFit(
+            crate::registered_fit::FitValue::decode(value).ok_or_else(invalid)?,
+        ),
         "law" if text(value, "name")? == "StudentT" => Value::StudentT(bits("df_bits")?),
         "interval" => Value::Interval(bits("lower_bits")?, bits("upper_bits")?),
         _ => return Err(invalid()),

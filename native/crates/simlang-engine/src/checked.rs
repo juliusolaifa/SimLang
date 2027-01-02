@@ -70,6 +70,7 @@ pub enum Carrier {
     Boolean,
     Law,
     Interval,
+    RegisteredFit,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -95,6 +96,11 @@ impl PortType {
             Carrier::Boolean => self.domain == "Boolean",
             Carrier::Law => matches!(self.domain.as_str(), "Normal" | "StudentT"),
             Carrier::Interval => self.domain == "Interval",
+            Carrier::RegisteredFit => {
+                self.domain == crate::registered_fit::DOMAIN
+                    && self.kind == ScientificKind::Ordinary
+                    && self.shape.is_empty()
+            }
         };
         need(
             domain_ok,
@@ -437,6 +443,7 @@ fn port_type(value: &Json) -> Result<PortType> {
         "boolean" => Carrier::Boolean,
         "law" => Carrier::Law,
         "interval" => Carrier::Interval,
+        "registered_fit" => Carrier::RegisteredFit,
         _ => {
             return Err(diagnostic(
                 "plan",

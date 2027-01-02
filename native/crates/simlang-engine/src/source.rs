@@ -6,6 +6,7 @@
 use crate::exact::Exact;
 use crate::frontend::{Diagnostic, Json, Span};
 use crate::ordered_rows;
+use crate::registered_fit::{self, FitCall, Projection};
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::checked::{
@@ -63,6 +64,7 @@ impl Type {
             "Boolean" => "boolean",
             "StudentT" | "Normal" => "law",
             "Interval" => "interval",
+            registered_fit::DOMAIN => "registered_fit",
             _ => "real",
         }
     }
@@ -1100,6 +1102,40 @@ fn infer(
                 "a scoped mathematical binding shadows this registered operation; scalar values are not callable",
             )?;
             match op {
+                "coefficient_coordinate"
+                | "standard_error_coordinate"
+                | "residual_degrees_of_freedom" => {
+                    let projection =
+                        registered_fit::projection_name(op).expect("registered projection");
+                    let (fit, _) =
+                        registered_fit::parse_projection(node, projection).ok_or_else(|| {
+                            error(
+                                node,
+                                "FIT_PROJECTION",
+                                "a registered fit and exact coordinate required",
+                            )
+                        })?;
+                    let fitted = env
+                        .get(fit)
+                        .filter(|value| value.ty.domain == registered_fit::DOMAIN)
+                        .ok_or_else(|| {
+                            error(
+                                node,
+                                "FIT_PROJECTION",
+                                "registered same-method fit operand required",
+                            )
+                        })?;
+                    Ok(Value {
+                        ty: Type::scalar(match projection {
+                            Projection::Estimate => "Real",
+                            Projection::StandardError => "PositiveReal",
+                            Projection::ResidualDf => "PositiveInteger",
+                        }),
+                        exact: None,
+                        boolean: None,
+                        dependencies: fitted.dependencies.clone(),
+                    })
+                }
                 "mean" | "sd" => {
                     let args = arguments(node, &["x"])?;
                     let input = infer(args[0], env, builder, scope)?;
@@ -1819,6 +1855,78 @@ fn replication(node: &Json) -> Result<(u64, u64, Json)> {
     ))
 }
 
+fn bind_fit(
+    expression: &Json,
+    inputs: &[Json],
+    env: &BTreeMap<String, Value>,
+    row_scope: Option<(&str, &str, &str)>,
+) -> Result<Value> {
+    let call = FitCall::parse(expression).ok_or_else(|| {
+        error(
+            expression,
+            "FIT_MODEL_PROFILE",
+            "only registered native y ~ x and y ~ 1 model forms are supported",
+        )
+    })?;
+    let (predictor, response, model_factor) = row_scope.ok_or_else(|| {
+        error(
+            expression,
+            "FIT_OBSERVATION_SCOPE",
+            "native regression requires the registered ordered observation pair",
+        )
+    })?;
+    for (formal, origin, name) in [
+        (call.predictor_formal, "observed", predictor),
+        (call.response_formal, "observed", response),
+        (call.family_formal, "context", model_factor),
+    ] {
+        need(
+            inputs.iter().any(|input| {
+                let source = child(input, "source");
+                text(input, "name") == formal
+                    && text(source, "form") == origin
+                    && text(source, "name") == name
+            }),
+            expression,
+            "FIT_OBSERVATION_SCOPE",
+            "model and observed operands must come from the exact registered projections of this occurrence",
+        )?;
+    }
+    let mut fitted = Value::typed(Type::scalar(registered_fit::DOMAIN));
+    for formal in [
+        call.predictor_formal,
+        call.response_formal,
+        call.family_formal,
+    ] {
+        fitted.dependencies.extend(env[formal].dependencies.clone());
+    }
+    Ok(fitted)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct FitProjection<'a> {
+    fit: &'a str,
+    coordinate: usize,
+    kind: Projection,
+}
+
+fn fit_projection<'a>(
+    expression: &'a Json,
+    locals: &BTreeMap<String, FitProjection<'a>>,
+) -> Option<FitProjection<'a>> {
+    let node = ungroup(expression);
+    if tag(node) == "name" {
+        return locals.get(text(node, "name")).copied();
+    }
+    let kind = registered_fit::projection_name(text(child(node, "callee"), "name"))?;
+    let (fit, coordinate) = registered_fit::parse_projection(node, kind)?;
+    Some(FitProjection {
+        fit,
+        coordinate,
+        kind,
+    })
+}
+
 struct MethodResult {
     descriptor: Json,
     ports: BTreeMap<String, (Port, String, String)>,
@@ -1834,6 +1942,7 @@ fn method(
     observed: &BTreeMap<String, Value>,
     targets: &BTreeMap<String, Target>,
     truth_sources: &BTreeSet<String>,
+    row_scope: Option<(&str, &str, &str)>,
     builder: &mut Builder,
 ) -> Result<MethodResult> {
     let call = ungroup(child(invocation, "expression"));
@@ -2052,6 +2161,9 @@ fn method(
     let mut locals = Vec::new();
     let mut port_descriptors = Vec::new();
     let mut ports: BTreeMap<String, (Port, String, String)> = BTreeMap::new();
+    let mut local_fit_projections = BTreeMap::new();
+    let mut estimate_fit_projections = BTreeMap::new();
+    let mut fit_dependent = BTreeSet::new();
     let mut estimate_ports: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut estimate_totals: BTreeMap<String, usize> = BTreeMap::new();
     for entry in array(definition, "body") {
@@ -2095,10 +2207,28 @@ fn method(
         }
         let expression = child(entry, "expression");
         reject_target_values(expression, &target_names)?;
-        let value = infer(expression, &env, builder, scope)?;
+        let is_fit = registered_fit::is_fit(expression);
+        let value = if is_fit {
+            need(
+                tag(entry) == "binding",
+                entry,
+                "FIT_MODEL_PROFILE",
+                "a native fit must be a committed local producer",
+            )?;
+            bind_fit(expression, &input_descriptors, &env, row_scope)?
+        } else {
+            infer(expression, &env, builder, scope)?
+        };
+        let depends_on_fit = is_fit
+            || value
+                .dependencies
+                .keys()
+                .any(|name| fit_dependent.contains(name));
+        let projection = fit_projection(expression, &local_fit_projections);
+
         if tag(entry) == "binding" {
             need(
-                value.ty.scalar_numeric() || value.ty.domain == "Boolean",
+                value.ty.scalar_numeric() || value.ty.domain == "Boolean" || is_fit,
                 entry,
                 "LOCAL_PROFILE",
                 "the checked method profile permits ordinary scalar locals",
@@ -2112,9 +2242,19 @@ fn method(
                     "an explicit local annotation must equal the inferred type",
                 )?;
             }
+            if depends_on_fit {
+                fit_dependent.insert(name.to_owned());
+            }
+            if let Some(projection) = projection {
+                local_fit_projections.insert(name.to_owned(), projection);
+            }
             let port = builder.node(
                 &key("local", &[scope, name]),
-                "typed_expression",
+                if is_fit {
+                    "stats.regression"
+                } else {
+                    "typed_expression"
+                },
                 "value",
                 value.ty.graph("ordinary", None),
                 dependencies(&value, "internal"),
@@ -2175,6 +2315,12 @@ fn method(
                     "ESTIMATE_CARRIER",
                     "a scalar numeric estimate expression is required",
                 )?;
+                if depends_on_fit {
+                    let projection = projection.filter(|p| p.kind == Projection::Estimate)
+                        .ok_or_else(|| error(entry, "FIT_ESTIMATE_ASSOCIATION",
+                            "registered fitted estimate requires an exact fit coordinate projection"))?;
+                    estimate_fit_projections.insert(name.to_owned(), projection);
+                }
                 estimate_ports
                     .entry(target_name.to_owned())
                     .or_default()
@@ -2198,6 +2344,19 @@ fn method(
                     "a standard error requires one unique preceding estimate for the same formal target",
                 )?;
                 let estimated = &prior.unwrap()[0];
+                let estimate_fit = estimate_fit_projections.get(estimated);
+                if depends_on_fit || estimate_fit.is_some() {
+                    need(
+                        projection.zip(estimate_fit).is_some_and(|(se, point)| {
+                            se.kind == Projection::StandardError
+                                && se.fit == point.fit
+                                && se.coordinate == point.coordinate
+                        }),
+                        entry,
+                        "FIT_SE_ASSOCIATION",
+                        "statistical SE requires the same registered fit and coefficient coordinate as its associated estimate",
+                    )?;
+                }
                 let estimated_port = &ports[estimated].0;
                 association = Json::object(vec![
                     ("producer", Json::string(&estimated_port.producer)),
@@ -2892,6 +3051,9 @@ pub(crate) fn bind(
                 &observed,
                 &targets,
                 &truth_sources,
+                row_source
+                    .as_ref()
+                    .map(|source| (source.predictors, draw_name, text(source.model, "name"))),
                 &mut builder,
             )?;
             method_descriptors.push(result.descriptor.clone());
