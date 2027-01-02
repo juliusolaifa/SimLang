@@ -12,6 +12,7 @@ mod likelihood_order;
 pub mod numerics;
 pub mod occurrence;
 mod ordered_rows;
+mod probability;
 pub mod realization;
 pub mod recovery;
 mod registered_fit;

@@ -208,7 +208,18 @@ impl Request {
     pub fn validate(&self) -> RngResult<()> {
         self.address.validate()?;
         identity(&self.contract)?;
-        bounded(self.budget, 1, MAX_OFFSET)
+        if matches!(
+            self.contract.as_str(),
+            crate::probability::POINT_CONTRACT | crate::probability::BERNOULLI_ENDPOINT_CONTRACT
+        ) {
+            require(
+                self.budget == 0,
+                "BUDGET",
+                "a registered deterministic law has an exact zero-word effect",
+            )
+        } else {
+            bounded(self.budget, 1, MAX_OFFSET)
+        }
     }
 }
 

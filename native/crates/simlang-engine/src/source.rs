@@ -3599,6 +3599,7 @@ pub(crate) fn bind(
         "SAMPLER_PROFILE",
         "a direct registered generator law is required",
     )?;
+    let scalar_family = crate::probability::Family::named(law_name);
     let (law_args, row_source) = if law_name == ordered_rows::LAW {
         (
             vec![],
@@ -3624,18 +3625,22 @@ pub(crate) fn bind(
             "observe(...) must name the declared draw",
         )?;
         need(
-            law_name == "Normal",
+            law_name == "Normal" || scalar_family.is_some(),
             law,
             "SAMPLER_PROFILE",
-            "only registered scalar Normal and ordered regression laws are planned",
+            "only registered scalar or ordered regression laws are planned",
         )?;
         need(
-            !factors.iter().any(|factor| factor.name == "Normal"),
+            !factors.iter().any(|factor| factor.name == law_name),
             law,
             "SHADOWED_OPERATION",
-            "a design factor shadows the registered Normal law constructor",
+            "a design factor shadows the registered law constructor",
         )?;
-        (arguments(law, &["mean", "variance"])?, None)
+        let formals = scalar_family.map_or_else(
+            || vec!["mean", "variance"],
+            |family| vec![family.parameter()],
+        );
+        (arguments(law, &formals)?, None)
     };
 
     let target_block = sections["targets"];
@@ -3770,31 +3775,88 @@ pub(crate) fn bind(
         } = if let Some(row_source) = &row_source {
             bind_ordered_rows(row_source, draw, &row, &mut builder, &scenario_id)?
         } else {
-            let mean = infer(law_args[0], &row, &mut builder, &scenario_id)?;
-            let variance = infer(law_args[1], &row, &mut builder, &scenario_id)?;
-            requirement(
-                &mut builder,
-                &scenario_id,
-                "NORMAL_MEAN",
-                "Real",
-                &mean,
-                law,
-            )?;
-            requirement(
-                &mut builder,
-                &scenario_id,
-                "NORMAL_VARIANCE",
-                "PositiveReal",
-                &variance,
-                law,
-            )?;
-            need(
-                mean.exact.is_some() && variance.exact.is_some(),
-                law,
-                "GENERATOR_PREMISE",
-                "Normal parameters require resolved exact deterministic design premises",
-            )?;
-            let mut generator_inputs = combine(&mean, &variance);
+            let (
+                operation,
+                domain,
+                words_per_observation,
+                mut generator_inputs,
+                parameters,
+                obligation,
+            ) = if let Some(family) = scalar_family {
+                let parameter = infer(law_args[0], &row, &mut builder, &scenario_id)?;
+                need(
+                    parameter.ty.scalar_numeric(),
+                    law_args[0],
+                    "LAW_PARAMETER_TYPE",
+                    "a numeric scalar law parameter is required",
+                )?;
+                let exact = parameter.exact.clone().ok_or_else(|| {
+                    error(
+                        law_args[0],
+                        "GENERATOR_PREMISE",
+                        "a registered scalar law requires an exact design parameter",
+                    )
+                })?;
+                let admitted =
+                    crate::probability::ScalarLaw::new(family, exact).map_err(|code| {
+                        error(
+                            law_args[0],
+                            code,
+                            "parameter lies outside the registered exact or represented law domain",
+                        )
+                    })?;
+                (
+                    family.operation(),
+                    family.result_domain(),
+                    admitted.words_per_observation(),
+                    parameter.dependencies.clone(),
+                    vec![
+                        (family.parameter(), parameter.value_json()),
+                        (
+                            "represented_parameter",
+                            Json::string(admitted.represented_bits()),
+                        ),
+                        ("sampler_profile", Json::string(admitted.contract())),
+                    ],
+                    "REGISTERED_SCALAR_SAMPLER",
+                )
+            } else {
+                let mean = infer(law_args[0], &row, &mut builder, &scenario_id)?;
+                let variance = infer(law_args[1], &row, &mut builder, &scenario_id)?;
+                requirement(
+                    &mut builder,
+                    &scenario_id,
+                    "NORMAL_MEAN",
+                    "Real",
+                    &mean,
+                    law,
+                )?;
+                requirement(
+                    &mut builder,
+                    &scenario_id,
+                    "NORMAL_VARIANCE",
+                    "PositiveReal",
+                    &variance,
+                    law,
+                )?;
+                need(
+                    mean.exact.is_some() && variance.exact.is_some(),
+                    law,
+                    "GENERATOR_PREMISE",
+                    "Normal parameters require resolved exact deterministic design premises",
+                )?;
+                (
+                    "Normal.sample",
+                    "Real",
+                    2,
+                    combine(&mean, &variance),
+                    vec![
+                        ("mean", mean.value_json()),
+                        ("variance", variance.value_json()),
+                    ],
+                    "NORMAL_NUMERICAL_SAMPLER",
+                )
+            };
             let explicit_count = !matches!(child(draw, "count"), Json::Null);
             let count = if explicit_count {
                 let value = infer(child(draw, "count"), &row, &mut builder, &scenario_id)?;
@@ -3820,8 +3882,16 @@ pub(crate) fn bind(
                 "DRAW_COUNT_LIMIT",
                 "Normal draw count exceeds 4096",
             )?;
+            if scalar_family.is_some() {
+                need(
+                    explicit_count && count > 0,
+                    draw,
+                    "LAW_RESULT_SHAPE",
+                    "this registered scalar-law generator requires an explicit positive sample extent",
+                )?;
+            }
             let draw_type = Type {
-                domain: "Real".to_owned(),
+                domain: domain.to_owned(),
                 shape: if explicit_count {
                     vec![count as usize]
                 } else {
@@ -3831,7 +3901,7 @@ pub(crate) fn bind(
             let draw_id = key("draw", &[&scenario_id, draw_name]);
             let raw_port = builder.node(
                 &draw_id,
-                "Normal.sample",
+                operation,
                 draw_name,
                 draw_type.graph("ordinary", None),
                 generator_inputs
@@ -3841,7 +3911,7 @@ pub(crate) fn bind(
             )?;
             builder.obligation(
                 &scenario_id,
-                "NORMAL_NUMERICAL_SAMPLER",
+                obligation,
                 "pending_native_realization_qualification",
                 law,
             )?;
@@ -3868,26 +3938,24 @@ pub(crate) fn bind(
                     Value::typed(draw_type.clone()).with_port(draw_name, projection),
                 );
             }
-            let words = count.checked_mul(2).ok_or_else(|| {
-                error(
-                    draw,
-                    "RNG_BUDGET",
-                    "Normal primitive-word obligation overflow",
-                )
-            })?;
-            let descriptor = Json::object(vec![
+            let words = count
+                .checked_mul(words_per_observation as u64)
+                .ok_or_else(|| error(draw, "RNG_BUDGET", "primitive-word obligation overflow"))?;
+            let mut fields = vec![
                 ("name", Json::string(draw_name)),
                 ("producer", Json::string(draw_id)),
-                ("law", Json::string("Normal")),
+                ("law", Json::string(law_name)),
                 ("law_revision", Json::string("r1")),
-                ("mean", mean.value_json()),
-                ("variance", variance.value_json()),
+            ];
+            fields.extend(parameters);
+            fields.extend([
                 ("count", Json::number(count as usize)),
                 ("type", draw_type.json()),
                 ("words_per_unit", Json::string(words.to_string())),
                 ("words_consumed", Json::number(0)),
                 ("realization", Json::string("pending")),
             ]);
+            let descriptor = Json::object(fields);
             BoundGenerator {
                 descriptor,
                 observed,
@@ -4357,6 +4425,8 @@ pub(crate) fn bind(
                 "profile",
                 Json::string(if row_source.is_some() {
                     "M1-balanced-ordered-regression-prospective-v1"
+                } else if scalar_family.is_some() {
+                    "M1-registered-scalar-probability-prospective-v1"
                 } else {
                     "M1-scalar-shared-Normal-prospective-v1"
                 }),

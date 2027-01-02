@@ -618,6 +618,11 @@ fn prepare_checked_occurrence(
                 crate::ordered_rows::EFFECT,
                 law.words_per_row() * number(generator, "count")?,
             )
+        } else if let Some(law) = crate::probability::ScalarLaw::decode(generator) {
+            (
+                law.contract(),
+                law.words_per_observation() * number(generator, "count")?,
+            )
         } else {
             (
                 "normal-cosine-two-word-candidate-v1",
@@ -737,7 +742,9 @@ fn prepare_checked_occurrence(
                 ]);
                 let task_id = identify("simlang/occurrence/task/v1", &task_descriptor)?;
                 let eligible = id == text(generator, "producer")?
-                    && matches!(operation, "Normal.sample" | crate::ordered_rows::OPERATION);
+                    && (matches!(operation, "Normal.sample" | crate::ordered_rows::OPERATION)
+                        || crate::probability::ScalarLaw::decode(generator)
+                            .is_some_and(|law| law.family.operation() == operation));
                 let witnesses = if eligible {
                     declaration_witnesses(
                         document, scenario, replicate, &task_id, node, &nodes, &grants,

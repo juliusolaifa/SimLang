@@ -1191,8 +1191,11 @@ fn lower(document: &VerifiedDocument, purpose: LoweringPurpose) -> Result<Lowere
         let generator = field(scenario, "generator")?;
         let law = text(generator, "law")?;
         let ordered = law == crate::ordered_rows::LAW;
+        let scalar = crate::probability::ScalarLaw::decode(generator);
         require(
-            law == "Normal" || crate::ordered_rows::RowLaw::decode(generator).is_some(),
+            law == "Normal"
+                || crate::ordered_rows::RowLaw::decode(generator).is_some()
+                || (purpose == LoweringPurpose::GovernedOccurrence && scalar.is_some()),
             "REALIZATION_LAW_PROFILE",
             "generator must bind an eligible scalar Normal or ordered row law",
         )?;
@@ -1210,7 +1213,7 @@ fn lower(document: &VerifiedDocument, purpose: LoweringPurpose) -> Result<Lowere
             "REALIZATION_RESOURCE_LIMIT",
             "qualification sample count exceeds 8192",
         )?;
-        if !ordered {
+        if law == "Normal" {
             let mu = Exact::parse(text(generator, "mean")?)?;
             let variance = Exact::parse(text(generator, "variance")?)?;
             let absolute_mu = Exact::new(mu.numerator().abs(), mu.denominator())?;

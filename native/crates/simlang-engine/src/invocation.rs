@@ -53,6 +53,7 @@ pub(crate) struct Progress {
     invocations: Cell<usize>,
     transforms: Cell<usize>,
     poisson: Cell<bool>,
+    scalar_law: Cell<Option<&'static str>>,
     candidates: Cell<usize>,
     verification_steps: Cell<usize>,
     committed: Cell<bool>,
@@ -70,6 +71,7 @@ impl Default for Progress {
             invocations: Cell::new(0),
             transforms: Cell::new(0),
             poisson: Cell::new(false),
+            scalar_law: Cell::new(None),
             candidates: Cell::new(0),
             verification_steps: Cell::new(0),
             committed: Cell::new(false),
@@ -143,7 +145,7 @@ impl Progress {
             ),
             (
                 "normal_transform_calls",
-                Json::number(if self.poisson.get() {
+                Json::number(if self.poisson.get() || self.scalar_law.get().is_some() {
                     0
                 } else {
                     self.transforms.get()
@@ -182,6 +184,13 @@ impl Progress {
             ("production_dispatch_authorized", Json::Bool(false)),
             ("resume_authorized", Json::Bool(false)),
         ];
+        if let Some(profile) = self.scalar_law.get() {
+            fields.push(("scalar_sampler_profile", Json::string(profile)));
+            fields.push((
+                "scalar_transform_calls",
+                Json::number(self.transforms.get()),
+            ));
+        }
         fields.push((
             "poisson_inverse_cdf_calls",
             Json::number(if self.poisson.get() {
@@ -350,6 +359,7 @@ pub(crate) struct Source {
 enum Sampling {
     Normal { mean: Exact, variance: Exact },
     Rows(ordered_rows::RowLaw),
+    Scalar(crate::probability::ScalarLaw),
 }
 
 impl Sampling {
@@ -357,6 +367,7 @@ impl Sampling {
         match self {
             Self::Normal { .. } => 2,
             Self::Rows(law) => law.words_per_row(),
+            Self::Scalar(law) => law.words_per_observation(),
         }
     }
 
@@ -364,6 +375,7 @@ impl Sampling {
         match self {
             Self::Normal { .. } => TRANSFORM,
             Self::Rows(_) => ordered_rows::EFFECT,
+            Self::Scalar(law) => law.contract(),
         }
     }
 
@@ -371,9 +383,19 @@ impl Sampling {
         match self {
             Self::Normal { .. } => ("normal_profile", numerics::NORMAL_PROFILE_ID),
             Self::Rows(_) => ("row_sampling_profile", ordered_rows::PROFILE),
+            Self::Scalar(law) => ("scalar_sampling_profile", law.contract()),
         }
     }
 
+    fn account_family(&self, progress: &Progress) {
+        progress
+            .poisson
+            .set(matches!(self, Self::Rows(law) if law.words_per_row() == 1));
+        progress.scalar_law.set(match self {
+            Self::Scalar(law) => Some(law.contract()),
+            _ => None,
+        });
+    }
     fn sample(
         &self,
         n: usize,
@@ -391,6 +413,9 @@ impl Sampling {
             .map_err(|error| error.code),
             Self::Rows(law) => {
                 law.sample(n, row, &batch.uniforms[start..], &batch.numerators[start..])
+            }
+            Self::Scalar(law) => {
+                law.sample((self.words_per_row() != 0).then(|| batch.numerators[start]))
             }
         }
     }
@@ -413,11 +438,16 @@ fn context_fields(source: &Source) -> Result<(Json, rng::Cursor, Sampling, usize
     let generator = field(&source.task, "generator_parameters")?;
     let effect = field(field(&source.task, "effect")?, "descriptor")?;
     let node = field(task, "node")?;
+    let scalar = crate::probability::ScalarLaw::decode(generator);
+    let operation = text(task, "operation")?;
     require(
-        matches!(
-            (text(task, "operation")?, text(generator, "law")?),
+        (matches!(
+            (operation, text(generator, "law")?),
             ("Normal.sample", "Normal") | (ordered_rows::OPERATION, ordered_rows::LAW)
-        ) && field(&source.task, "begin_eligible")? == &Json::Bool(true),
+        ) || scalar
+            .as_ref()
+            .is_some_and(|law| law.family.operation() == operation))
+            && field(&source.task, "begin_eligible")? == &Json::Bool(true),
         "INVOCATION_TASK_PROFILE",
         "only the exact registered and eligible generator is supported",
     )?;
@@ -455,6 +485,8 @@ fn context_fields(source: &Source) -> Result<(Json, rng::Cursor, Sampling, usize
                 "ordered row parameters differ from the approved profile",
             )
         })?)
+    } else if let Some(law) = scalar {
+        Sampling::Scalar(law)
     } else {
         let mean = Exact::parse(text(generator, "mean")?)?;
         let variance = Exact::parse(text(generator, "variance")?)?;
@@ -486,10 +518,19 @@ fn context_fields(source: &Source) -> Result<(Json, rng::Cursor, Sampling, usize
         "exact registered generator output is required",
     )?;
     let ty = field(&outputs[0], "type")?;
+    let domain = match &sampling {
+        Sampling::Scalar(law) => law.family.result_domain(),
+        _ => "Real",
+    };
+    let carrier = if domain == "Natural" {
+        "exact_integer"
+    } else {
+        "real"
+    };
     require(
         text(ty, "kind")? == "ordinary"
-            && text(ty, "carrier")? == "real"
-            && text(ty, "domain")? == "Real"
+            && text(ty, "carrier")? == carrier
+            && text(ty, "domain")? == domain
             && field(ty, "target")? == &Json::Null
             && field(ty, "shape")? == &Json::Array(vec![Json::number(n)]),
         "INVOCATION_PORT",
@@ -580,6 +621,10 @@ fn context_fields(source: &Source) -> Result<(Json, rng::Cursor, Sampling, usize
         ],
         Sampling::Rows(_) => vec![
             ("ordered_row_parameters", generator.clone()),
+            (profile.0, Json::string(profile.1)),
+        ],
+        Sampling::Scalar(_) => vec![
+            ("scalar_law_parameters", generator.clone()),
             (profile.0, Json::string(profile.1)),
         ],
     };
@@ -1006,8 +1051,8 @@ impl<'a> ScopedInvocation<'a> {
             // Irreversible entry precedes every possible scientific primitive.
             progress.phase.set(Phase::Running);
             progress.invocations.set(1);
-            progress.poisson.set(context.sampling.words_per_row() == 1);
-            progress.words.set(None);
+            context.sampling.account_family(progress);
+            progress.words.set((context.words() == 0).then_some(0));
             fault(fault_stage, 2)?;
             let batch = rng::draw(
                 &context.source.registry,
@@ -1303,6 +1348,16 @@ pub(crate) fn restore_admitted(
             })
         })
         .collect::<Result<Vec<_>>>()?;
+    if let Sampling::Scalar(law) = &context.sampling {
+        require(
+            sample.iter().enumerate().all(|(index, value)| {
+                law.sample(numerators.get(index).copied())
+                    .is_ok_and(|expected| value.to_bits() == expected.to_bits())
+            }),
+            "RECOVERY_GENERATOR_CORRESPONDENCE",
+            "retained scalar sample differs from the registered atom or original grid decision",
+        )?;
+    }
     let payload = Payload {
         batch: rng::PrimitiveBatch {
             numerators,
@@ -1327,7 +1382,7 @@ pub(crate) fn restore_admitted(
     progress.candidates.set(1);
     progress.words.set(Some(steps as usize));
     progress.transforms.set(context.count);
-    progress.poisson.set(context.sampling.words_per_row() == 1);
+    context.sampling.account_family(progress);
     progress.verification_steps.set(steps as usize);
     *progress.invocation_identity.borrow_mut() = Some(context.identity.clone());
     *progress.candidate_identity.borrow_mut() = Some(text(&candidate, "identity")?.to_owned());
