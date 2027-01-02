@@ -391,10 +391,7 @@ fn reduce(operation: &str, values: &[f64]) -> Numeric {
 /// Deterministic numerical qualification only; no task, store or admission.
 pub fn reduction_fixture(operation: &str, values: &[f64]) -> Result<String> {
     require(
-        matches!(
-            operation,
-            "bias" | "rmse" | "coverage" | "coefficient_error"
-        ),
+        matches!(operation, "bias" | "rmse" | "coverage"),
         "EVALUATION_OPERATION",
         "unsupported metric reduction",
     )?;
@@ -548,22 +545,20 @@ impl EvaluationStudy {
                     "original coefficient cohorts differ in unit or target identity",
                 )?;
             }
-            let complete = selected
-                .iter()
-                .flat_map(|group| group.iter())
-                .all(|(cursor, _)| self.accepted.get(*cursor).is_some());
-            let committed = first
-                .iter()
-                .filter(|(cursor, _)| self.accepted.get(*cursor).is_some())
-                .count();
-            let available = first
-                .iter()
-                .filter(|(cursor, _)| {
+            let available_at = |index: usize, require_operand: bool| {
+                selected.iter().all(|group| {
                     self.accepted
-                        .get(*cursor)
-                        .is_some_and(|accept| accept.contribution.is_ok())
+                        .get(group[index].0)
+                        .is_some_and(|accept| !require_operand || accept.contribution.is_ok())
                 })
+            };
+            let committed = (0..declared)
+                .filter(|index| available_at(*index, false))
                 .count();
+            let available = (0..declared)
+                .filter(|index| available_at(*index, true))
+                .count();
+            let complete = committed == declared;
             let gaussian =
                 text(field(&original.target, "statistical_contract")?, "family")? == "Gaussian";
             let mut value = Json::Null;
@@ -822,7 +817,10 @@ fn derive(prepared: &PreparedSerial) -> Result<Plan> {
             )?;
             let operation = text(definition, "operation")?;
             require(
-                matches!(operation, "bias" | "rmse" | "coverage"),
+                matches!(
+                    operation,
+                    "bias" | "rmse" | "coverage" | "coefficient_error"
+                ),
                 "EVALUATION_OPERATION",
                 "only registered scalar metrics and ordered coefficient contributions are supported",
             )?;
@@ -908,6 +906,16 @@ fn derive(prepared: &PreparedSerial) -> Result<Plan> {
                 "EVALUATION_ROLE",
                 "exact role and nominal target required",
             )?;
+            if operation == "coefficient_error" {
+                require(
+                    text(operand_type, "domain")? == "Real"
+                        && list(operand_type, "shape")? == [Json::number(2)]
+                        && text(field(target, "statistical_contract")?, "role")?
+                            == "regression_coefficients",
+                    "EVALUATION_COEFFICIENT_CARRIER",
+                    "exact ordered coefficient target and estimate carrier required",
+                )?;
+            }
             require(
                 text(reference, "producer")?
                     == key("target", &[generator.scenario(), text(target, "name")?])

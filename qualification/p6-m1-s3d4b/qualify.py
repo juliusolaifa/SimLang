@@ -1,7 +1,6 @@
 """Verify the frozen A3 metric contract with a bounded native pilot."""
 import argparse
 import importlib.util
-import itertools
 import json
 import math
 from pathlib import Path
@@ -145,15 +144,15 @@ def main():
     ).replace("replicates = 4", "replicates = 2")
     source = evidence / "bounded-a3-pilot.sl"
     source.write_text(fixture)
-    for label, old, new, code in [
-        ("pair-op", "paired_difference(FullBias, RestrictedBias)", "paired_difference(FullMSE, RestrictedBias)", "EVALUATION_PAIRED_COHORT"),
-        ("pair-identity", "paired_difference(FullBias, RestrictedBias)", "paired_difference(FullBias, FullBias)", "EVALUATION_PAIRED_COHORT"),
-        ("unknown-mcse", "mcse(FullBias)", "mcse(FullFailure)", "UNCERTAINTY_PROFILE"),
+    for label, old, new, code, exit_code in [
+        ("pair-op", "paired_difference(FullBias, RestrictedBias)", "paired_difference(FullMSE, RestrictedBias)", "EVALUATION_PAIRED_COHORT", 3),
+        ("pair-identity", "paired_difference(FullBias, RestrictedBias)", "paired_difference(FullBias, FullBias)", "EVALUATION_PAIRED_COHORT", 3),
+        ("unknown-mcse", "mcse(FullBias)", "mcse(FullFailure)", "UNCERTAINTY_PROFILE", 4),
     ]:
         q.require(old in fixture, "negative control requires a changed source")
         changed = evidence / f"{label}.sl"
         changed.write_text(fixture.replace(old, new, 1))
-        q.refusal(q.cli(binary, evidence, "check", str(changed), name=label), code, 3)
+        q.refusal(q.cli(binary, evidence, "check", str(changed), name=label), code, exit_code)
     root = evidence / "fresh-pilot"
     result = q.cli(binary, evidence, "run", "--fresh", str(source), "--root", str(root),
                    "--occurrence", LABEL, name="pilot")
