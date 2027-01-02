@@ -1134,8 +1134,8 @@ enum State {
     Poisoned,
 }
 
-/// Exclusive fresh writer. It is not Clone, has no importer and has no reopen or
-/// recovery constructor. Dropping it closes the lock but never deletes records.
+/// Exclusive writer. Dropping it closes the locks but never deletes records.
+/// Only the fresh constructor currently grants dispatch authority.
 #[derive(Debug)]
 pub struct OccurrenceStore {
     prepared: PreparedOccurrence,
@@ -2053,11 +2053,7 @@ fn root_fault(selected: u8, point: u8) -> Result<()> {
     Ok(())
 }
 
-fn create_store_inner(
-    prepared: PreparedOccurrence,
-    root: &Path,
-    fault_stage: u8,
-) -> Result<OccurrenceStore> {
+fn checked_root(root: &Path, source_store: &str) -> Result<(Directory, PathBuf)> {
     need(
         root.is_absolute()
             && root.to_str().is_some_and(|s| s.len() <= MAX_PATH_BYTES)
@@ -2083,12 +2079,22 @@ fn create_store_inner(
         "qualification root must use its exact canonical pathname without aliases",
     )?;
     let root_directory = checked_directory(root, true)?;
-    let target = root.join(&prepared.source_store);
+    let target = root.join(source_store);
     need(
         target.to_str().is_some_and(|s| s.len() <= MAX_PATH_BYTES),
         "OCCURRENCE_STORE_PATH",
         "resolved store path exceeds its byte limit",
     )?;
+
+    Ok((root_directory, target))
+}
+
+fn create_store_inner(
+    prepared: PreparedOccurrence,
+    root: &Path,
+    fault_stage: u8,
+) -> Result<OccurrenceStore> {
+    let (root_directory, target) = checked_root(root, &prepared.source_store)?;
 
     // An existing exact source store keeps its historical refusal. No record is
     // opened for authority and no root reservation is created on this path.
@@ -2282,7 +2288,7 @@ fn create_store_inner(
         bounded_json(&registration_json, MAX_REGISTRATION_BYTES).map_err(|e| e.store(false))?;
     let registration = write_record(directory, REGISTRATION_FILE, registration_bytes)
         .map_err(|e| e.store(false))?;
-    let store = OccurrenceStore {
+    let store = OriginalRegistration {
         prepared,
         directories,
         root_record,
@@ -2290,18 +2296,288 @@ fn create_store_inner(
         owner,
         registration,
         registration_id,
-        begin: None,
-        state: Cell::new(State::Registered),
-        invocation_progress: invocation::Progress::default(),
-        commitment: commitment::State::default(),
-        consumers: crate::consumers::State::default(),
-        serial_context: None,
-        serial_frames: Vec::new(),
-        serial_records: BTreeMap::new(),
-        serial_held: Cell::new(false),
-    };
+    }
+    .into_store();
     store.checked_live()?;
     Ok(store)
+}
+
+struct OriginalRegistration {
+    prepared: PreparedOccurrence,
+    directories: Vec<Directory>,
+    root_record: Record,
+    root_identity: String,
+    owner: Record,
+    registration: Record,
+    registration_id: String,
+}
+
+impl OriginalRegistration {
+    fn into_store(self) -> OccurrenceStore {
+        OccurrenceStore {
+            prepared: self.prepared,
+            directories: self.directories,
+            root_record: self.root_record,
+            root_identity: self.root_identity,
+            owner: self.owner,
+            registration: self.registration,
+            registration_id: self.registration_id,
+            begin: None,
+            state: Cell::new(State::Registered),
+            invocation_progress: invocation::Progress::default(),
+            commitment: commitment::State::default(),
+            consumers: crate::consumers::State::default(),
+            serial_context: None,
+            serial_frames: Vec::new(),
+            serial_records: BTreeMap::new(),
+            serial_held: Cell::new(false),
+        }
+    }
+}
+
+/// Exclusive custody of an exact registered occurrence at the no-attempt cut.
+/// Retains both original kernel locks. This interface has no dispatch methods.
+#[derive(Debug)]
+pub struct RegisteredOccurrenceCustody {
+    store: OccurrenceStore,
+}
+
+impl RegisteredOccurrenceCustody {
+    pub fn verify(&self) -> Result<()> {
+        self.store.checked_live()
+    }
+
+    pub fn registration_identity(&self) -> &str {
+        self.store.serial_registration_identity()
+    }
+}
+
+/// Recheck the original on-disk source and authenticate a registration with
+/// no further publications. A populated history requires its own custody gate.
+pub fn reopen_registered_occurrence(
+    source: &Path,
+    root: &Path,
+    study: Option<&str>,
+    options: OccurrenceOptions,
+) -> Result<RegisteredOccurrenceCustody> {
+    let document = checked_recovery_source(source, study)?;
+    let prepared = prepare_occurrence(&document, options)?;
+    let store = reopen_registration(prepared, root)?.into_store();
+    store.checked_live()?;
+    Ok(RegisteredOccurrenceCustody { store })
+}
+
+pub(crate) fn checked_recovery_source(
+    source: &Path,
+    study: Option<&str>,
+) -> Result<VerifiedDocument> {
+    need(
+        cfg!(all(target_os = "linux", target_arch = "x86_64")),
+        "RECOVERY_PLATFORM",
+        "original native recovery requires Linux x86_64",
+    )?;
+    need(
+        BUILD_COMMIT.len() == 40
+            && BUILD_COMMIT
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
+        "RECOVERY_BUILD",
+        "original native recovery requires an explicit build revision",
+    )?;
+    let locator = source
+        .to_str()
+        .ok_or_else(|| OccurrenceError::new("RECOVERY_SOURCE", "source locator must be UTF-8"))?;
+    need(
+        source.is_absolute()
+            && source.as_os_str() == fs::canonicalize(source).map_err(io_error)?.as_os_str(),
+        "RECOVERY_SOURCE",
+        "the exact canonical absolute source locator is required",
+    )?;
+    let before = fs::symlink_metadata(source).map_err(io_error)?;
+    let limit = crate::frontend::MAX_SOURCE_BYTES as u64;
+    need(
+        before.is_file() && before.len() <= limit,
+        "RECOVERY_SOURCE",
+        "bounded regular source required",
+    )?;
+    let file = File::open(source).map_err(io_error)?;
+    let stamp = Stamp::from(&before);
+    need(
+        Stamp::from(&file.metadata().map_err(io_error)?) == stamp,
+        "RECOVERY_SOURCE",
+        "source changed while opening",
+    )?;
+    let mut bytes = Vec::new();
+    (&file)
+        .take(limit + 1)
+        .read_to_end(&mut bytes)
+        .map_err(io_error)?;
+    need(
+        bytes.len() as u64 == stamp.bytes
+            && Stamp::from(&fs::symlink_metadata(source).map_err(io_error)?) == stamp,
+        "RECOVERY_SOURCE",
+        "source binding changed while reading",
+    )?;
+    crate::checked::check_and_plan(&bytes, locator, study)
+        .map_err(|e| OccurrenceError::new("RECOVERY_SOURCE", e.to_string()))
+}
+
+fn reopen_registration(prepared: PreparedOccurrence, root: &Path) -> Result<OriginalRegistration> {
+    let (root_directory, target) = checked_root(root, &prepared.source_store)?;
+    check_ancestor_roles(root, true)?;
+    let local = RecoveryMount::for_root(&root_directory.file)?;
+    let root_json = envelope(
+        "simlang/occurrence/root-owner/v1",
+        root_owner_descriptor(&prepared, &root_directory)?,
+    )?;
+    let root_record =
+        reopen_exact_record(&root_directory, ROOT_FILE, &root_json, 16_384, &local, true)?;
+    let root_identity = text(&root_json, "identity")?.to_owned();
+
+    let mut directories = vec![root_directory];
+    let mut path = root.to_owned();
+    for part in Path::new(&prepared.source_store).components() {
+        path.push(part);
+        let directory = checked_directory(&path, true)?;
+        local.verify(&directory.file)?;
+        directories.push(directory);
+    }
+    for index in 0..directories.len() - 1 {
+        check_inventory(&directories[index], &container_entries(&directories, index))?;
+    }
+    let directory = directories.last().expect("source store has a component");
+    debug_assert_eq!(directory.path, target);
+    let store_scope = store_scope_descriptor(
+        &prepared,
+        &directories[0],
+        directory.stamp,
+        &root_identity,
+        root_record.stamp,
+        container_evidence(&directories),
+    );
+    let owner_json = envelope(
+        "simlang/occurrence/owner/v1",
+        owner_descriptor(&prepared, &store_scope),
+    )?;
+    let owner = reopen_exact_record(directory, OWNER_FILE, &owner_json, 16_384, &local, true)?;
+    let registration_json = envelope(
+        "simlang/occurrence/registration/v1",
+        registration_descriptor(
+            &prepared,
+            store_scope,
+            root_json,
+            text(&owner_json, "identity")?,
+            owner.stamp,
+        ),
+    )?;
+    let registration = reopen_exact_record(
+        directory,
+        REGISTRATION_FILE,
+        &registration_json,
+        MAX_REGISTRATION_BYTES,
+        &local,
+        false,
+    )?;
+    Ok(OriginalRegistration {
+        prepared,
+        directories,
+        root_record,
+        root_identity,
+        owner,
+        registration,
+        registration_id: text(&registration_json, "identity")?.to_owned(),
+    })
+}
+
+fn reopen_exact_record(
+    directory: &Directory,
+    name: &str,
+    expected: &Json,
+    limit: usize,
+    local: &RecoveryMount,
+    lock: bool,
+) -> Result<Record> {
+    let path = directory.path.join(name);
+    let before = fs::symlink_metadata(&path).map_err(io_error)?;
+    check_regular(&before)?;
+    let file = File::open(&path).map_err(io_error)?;
+    local.verify(&file)?;
+    if lock {
+        file.try_lock()
+            .map_err(|e| OccurrenceError::new("RECOVERY_LIVE_OWNER", format!("{name}: {e}")))?;
+    }
+    let record = Record {
+        name: name.to_owned(),
+        bytes: bounded_json(expected, limit)?,
+        stamp: Stamp::from(&before),
+        file,
+    };
+    check_record(directory, &record)?;
+    Ok(record)
+}
+
+/// Require one explicitly supported local mount. The mount ID is read from the
+/// open object, including for a bind mount, rather than inferred from its path.
+struct RecoveryMount {
+    id: u64,
+    uid: u32,
+}
+
+impl RecoveryMount {
+    fn for_root(root: &File) -> Result<Self> {
+        let id = Self::mount_id(root)?;
+        let status = fs::read_to_string("/proc/self/status").map_err(io_error)?;
+        let uid = status
+            .lines()
+            .find_map(|line| {
+                line.strip_prefix("Uid:")?
+                    .split_whitespace()
+                    .nth(1)?
+                    .parse()
+                    .ok()
+            })
+            .ok_or_else(Self::unsupported)?;
+        let mounts = fs::read_to_string("/proc/self/mountinfo").map_err(io_error)?;
+        let filesystem = mounts.lines().find_map(|line| {
+            let (fields, details) = line.split_once(" - ")?;
+            (fields.split_whitespace().next()?.parse::<u64>().ok()? == id)
+                .then(|| details.split_whitespace().next())
+                .flatten()
+        });
+        need(
+            matches!(filesystem, Some("ext4" | "xfs" | "btrfs" | "tmpfs")),
+            "RECOVERY_STORE_PROFILE",
+            "original store requires an admitted local filesystem",
+        )?;
+        let mount = Self { id, uid };
+        mount.verify(root)?;
+        Ok(mount)
+    }
+
+    fn unsupported() -> OccurrenceError {
+        OccurrenceError::new(
+            "RECOVERY_STORE_PROFILE",
+            "local mount or effective owner is unverifiable",
+        )
+    }
+
+    fn mount_id(file: &File) -> Result<u64> {
+        use std::os::fd::AsRawFd;
+        let info = fs::read_to_string(format!("/proc/self/fdinfo/{}", file.as_raw_fd()))
+            .map_err(io_error)?;
+        info.lines()
+            .find_map(|line| line.strip_prefix("mnt_id:")?.trim().parse().ok())
+            .ok_or_else(Self::unsupported)
+    }
+
+    fn verify(&self, file: &File) -> Result<()> {
+        need(
+            file.metadata().map_err(io_error)?.uid() == self.uid
+                && Self::mount_id(file)? == self.id,
+            "RECOVERY_STORE_PROFILE",
+            "all original store objects must share the effective owner and local mount",
+        )
+    }
 }
 
 #[cfg(test)]
@@ -2371,6 +2647,121 @@ mod tests {
         visit(root, root, &mut records);
         records
     }
+    fn recovery_fixture() -> (PrivateRoot, PrivateRoot, PathBuf, OccurrenceStore) {
+        let source_root = PrivateRoot::new();
+        let source = source_root.0.join("original.sl");
+        fs::write(&source, MEAN).unwrap();
+        let document = check_and_plan(MEAN.as_bytes(), source.to_str().unwrap(), None).unwrap();
+        let root = PrivateRoot::new();
+        let store = prepare_occurrence(&document, OccurrenceOptions::new("recovery"))
+            .unwrap()
+            .create_under_root(&root.0)
+            .unwrap();
+        (source_root, root, source, store)
+    }
+
+    fn reopen(source: &Path, root: &Path) -> Result<RegisteredOccurrenceCustody> {
+        reopen_registered_occurrence(source, root, None, OccurrenceOptions::new("recovery"))
+    }
+
+    #[test]
+    fn original_registration_custody_reacquires_both_locks_without_writing() {
+        let (_source_root, root, source, original) = recovery_fixture();
+        let registration_id = original.serial_registration_identity().to_owned();
+        let before = retained_tree(&root.0);
+        assert_eq!(
+            reopen(&source, &root.0).unwrap_err().code,
+            "RECOVERY_LIVE_OWNER"
+        );
+        drop(original);
+        let recovered = reopen(&source, &root.0).unwrap();
+        assert_eq!(recovered.registration_identity(), registration_id);
+        recovered.verify().unwrap();
+        for path in [
+            root.0.join(ROOT_FILE),
+            recovered.store.path().join(OWNER_FILE),
+        ] {
+            assert!(File::open(path).unwrap().try_lock().is_err());
+        }
+        assert_eq!(
+            reopen(&source, &root.0).unwrap_err().code,
+            "RECOVERY_LIVE_OWNER"
+        );
+        assert_eq!(before, retained_tree(&root.0));
+        drop(recovered);
+        assert_eq!(
+            reopen(&source, &root.0).unwrap().registration_identity(),
+            registration_id
+        );
+    }
+
+    #[test]
+    fn original_registration_custody_refuses_source_locator_study_and_byte_drift() {
+        let (source_root, root, source, original) = recovery_fixture();
+        drop(original);
+        let before = retained_tree(&root.0);
+        let other_locator = source_root.0.join("same-bytes.sl");
+        fs::copy(&source, &other_locator).unwrap();
+        assert!(reopen(&other_locator, &root.0).is_err());
+        assert!(
+            reopen_registered_occurrence(
+                &source,
+                &root.0,
+                Some("DifferentStudy"),
+                OccurrenceOptions::new("recovery")
+            )
+            .is_err()
+        );
+        fs::write(&source, format!("{MEAN}\n")).unwrap();
+        assert!(reopen(&source, &root.0).is_err());
+        assert_eq!(before, retained_tree(&root.0));
+    }
+
+    #[test]
+    fn original_registration_custody_refuses_moved_root_and_equivalent_owner_replacement() {
+        let (_source_root, root, source, original) = recovery_fixture();
+        let owner_path = original.path().join(OWNER_FILE);
+        drop(original);
+        let before = retained_tree(&root.0);
+        let parent = PrivateRoot::new();
+        let moved = parent.0.join("moved");
+        fs::rename(&root.0, &moved).unwrap();
+        assert!(reopen(&source, &moved).is_err());
+        assert_eq!(retained_tree(&moved), before);
+        fs::rename(&moved, &root.0).unwrap();
+        let held = File::open(&owner_path).unwrap();
+        let bytes = fs::read(&owner_path).unwrap();
+        fs::remove_file(&owner_path).unwrap();
+        create_file(&owner_path).unwrap().write_all(&bytes).unwrap();
+        assert_ne!(
+            held.metadata().unwrap().ino(),
+            fs::metadata(&owner_path).unwrap().ino()
+        );
+        assert!(reopen(&source, &root.0).is_err());
+        assert_eq!(before, retained_tree(&root.0));
+    }
+
+    #[test]
+    fn original_registration_custody_refuses_owner_collision_and_unclassified_publications() {
+        let (_source_root, root, source, original) = recovery_fixture();
+        let store_path = original.path().to_owned();
+        drop(original);
+        let owner = File::open(store_path.join(OWNER_FILE)).unwrap();
+        owner.try_lock().unwrap();
+        assert_eq!(
+            reopen(&source, &root.0).unwrap_err().code,
+            "RECOVERY_LIVE_OWNER"
+        );
+        drop(owner);
+        let key = store_path.join("UNCLASSIFIED.json");
+        create_file(&key).unwrap();
+        let before = retained_tree(&root.0);
+        assert!(reopen(&source, &root.0).is_err());
+        assert_eq!(before, retained_tree(&root.0));
+        fs::remove_file(key).unwrap();
+        assert!(reopen(&source, &root.0).is_ok());
+    }
+
     #[test]
     fn preparation_binds_complete_roster_without_draws_or_store() {
         for (source, units) in [(MEAN, 4), (BOTH, 8)] {
