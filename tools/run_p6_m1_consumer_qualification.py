@@ -79,7 +79,8 @@ def verify_custody() -> dict:
                       "qualification/p6-m1-governed-invocation/qualification_profile.json",
                       "qualification/p6-m1-governed-invocation/README.md",
                       "native/crates/simlang-engine/examples/commitment_vectors.rs",
-                      "qualification/p6-m1-admission-commit"]
+                      "qualification/p6-m1-admission-commit/qualification_profile.json",
+                      "qualification/p6-m1-admission-commit/README.md"]
     require(not git("diff", ADOPTED_COMMITMENT, "--", *retained_paths),
             "Adopted numerical kernels, examples, thresholds, corpus or BEGIN driver/profile changed")
     evaluator_path = "native/crates/simlang-engine/src/realization.rs"
@@ -99,10 +100,33 @@ def verify_custody() -> dict:
         expected_evaluator = expected_evaluator.replace(old, new)
     require((ROOT / evaluator_path).read_bytes() == expected_evaluator,
             "Numerical evaluator changed beyond four crate-private visibility declarations")
+    commitment_verifier_path = "qualification/p6-m1-admission-commit/verify_commitment.py"
+    expected_commitment_verifier = subprocess.check_output(
+        ["git", "show", f"{ADOPTED_COMMITMENT}:{commitment_verifier_path}"], cwd=ROOT)
+    version_bridge_changes = (
+        (b"    def __init__(self, repo, binary, reference, output):",
+         b"    def __init__(self, repo, binary, reference, output, expected_version=NATIVE_VERSION):"),
+        (b"        super().__init__(repo, binary, reference, output, expected_version=NATIVE_VERSION)",
+         b"        super().__init__(repo, binary, reference, output, expected_version=expected_version)"),
+        (b'    parser.add_argument("--evidence-dir", required=True, type=Path)\n',
+         b'    parser.add_argument("--evidence-dir", required=True, type=Path)\n'
+         b'    parser.add_argument("--native-version", default=NATIVE_VERSION)\n'),
+        (b"        harness = Harness(repo, binary, reference, output)",
+         b"        harness = Harness(repo, binary, reference, output, expected_version=args.native_version)"),
+    )
+    for old, new in version_bridge_changes:
+        require(expected_commitment_verifier.count(old) == 1,
+                "Ambiguous retained commitment verifier version bridge")
+        expected_commitment_verifier = expected_commitment_verifier.replace(old, new)
+    require((ROOT / commitment_verifier_path).read_bytes() == expected_commitment_verifier,
+            "Retained commitment verifier changed beyond four explicit expected-version bridge edits")
     result["numerical_evaluator_algorithm_bytes_preserved"] = True
     result["numerical_evaluator_visibility_changes"] = len(visibility_changes)
     result["adopted_generator_commitment"] = ADOPTED_COMMITMENT
-    result["retained_numerical_kernels_examples_profiles_and_commitment_suite_unchanged"] = True
+    result["retained_numerical_kernels_examples_and_profiles_unchanged"] = True
+    result["retained_commitment_verifier_scientific_and_storage_checks_unchanged"] = True
+    result["retained_commitment_verifier_default_native_version"] = "0.1.0-dev.6"
+    result["retained_commitment_verifier_version_bridge_changes"] = len(version_bridge_changes)
     result["normal_example_sha256"] = digest(copied)
     return result
 
@@ -284,7 +308,7 @@ def run(args: argparse.Namespace, evidence: Path, report: dict) -> None:
     invocation = ROOT / "qualification/p6-m1-governed-invocation"
     runner.command("governed-invocation-contracts", [sys.executable, "-B", str(invocation / "verify_invocation.py"), "--repo", str(ROOT), "--binary", str(invocation_driver), "--r-reference", str(evidence / "r-realization.json"), "--evidence-dir", str(evidence / "governed-invocation"), "--native-version", NATIVE_VERSION])
     commitment = ROOT / "qualification/p6-m1-admission-commit"
-    runner.command("generator-commitment-contracts", [sys.executable, "-B", str(commitment / "verify_commitment.py"), "--repo", str(ROOT), "--binary", str(commitment_driver), "--r-reference", str(evidence / "r-realization.json"), "--evidence-dir", str(evidence / "generator-commitment")])
+    runner.command("generator-commitment-contracts", [sys.executable, "-B", str(commitment / "verify_commitment.py"), "--repo", str(ROOT), "--binary", str(commitment_driver), "--r-reference", str(evidence / "r-realization.json"), "--evidence-dir", str(evidence / "generator-commitment"), "--native-version", NATIVE_VERSION])
     consumers = ROOT / "qualification/p6-m1-governed-consumers"
     runner.command("governed-consumer-contracts", [sys.executable, "-B", str(consumers / "verify_consumers.py"), "--repo", str(ROOT), "--binary", str(consumer_driver), "--r-reference", str(evidence / "r-realization.json"), "--output", str(evidence / "governed-consumers")])
     results = {name: json.loads((evidence / filename).read_bytes()) for name, filename in

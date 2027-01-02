@@ -35,8 +35,8 @@ WORK_KEYS = (
 
 
 class Harness(invocation.Harness):
-    def __init__(self, repo, binary, reference, output):
-        super().__init__(repo, binary, reference, output, expected_version=NATIVE_VERSION)
+    def __init__(self, repo, binary, reference, output, expected_version=NATIVE_VERSION):
+        super().__init__(repo, binary, reference, output, expected_version=expected_version)
         self.profile = loads((HERE / "qualification_profile.json").read_bytes())
         for key in ("absolute", "relative", "additional_scale"):
             require(self.profile["source_observation_comparison"][key] == self.normal_rule[key],
@@ -713,6 +713,7 @@ def main():
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--r-reference", required=True, type=Path)
     parser.add_argument("--evidence-dir", required=True, type=Path)
+    parser.add_argument("--native-version", default=NATIVE_VERSION)
     args = parser.parse_args()
     repo, binary, reference, output = (value.resolve() for value in
                                       (args.repo, args.binary, args.r_reference, args.evidence_dir))
@@ -721,7 +722,7 @@ def main():
     require(not any(output.iterdir()), "fresh empty evidence directory; retain previous attempts")
     harness = None
     try:
-        harness = Harness(repo, binary, reference, output)
+        harness = Harness(repo, binary, reference, output, expected_version=args.native_version)
         report = harness.execute()
     except Exception as error:
         report = {"schema": "SimLang-M1-GeneratorCommitment-IndependentVerification-v1", "status": "FAIL",
