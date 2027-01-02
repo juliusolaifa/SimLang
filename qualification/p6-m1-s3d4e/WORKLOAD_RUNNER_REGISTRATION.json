@@ -1,0 +1,174 @@
+{
+  "schema": "SimLang-P6-M1-S3D4E-WorkloadRunner-v1",
+  "qualification_claim": "One original occurrence per study. Verify an actual same-store Linux interruption and recovery against the frozen R evidence and an independent mathematical oracle. Record absolute costs without a speedup comparison or a separate indexed-performance claim.",
+  "approval_policy": "Technical preparer detached signature plus explicit owner adoption of this exact SHA-256. A3 precedes A4. A4 requires independent A3 PASS, a separate branch and a fresh runner check under this registration. No workflow reruns or second scientific occurrences.",
+  "authority": {
+    "book_iv": "P6-R04 Preregistered performance qualification",
+    "book_iv_section_sha256": "3484292c80d8ebade849a0db87f8f272b592746fd190fdcf3ec96b29e56baafd",
+    "assignment": "M1-S3D4E sections 3\u20139"
+  },
+  "source_authority": {
+    "adopted_main": "9ee3daac18fd465655e5664fc0d0e749338d478e",
+    "adopted_main_tree": "20a9a341b01a54de0765faf9ed4122f8a1208682",
+    "native_build_commit": "cb04f6e53e53657cd881d8a7515f128ca41ae21a",
+    "native_qualified_tree": "9203123f97873185e409f5a9535d1c81ecc14666",
+    "reference_commit": "ee38b7f630baa7f152c7fde92af88762432a3879",
+    "reference_package_tree": "66c0f8a02c523af97a73e98a0a19958871182e6b",
+    "prior_candidate_and_failure_archive_sha256": "1a8df1cedb655ec0492724dd8b74bef04f95a8fd998edfd308b2789f14cac57a"
+  },
+  "runner_class": {
+    "label": "ubuntu-24.04",
+    "os": "Linux",
+    "architecture": "x86_64",
+    "hosting": "GitHub-hosted standard public runner",
+    "filesystem": "local ext4",
+    "bound_worker_count": 1,
+    "native_kernel_threads": 1,
+    "numerical_backend": "existing serial Rust kernels",
+    "remote_rate_or_cpu_model_guarantee": false,
+    "runtime_network": "None required by scientific executable. Network is used for checkout, build dependency/toolchain resolution, and artifact transfer outside the measured workload.",
+    "isolation": "Hosted VM. Require the measured image family and host admission checks. CPU model, image patch, OS caches, NUMA and governor are recorded per job. No dedicated-core, shared-network-latency or fixed cache-state guarantee."
+  },
+  "observed_preflight": {
+    "run": 53326428438,
+    "job": 165146694095,
+    "artifact": 18476762552,
+    "head": "e94c18291cac7e23c08db9f7832b31cb821bcb3b",
+    "artifact_sha256": "b2f0470d6f088386e9f256e70255fbb51da7d5f082192bf25ef9c09e60256ad1",
+    "host_sha256": "2cf39072501c17b5902b7761a755ea996eac6b1df9a00c58282947caed893f2f",
+    "image_version": "20261129.29.1",
+    "cpu": "4 logical CPUs, AMD EPYC 9V74, one NUMA node observed",
+    "physical_memory_bytes": 16760320000,
+    "effective_available_bytes": 15803301888,
+    "postbuild_free_bytes": 90420076544,
+    "checkout_and_build_bytes": 42408920,
+    "open_file_soft_limit": 65536,
+    "open_file_hard_limit": 65536,
+    "storage_smoke": {
+      "elapsed_seconds": 0.02561958200000447,
+      "bytes": 4194304,
+      "sha256": "931b8b883a3f86a9e187c538abeb95490596b23d7440d3a898472a07ce0c5169",
+      "scientific_units": 0,
+      "rng_words": 0,
+      "method_invocations": 0,
+      "boundary": "exclusive creation, file fsync, rename, directory fsync, reopened digest"
+    },
+    "timing_control": "One released test using fixed supplied analytic Poisson fit operands. No scientific occurrence or RNG.",
+    "published_artifact_bytes": 4452945,
+    "build": {
+      "version": "simlang 0.1.0-dev.10 (cb04f6e53e53657cd881d8a7515f128ca41ae21a)",
+      "cli_sha256": "52b4f296b615f58d91c26b62da9d0ea7c379cb07d33b6aadbaa85034eab18551",
+      "custody_driver_sha256": "fea4165383431b5c26636f5fbf12adf482d836c9f8a40b66f67d515187d6ea12",
+      "compiler": "rustc 1.101.0 (4fe83d837 2026-12-22)\nbinary: rustc\ncommit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25\ncommit-date: 2026-12-22\nhost: x86_64-unknown-linux-gnu\nrelease: 1.101.0\nLLVM version: 23.1.8"
+    }
+  },
+  "enforced_caps": {
+    "simultaneous_studies": 1,
+    "scientific_occurrences_per_study": 1,
+    "per_study_scientific_run_and_verification_wall_seconds": 2700,
+    "scientific_dispatch_cutoff_seconds": 2400,
+    "per_process_peak_rss_bytes": 4294967296,
+    "per_process_address_space_safety_cap_bytes": 4294967296,
+    "per_occurrence_native_logical_history_bytes": 6442450944,
+    "minimum_postbuild_preoccurrence_disk_free_bytes": 10737418240,
+    "minimum_effective_available_memory_bytes": 4294967296,
+    "minimum_process_and_system_open_descriptor_headroom": 2960,
+    "additional_local_evidence_bytes": 268435456,
+    "job_timeout_minutes_including_build_and_publication": 60,
+    "remote_artifact_retention_days": 90,
+    "remote_artifact_policy": "Upload directly from retained files without making a second complete local store. Reserve no hosted-service quota. Fail closed on unavailable service, limits or missing artifact digest. Preserve any produced failed evidence."
+  },
+  "measurement": {
+    "clock": "Linux monotonic elapsed for the whole workload and stage boundaries, GNU time -v and Linux process limits for individual commands",
+    "stages": [
+      "Predispatch host/smoke",
+      "new occurrence to verified durable producer boundary",
+      "SIGKILL and retained prefix inventory",
+      "same-store restore and completion, public report",
+      "independent verification and custody"
+    ],
+    "procedure": "Exactly one cold occurrence and one warm same-store recovery per study. Mark the start before the first scientific process and stop after independent verification. Record stage wall/CPU times, RSS, persistent and allocated bytes, largest object, emitted counters and evidence digests. No repeated trials or baseline measurements.",
+    "durability": "Local native authenticated durable records. Genuine Linux SIGKILL at a verified resolved producer boundary, followed only by qualified public same-store recovery. No scenario replication, restart, deliberate ambiguous scientific cut, or automatic workflow rerun. Reuse authenticated no-dispatch refusal controls, and preserve evidence on any unexpected failure.",
+    "exceptions": "No automatic replacement or retry. Stop and retain incomplete evidence at any exceeded constraint, ambiguous frontier, verification discrepancy, lost durable commitment, or unavailable runner. A software correction or different authorized workload can require a new registration."
+  },
+  "studies": {
+    "A3": {
+      "source": "qualification/a3-r1/A3_RegressionAndCountModel.siml",
+      "source_raw_sha256": "23b43775af5b72f029ba8fa7fd69968d8c20ad0321789dccad6a4b1651372443",
+      "nondispatch_plan_sha256": "db284c1fadcd706394fe6ae959ba30ce3cabb003a138e6cf91dc4f1541b239cc",
+      "nondispatch_resource_evidence_sha256": "7aaaf4db79096d835073223429cfe8f283c9747ee7337a91f0ada3eca21eb01a",
+      "verified_inspection_identities": {
+        "source": "652b9bc20615427a8b5dd2ab33c5440e3dc15bc87a943b883b42e360ec447edb",
+        "scientific": "6144040c384efbf98d0fc497345a0aba6e3def276170b92ee56ae278a94e7de4",
+        "execution_request": "13eba8b53a74c2dd56e2b42f1b767cc6c0a40050016e4cf0623b87df7f5c8635",
+        "report_request": "dc3a5cb6c953af12a5b71eb1c603ff4e4216f6ba35989ba088eebe31ef509c02",
+        "binding": "2bea9c88e80ff192a520918695ae358f0e35a90da9afacabfbdae4145d056f4e"
+      },
+      "seed": "20260303/1",
+      "frozen_reference_archive": "SIMLANG_A3_ORIGINAL_PILOT.zip",
+      "frozen_reference_archive_sha256": "893f64edf2a43ebbd251b9f5f04873781bdd9a3c4152587c43ee7f11216d7da8",
+      "native_profiles": "Frozen ordered Gaussian/Poisson row generation with qualified native fixed-design fit and inference eligibility. Preserve scientific withholding. No arbitrary host evaluation or scientific R/Python execution support.",
+      "scientific_counters": {
+        "scenarios": 8,
+        "replications_per_scenario": 4,
+        "units": 32,
+        "attempts": 32,
+        "responses": 960,
+        "primitive_words": 1440,
+        "maximum_fits": 64,
+        "maximum_test_procedure_evaluations": 0,
+        "maximum_intervals": 0,
+        "contributions": 64,
+        "report_cells": 128,
+        "independent_optimizer_calls": 0,
+        "retries": 0,
+        "replacement_datasets": 0,
+        "scientific_replays": 0
+      },
+      "logical_admission": {
+        "historical_bytes_upper_bound": 5148508160,
+        "retained_records": 1927,
+        "conservative_descriptor_demand": 1952
+      }
+    },
+    "A4": {
+      "source": "qualification/a4/A4_StatisticalInference.siml",
+      "source_raw_sha256": "3c9a739ed77a61c672107975e6fbed1d5a1ae8fe8d66b3498c016752b4ea573e",
+      "nondispatch_plan_sha256": "15781048c8595cf4700b780ecd9b3af19819e49fe5e0dcea2780e1298782d52b",
+      "nondispatch_resource_evidence_sha256": "fadf09c725e662fd163868e77d192de66f3c8486959a3fc3e4768e03c3447500",
+      "verified_inspection_identities": {
+        "source": "5cd015e87c335df57f40c4cbcb4075780c4d8e67f6994b5fc7df0228746dbc0b",
+        "scientific": "1d76a3d002d5124aed58c563ecd01285d2b107efc57c56a2f3eba98e73312771",
+        "execution_request": "69977445156546238b9660d756c2a05951c4e9e6a984da3fc91c3942ab6a6f13",
+        "report_request": "328acaede11eb2acc8f254da3dc843b990336e794715b35e65341a32279d8dfa",
+        "binding": "b630aa0914ba2138ca692b5ceb8a756c28e978e2f9f377e9cf5f6f8a522f88f0"
+      },
+      "seed": "20260404/1",
+      "frozen_reference_archive": "SIMLANG_A4_FINAL_READ_ONLY_QUALIFICATION.zip",
+      "frozen_reference_archive_sha256": "381d126288b2d6b67d02e36e92f5c7a3514b79417031b0c9d9f16a5a1d250354",
+      "native_profiles": "Frozen ordered Gaussian/Poisson row generation with qualified native fixed-design fit and inference eligibility. Preserve scientific withholding. No arbitrary host evaluation or scientific R/Python execution support.",
+      "scientific_counters": {
+        "scenarios": 8,
+        "replications_per_scenario": 4,
+        "units": 32,
+        "attempts": 32,
+        "responses": 960,
+        "primitive_words": 1440,
+        "maximum_fits": 48,
+        "maximum_test_procedure_evaluations": 64,
+        "maximum_intervals": 48,
+        "contributions": 112,
+        "report_cells": 352,
+        "independent_optimizer_calls": 0,
+        "retries": 0,
+        "replacement_datasets": 0,
+        "scientific_replays": 0
+      },
+      "logical_admission": {
+        "historical_bytes_upper_bound": 5450498048,
+        "retained_records": 2935,
+        "conservative_descriptor_demand": 2960
+      }
+    }
+  }
+}
