@@ -231,9 +231,24 @@ def main():
         q.require(actual == expected and recovered_tables == tables, f"scientific parity failed at {boundary}")
         after = q.inventory(root)
         q.require(all(after[name] == record for name, record in before.items()), "prior evidence changed")
+        completed = recovery(binary, folder, source, root, "first-completed-frontier")
+        q.require(completed.returncode == 0 and completed.stdout == resumed.stdout,
+                  "completed frontier must return original report bytes")
+        complete_inventory = q.inventory(root)
+        expected_pair = {
+            f"{NORMAL_STORE}/RECOVERY-{events+1:06}-INTENT.json",
+            f"{NORMAL_STORE}/RECOVERY-{events+2:06}-COMMIT.json",
+        }
+        q.require(set(complete_inventory)-set(after) == expected_pair
+                  and all(complete_inventory[name] == item for name, item in after.items()),
+                  "first completed frontier changed evidence outside its exact recovery pair")
+        complete_events, _ = verify_chain(store)
+        q.require(complete_events == events+2, "completed frontier did not append one verified pair")
         repeated = recovery(binary, folder, source, root, "repeat-complete")
-        q.require(repeated.returncode == 0 and repeated.stdout == resumed.stdout, "duplicate must return original report bytes")
-        q.require(q.inventory(root) == after, "repeat re-dispatched or rewrote")
+        q.require(repeated.returncode == 0 and repeated.stdout == resumed.stdout,
+                  "repeated completed frontier must emit the original report")
+        q.require(q.inventory(root) == complete_inventory,
+                  "repeat at the same completed cut re-dispatched or rewrote")
         runs.append(dict(boundary=boundary, process_exit=-9, retained_generators=old_generators,
                          retained_primitive_words=old_words, new_primitive_words=96-old_words,
                          retained_evaluations=old_evaluations, new_evaluations=24-old_evaluations,
@@ -302,9 +317,31 @@ def main():
     held = recovery(binary, evidence, source, interrupted, "ambiguous-recovery")
     q.refusal(held, "OCCURRENCE_STORE_INTEGRITY", 6)
     q.require(q.inventory(interrupted) == saved, "ambiguous recovery altered original files")
+    withheld_source = evidence / "unavailable-sibling.sl"
+    withheld_text = q.SOURCE.read_text().replace("replicates = 4", "replicates = 1")
+    withheld_text = withheld_text.replace("m = mean(X)", "m = mean(X)\n    d = m - m\n    broken = 1 / d")
+    withheld_text = withheld_text.replace("output estimate : Estimate(T) = m",
+        "output estimate : Estimate(T) = m\n    output broken_estimate : Estimate(T) = broken")
+    withheld_text = withheld_text.replace("Bias = bias(Average.estimate, uncertainty = none)",
+        "Bias = bias(Average.estimate, uncertainty = none)\n        UnavailableBias = bias(Average.broken_estimate, uncertainty = none)")
+    withheld_source.write_text(withheld_text.replace("table(Bias, RMSE)", "table(Bias, RMSE, UnavailableBias)"))
+    withheld_root = evidence / "withheld"
+    result = q.cli(binary, evidence, "run", "--fresh", str(withheld_source), "--root", str(withheld_root),
+                   "--occurrence", "unavailable-sibling", name="withheld-sibling")
+    q.require(result.returncode == 0 and not result.stderr, "known scientific unavailability erased a complete roster")
+    withheld_report = json.loads(result.stdout)["descriptor"]
+    cells = {c["evaluation_name"]: c for c in withheld_report["tables"][0]["rows"][0]["cells"]}
+    q.require(withheld_report["scientific_units_completed"] == 1, "unavailable unit absent from completed population")
+    q.require(cells["Bias"]["status"] == cells["RMSE"]["status"] == "Available",
+              "unavailable output erased available sibling metrics")
+    withheld = cells["UnavailableBias"]
+    q.require(withheld["status"] == "Withheld" and withheld["denominator"] is None
+              and withheld["reason"] == "UnavailableMandatoryContribution", "unsupported result was admitted")
+    closure = digest_record(withheld_root / q.STORE / "UNIT-000001-EVALUATION-CLOSURE.json")
+    q.require(closure["descriptor"]["status"] == "CompletedWithUnavailable", "unavailable disposition changed")
     outcome = dict(assertions=q.CHECKS, recovered=runs, case="NormalLocationAndVariance",
                    full_units=8, full_primitive_words=96, full_evaluations=24,
-                   completed_store_new_scientific_work=0, actual_ambiguous_kill=-9)
+                   completed_store_new_scientific_work=0, actual_ambiguous_kill=-9,\n                   withheld_sibling_units=1, withheld_sibling_cells=1)
     (evidence / "qualification.json").write_text(json.dumps(outcome, indent=2) + "\n")
     print(f"PASS C2 independent assertions: {q.CHECKS}; two process-loss recoveries and byte-identical completed report")
 
