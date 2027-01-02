@@ -850,6 +850,7 @@ impl SerialStudy {
         &mut self,
         source: &Path,
         study: Option<&str>,
+        evaluation_exists: bool,
     ) -> Result<()> {
         let exists = |name: &str| -> Result<bool> {
             match fs::symlink_metadata(self.path().join(name)) {
@@ -928,6 +929,20 @@ impl SerialStudy {
             "RECOVERY_EVENT_ORDINAL",
             "original event count differs from the verified prefix",
         )?;
+        if evaluation_exists {
+            require(
+                self.final_cut.is_some(),
+                "RECOVERY_EVALUATION_ORDER",
+                "an original evaluation history requires final producer reconciliation",
+            )?;
+            if self.store.has_preloaded_recovery_pair(self.ordinal) {
+                let tip = self
+                    .store
+                    .verify_recovery_predecessor(self.ordinal, &self.tip)?;
+                self.evaluation_recovery_frontier = Some((self.ordinal + 2, tip));
+            }
+            return Ok(());
+        }
         let (ordinal, receipt) =
             self.store
                 .activate_reconciled_recovery(source, study, self.ordinal, &self.tip)?;
@@ -1689,6 +1704,35 @@ impl SerialStudy {
             .unwrap_or_else(|| (self.ordinal, self.tip.clone()));
         Ok((cut.clone(), ordinal, tip))
     }
+    pub(crate) fn verify_retained_evaluation_record(&self, name: &str, bytes: &str) -> Result<()> {
+        self.checked()?;
+        require(
+            self.store.retained_record_bytes(name)? == bytes,
+            "RECOVERY_EVALUATION_RECORD",
+            "retained evaluation record differs from the native projection of its original evidence",
+        )
+    }
+
+    pub(crate) fn verify_evaluation_recovery_predecessor(
+        &self,
+        ordinal: usize,
+        tip: &str,
+    ) -> Result<String> {
+        Ok(self.store.verify_recovery_predecessor(ordinal, tip)?)
+    }
+
+    pub(crate) fn activate_recovered_evaluation(
+        &mut self,
+        source: &Path,
+        study: Option<&str>,
+        ordinal: usize,
+        tip: &str,
+    ) -> Result<(usize, occurrence::RecoveryReceipt)> {
+        Ok(self
+            .store
+            .activate_reconciled_recovery(source, study, ordinal, tip)?)
+    }
+
     pub(crate) fn evaluation_check(&self) -> Result<()> {
         self.checked()
     }

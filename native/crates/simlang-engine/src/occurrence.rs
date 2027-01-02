@@ -1984,6 +1984,14 @@ impl OccurrenceStore {
         Ok(retained)
     }
 
+    pub(crate) fn has_preloaded_recovery_pair(&self, ordinal: usize) -> bool {
+        self.serial_records
+            .contains_key(&format!("RECOVERY-{:06}-INTENT.json", ordinal + 1))
+            || self
+                .serial_records
+                .contains_key(&format!("RECOVERY-{:06}-COMMIT.json", ordinal + 2))
+    }
+
     pub(crate) fn verify_recovery_predecessor(&self, ordinal: usize, tip: &str) -> Result<String> {
         let recovery = RecoveryTransition::new(self, ordinal, tip)?;
         need(
@@ -2472,6 +2480,20 @@ impl OriginalRegistration {
 
     pub(crate) fn root_identity(&self) -> &str {
         &self.root_identity
+    }
+
+    pub(crate) fn contains_original_name(&self, name: &str) -> Result<bool> {
+        let path = self
+            .directories
+            .last()
+            .expect("store directory")
+            .path
+            .join(name);
+        match fs::symlink_metadata(path) {
+            Ok(_) => Ok(true),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(io_error(error)),
+        }
     }
 
     pub(crate) fn retain_metadata(&mut self, name: &str) -> Result<Json> {

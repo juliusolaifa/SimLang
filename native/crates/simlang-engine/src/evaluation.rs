@@ -837,6 +837,7 @@ impl PreparedEvaluation {
         root: &Path,
         selected_study: Option<&str>,
         has_reconciled_units: bool,
+        restore_evaluation: bool,
     ) -> Result<EvaluationStudy> {
         let mut original = self.producer.open_original_registration(root)?;
         let original_plan = original
@@ -855,8 +856,16 @@ impl PreparedEvaluation {
             "RECOVERY_EVALUATION_PLAN",
             "original evaluation plan differs from the independently checked source and resource contract",
         )?;
+        let history = if restore_evaluation {
+            Some(OriginalEvaluationHistory::read(&mut original, &self.plan)?)
+        } else {
+            None
+        };
         let recovery_records = if has_reconciled_units {
             2 * (self.producer.unit_count() + 2)
+                + history
+                    .as_ref()
+                    .map_or(0, |history| history.recovery_records)
         } else {
             2
         };
@@ -866,16 +875,16 @@ impl PreparedEvaluation {
         )?;
         let mut producer = self.producer.reconstruct_unstarted(original)?;
         if has_reconciled_units {
-            producer.restore_reconciled_prefix(source, selected_study)?;
+            producer.restore_reconciled_prefix(source, selected_study, history.is_some())?;
         } else {
             producer.activate_unstarted_recovery(source, selected_study)?;
         }
-        Ok(EvaluationStudy::with_plan(
-            producer,
-            self.plan,
-            original_plan,
-            resources,
-        ))
+        let mut recovered =
+            EvaluationStudy::with_plan(producer, self.plan, original_plan, resources);
+        if let Some(history) = history {
+            recovered.restore_evaluation_history(source, selected_study, history)?;
+        }
+        Ok(recovered)
     }
 }
 
@@ -890,7 +899,13 @@ pub fn recover_unstarted_original(
 ) -> Result<EvaluationStudy> {
     let document = crate::occurrence::checked_recovery_source(source, selected_study)
         .map_err(serial::SerialError::from)?;
-    prepare(&document, options)?.recover_original_producers(source, root, selected_study, false)
+    prepare(&document, options)?.recover_original_producers(
+        source,
+        root,
+        selected_study,
+        false,
+        false,
+    )
 }
 
 /// Recover an original producer prefix that has durable, source-verified unit
@@ -904,7 +919,185 @@ pub fn recover_reconciled_original(
 ) -> Result<EvaluationStudy> {
     let document = crate::occurrence::checked_recovery_source(source, selected_study)
         .map_err(serial::SerialError::from)?;
-    prepare(&document, options)?.recover_original_producers(source, root, selected_study, true)
+    prepare(&document, options)?.recover_original_producers(
+        source,
+        root,
+        selected_study,
+        true,
+        false,
+    )
+}
+
+/// Restore original producer and evaluation custody, including immutable
+/// snapshots and reports. A final bare scientific COMMIT without a proven
+/// successor is held under the native process-loss policy.
+pub fn recover_original_evaluation(
+    source: &Path,
+    root: &Path,
+    selected_study: Option<&str>,
+    options: OccurrenceOptions,
+) -> Result<EvaluationStudy> {
+    let document = crate::occurrence::checked_recovery_source(source, selected_study)
+        .map_err(serial::SerialError::from)?;
+    prepare(&document, options)?.recover_original_producers(
+        source,
+        root,
+        selected_study,
+        true,
+        true,
+    )
+}
+
+enum OriginalEvaluationEvent {
+    Registration,
+    Task(usize),
+    UnitClosure(usize),
+    Snapshot,
+    Report(String),
+}
+
+struct OriginalEvaluationHistory {
+    events: Vec<(usize, usize, OriginalEvaluationEvent)>,
+    last_ordinal: usize,
+    recovery_records: usize,
+}
+
+impl OriginalEvaluationHistory {
+    fn read(original: &mut crate::occurrence::OriginalRegistration, plan: &Plan) -> Result<Self> {
+        fn occupied(
+            original: &crate::occurrence::OriginalRegistration,
+            name: &str,
+        ) -> Result<bool> {
+            Ok(original
+                .contains_original_name(name)
+                .map_err(serial::SerialError::from)?)
+        }
+        fn read(
+            original: &mut crate::occurrence::OriginalRegistration,
+            name: &str,
+        ) -> Result<Json> {
+            Ok(original
+                .retain_metadata(name)
+                .map_err(serial::SerialError::from)?)
+        }
+        fn ordinal(record: &Json) -> Result<usize> {
+            // At most one two-event recovery transition can follow each
+            // original event. Bounds include initial and producer metadata.
+            let original_events = 2 * (serial::MAX_EXECUTABLE_TASKS + MAX_EVALUATION_TASKS)
+                + 2 * serial::MAX_UNITS
+                + MAX_SNAPSHOTS
+                + MAX_REPORTS
+                + 2;
+            field(field(record, "descriptor")?, "event_ordinal")?
+                .as_number()
+                .filter(|ordinal| (1..=3 * original_events + 2).contains(ordinal))
+                .ok_or_else(|| {
+                    EvaluationError::new(
+                        "RECOVERY_EVALUATION_ORDINAL",
+                        "original evaluation event ordinal is outside the bounded native profile",
+                    )
+                })
+        }
+        fn retain_pair(
+            original: &mut crate::occurrence::OriginalRegistration,
+            predecessor: usize,
+            required: bool,
+        ) -> Result<()> {
+            for name in [
+                format!("RECOVERY-{:06}-INTENT.json", predecessor + 1),
+                format!("RECOVERY-{:06}-COMMIT.json", predecessor + 2),
+            ] {
+                if required || occupied(original, &name)? {
+                    read(original, &name)?;
+                }
+            }
+            Ok(())
+        }
+
+        let registered = ordinal(&read(original, REGISTRATION_FILE)?)?;
+        let mut events = vec![(
+            registered,
+            registered,
+            OriginalEvaluationEvent::Registration,
+        )];
+        for index in 1..=plan.tasks.len() {
+            let prefix = format!("EVALUATION-{index:06}-");
+            let commit_name = format!("{prefix}COMMIT.json");
+            if !occupied(original, &commit_name)? {
+                break;
+            }
+            let begin = ordinal(&read(original, &format!("{prefix}BEGIN.json"))?)?;
+            let commit = ordinal(&read(original, &commit_name)?)?;
+            read(original, &format!("{prefix}CANDIDATE.json"))?;
+            require(
+                commit == begin + 1,
+                "RECOVERY_EVALUATION_ORDINAL",
+                "an original evaluation commit must immediately follow its own BEGIN",
+            )?;
+            events.push((begin, commit, OriginalEvaluationEvent::Task(index)));
+        }
+        for unit in 1..=plan.units {
+            let name = format!("UNIT-{unit:06}-EVALUATION-CLOSURE.json");
+            if occupied(original, &name)? {
+                let ordinal = ordinal(&read(original, &name)?)?;
+                events.push((ordinal, ordinal, OriginalEvaluationEvent::UnitClosure(unit)));
+            }
+        }
+        for version in 1..=MAX_SNAPSHOTS {
+            let name = format!("SNAPSHOT-{version:06}.json");
+            if occupied(original, &name)? {
+                let ordinal = ordinal(&read(original, &name)?)?;
+                events.push((ordinal, ordinal, OriginalEvaluationEvent::Snapshot));
+            }
+        }
+        for version in 1..=MAX_REPORTS {
+            let name = format!("REPORT-{version:06}.json");
+            if occupied(original, &name)? {
+                let record = read(original, &name)?;
+                let ordinal = ordinal(&record)?;
+                let snapshot = text(field(&record, "descriptor")?, "snapshot_identity")?.to_owned();
+                events.push((ordinal, ordinal, OriginalEvaluationEvent::Report(snapshot)));
+            }
+        }
+        events.sort_by_key(|event| event.0);
+        require(
+            matches!(
+                events.first(),
+                Some((_, _, OriginalEvaluationEvent::Registration))
+            ),
+            "RECOVERY_EVALUATION_ORDER",
+            "original evaluation registration must precede all retained evaluation evidence",
+        )?;
+        let mut previous = registered;
+        let mut recovery_records = 2;
+        for (begin, end, _) in events.iter().skip(1) {
+            if *begin == previous + 3 {
+                retain_pair(original, previous, true)?;
+                recovery_records += 2;
+            } else {
+                require(
+                    *begin == previous + 1,
+                    "RECOVERY_EVALUATION_ORDER",
+                    "original evaluation events contain an unexplained gap or duplicate ordinal",
+                )?;
+            }
+            previous = *end;
+        }
+        require(
+            !matches!(
+                events.last(),
+                Some((_, _, OriginalEvaluationEvent::Task(_)))
+            ),
+            "RECOVERY_EVALUATION_DURABILITY",
+            "a final evaluation COMMIT requires independently verified successor evidence",
+        )?;
+        retain_pair(original, previous, false)?;
+        Ok(Self {
+            events,
+            last_ordinal: previous,
+            recovery_records,
+        })
+    }
 }
 
 impl EvaluationStudy {
@@ -929,6 +1122,9 @@ impl EvaluationStudy {
             begins: 0,
             invocations: 0,
             snapshot_aggregate_reductions: Cell::new(0),
+            validating_history: false,
+            verified_original_evaluations: 0,
+            verified_snapshot_reductions: Cell::new(0),
             candidates: 0,
             commits: 0,
             replays: 0,
@@ -1061,6 +1257,9 @@ pub struct EvaluationStudy {
     begins: usize,
     invocations: usize,
     snapshot_aggregate_reductions: Cell<usize>,
+    validating_history: bool,
+    verified_original_evaluations: usize,
+    verified_snapshot_reductions: Cell<usize>,
     candidates: usize,
     commits: usize,
     replays: usize,
@@ -1071,6 +1270,79 @@ pub struct EvaluationStudy {
     pending_record: Option<Json>,
 }
 impl EvaluationStudy {
+    fn restore_evaluation_history(
+        &mut self,
+        source: &Path,
+        selected_study: Option<&str>,
+        history: OriginalEvaluationHistory,
+    ) -> Result<()> {
+        self.validating_history = true;
+        for (begin, end, event) in history.events {
+            if self.registration.is_some() && begin == self.ordinal + 3 {
+                self.tip = self
+                    .producer
+                    .verify_evaluation_recovery_predecessor(self.ordinal, &self.tip)?;
+                self.ordinal += 2;
+            }
+            match event {
+                OriginalEvaluationEvent::Registration => self.register()?,
+                OriginalEvaluationEvent::Task(index) => {
+                    let request = self
+                        .next_request()?
+                        .filter(|request| request.cursor == index)
+                        .ok_or_else(|| {
+                            EvaluationError::new(
+                                "RECOVERY_EVALUATION_ORDER",
+                                "retained task is not in the original evaluation prefix",
+                            )
+                        })?;
+                    self.evaluate(&request)?;
+                }
+                OriginalEvaluationEvent::UnitClosure(unit) => {
+                    self.close_unit(unit)?;
+                }
+                OriginalEvaluationEvent::Snapshot => {
+                    self.seal()?;
+                }
+                OriginalEvaluationEvent::Report(identity) => {
+                    let snapshot = self
+                        .snapshots
+                        .iter()
+                        .find(|snapshot| snapshot.identity() == identity)
+                        .ok_or_else(|| {
+                            EvaluationError::new(
+                                "RECOVERY_REPORT_SNAPSHOT",
+                                "original report has no verified native snapshot",
+                            )
+                        })?
+                        .clone();
+                    let report = self.report(&snapshot)?;
+                    self.verify_report(&report)?;
+                }
+            }
+            require(
+                self.ordinal == end,
+                "RECOVERY_EVALUATION_ORDINAL",
+                "verified evaluation did not end at its original event ordinal",
+            )?;
+        }
+        require(
+            self.ordinal == history.last_ordinal,
+            "RECOVERY_EVALUATION_ORDINAL",
+            "retained evaluation frontier differs from its verified event chain",
+        )?;
+        let (ordinal, receipt) = self.producer.activate_recovered_evaluation(
+            source,
+            selected_study,
+            self.ordinal,
+            &self.tip,
+        )?;
+        self.ordinal = ordinal;
+        self.tip = receipt.identity().to_owned();
+        self.validating_history = false;
+        Ok(())
+    }
+
     pub fn path(&self) -> &Path {
         self.producer.path()
     }
@@ -1144,6 +1416,11 @@ impl EvaluationStudy {
     }
     fn publish(&mut self, name: &str, record: &Json, fault: u8) -> Result<()> {
         let bytes = bounded(record).map_err(|e| self.bind(e))?;
+        if self.validating_history {
+            return Ok(self
+                .producer
+                .verify_retained_evaluation_record(name, &bytes)?);
+        }
         self.pending_record = Some(Json::object(vec![
             ("file", Json::string(name)),
             ("record", record.clone()),
@@ -1321,9 +1598,17 @@ impl EvaluationStudy {
         )?;
         self.advance_event(&begin);
         self.begins += 1;
-        self.active.as_mut().expect("original attempt").phase = "Invoking";
+        self.active.as_mut().expect("original attempt").phase = if self.validating_history {
+            "VerifyingOriginal"
+        } else {
+            "Invoking"
+        };
         self.checked()?;
-        self.invocations += 1;
+        if self.validating_history {
+            self.verified_original_evaluations += 1;
+        } else {
+            self.invocations += 1;
+        }
         let contribution = contribute(&task, &operand, &reference);
         let candidate = envelope(
             "simlang/evaluation/candidate/v1",
@@ -1591,8 +1876,12 @@ impl EvaluationStudy {
             }
             let full = values.len() == indices.len();
             let result = if full {
-                self.snapshot_aggregate_reductions
-                    .set(self.snapshot_aggregate_reductions.get() + 1);
+                let reductions = if self.validating_history {
+                    &self.verified_snapshot_reductions
+                } else {
+                    &self.snapshot_aggregate_reductions
+                };
+                reductions.set(reductions.get() + 1);
                 Some(reduce(task.operation(), &values))
             } else {
                 None
@@ -1989,6 +2278,14 @@ impl EvaluationStudy {
             ),
             ("evaluation_begins_acknowledged", Json::number(self.begins)),
             ("evaluation_invocations", Json::number(self.invocations)),
+            (
+                "verified_original_evaluations",
+                Json::number(self.verified_original_evaluations),
+            ),
+            (
+                "verified_snapshot_reductions",
+                Json::number(self.verified_snapshot_reductions.get()),
+            ),
             (
                 "snapshot_aggregate_reductions",
                 Json::number(self.snapshot_aggregate_reductions.get()),
@@ -3101,6 +3398,166 @@ mod tests {
         for (name, evidence) in before {
             assert_eq!(after[&name], evidence);
         }
+    }
+
+    fn reopen_evaluated(source: &Path, root: &Path) -> Result<EvaluationStudy> {
+        recover_original_evaluation(
+            source,
+            root,
+            None,
+            OccurrenceOptions::new("same-binding-serial"),
+        )
+    }
+
+    #[test]
+    fn original_completed_evaluation_recovery_reuses_the_exact_immutable_report() {
+        let (_source_root, root, source, mut original) = recovery_fixture();
+        producers(&mut original);
+        evaluations(&mut original);
+        let snapshot = original.seal().unwrap();
+        let report = original.report(&snapshot).unwrap();
+        let before = files(&original);
+        let original_count = original.completed_evaluations();
+        drop(original);
+        let mut recovered = reopen_evaluated(&source, &root.0).unwrap();
+        assert!(recovered.producer.next_request().unwrap().is_none());
+        assert!(recovered.next_request().unwrap().is_none());
+        assert_eq!(recovered.completed_evaluations(), original_count);
+        assert_eq!(recovered.verified_original_evaluations, original_count);
+        assert_eq!(recovered.invocations, 0);
+        assert_eq!(recovered.snapshot_aggregate_reductions.get(), 0);
+        let restored = recovered.seal().unwrap();
+        let original_report = recovered.report(&restored).unwrap();
+        assert_eq!(restored.to_json(), snapshot.to_json());
+        assert_eq!(original_report.to_json(), report.to_json());
+        assert!(
+            recovered
+                .verify_report(&original_report)
+                .unwrap()
+                .contains("\"status\":\"Current\"")
+        );
+        let after = files(&recovered);
+        assert_eq!(after.len(), before.len() + 2);
+        for (name, evidence) in before {
+            assert_eq!(after[&name], evidence);
+        }
+        drop(recovered);
+        let reopened = reopen_evaluated(&source, &root.0).unwrap();
+        assert_eq!(files(&reopened), after);
+    }
+
+    fn evaluate_one_original_unit(study: &mut EvaluationStudy) {
+        loop {
+            let request = study.next_request().unwrap().unwrap();
+            study.evaluate(&request).unwrap();
+            if let Some(unit) = study.pending_unit_closure() {
+                study.close_unit(unit).unwrap();
+                break;
+            }
+        }
+    }
+
+    #[test]
+    fn original_evaluation_prefix_continues_across_two_recovery_events_without_replay() {
+        let (_source_root, root, source, mut original) = recovery_fixture();
+        producers(&mut original);
+        evaluate_one_original_unit(&mut original);
+        let snapshot = original.seal().unwrap();
+        let partial = original.report(&snapshot).unwrap();
+        let original_count = original.completed_evaluations();
+        let before = files(&original);
+        drop(original);
+
+        let mut resumed = reopen_evaluated(&source, &root.0).unwrap();
+        assert_eq!(resumed.verified_original_evaluations, original_count);
+        assert_eq!(resumed.invocations, 0);
+        evaluate_one_original_unit(&mut resumed);
+        let checkpoint = resumed.seal().unwrap();
+        let checkpoint_report = resumed.report(&checkpoint).unwrap();
+        let restored_count = resumed.completed_evaluations();
+        assert_eq!(resumed.invocations, restored_count - original_count);
+        let intermediate = files(&resumed);
+        drop(resumed);
+
+        let mut resumed = reopen_evaluated(&source, &root.0).unwrap();
+        assert_eq!(resumed.verified_original_evaluations, restored_count);
+        assert_eq!(resumed.invocations, 0);
+        evaluations(&mut resumed);
+        let final_snapshot = resumed.seal().unwrap();
+        let final_report = resumed.report(&final_snapshot).unwrap();
+        assert_eq!(
+            resumed.invocations,
+            resumed.completed_evaluations() - restored_count
+        );
+        assert!(
+            resumed
+                .verify_report(&partial)
+                .unwrap()
+                .contains("\"status\":\"Historical\"")
+        );
+        assert!(
+            resumed
+                .verify_report(&checkpoint_report)
+                .unwrap()
+                .contains("\"status\":\"Historical\"")
+        );
+        assert!(
+            resumed
+                .verify_report(&final_report)
+                .unwrap()
+                .contains("\"status\":\"Current\"")
+        );
+        let after = files(&resumed);
+        for (name, evidence) in before.into_iter().chain(intermediate) {
+            assert_eq!(after[&name], evidence);
+        }
+    }
+
+    #[test]
+    fn original_evaluation_recovery_refuses_a_rehashed_report_projection_and_bare_commit() {
+        let (_source_root, root, source, mut original) = recovery_fixture();
+        producers(&mut original);
+        let request = original.next_request().unwrap().unwrap();
+        original.evaluate(&request).unwrap();
+        let bare = files(&original);
+        let path = original.path().to_path_buf();
+        drop(original);
+        assert_eq!(
+            reopen_evaluated(&source, &root.0).unwrap_err().code,
+            "RECOVERY_EVALUATION_DURABILITY"
+        );
+        assert_eq!(fs::read_dir(&path).unwrap().count(), bare.len());
+        for (name, (inode, bytes)) in bare {
+            let path = path.join(name);
+            assert_eq!(fs::metadata(&path).unwrap().ino(), inode);
+            assert_eq!(fs::read_to_string(path).unwrap(), bytes);
+        }
+
+        let (_source_root, root, source, mut original) = recovery_fixture();
+        producers(&mut original);
+        evaluations(&mut original);
+        let snapshot = original.seal().unwrap();
+        let report = original.report(&snapshot).unwrap();
+        let mut descriptor = desc(&report.record).clone();
+        let Json::Object(fields) = &mut descriptor else {
+            panic!("object descriptor required")
+        };
+        fields
+            .iter_mut()
+            .find(|(key, _)| key == "tables")
+            .unwrap()
+            .1 = Json::Array(Vec::new());
+        let rehashed = envelope("simlang/evaluation/ScientificReport/v1", descriptor)
+            .unwrap()
+            .render();
+        let report_path = original.path().join("REPORT-000001.json");
+        drop(original);
+        fs::write(&report_path, &rehashed).unwrap();
+        assert_eq!(
+            reopen_evaluated(&source, &root.0).unwrap_err().code,
+            "RECOVERY_EVALUATION_RECORD"
+        );
+        assert_eq!(fs::read_to_string(report_path).unwrap(), rehashed);
     }
 
     #[test]

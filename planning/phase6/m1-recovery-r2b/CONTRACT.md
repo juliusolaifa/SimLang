@@ -66,3 +66,18 @@ reconciliation. A partial producer unit or a started evaluation history stays
 held by the full inventory gate. The next eligible producer or evaluation
 task uses the original controller. Retained scientific recipes and results
 are never invoked again by the producer reconstruction.
+
+## R2B5 evaluation and immutable report frontiers
+
+The recovery entry loads a role-bounded original evaluation event prefix while
+holding both original locks. It verifies original BEGIN, candidate, commitment,
+unit closure, snapshot and report bytes through the existing evaluation
+services in read-only verification mode. The original contributions and
+snapshot arithmetic are checked as verification work and accounted separately
+from newly dispatched scientific evaluation and snapshot reductions. The
+reopened native owner preserves original report versions and can identify a
+historical or current report using the normal native verification interface.
+
+A final bare evaluation COMMIT without a verified downstream closure,
+snapshot or report is held. Existing recovery pairs are verified at their
+original ordinal and predecessor before following a later original event.
