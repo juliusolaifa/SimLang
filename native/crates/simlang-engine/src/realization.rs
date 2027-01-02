@@ -754,6 +754,10 @@ pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result
     let node = ungroup(node)?;
     match text(node, "tag")? {
         "registered_fit_interval" => eval_fit_interval(node, env),
+        "registered_wald_critical" => {
+            inspect_inference_operation(node)?;
+            scalar(crate::regression::WALD95_CRITICAL)
+        }
         "registered_slope_probability" => eval_fit_probability(node, env),
         "registered_slope_decision" => eval_fit_decision(node, env),
         "registered_likelihood_ratio" => {
@@ -923,6 +927,41 @@ pub(crate) fn eval(node: &Json, env: &BTreeMap<String, Result<Value>>) -> Result
     }
 }
 
+fn inspect_inference_operation(node: &Json) -> Result<()> {
+    let fail = || {
+        RealizationError::new(
+            "FIT_INFERENCE_PROFILE",
+            "unregistered lowered inference operands",
+        )
+    };
+    let named = |bindings: &[&str]| {
+        bindings.iter().all(|key| {
+            node.get(key)
+                .and_then(Json::as_str)
+                .is_some_and(|name| !name.is_empty())
+        })
+    };
+    let matched_likelihood =
+        || named(&["full", "restricted", "response"]) && node.get("full") != node.get("restricted");
+    let supported = |keys: &[&str]| text(node, "procedure").is_ok_and(|name| keys.contains(&name));
+    let valid = match text(node, "tag")? {
+        "registered_wald_critical" => text(node, "probability")? == "39/40",
+        "registered_likelihood_ratio" => matched_likelihood(),
+        "registered_slope_probability" => {
+            supported(&["wald", "student", "poisson_likelihood_ratio"])
+                && named(&["fit", "statistic"])
+        }
+        "registered_slope_decision" => {
+            named(&["probability"])
+                && text(node, "alpha")? == "1/20"
+                && (supported(&["wald", "student"])
+                    || (supported(&["poisson_likelihood_ratio"]) && matched_likelihood()))
+        }
+        _ => false,
+    };
+    if valid { Ok(()) } else { Err(fail()) }
+}
+
 fn inspect_expression(node: &Json, budget: &mut usize) -> Result<()> {
     *budget = budget.checked_add(1).ok_or_else(|| {
         RealizationError::new("REALIZATION_RESOURCE_LIMIT", "expression budget overflow")
@@ -939,6 +978,10 @@ fn inspect_expression(node: &Json, budget: &mut usize) -> Result<()> {
                 inspect_expression(field(node, "selected_expression")?, budget)?;
             }
         }
+        "registered_wald_critical"
+        | "registered_slope_probability"
+        | "registered_slope_decision"
+        | "registered_likelihood_ratio" => inspect_inference_operation(node)?,
         "registered_fit_interval" => {
             fit_interval_procedure(node)?;
             require(
@@ -2001,6 +2044,27 @@ mod source_authorized_likelihood_controls {
             eval_fit_decision(&node, &supplied([2.0, 2.0], 1.0)),
             Ok(Value::Boolean(false))
         ));
+    }
+
+    #[test]
+    fn checked_a4_inference_method_passes_native_expression_preflight() {
+        let original = include_str!("../../../../qualification/a4/A4_StatisticalInference.siml");
+        let start = original.find("    evaluate {").unwrap();
+        let end = original.find("    replication {").unwrap();
+        let fixture = format!(
+            "{}    evaluate {{ WaldCoverage = coverage(Inference.wald_interval, uncertainty = none) }}\n{}",
+            &original[..start],
+            &original[end..],
+        );
+        let table = fixture.find("    table(").unwrap();
+        let fixture = format!("{}    table(WaldCoverage)\n}}", &fixture[..table]);
+        let document = crate::source::check_and_plan(
+            fixture.as_bytes(),
+            "a4-inference-method-preflight.sl",
+            None,
+        )
+        .unwrap();
+        preflight_candidate_profile(&document).unwrap();
     }
 
     #[test]

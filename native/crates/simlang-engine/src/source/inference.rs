@@ -304,3 +304,34 @@ pub(super) fn decision<'a>(
     let value = checked_value("Boolean", env, &bindings, node)?;
     Ok(Some((test, value, Json::object(fields))))
 }
+
+pub(super) fn wald_critical(
+    expression: &Json,
+    env: &BTreeMap<String, Value>,
+    builder: &mut Builder,
+    scope: &str,
+) -> Result<Option<Json>> {
+    if !named_call(expression, "quantile") {
+        return Ok(None);
+    }
+    let arguments = arguments(ungroup(expression), &["D", "p"])?;
+    let law = ungroup(arguments[0]);
+    if !named_call(law, "Normal") {
+        return Ok(None);
+    }
+    let args = super::arguments(law, &["mean", "variance"])?;
+    let probability = infer(arguments[1], env, builder, scope)?;
+    need(
+        constant(args[0], "0", env)
+            && constant(args[1], "1", env)
+            && probability.exact == Some(exact(expression, "39/40")?),
+        expression,
+        "FIT_INFERENCE_PROFILE",
+        "the registered Wald critical value requires standard Normal and exact 0.975",
+    )?;
+    Ok(Some(Json::object(vec![
+        ("tag", Json::string("registered_wald_critical")),
+        ("probability", Json::string("39/40")),
+        ("source_expression", payload(expression)),
+    ])))
+}

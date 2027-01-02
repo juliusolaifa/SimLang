@@ -2829,7 +2829,14 @@ fn method(
                     )?;
                 }
             }
-            infer(expression, &env, builder, scope)?
+            let inferred = infer(expression, &env, builder, scope)?;
+            if row_scope.is_some()
+                && guard.is_none()
+                && let Some(lowered) = inference::wald_critical(expression, &env, builder, scope)?
+            {
+                checked_expression = lowered;
+            }
+            inferred
         };
         need(
             inactive
