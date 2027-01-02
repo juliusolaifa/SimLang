@@ -1,0 +1,57 @@
+name: SimLang P6 M1 read-only original-binding recovery inspection
+
+on:
+  push:
+    branches:
+      - 'phase6/m1-recovery-inspection'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simlang-p6-m1-recovery-inspection
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.101.0 --profile minimal --component rustfmt --component clippy
+      - name: All adopted native regressions and original release executable
+        env:
+          RUSTUP_TOOLCHAIN: '1.101.0'
+          SIMLANG_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          set -eu
+          cd native
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+          cargo test --workspace --all-targets --locked --offline
+          cargo build --workspace --release --locked --offline
+      - name: Qualify read-only custody and actual process interruption
+        env:
+          RUSTUP_TOOLCHAIN: '1.101.0'
+          SIMLANG_BUILD_COMMIT: ${{ github.sha }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          set -eu
+          python3 -B qualification/p6-m1-recovery-inspection/test_recovery.py \
+            --engine native/target/release/simlang \
+            --examples native/examples \
+            --evidence "$RUNNER_TEMP/p6-m1-recovery-inspection"
+          (cd "$RUNNER_TEMP/p6-m1-recovery-inspection" && \
+            find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - name: Preserve original evidence, including incomplete attempts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p6-m1-recovery-inspection-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/p6-m1-recovery-inspection/
+          if-no-files-found: warn
+          retention-days: 90
