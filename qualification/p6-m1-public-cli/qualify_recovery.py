@@ -341,7 +341,8 @@ def main():
     q.require(closure["descriptor"]["status"] == "CompletedWithUnavailable", "unavailable disposition changed")
     outcome = dict(assertions=q.CHECKS, recovered=runs, case="NormalLocationAndVariance",
                    full_units=8, full_primitive_words=96, full_evaluations=24,
-                   completed_store_new_scientific_work=0, actual_ambiguous_kill=-9,\n                   withheld_sibling_units=1, withheld_sibling_cells=1)
+                   completed_store_new_scientific_work=0, actual_ambiguous_kill=-9,
+                   withheld_sibling_units=1, withheld_sibling_cells=1)
     (evidence / "qualification.json").write_text(json.dumps(outcome, indent=2) + "\n")
     print(f"PASS C2 independent assertions: {q.CHECKS}; two process-loss recoveries and byte-identical completed report")
 

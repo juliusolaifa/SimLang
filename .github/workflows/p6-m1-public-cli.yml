@@ -32,6 +32,7 @@ jobs:
           test "$(git rev-parse HEAD:SimLang)" = 66c0f8a02c523af97a73e98a0a19958871182e6b
           git diff --name-only b26c1798072e521219bc33a29e240a90fd6ca0f8 HEAD | tee "$RUNNER_TEMP/m1-public/changed-paths.txt"
           xargs -d '\n' sha256sum < "$RUNNER_TEMP/m1-public/changed-paths.txt" | tee "$RUNNER_TEMP/m1-public/SOURCE.sha256"
+          python3 -c 'import ast, pathlib; [ast.parse(p.read_text(), filename=str(p)) for p in pathlib.Path("qualification/p6-m1-public-cli").glob("qualify*.py")]'
           cd native
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets --locked --offline -- -D warnings
