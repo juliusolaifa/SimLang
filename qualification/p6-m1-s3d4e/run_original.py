@@ -139,7 +139,6 @@ def preflight(study, binary, driver, out, registration, settings):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--study',choices=LABELS,required=True)
-    parser.add_argument('--verify-retained',action='store_true')
     for name in ('binary','driver','evidence'):
         parser.add_argument('--'+name,type=Path,required=True)
     args = parser.parse_args()
@@ -150,26 +149,19 @@ def main():
     label, relative_store = LABELS[args.study]
     root = out/'new-store'
     verifier = importlib.import_module('verify_'+args.study.lower())
-    source = WORKSPACE/settings['source']
-    if args.verify_retained:
-        verify_reference(args.study,settings)
-        plan = json.loads((out/'native-plan.json').read_text())
-        recovered_resources = {}
-        started = time.monotonic()
-    else:
-        require(os.environ.get('GITHUB_RUN_ATTEMPT') == '1' and os.environ.get('GITHUB_ACTIONS') == 'true',
-                'unregistered Linux execution or workflow rerun')
-        source,plan = preflight(args.study,binary,driver,out,registration,settings)
-        started = time.monotonic()
-        root.mkdir(mode=0o700)
-        producer = interrupt_once(out,caps,driver,source,root,label,caps['scientific_dispatch_cutoff_seconds'])
-        write_json(out/'producer-measurement.json',producer)
-        prefix = verifier.q.inventory(root)
-        write_json(out/'pre-recovery-prefix.json',prefix)
-        dispatch_seconds = caps['scientific_dispatch_cutoff_seconds']-(time.monotonic()-started)
-        require(dispatch_seconds > 0, 'scientific dispatch cutoff reached at durable cut')
-        recovered_resources = outputs(out,'native-recovery', [binary,'run','--recover',source,'--root',root,
-                                       '--occurrence',label], dispatch_seconds,caps)
+    require(os.environ.get('GITHUB_RUN_ATTEMPT') == '1' and os.environ.get('GITHUB_ACTIONS') == 'true',
+            'unregistered Linux execution or workflow rerun')
+    source,plan = preflight(args.study,binary,driver,out,registration,settings)
+    started = time.monotonic()
+    root.mkdir(mode=0o700)
+    producer = interrupt_once(out,caps,driver,source,root,label,caps['scientific_dispatch_cutoff_seconds'])
+    write_json(out/'producer-measurement.json',producer)
+    prefix = verifier.q.inventory(root)
+    write_json(out/'pre-recovery-prefix.json',prefix)
+    dispatch_seconds = caps['scientific_dispatch_cutoff_seconds']-(time.monotonic()-started)
+    require(dispatch_seconds > 0, 'scientific dispatch cutoff reached at durable cut')
+    recovered_resources = outputs(out,'native-recovery', [binary,'run','--recover',source,'--root',root,
+                                   '--occurrence',label], dispatch_seconds,caps)
     store = root/relative_store
     final = verifier.q.inventory(root)
     prefix = json.loads((out/'pre-recovery-prefix.json').read_text())
@@ -183,7 +175,6 @@ def main():
     require(desc['scientific_units_completed'] == settings['scientific_counters']['units']
             and desc['evaluation_tasks_completed'] == settings['scientific_counters']['contributions'],
             'original scientific or evaluation closure incomplete')
-    accounting = verifier.verify(store,plan,desc,out)
     remaining = caps['per_study_scientific_run_and_verification_wall_seconds']-(time.monotonic()-started)
     require(remaining > 0, 'no time remains for independent native report custody')
     inspection_resources = outputs(out,'report-inspection',
@@ -194,6 +185,7 @@ def main():
             and inspection['requested_aggregate_cells_projected']==settings['scientific_counters']['report_cells']
             and inspection['original_report_byte_sha256']==[hashlib.sha256(report).hexdigest()],
             'independent authenticated native report inspection failed')
+    accounting = verifier.verify(store,plan,desc,out)
     finished = time.monotonic()-started
     require(finished <= caps['per_study_scientific_run_and_verification_wall_seconds'], 'registered total cap exceeded')
     disk_files = [p.stat() for p in root.rglob('*') if p.is_file()]
@@ -204,7 +196,7 @@ def main():
                'wall_seconds':finished,'recovered_resources':recovered_resources,'report_inspection_resources':inspection_resources,
                'persistent_files':len(disk_files),'logical_storage_bytes':sum(s.st_size for s in disk_files),
                'allocated_storage_bytes':sum(s.st_blocks*512 for s in disk_files),'maximum_file_bytes':max(s.st_size for s in disk_files),
-               'prefix_files':len(prefix),'qualification_only':args.verify_retained})
+               'prefix_files':len(prefix)})
     print(f"S3D4E {args.study} PASS {accounting['independent_assertions']} independent assertions. "
           f"{accounting['units']} completed original units and {accounting['report_cells']} verified cells.")
 

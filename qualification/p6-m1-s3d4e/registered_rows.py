@@ -1,6 +1,7 @@
 """Read-only original A3/A4 row-law and immutable stream verification."""
 from fractions import Fraction
 from itertools import product
+import struct
 
 
 def verify_registered_rows(q, rows, store, source_plan, seed):
@@ -51,6 +52,18 @@ def verify_registered_rows(q, rows, store, source_plan, seed):
                   and packet["steps"] == packet["budget"] == packet["offset_end"] == words
                   and packet["offset_start"] == 0 and packet["address_token"] not in addresses,
                   "original immutable stream registration differs")
+        effect = invocation["task"]["effect"]["descriptor"]
+        declared_scenario = next(item["name"] for item in scenarios if item["identity"] == scenario)
+        draw = exact_task["logical_node"]
+        component = f"5:local|{len(draw.encode())}:{draw}|1:y"
+        fields = ("SimLang-I5A-address-v0.1", source_plan["scientific"]["namespace"],
+                  declared_scenario, str(replicate), "data", component, "0")
+        token = "".join(f"{len(field.encode())}:{field}" for field in fields)
+        q.require(effect["capacity"] == 32 and effect["slot"] == slot and effect["budget"] == words
+                  and effect["address_token"] == packet["address_token"] == token
+                  and effect["cursor_start"] == start and effect["cursor_used"] == 0
+                  and packet["complete"] and not packet["production_cursor_ownership"],
+                  "independent source-derived allocation address differs")
         addresses.add(packet["address_token"])
         state = start
         primitive = []
@@ -62,6 +75,8 @@ def verify_registered_rows(q, rows, store, source_plan, seed):
             state = [b,c,x,e,f,y]
         q.require(primitive == packet["numerators"] and state == packet["end"],
                   "primitive numerators or exact final state differ")
+        represented_uniforms = [struct.pack(">d",word*q.bits("3df000000d00000b")).hex() for word in primitive]
+        q.require(packet["uniform_bits"] == represented_uniforms,"retained primitive-to-uniform representation differs")
         predictor = [-1.0]*(n//2)+[1.0]*(n//2)
         means = [float(Fraction(1,2) + slope*x) for x in predictor]
         q.require(original["primitive_words_consumed"] == words and original["method_invocations"] == 0,
